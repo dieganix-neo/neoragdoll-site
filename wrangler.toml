@@ -1,0 +1,8 @@
+name = "neoragdoll-site"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+
+# Free Workers KV storage for "Share a video" (videos expire after 7 days)
+[[kv_namespaces]]
+binding = "VIDEOS"
+id = "93b175a0100f413baca99e121e9e4d4a"
