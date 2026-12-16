@@ -3,6 +3,7 @@ export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault') return next();
+  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) return next();
   if (url.pathname === '/' || url.pathname === '/index.html') {
     const page = await env.ASSETS.fetch(new Request(new URL('/passwords/', url), request));
     const res = new Response(page.body, page);
