@@ -1,3 +1,5 @@
+import { createSkyEvents } from '/sky-events.js';
+
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
   ['Bluebell','Common',30,19,'#70eaff','Hums its planets to sleep.'],
@@ -121,6 +123,7 @@ function draw(c,s,t,hidden=false){
 
 let dots=[], systems=[], eventStar=null, beam=null, nextShot=0, resumeAt=0;
 let time=0, travel=0, last=performance.now(), nextSpawn=0;
+const skyEvents=createSkyEvents();
 function roll(){
   let n=Math.random()*100;
   for(const type of types){
@@ -208,6 +211,10 @@ function frame(now){
     ctx.beginPath();ctx.arc(dot.x,dot.y,dot.r,0,tau);ctx.fill();
   }
   ctx.globalAlpha=1;
+  if(!reduced.matches){
+    skyEvents.update(time,!!eventStar);
+    skyEvents.draw(ctx,time);
+  }
   systems=systems.filter(s=>s.y<innerHeight+12*s.r);
   for(const s of systems)if(!s.dim && s!==eventStar)draw(ctx,s,motion);
   for(const s of toolStars){
