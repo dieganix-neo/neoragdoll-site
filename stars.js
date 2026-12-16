@@ -1,4 +1,7 @@
 import { createSkyEvents } from '/sky-events.js';
+import { createFx, sprite } from '/fx.js';
+import { createAuroras } from '/aurora.js';
+import { createLandscape } from '/landscape.js';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -17,6 +20,7 @@ const sky=document.createElement('canvas');
 sky.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
 sky.setAttribute('aria-hidden','true');
 document.body.prepend(sky);
+createLandscape(sky);
 const ctx=sky.getContext('2d');
 const tools=[...document.querySelectorAll('.orbit canvas')];
 let speed=1;
@@ -123,7 +127,222 @@ function draw(c,s,t,hidden=false){
 
 let dots=[], systems=[], eventStar=null, beam=null, nextShot=0, resumeAt=0;
 let time=0, travel=0, last=performance.now(), nextSpawn=0;
-const skyEvents=createSkyEvents();
+const fx=createFx();
+fx.reduced=reduced.matches;
+const skyEvents=createSkyEvents(fx);
+const auroras=createAuroras();
+
+// Grab-and-throw physics. Stars follow the pointer while held, keep the
+// pointer's speed when let go, and slow down smoothly (exponential friction).
+// A star thrown hard enough into another one blows the other one up.
+const FRICTION=1.1, BREAK=520, MAX_SPEED=4200;
+const root=document.documentElement;
+const heading=document.querySelector('h1');
+const hitR=s=>7+s.r*2.5;
+const speedOf=s=>Math.hypot(s.vx,s.vy);
+let grab=null;
+function pickStar(x,y,touch){
+  let best=null,bestD=Infinity;
+  for(const s of systems){
+    if(s.dim||s===eventStar||s.doom!=null)continue;
+    const d=Math.hypot(s.x-x,s.y-y);
+    if(d<Math.max(touch?36:24,s.r*5)&&d<bestD){best=s;bestD=d;}
+  }
+  return best;
+}
+const hint=document.createElement('p');
+hint.className='hint';
+hint.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v1.5m0 0a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.4 15a1.6 1.6 0 0 1 2.6-1.9L8 14"/></svg>Grab a star and throw it';
+document.body.append(hint);
+let hintSeen=false;
+try{hintSeen=localStorage.getItem('neo-thrown')==='1';}catch{}
+if(!hintSeen){
+  setTimeout(()=>{if(!hintSeen)hint.classList.add('show');},4500);
+  setTimeout(()=>hint.classList.remove('show'),14000);
+}
+function dismissHint(){
+  hintSeen=true;
+  hint.classList.remove('show');
+  try{localStorage.setItem('neo-thrown','1');}catch{}
+}
+addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button>0||e.target.closest('a,button,input'))return;
+  const s=pickStar(e.clientX,e.clientY,e.pointerType!=='mouse');
+  if(!s)return;
+  e.preventDefault();
+  grab={s,id:e.pointerId,ox:s.x-e.clientX,oy:s.y-e.clientY,x:e.clientX,y:e.clientY,samples:[{x:e.clientX,y:e.clientY,t:e.timeStamp}]};
+  s.grabbed=true;s.vx=s.vy=0;
+  try{document.body.setPointerCapture(e.pointerId);}catch{}
+  root.classList.add('grabbing');
+  dismissHint();
+});
+addEventListener('pointermove',e=>{
+  if(grab&&e.pointerId===grab.id){
+    const list=e.getCoalescedEvents?.()||[];
+    for(const c of list.length?list:[e])grab.samples.push({x:c.clientX,y:c.clientY,t:c.timeStamp});
+    grab.x=e.clientX;grab.y=e.clientY;
+    const cutoff=e.timeStamp-120;
+    while(grab.samples.length>2&&grab.samples[0].t<cutoff)grab.samples.shift();
+  }else if(!grab&&e.pointerType==='mouse'){
+    root.classList.toggle('can-grab',!!(!e.target.closest('a')&&pickStar(e.clientX,e.clientY,false)));
+  }
+});
+function release(e){
+  if(!grab||(e&&e.pointerId!==grab.id))return;
+  const {s,samples}=grab;
+  const now=e?e.timeStamp:performance.now();
+  const recent=samples.filter(p=>p.t>=now-90);
+  let vx=0,vy=0;
+  const a=recent[0],b=recent.at(-1);
+  // Only throw if the pointer was still moving when it let go.
+  if(a&&b&&b!==a&&now-b.t<60&&b.t-a.t>8){
+    vx=(b.x-a.x)/((b.t-a.t)/1000);
+    vy=(b.y-a.y)/((b.t-a.t)/1000);
+  }
+  const sp=Math.hypot(vx,vy);
+  if(sp>MAX_SPEED){vx*=MAX_SPEED/sp;vy*=MAX_SPEED/sp;}
+  s.vx=vx;s.vy=vy;s.grabbed=false;
+  if(sp>900)fx.ring({x:s.x,y:s.y,r0:hitR(s),r1:hitR(s)+26,life:.35,width:1.5,color:tones[s.type.id],fill:0});
+  grab=null;
+  root.classList.remove('grabbing');
+}
+addEventListener('pointerup',release);
+addEventListener('pointercancel',release);
+addEventListener('blur',()=>release());
+
+function doom(target,hitter,impact){
+  target.doom=time;
+  target.power=Math.min(2,impact/900);
+  target.vx=hitter.vx*.12;target.vy=hitter.vy*.12;
+  target.trail=[];
+  fx.burst((target.x+hitter.x)/2,(target.y+hitter.y)/2,tones[target.type.id],10,320,{flash:30});
+  fx.shake(3);
+  // The thrower punches through and carries on, a bit slower.
+  hitter.vx*=.62;hitter.vy*=.62;
+}
+function boom(s){
+  fx.explode(s.x,s.y,{
+    color:tones[s.type.id],accent:s.type.color,r:s.r,power:s.power,vx:s.vx,vy:s.vy,
+    planets:[surfaces[s.design],...(s.second?[surfaces[(s.design+1)%4]]:[])],
+  });
+  // The shockwave shoves nearby stars outwards.
+  const R=150+s.r*30;
+  for(const o of systems){
+    if(o===s||o.grabbed||o===eventStar||o.dim||o.doom!=null)continue;
+    const dx=o.x-s.x,dy=o.y-s.y,d=Math.hypot(dx,dy);
+    if(d>R||d<1)continue;
+    const k=Math.min(700,(1-d/R)**1.5*(260+s.r*60)*Math.min(1.6,.6+s.power));
+    o.vx+=dx/d*k;o.vy+=dy/d*k;
+  }
+  s.dead=true;
+}
+function collide(){
+  const list=systems.filter(s=>!s.dim&&s.doom==null&&!s.dead);
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const a=list[i],b=list[j];
+    if(a.doom!=null||b.doom!=null)continue;
+    const va=speedOf(a),vb=speedOf(b);
+    if(va<30&&vb<30)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,min=hitR(a)+hitR(b);
+    if(d>=min)continue;
+    const nx=dx/d,ny=dy/d;
+    // Last Light and held stars are immovable; everything else is weighted by size.
+    const fixedA=a.grabbed||a===eventStar,fixedB=b.grabbed||b===eventStar;
+    const ma=fixedA?1e9:a.r*a.r+2,mb=fixedB?1e9:b.r*b.r+2;
+    const overlap=min-d,share=mb/(ma+mb);
+    if(!fixedA){a.x-=nx*overlap*share;a.y-=ny*overlap*share;}
+    if(!fixedB){b.x+=nx*overlap*(1-share);b.y+=ny*overlap*(1-share);}
+    const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+    if(rv>=0)continue;
+    const impact=-rv;
+    let hitter=va>=vb?a:b,target=hitter===a?b:a;
+    // Last Light can't be destroyed: whatever hits it goes up instead.
+    if(target===eventStar)[hitter,target]=[target,hitter];
+    if(impact>BREAK&&!target.grabbed&&target!==eventStar){doom(target,hitter,impact);continue;}
+    const e=.82,jimp=-(1+e)*rv/(1/ma+1/mb);
+    a.vx-=jimp*nx/ma;a.vy-=jimp*ny/ma;
+    b.vx+=jimp*nx/mb;b.vy+=jimp*ny/mb;
+    if(impact>140)fx.burst(a.x+nx*hitR(a),a.y+ny*hitR(a),tones[hitter.type.id],Math.min(10,impact/60|0),impact*.35,{flash:16});
+  }
+}
+function physics(dt){
+  if(grab&&(grab.s.dim||grab.s.dead))release();
+  // Fast stars move in small sub-steps so they can't skip past a target between frames.
+  let fastest=0;
+  for(const s of systems)fastest=Math.max(fastest,speedOf(s));
+  const steps=Math.max(1,Math.min(10,Math.ceil(fastest*dt/6)));
+  for(let i=0;i<steps;i++)step(dt/steps);
+  if(dt>0)for(const s of systems){
+    if(s.doom!=null)continue;
+    if(speedOf(s)>160)s.trail.push({x:s.x,y:s.y});
+    else if(s.trail.length)s.trail.shift();
+    if(s.trail.length>16)s.trail.shift();
+  }
+}
+function step(dt){
+  for(const s of systems){
+    if(s.doom!=null){
+      s.x+=s.vx*dt;s.y+=s.vy*dt;
+      if(time-s.doom>=.1)boom(s);
+      continue;
+    }
+    if(s.grabbed){
+      const k=1-Math.exp(-30*dt);
+      const nx=s.x+(grab.x+grab.ox-s.x)*k,ny=s.y+(grab.y+grab.oy-s.y)*k;
+      if(dt>0){s.vx+=((nx-s.x)/dt-s.vx)*.5;s.vy+=((ny-s.y)/dt-s.vy)*.5;}
+      s.x=nx;s.y=ny;
+    }else if(s.vx||s.vy){
+      s.x+=s.vx*dt;s.y+=s.vy*dt;
+      const f=Math.exp(-FRICTION*dt);
+      s.vx*=f;s.vy*=f;
+      if(Math.abs(s.vx)<.5&&Math.abs(s.vy)<.5)s.vx=s.vy=0;
+    }
+  }
+  if(dt>0)collide();
+}
+function drawTrail(s){
+  const t=s.trail;
+  if(t.length<2)return;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  ctx.strokeStyle=tones[s.type.id];
+  for(let i=1;i<t.length;i++){
+    const k=i/t.length;
+    ctx.globalAlpha=k*.55;
+    ctx.lineWidth=(s.r*1.6+1)*k;
+    ctx.beginPath();ctx.moveTo(t[i-1].x,t[i-1].y);ctx.lineTo(t[i].x,t[i].y);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawHeld(s){
+  const rad=hitR(s)+9+1.5*Math.sin(time*7);
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=.35;
+  ctx.drawImage(sprite(tones[s.type.id],false),s.x-rad*2,s.y-rad*2,rad*4,rad*4);
+  ctx.globalAlpha=.55;
+  ctx.strokeStyle='#ffffff';
+  ctx.lineWidth=1;
+  ctx.setLineDash([3,5]);
+  ctx.lineDashOffset=-time*14;
+  ctx.beginPath();ctx.arc(s.x,s.y,rad,0,tau);ctx.stroke();
+  ctx.restore();
+}
+function drawDoom(s){
+  // The beat before the bang: the star swells, whitens and trembles.
+  const p=Math.min(1,(time-s.doom)/.1);
+  const x=s.x+(Math.random()-.5)*3*p,y=s.y+(Math.random()-.5)*3*p;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=.5+.5*p;
+  const size=s.r*(12+40*p*p);
+  ctx.drawImage(sprite(tones[s.type.id]),x-size/2,y-size/2,size,size);
+  ctx.globalAlpha=p;
+  const core=s.r*(2+3*p);
+  ctx.drawImage(sprite('#ffffff'),x-core*2,y-core*2,core*4,core*4);
+  ctx.restore();
+}
 function roll(){
   let n=Math.random()*100;
   for(const type of types){
@@ -138,7 +357,7 @@ function spawn(initial=false){
   const margin=r*1.7;
   const x=margin+Math.random()*(innerWidth-margin*2);
   const y=initial ? margin+Math.random()*Math.max(0,innerHeight-2*margin) : -r*12;
-  systems.push({x,y,r,type,phase:Math.random()*tau,design:Math.floor(Math.random()*4),second:type.id>=2,velocity:13+Math.random()*18});
+  systems.push({x,y,r,type,phase:Math.random()*tau,design:Math.floor(Math.random()*4),second:type.id>=2,velocity:13+Math.random()*18,vx:0,vy:0,trail:[]});
 }
 function resize(){
   const ratio=Math.min(devicePixelRatio,2);
@@ -191,12 +410,23 @@ function frame(now){
   travel+=scroll;
   const motion=reduced.matches?0:time;
   ctx.clearRect(0,0,innerWidth,innerHeight);
+  const pdt=paused?0:dt;
+  if(!reduced.matches){
+    auroras.update(time,!!eventStar);
+    auroras.draw(ctx,time,innerWidth,innerHeight);
+  }
+  physics(pdt);
+  fx.update(pdt);
+  const [shakeX,shakeY]=fx.offset();
+  ctx.save();
+  ctx.translate(shakeX,shakeY);
+  heading.style.transform=shakeX||shakeY?`translate(${shakeX*.45}px,${shakeY*.45}px)`:'';
   if(!eventStar && !paused && travel>=nextSpawn){
     spawn();
     nextSpawn=travel+innerHeight/(22*density());
   }
   for(const s of systems){
-    s.y+=scroll*s.velocity;
+    if(!s.grabbed&&s.doom==null)s.y+=scroll*s.velocity;
     if(s.y>=0 && s.y<=innerHeight && !paused && !eventStar){
       if(s.type.id===6&&!s.spent){
         s.y=Math.max(s.y,s.r*12);eventStar=s;resumeAt=0;nextShot=time+.4;
@@ -212,11 +442,17 @@ function frame(now){
   }
   ctx.globalAlpha=1;
   if(!reduced.matches){
-    skyEvents.update(time,!!eventStar);
+    skyEvents.update(time,!!eventStar,pdt);
     skyEvents.draw(ctx,time);
   }
-  systems=systems.filter(s=>s.y<innerHeight+12*s.r);
-  for(const s of systems)if(!s.dim && s!==eventStar)draw(ctx,s,motion);
+  systems=systems.filter(s=>!s.dead&&(s.grabbed||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+400)));
+  for(const s of systems)if(!s.dim && s!==eventStar)drawTrail(s);
+  for(const s of systems){
+    if(s.dim || s===eventStar)continue;
+    if(s.doom!=null){drawDoom(s);continue;}
+    draw(ctx,s,motion);
+    if(s.grabbed)drawHeld(s);
+  }
   for(const s of toolStars){
     const c=s.canvas.getContext('2d');
     c.clearRect(0,0,480,480);
@@ -237,6 +473,10 @@ function frame(now){
       ctx.restore();
     }
   }
+  fx.draw(ctx);
+  ctx.restore();
+  fx.drawTint(ctx,innerWidth,innerHeight);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+if(location.search.includes('skydebug'))window.__neoSky={get systems(){return systems;},skyEvents,fx,auroras,get time(){return time;}};
