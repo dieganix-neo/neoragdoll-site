@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Tools | NEO</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fafafa;min-height:100svh;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{position:relative;width:100%;animation:enter .4s ease-out}
+a{color:#ff7777;text-underline-offset:4px;overflow-wrap:anywhere}
+main a{font:bold 24px Arial;letter-spacing:.04em;color:red;text-decoration:none}
+h1{font-size:clamp(38px,6vw,54px);letter-spacing:-.05em;margin:6px 0 24px}
+.tools-actions{display:grid;gap:12px}
+button,input,select{font:inherit;color:inherit;border:1px solid #343436;border-radius:12px;background:#171719;padding:12px 15px;width:100%;min-width:0}
+button,select,input[type=file]{cursor:pointer}
+button{transition:transform .2s,background .2s,border-color .2s}
+button:hover:enabled{background:#211518;border-color:#934344;transform:translateY(-3px)}
+button:hover svg{transform:scale(1.1)}
+button:active:enabled{transform:scale(.98)}
+:focus-visible{outline:2px solid #ff5757;outline-offset:3px}
+dialog{width:min(480px,94vw);padding:clamp(18px,4vw,30px);border-radius:20px;border:1px solid #363638;background:#101012;color:white;max-height:90dvh}
+dialog[open]{animation:enter .24s ease-out}
+dialog.closing{animation:exit .18s forwards}
+dialog::backdrop{background:#000a;backdrop-filter:blur(9px)}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h2{font-size:1.35rem;letter-spacing:-.03em;margin:0}
+.dialog-head button{width:40px;height:40px;border-radius:50%;font-size:21px;padding:0}
+label{display:block;margin:15px 0 6px}
+label input{margin-top:6px}
+input[type=file]{padding:18px 12px;border-style:dashed;font-size:.9rem}
+input::file-selector-button{border:0;border-radius:7px;background:#323237;color:white;padding:9px 12px;margin-right:10px;cursor:pointer}
+dialog>button,#background-run{margin-top:18px;background:#cf2329;border-color:transparent;font-weight:600}
+dialog>button:hover:enabled,#background-run:hover:enabled{background:#e22d33}
+button:disabled{opacity:.5;cursor:default}
+p:empty{display:none}
+#background-color{height:46px;padding:5px}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}}
+@keyframes exit{to{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*::before,*::after,*{animation:none!important;transition:none!important}}
+#background-dialog{width:min(790px,calc(100% - 28px))}
+#background-dialog .dialog-head{margin-bottom:8px}
+#background-dialog input[type=range]{padding:0;accent-color:#fd5e5e}
+.background-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.background-previews figure{min-width:0;margin:0}
+.background-previews figcaption{font-size:13px;color:#eee;margin-bottom:6px}
+.background-previews img{display:block;width:100%;height:min(24vh,205px);object-fit:contain;border:1px solid #4c4c4c;border-radius:8px;background:repeating-conic-gradient(#333 0% 25%,#242424 0% 50%) 50% / 16px 16px}
+.background-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.background-actions a{color:#fff;background:#b91515;padding:10px 15px;border-radius:100px;margin-top:12px}
+#background-result[hidden],#background-previews[hidden],#background-controls[hidden]{display:none}
+#background-sampler{padding:5px;display:block;width:100%;height:auto;border-radius:8px;margin:0}
+#background-sampler:disabled{opacity:1;cursor:default;transform:none}
+#background-close{font-size:20px;margin:0}
+
+body{padding:28px 18px;background:#070a12}
+#atmosphere{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse 76% 85% at 21% 47%,#293446,transparent 80%),linear-gradient(120deg,#131520,#050711 80%)}
+#atmosphere:before,#atmosphere:after{content:"";position:absolute;inset:-8%;transform-origin:23% 0}
+#atmosphere:before{background:radial-gradient(ellipse 24% 52% at 23% 4%,#fff6eced, #f5dcd754 34%,transparent 85%),conic-gradient(from 90deg at 22% 1%,transparent 22deg,#e7ddff15 32deg,#ddd7ff40 40deg,#f8efff35 53deg,#fffafa48 70deg,#ffe5db35 81deg,#e9dff711 98deg,transparent 115deg);mask-image:linear-gradient(black 10%,transparent 91%);animation:shaft 15s ease-in-out infinite alternate}
+#atmosphere:after{background:radial-gradient(ellipse 48% 12% at 20% 82%,#96cbff45,transparent 90%),radial-gradient(ellipse 61% 38% at 22% 87%,#4477ad45,transparent);animation:mist 12s ease-in-out infinite alternate}
+@keyframes shaft{to{opacity:.72;transform:rotate(6deg) scale(1.08)}}
+@keyframes mist{to{opacity:.55;transform:translate(6%,-4%) scale(1.06)}}
+#dust{position:absolute;width:100%;height:100%;inset:0}
+.tools{width:min(100%,500px)}
+header{text-shadow:0 1px 9px #0006;display:flex;align-items:center;gap:18px;margin:0 10px 28px}
+header a{color:#ff3346;font-size:29px;text-shadow:0 2px 10px #0008}
+.tools h1{margin:0;border-left:1px solid #fff6;padding-left:18px;font-size:25px;letter-spacing:-.04em}
+.tools-actions{gap:14px}
+.tools-actions button,dialog,body dialog[open]{background:radial-gradient(ellipse at var(--x,18%) 0%,#ffffff21,transparent 55%),linear-gradient(155deg,#ffffff19,#ffffff06 58%,#ffffff16);backdrop-filter:blur(13px) saturate(135%);border:1px solid #ffffff38;box-shadow:inset 0 1px 1px #ffffff6b,inset 1px 0 2px #fff2,inset 0 -2px 3px #ffffff21,0 12px 30px #0004;}
+.tools-actions button{display:flex;align-items:center;gap:18px;text-align:left;padding:21px 24px;border-radius:25px;font-size:clamp(15px,4vw,18px);font-weight:600;letter-spacing:-.025em;background-color:#07112452;text-shadow:0 1px 5px #0009}
+.tools-actions button:hover:enabled{background-color:#ffffff1a;border-color:#fffa}
+.tools-actions span{margin-left:auto;font-size:21px;font-weight:400}
+body dialog[open]{background-color:#080f1abb;border-radius:28px}
+dialog::backdrop{background:#03091766;backdrop-filter:blur(8px)}
+#rank .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#rank input,#rank select{background:#ffffff0e;border-color:#fff3}
+#rank option{background:#211821}
+#rank label{font-size:14px;color:#fffd}
+#rank-result{text-align:center}
+#rank-result img{width:116px;height:116px;display:block;margin:12px auto 0;object-fit:contain;filter:drop-shadow(0 4px 15px #ffffff26)}
+#rank-result b{font-size:22px}
+.target{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:12px 0;margin-top:10px;border-top:1px solid #fff3;gap:12px}
+.target strong{white-space:nowrap}
+#rank small{display:block;color:#d6cbd2;font-size:13px}
+</style>
+</head>
+<body>
+<div id="atmosphere" aria-hidden="true"><canvas id="dust"></canvas></div>
+<script type="module" src="/dust.js"></script>
+<main class="tools"><header><a href="/" aria-label="Back to NEO">NEO</a><h1>Tools</h1></header><div class="tools-actions"><button id="convert"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>File converter<span aria-hidden="true">↗</span></button><button id="compress-open"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M3 9h6V3m12 12h-6v6M9 9 3 3m12 12 6 6"/></svg>File compressor<span aria-hidden="true">↗</span></button><button id="background-open"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M4 4h16v16H4zM4 17l6-7 4 4 2-2 4 5M15 8h1"/></svg>Background remover<span aria-hidden="true">↗</span></button><button id="video-open"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M2 5h13v14H2zM15 10l7-4v12l-7-4"/></svg>Share a video<span aria-hidden="true">↗</span></button><button id="rank-open"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M4 3h16v9q0 5-8 10-8-5-8-10zM8 12l4-4 4 4m-8 4 4-4 4 4"/></svg>Rocket League MMR<span aria-hidden="true">↗</span></button>  </div>
+</main>
+<dialog aria-labelledby="converter-title"><div class="dialog-head"><h2 id="converter-title">File converter</h2><button id="close" aria-label="Close converter">×</button></div><label for="file">File</label><input id="file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.ico,.svg,.avif,.json,.yaml,.yml,.csv,.tsv,.xml,.txt,.md,.html,.htm,.mp3,.wav,.ogg,.m4a,.aac,.flac,.aiff,.opus"><p id="detected"></p><label for="format">Convert to</label><select id="format"><option value="">Choose a file first</option></select><button id="download" disabled>Convert</button><p id="status" role="status" aria-live="polite"></p><a class="download" id="result" hidden>Download</a></dialog><script src="converter.js"></script><dialog id="compress-dialog"><div class="dialog-head"><h2>File compressor</h2><button class="dismiss" aria-label="Close">×</button></div><label>File<input id="compress-file" type="file"></label><label>Target size (KB)<input id="target-size" type="number" min="1" value="200"></label><p>Images use adjustable quality and resolution. Other files use lossless GZIP; the target size may not be achievable.</p><button id="compress-run">Compress</button><p id="compress-status" role="status"></p><a id="compress-result" hidden>Download</a></dialog><dialog id="video-dialog"><div class="dialog-head"><h2>Share a video</h2><button class="dismiss" aria-label="Close">×</button></div><label>Video<input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime"></label><p>Anyone with the link can watch. Videos are deleted after 7 days. Max 200 MB.</p><button id="video-run">Upload and create link</button><p id="video-status" role="status"></p><a id="video-result" hidden></a></dialog><script src="extras.js"></script>
+<dialog id="background-dialog" aria-labelledby="background-title">
+  <div class="dialog-head"><h2 id="background-title">Background remover</h2><form method="dialog"><button id="background-close" aria-label="Close background remover">×</button></form></div>
+  <p>Remove a background and save a transparent PNG. Images are processed on your device.</p>
+  <label for="background-file">Image</label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/gif">
+  <label for="background-mode">Method</label>
+  <select id="background-mode"><option value="auto">Automatic subject detection</option><option value="color">Remove a solid colour</option></select>
+  <div id="background-controls" hidden>
+    <label for="background-color">Background colour</label><input id="background-color" type="color" value="#ffffff">
+    <label for="background-tolerance">Colour tolerance</label><input id="background-tolerance" type="range" min="8" max="120" value="35">
+    <p>Click the original preview to pick a colour, or use the colour picker.</p>
+  </div>
+  <div class="background-previews" id="background-previews" hidden>
+    <figure><figcaption>Original</figcaption><button type="button" id="background-sampler" aria-label="Sample a background colour from the original image" disabled><img id="background-original" alt="Original image"></button></figure>
+    <figure id="background-output" hidden><figcaption>Transparent PNG</figcaption><img id="background-preview" alt="Image with its background removed"></figure>
+  </div>
+  <div class="background-actions"><button type="button" id="background-run" disabled>Remove background</button><a id="background-result" hidden download>Download PNG</a></div>
+  <p id="background-status" role="status"></p>
+  <p>Automatic detection uses <a href="https://github.com/xuebinqin/U-2-Net" target="_blank" rel="noopener">U²-Net by Qin et al.</a></p>
+</dialog>
+<script type="module" src="/background-remover.js"></script><dialog id="rank" aria-labelledby="rank-title"><div class="dialog-head"><h2 id="rank-title">Rocket League MMR</h2><form method="dialog"><button aria-label="Close calculator">×</button></form></div>
+<label for="playlist">Competitive playlist</label><select id="playlist"><option>2v2 Doubles</option><option>3v3 Standard</option><option>1v1 Duel</option></select>
+<div class="fields"><label>Current MMR<input type="number" id="rating" min="-100" max="9999" value="566" required></label><label>MMR per win<input type="number" id="gain" min="1" max="100" value="9" required></label></div>
+<div id="rank-result" aria-live="polite"></div><small>Estimates assume consecutive wins. Actual gains and promotion thresholds vary. <a href="https://omnistats.org/mmr-chart" target="_blank" rel="noopener">MMR chart</a> · Dec 2026</small></dialog>
+<script src="/mmr.js"></script></body>
+</html>
