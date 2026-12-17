@@ -64,7 +64,66 @@ function waves(n, ampRange, freqRange, speedRange) {
 }
 const sumWaves = (ws, x, t) => ws.reduce((v, w) => v + w.a * Math.sin(w.f * x + w.s * t + w.p), 0);
 
-function makeAurora(now) {
+// Easter egg: now and then an aurora slowly gathers itself into a close-up of
+// Neo's face (just the shape, drawn in the aurora's own colours), holds it for
+// a few seconds and dissolves back into curtains.
+// Two pictures of Neo: a close-up of his eyes and nose, and his face with
+// ears. Each cat aurora picks one at random.
+const catMasks = ['/aurora-cat.png', '/aurora-cat-2.png'].map(src => {
+  const mask = { ready: false, w: 0, h: 0, data: null };
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    mask.data = g.getImageData(0, 0, c.width, c.height).data;
+    mask.w = c.width;
+    mask.h = c.height;
+    mask.ready = true;
+  };
+  img.src = src;
+  return mask;
+});
+const anyCatReady = () => catMasks.some(m => m.ready);
+const CAT_FORM = 12, CAT_HOLD = 9, CAT_FADE = 9;
+
+// The cat in this aurora's colours at buffer size: lower part in the bottom colour, top in the top colour.
+function catSprite(catMask, palette, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h);
+  const hsl = ([hh, ss, ll]) => {
+    const s1 = ss / 100, l1 = ll / 100, k = n => (n + hh / 30) % 12, a = s1 * Math.min(l1, 1 - l1);
+    const f = n => l1 - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0) * 255, f(8) * 255, f(4) * 255];
+  };
+  const [low, mid, top] = palette.map(hsl);
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    const col = v < .5
+      ? top.map((t, i) => t + (mid[i] - t) * (v / .5))
+      : mid.map((m, i) => m + (low[i] - m) * ((v - .5) / .5));
+    for (let x = 0; x < w; x++) {
+      const mx = Math.min(catMask.w - 1, Math.floor(x / w * catMask.w));
+      const my = Math.min(catMask.h - 1, Math.floor(y / h * catMask.h));
+      const a = catMask.data[(my * catMask.w + mx) * 4];
+      const i = (y * w + x) * 4;
+      img.data[i] = col[0];
+      img.data[i + 1] = col[1];
+      img.data[i + 2] = col[2];
+      // Soft lower edge, like the bottom of a curtain.
+      img.data[i + 3] = a * Math.min(1, (1 - v) / .14);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+function makeAurora(now, withCat = false) {
   const palette = choosePalette();
   const bands = Array.from({ length: pick([1, 1, 2, 2, 3]) }, (_, i) => {
     // Neighbouring curtains shift hue slightly so layered bands don't look copied.
@@ -87,8 +146,17 @@ function makeAurora(now) {
     };
   });
   const vp = [rand(.3, .7), -rand(.9, 2.2)];   // where the rays converge, high overhead
-  const fadeIn = rand(14, 26), hold = rand(35, 90), fadeOut = rand(14, 24);
-  return { start: now, fadeIn, hold, fadeOut, end: now + fadeIn + hold + fadeOut, bands, vp, brightness: rand(.38, .6), low: `hsl(${palette[0][0]},${palette[0][1]}%,45%)` };
+  const fadeIn = rand(14, 26), fadeOut = rand(14, 24);
+  let hold = rand(35, 90);
+  let cat = null;
+  if (withCat) {
+    hold = Math.max(hold, CAT_FORM + CAT_HOLD + CAT_FADE + 14);
+    cat = {
+      at: fadeIn + rand(4, hold - (CAT_FORM + CAT_HOLD + CAT_FADE) - 4),   // seconds after the aurora starts
+      mask: pick(catMasks.filter(m => m.ready)), cx: rand(.36, .64), top: rand(.04, .08), palette, sprite: null, seed: Array.from({ length: 64 }, () => Math.random()),
+    };
+  }
+  return { start: now, fadeIn, hold, fadeOut, end: now + fadeIn + hold + fadeOut, bands, vp, cat, brightness: rand(.38, .6), low: `hsl(${palette[0][0]},${palette[0][1]}%,45%)` };
 }
 
 export function createAuroras() {
@@ -99,11 +167,14 @@ export function createAuroras() {
   const hz = haze.getContext('2d');
   let list = [];
   let nextAt = null;
+  let made = 0;
   return {
     update(now, blocked) {
       if (nextAt === null) nextAt = now + rand(20, 60);
       if (now >= nextAt && !blocked && list.length < 2) {
-        list.push(makeAurora(now));
+        // Never the first aurora, then roughly one in four.
+        list.push(makeAurora(now, made > 0 && anyCatReady() && Math.random() < .25));
+        made++;
         // Mostly one at a time; now and then a second joins before the first has gone.
         nextAt = now + (Math.random() < .2 ? rand(40, 80) : rand(110, 240));
       }
@@ -124,6 +195,14 @@ export function createAuroras() {
         const life = Math.min(smooth(age / a.fadeIn), smooth((a.end - now) / a.fadeOut));
         if (life <= 0) continue;
         const t = age;
+        // How strongly the cat has formed (0..1), and how far its rays have come down.
+        let egg = 0, reveal = 0;
+        if (a.cat) {
+          const ct = age - a.cat.at;
+          reveal = Math.max(0, Math.min(1, ct / CAT_FORM));
+          egg = ct < 0 ? 0 : ct < CAT_FORM ? smooth(ct / CAT_FORM) : ct < CAT_FORM + CAT_HOLD ? 1 : smooth(1 - (ct - CAT_FORM - CAT_HOLD) / CAT_FADE);
+        }
+        const curtains = 1 - .82 * egg;
         for (const band of a.bands) {
           const cols = Math.ceil(bw * (band.x1 - band.x0));
           for (let i = 0; i < cols; i++) {
@@ -135,7 +214,7 @@ export function createAuroras() {
             const height = band.height * bh * Math.max(.25, 1 + sumWaves(band.tall, u, t)) * (.35 + .65 * ends);
             const patches = Math.max(0, .55 + sumWaves(band.glow, u, t));
             const rays = Math.max(.25, 1 + sumWaves(band.rays, u, t * band.flicker));
-            const alpha = Math.min(1, life * a.brightness * band.strength * ends * patches * rays);
+            const alpha = Math.min(1, life * curtains * a.brightness * band.strength * ends * patches * rays);
             if (alpha < .01) continue;
             b.globalAlpha = alpha;
             // Each ray leans towards the vanishing point overhead, so the curtain fans out in perspective.
@@ -145,6 +224,26 @@ export function createAuroras() {
           }
         }
         b.setTransform(1, 0, 0, 1, 0, 0);
+        if (egg > .005) {
+          const cat = a.cat;
+          const m = cat.mask;
+          const ch = Math.round(Math.min(bh * .36, bw * .55 * m.h / m.w));
+          const cw = Math.round(ch * m.w / m.h);
+          if (!cat.sprite || cat.sprite.height !== ch) cat.sprite = catSprite(m, cat.palette, cw, ch);
+          const x0 = cat.cx * bw - cw / 2, y0 = cat.top * bh;
+          // Drawn as vertical rays like the curtains: they drop in from the top,
+          // ripple at first and settle into the picture as it forms.
+          for (let i = 0; i < cw; i++) {
+            const lag = cat.seed[i % 64] * .35;
+            const down = Math.max(0, Math.min(1, (reveal - lag) / (1 - lag) * 1.15));
+            if (down <= 0) continue;
+            const vh = ch * down;
+            const dy = (1 - egg) * Math.sin(i * .14 + t * 1.6) * ch * .12;
+            const shimmer = Math.max(.2, 1 + .38 * Math.sin(i * 1.7 + t * 2.3) + .2 * Math.sin(i * .37 - t * 1.1));
+            b.globalAlpha = Math.min(1, egg * life * a.brightness * shimmer * 1.5);
+            b.drawImage(cat.sprite, i, 0, 1, vh, x0 + i, y0 + dy, 1.4, vh);
+          }
+        }
       }
       const hw = Math.ceil(bw / 3), hh = Math.ceil(bh / 3);
       if (haze.width !== hw || haze.height !== hh) {
@@ -173,10 +272,11 @@ export function createAuroras() {
       }
       ctx.restore();
     },
-    force(now, quick = false) {
-      const a = makeAurora(now);
+    force(now, quick = false, cat = false) {
+      const a = makeAurora(now, cat && anyCatReady());
       if (quick) {
         a.fadeIn = 2;
+        if (a.cat) a.cat.at = 2;
         a.end = now + a.fadeIn + a.hold + a.fadeOut;
       }
       list.push(a);
