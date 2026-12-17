@@ -46,10 +46,10 @@ function curtainSprite([low, mid, top], alphaTop) {
   const gr = g.createLinearGradient(0, 0, 0, 256);
   const hsl = ([h, s, l], a) => `hsla(${h},${s}%,${l}%,${a})`;
   gr.addColorStop(0, hsl(top, 0));
-  gr.addColorStop(.3, hsl(top, alphaTop * .55));
-  gr.addColorStop(.62, hsl(mid, .55));
-  gr.addColorStop(.88, hsl(low, .95));
-  gr.addColorStop(.95, `hsla(${low[0]},${low[1]}%,88%,1)`);
+  gr.addColorStop(.25, hsl(top, alphaTop * .3));
+  gr.addColorStop(.55, hsl(mid, .38));
+  gr.addColorStop(.82, hsl(low, .75));
+  gr.addColorStop(.93, `hsla(${low[0]},${low[1]}%,${low[2] + 12}%,.95)`);
   gr.addColorStop(1, hsl(low, 0));
   g.fillStyle = gr;
   g.fillRect(0, 0, 1, 256);
@@ -77,21 +77,26 @@ function makeAurora(now) {
       height: rand(.14, .3),
       x0: rand(-.2, .15), x1: rand(.85, 1.2),
       shape: waves(4, [.01, .06], [.4, 3], [.02, .12]),      // the big folds of the lower edge
+      kinks: waves(3, [.002, .008], [7, 16], [.08, .4]),     // small ragged kinks along it
       fold: waves(2, [.005, .022], [.8, 2.5], [.03, .15]),        // sideways folding, makes curtains overlap
       tall: waves(3, [.08, .3], [.6, 4], [.04, .2]),         // height rising and falling along it
       glow: waves(3, [.25, .5], [.5, 2.5], [.05, .25]),      // bright patches that form and fade
-      rays: waves(3, [.15, .4], [18, 70], [.2, 1.4]),        // fine vertical ray texture
+      rays: waves(4, [.05, .16], [14, 90], [.2, 1.6]),        // fine ray texture
       flicker: rand(.6, 2.4),
       strength: rand(.55, 1) * (i ? rand(.5, .85) : 1),
     };
   });
+  const vp = [rand(.3, .7), -rand(.9, 2.2)];   // where the rays converge, high overhead
   const fadeIn = rand(14, 26), hold = rand(35, 90), fadeOut = rand(14, 24);
-  return { start: now, fadeIn, hold, fadeOut, end: now + fadeIn + hold + fadeOut, bands, brightness: rand(.32, .55) };
+  return { start: now, fadeIn, hold, fadeOut, end: now + fadeIn + hold + fadeOut, bands, vp, brightness: rand(.38, .6), low: `hsl(${palette[0][0]},${palette[0][1]}%,45%)` };
 }
 
 export function createAuroras() {
   const buffer = document.createElement('canvas');
   const b = buffer.getContext('2d');
+  // A smaller copy of the buffer, scaled back up, gives a soft glow around the curtains.
+  const haze = document.createElement('canvas');
+  const hz = haze.getContext('2d');
   let list = [];
   let nextAt = null;
   return {
@@ -124,7 +129,7 @@ export function createAuroras() {
           for (let i = 0; i < cols; i++) {
             const u = i / cols;                       // 0..1 along the curtain
             const x = (band.x0 + (band.x1 - band.x0) * u) * bw + sumWaves(band.fold, u, t) * bw;
-            const base = (band.base + band.tilt * (u - .5) + sumWaves(band.shape, u, t)) * bh;
+            const base = (band.base + band.tilt * (u - .5) + sumWaves(band.shape, u, t) + sumWaves(band.kinks, u, t)) * bh;
             // Fade and taper the curtain's ends, add drifting bright patches and fine flickering rays.
             const ends = smooth(u / .25) * smooth((1 - u) / .25);
             const height = band.height * bh * Math.max(.25, 1 + sumWaves(band.tall, u, t)) * (.35 + .65 * ends);
@@ -133,14 +138,39 @@ export function createAuroras() {
             const alpha = Math.min(1, life * a.brightness * band.strength * ends * patches * rays);
             if (alpha < .01) continue;
             b.globalAlpha = alpha;
-            b.drawImage(band.sprite, x, base - height, 2.2, height * 1.08);
+            // Each ray leans towards the vanishing point overhead, so the curtain fans out in perspective.
+            const lean = Math.atan2(a.vp[0] * bw - x, base - a.vp[1] * bh);
+            b.setTransform(Math.cos(lean), Math.sin(lean), -Math.sin(lean), Math.cos(lean), x, base);
+            b.drawImage(band.sprite, -1.2, -height, 2.4, height * 1.08);
           }
         }
+        b.setTransform(1, 0, 0, 1, 0, 0);
       }
+      const hw = Math.ceil(bw / 3), hh = Math.ceil(bh / 3);
+      if (haze.width !== hw || haze.height !== hh) {
+        haze.width = hw;
+        haze.height = hh;
+      }
+      hz.clearRect(0, 0, hw, hh);
+      hz.drawImage(buffer, 0, 0, hw, hh);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = .9;
+      ctx.drawImage(haze, 0, 0, w, h);
+      ctx.globalAlpha = .6;
       ctx.drawImage(buffer, 0, 0, bw * SCALE, bh * SCALE);
+      // The aurora's light spills onto the sky near the horizon, behind the trees.
+      for (const a of list) {
+        const life = Math.min(smooth((now - a.start) / a.fadeIn), smooth((a.end - now) / a.fadeOut));
+        if (life <= 0) continue;
+        const g = ctx.createLinearGradient(0, h * .45, 0, h);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, a.low);
+        ctx.globalAlpha = .16 * life * a.brightness;
+        ctx.fillStyle = g;
+        ctx.fillRect(0, h * .45, w, h * .55);
+      }
       ctx.restore();
     },
     force(now, quick = false) {

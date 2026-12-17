@@ -141,14 +141,26 @@ const heading=document.querySelector('h1');
 const hitR=s=>7+s.r*2.5;
 const speedOf=s=>Math.hypot(s.vx,s.vy);
 let grab=null;
-function pickStar(x,y,touch){
+// Any visible star can be grabbed: the big ones with planets, Last Light,
+// and the small background stars too. The nearest one to the pointer wins.
+function pickStar(x,y,touch,lift=false){
+  const reach=touch?40:28;
   let best=null,bestD=Infinity;
   for(const s of systems){
-    if(s.dim||s===eventStar||s.doom!=null)continue;
-    const d=Math.hypot(s.x-x,s.y-y);
-    if(d<Math.max(touch?36:24,s.r*5)&&d<bestD){best=s;bestD=d;}
+    if(s.dim||s.doom!=null||s.dead)continue;
+    const d=Math.hypot(s.x-x,s.y-y)-s.r*2;
+    if(d<Math.max(reach,s.r*6)&&d<bestD){best=s;bestD=d;}
   }
-  return best;
+  if(best)return best;
+  if(eventStar)return null;
+  let dot=null,dotD=Infinity;
+  for(const d of dots){
+    if(d.y>skyBottom())continue;
+    const dd=Math.hypot(d.x-x,d.y-y);
+    if(dd<reach&&dd<dotD){dot=d;dotD=dd;}
+  }
+  if(!dot)return null;
+  return lift?liftDot(dot):dot;
 }
 const hint=document.createElement('p');
 hint.className='hint';
@@ -167,7 +179,7 @@ function dismissHint(){
 }
 addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button>0||e.target.closest('a,button,input'))return;
-  const s=pickStar(e.clientX,e.clientY,e.pointerType!=='mouse');
+  const s=pickStar(e.clientX,e.clientY,e.pointerType!=='mouse',true);
   if(!s)return;
   e.preventDefault();
   grab={s,id:e.pointerId,ox:s.x-e.clientX,oy:s.y-e.clientY,x:e.clientX,y:e.clientY,samples:[{x:e.clientX,y:e.clientY,t:e.timeStamp}]};
@@ -223,7 +235,7 @@ function doom(target,hitter,impact){
 function boom(s){
   fx.explode(s.x,s.y,{
     color:tones[s.type.id],accent:s.type.color,r:s.r,power:s.power,vx:s.vx,vy:s.vy,
-    planets:[surfaces[s.design],...(s.second?[surfaces[(s.design+1)%4]]:[])],
+    planets:s.plain?[]:[surfaces[s.design],...(s.second?[surfaces[(s.design+1)%4]]:[])],
   });
   // The shockwave shoves nearby stars outwards.
   const R=150+s.r*30;
@@ -315,6 +327,13 @@ function drawTrail(s){
   }
   ctx.restore();
 }
+function drawPlain(s,t){
+  const size=s.r*(9+Math.sin(t*2+s.phase));
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.drawImage(sprite(tones[s.type.id]),s.x-size/2,s.y-size/2,size,size);
+  ctx.restore();
+}
 function drawHeld(s){
   const rad=hitR(s)+9+1.5*Math.sin(time*7);
   ctx.save();
@@ -351,21 +370,57 @@ function roll(){
   }
   return types.at(-1);
 }
+// We're on the ground looking up: the whole sky turns slowly around a pole
+// above the top of the screen, so stars arc across from right to left.
+const pole=()=>({x:innerWidth*.5,y:-innerHeight*.55});
+const skyBottom=()=>innerHeight*.9;
+function turn(o,a,P){
+  const dx=o.x-P.x,dy=o.y-P.y,c=Math.cos(a),sn=Math.sin(a);
+  o.x=P.x+dx*c-dy*sn;o.y=P.y+dx*sn+dy*c;
+}
+// The point where a circle of radius rho around the pole first comes into view.
+function entry(rho,m){
+  const P=pole();
+  for(let i=1;i<360;i++){
+    const th=i/360*Math.PI,x=P.x+rho*Math.cos(th),y=P.y+rho*Math.sin(th);
+    if(x<innerWidth+m&&x>-m&&y>-m&&y<skyBottom()+m)return {x,y};
+  }
+  return null;
+}
+function randomSkyPoint(){
+  return {x:Math.random()*innerWidth,y:Math.random()*skyBottom()};
+}
 function spawn(initial=false){
   const type=roll();
   const r=Math.min(innerWidth*.17,radii[type.id]*(.85+.3*Math.random()));
-  const margin=r*1.7;
-  const x=margin+Math.random()*(innerWidth-margin*2);
-  const y=initial ? margin+Math.random()*Math.max(0,innerHeight-2*margin) : -r*12;
-  systems.push({x,y,r,type,phase:Math.random()*tau,design:Math.floor(Math.random()*4),second:type.id>=2,velocity:13+Math.random()*18,vx:0,vy:0,trail:[]});
+  let at=randomSkyPoint();
+  if(!initial){
+    const P=pole();
+    at=entry(Math.hypot(at.x-P.x,at.y-P.y),r*12+10);
+    if(!at)return;
+  }
+  systems.push({x:at.x,y:at.y,r,type,phase:Math.random()*tau,design:Math.floor(Math.random()*4),second:type.id>=2,vx:0,vy:0,trail:[]});
+}
+// A plain background star picked up by the pointer becomes a throwable star.
+function liftDot(dot){
+  const sys={x:dot.x,y:dot.y,r:.9+dot.r*1.3,type:types[dot.r>1?1:0],phase:Math.random()*tau,design:0,second:false,plain:true,vx:0,vy:0,trail:[]};
+  systems.push(sys);
+  resetDot(dot);
+  return sys;
+}
+function resetDot(dot){
+  const P=pole(),at=entry(dot.rho,3);
+  if(at){dot.x=at.x;dot.y=at.y;}
 }
 function resize(){
   const ratio=Math.min(devicePixelRatio,2);
   sky.width=innerWidth*ratio;sky.height=innerHeight*ratio;
   ctx.setTransform(ratio,0,0,ratio,0,0);
-  dots=Array.from({length:Math.min(500,Math.max(70,innerWidth*innerHeight/5200))},()=>({
-    x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:.48+Math.random()**2*1.1
-  }));
+  const P=pole();
+  dots=Array.from({length:Math.min(560,Math.max(90,innerWidth*innerHeight/4600))},()=>{
+    const x=Math.random()*innerWidth,y=Math.random()*innerHeight;
+    return {x,y,r:.48+Math.random()**2*1.1,rho:Math.hypot(x-P.x,y-P.y),tw:Math.random()*tau};
+  });
   for(const s of systems) s.x=Math.min(s.x,innerWidth-s.r);
 }
 resize();
@@ -421,13 +476,18 @@ function frame(now){
   ctx.save();
   ctx.translate(shakeX,shakeY);
   heading.style.transform=shakeX||shakeY?`translate(${shakeX*.45}px,${shakeY*.45}px)`:'';
-  if(!eventStar && !paused && travel>=nextSpawn){
-    spawn();
-    nextSpawn=travel+innerHeight/(22*density());
+  const P=pole();
+  const spin=scroll*9/innerHeight;
+  const big=systems.filter(s=>!s.plain&&!s.dead).length;
+  if(!eventStar && !paused){
+    // Keep the sky full: new stars rise in at the edge; after Last Light
+    // has emptied the sky they twinkle back in anywhere.
+    if(big<density()*.5){spawn(true);const n=systems.at(-1);fx.flash({x:n.x,y:n.y,r:n.r*8,life:.8,color:tones[n.type.id]});}
+    else if(big<density()&&time>=nextSpawn){spawn();nextSpawn=time+.4;}
   }
   for(const s of systems){
-    if(!s.grabbed&&s.doom==null)s.y+=scroll*s.velocity;
-    if(s.y>=0 && s.y<=innerHeight && !paused && !eventStar){
+    if(!s.grabbed&&s.doom==null&&spin)turn(s,spin,P);
+    if(s.y>=0 && s.y<=innerHeight && s.x>=0 && s.x<=innerWidth && !paused && !eventStar && !s.grabbed){
       if(s.type.id===6&&!s.spent){
         s.y=Math.max(s.y,s.r*12);eventStar=s;resumeAt=0;nextShot=time+.4;
       }
@@ -435,9 +495,15 @@ function frame(now){
   }
   if(eventStar && !paused)eclipse();
   ctx.fillStyle='white';
+  const low=innerHeight*.92;
   for(const dot of dots){
-    dot.y=(dot.y+scroll*(7+dot.r*12))%innerHeight;
-    ctx.globalAlpha=eventStar ? .065 : .25+dot.r*.35+.12*Math.sin(motion+dot.x);
+    if(spin){
+      turn(dot,spin,P);
+      if(dot.x<-3||dot.y>innerHeight+3)resetDot(dot);
+    }
+    // Stars fade and dim towards the horizon, where there's more air to look through.
+    const haze=Math.max(.2,Math.min(1,(low-dot.y)/(innerHeight*.45)));
+    ctx.globalAlpha=eventStar ? .065 : (.25+dot.r*.35+.12*Math.sin(motion*1.3+dot.tw))*haze;
     ctx.beginPath();ctx.arc(dot.x,dot.y,dot.r,0,tau);ctx.fill();
   }
   ctx.globalAlpha=1;
@@ -445,12 +511,13 @@ function frame(now){
     skyEvents.update(time,!!eventStar,pdt);
     skyEvents.draw(ctx,time);
   }
-  systems=systems.filter(s=>!s.dead&&(s.grabbed||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+400)));
+  systems=systems.filter(s=>!s.dead&&(s.grabbed||s===eventStar||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+500)));
   for(const s of systems)if(!s.dim && s!==eventStar)drawTrail(s);
   for(const s of systems){
     if(s.dim || s===eventStar)continue;
     if(s.doom!=null){drawDoom(s);continue;}
-    draw(ctx,s,motion);
+    if(s.plain)drawPlain(s,motion);
+    else draw(ctx,s,motion);
     if(s.grabbed)drawHeld(s);
   }
   for(const s of toolStars){
@@ -479,4 +546,4 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if(location.search.includes('skydebug'))window.__neoSky={get systems(){return systems;},skyEvents,fx,auroras,get time(){return time;}};
+if(location.search.includes('skydebug'))window.__neoSky={get systems(){return systems;},get dots(){return dots;},skyEvents,fx,auroras,get time(){return time;}};
