@@ -58,11 +58,11 @@ vec3 shape(vec2 p){
 float liquid(vec2 p){
   float k = 1.;
   float d = distance(p, uPtr);
-  k += uPtrE * (.3 * exp(-d * d / 3200.) + .07 * sin(d * .09 - uTime * 7.) * exp(-d / 120.));
+  k += uPtrE * (.1 * exp(-d * d / 3200.) + .025 * sin(d * .09 - uTime * 7.) * exp(-d / 120.));
   float pt = uTime - uPulseT;
   float pd = distance(p, uPulseAt);
-  k += uPulseA * exp(-pt * 1.6) * .16 * sin(pd * .045 - pt * 13.) * step(0., pt);
-  k += uMotion * .045 * sin(p.x * .021 + uTime * 1.15) * sin(p.y * .03 - uTime * .85 + p.x * .007);
+  k += uPulseA * exp(-pt * 1.6) * .08 * sin(pd * .045 - pt * 13.) * step(0., pt);
+  k += uMotion * .012 * sin(p.x * .021 + uTime * 1.15) * sin(p.y * .03 - uTime * .85 + p.x * .007);
   return k;
 }
 float H(vec2 p){ return shape(p).x * liquid(p); }
@@ -82,17 +82,16 @@ void main(){
   vec3 n = normalize(vec3(-(hR - hL) * .5, -(hD - hU) * .5, 1.));
   float h = clamp(s.x / 20., 0., 1.);
 
-  vec2 bend = n.xy * 42.;
+  vec2 bend = n.xy * 33.;
   vec3 col;
   col.r = bg(p - bend).r;
   col.g = bg(p - bend * 1.09).g;
   col.b = bg(p - bend * 1.18).b;
-  col = col * 1.1 + vec3(.02, .022, .03);
+  col = col * 1.12 + vec3(.035, .04, .05) * (.4 + .6 * h);
 
-  float fres = pow(1. - n.z, 3.);
-  float up = clamp(-n.y * .8 + .35, 0., 1.);
-  vec3 env = mix(vec3(.1, .12, .18), vec3(.95, .97, 1.), up * up);
-  col = mix(col, env, fres * (.25 + .5 * up));
+  float fres = pow(1. - n.z, 2.6);
+  vec3 env = mix(vec3(.55, .62, .78), vec3(1.), clamp(-n.y * .6 + .5, 0., 1.));
+  col = mix(col, env, fres * .55);
 
   vec3 V = vec3(0., 0., 1.);
   vec3 L1 = normalize(vec3(uLight, .85));
@@ -201,7 +200,7 @@ function textTexture(el, pad, scale) {
     const p = Math.min(1, dIn[i] / R);
     hf[i] = Math.sqrt(Math.max(0, 1 - (1 - p) * (1 - p)));
   }
-  smoothField(hf, W, Hh, Math.max(1, Math.round(R * .45)), 3);
+  // No smoothing: the distance field's facets give the crisp, cut-crystal bevel.
   const out = new Uint8Array(W * Hh * 4);
   for (let i = 0; i < W * Hh; i++) {
     out[i * 4] = a[i * 4 + 3];
