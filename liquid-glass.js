@@ -25,7 +25,10 @@ const css = `
 .lg:hover::after,.lg.lg-on::after{opacity:1}
 .lg.lg-on::before{opacity:1}
 .lg.lg-on{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.4),inset 0 12px 22px -12px rgba(255,255,255,.6),inset 0 -12px 22px -14px rgba(255,255,255,.3),0 14px 36px rgba(0,0,0,.36),0 0 24px rgba(255,255,255,.08)!important}
-@media(prefers-reduced-motion:reduce){.lg{transition:none}}
+.lg-bare{transition:scale .5s cubic-bezier(.25,1.9,.45,1),translate .5s cubic-bezier(.25,1.9,.45,1);scale:var(--lg-sx,1) var(--lg-sy,1);translate:var(--lg-x,0) var(--lg-y,0)}
+.glass-pill{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lg::before{-webkit-mask-composite:xor}
+@media(prefers-reduced-motion:reduce){.lg,.lg-bare{transition:none}}
 `;
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 
@@ -112,7 +115,8 @@ function buildFilter(id, w, h, radius, opts) {
 }
 
 export function liquidGlass(el, opts = {}) {
-  el.classList.add('lg');
+  // bare: the glass itself is drawn elsewhere (in WebGL); only add the springy press behaviour.
+  el.classList.add(opts.bare ? 'lg-bare' : 'lg');
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
   if (opts.tint) el.style.setProperty('--lg-tint', opts.tint);
   if (opts.frost != null) el.style.setProperty('--lg-blur', opts.frost + 'px');
@@ -131,8 +135,10 @@ export function liquidGlass(el, opts = {}) {
     el.style.setProperty('--lg-filter', `url(#${id})`);
     el.classList.add('lg-refract');
   }
-  refresh();
-  new ResizeObserver(refresh).observe(el);
+  if (!opts.bare) {
+    refresh();
+    new ResizeObserver(refresh).observe(el);
+  }
 
   // Pointer: glare follows the pointer and the rim light turns to face it.
   el.addEventListener('pointermove', e => {

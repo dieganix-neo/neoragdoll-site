@@ -1,9 +1,9 @@
-import { createSkyEvents } from '/sky-events.js';
-import { createFx, sprite } from '/fx.js';
-import { createAuroras } from '/aurora.js';
-import { createLandscape } from '/landscape.js';
-import { createGlassText } from '/glass-text.js';
-import { liquidGlass } from '/liquid-glass.js';
+import { createSkyEvents } from '/sky-events.js?v=20261217001736';
+import { createFx, sprite } from '/fx.js?v=20261217001736';
+import { createAuroras } from '/aurora.js?v=20261217001736';
+import { createLandscape } from '/landscape.js?v=20261217001736';
+import { createGlassLayer } from '/glass-layer.js?v=20261217001736';
+import { liquidGlass } from '/liquid-glass.js?v=20261217001736';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -22,7 +22,7 @@ const sky=document.createElement('canvas');
 sky.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
 sky.setAttribute('aria-hidden','true');
 document.body.prepend(sky);
-createLandscape(sky);
+const landscape=createLandscape(sky);
 const ctx=sky.getContext('2d');
 const tools=[...document.querySelectorAll('.orbit canvas')];
 let speed=1;
@@ -140,10 +140,7 @@ const auroras=createAuroras();
 const FRICTION=1.1, BREAK=520, MAX_SPEED=4200;
 const root=document.documentElement;
 const heading=document.querySelector('h1');
-let glass=null;
-try{glass=createGlassText(heading,sky);}catch(err){console.warn(err);}
 const toolsLink=document.querySelector('body>a');
-if(toolsLink)liquidGlass(toolsLink,{bezel:20});
 const hitR=s=>7+s.r*2.5;
 const speedOf=s=>Math.hypot(s.vx,s.vy);
 let grab=null;
@@ -172,7 +169,33 @@ const hint=document.createElement('p');
 hint.className='hint';
 hint.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v1.5m0 0a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.4 15a1.6 1.6 0 0 1 2.6-1.9L8 14"/></svg>Grab a star and throw it';
 document.body.append(hint);
-liquidGlass(hint,{bezel:14,press:false});
+
+// Liquid glass: the heading, the Tools button and the hint are drawn as real
+// refracting glass in WebGL over the sky. If WebGL isn't available they fall
+// back to CSS glass and the heading stays red.
+const skyStops=[[0,'#000000'],[.35,'#01020a'],[.62,'#050b1f'],[.8,'#0d1838'],[.92,'#1a2a56'],[1,'#22335f']];
+let skyFill=null,skyFillH=0;
+let glass=null;
+try{
+  glass=createGlassLayer({
+    text:heading,
+    pills:[...(toolsLink?[{el:toolsLink,bezel:20}]:[]),{el:hint,bezel:14}],
+    paintBackground(c,w,h){
+      if(skyFillH!==h){skyFill=c.createLinearGradient(0,0,0,h);for(const [f,col] of skyStops)skyFill.addColorStop(f,col);skyFillH=h;}
+      c.fillStyle=skyFill;c.fillRect(0,0,w,h);
+      c.drawImage(sky,0,0,w,h);
+      const r=landscape.canvas.getBoundingClientRect();
+      c.drawImage(landscape.canvas,r.left,r.top,r.width,r.height);
+    },
+  });
+}catch(err){console.warn(err);glass=null;}
+if(glass){
+  landscape.canvas.after(glass.canvas);
+  if(toolsLink)liquidGlass(toolsLink,{bare:true});
+}else{
+  if(toolsLink)liquidGlass(toolsLink,{bezel:20});
+  liquidGlass(hint,{bezel:14,press:false});
+}
 let hintSeen=false;
 try{hintSeen=localStorage.getItem('neo-thrown')==='1';}catch{}
 if(!hintSeen){
