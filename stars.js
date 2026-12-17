@@ -2,6 +2,8 @@ import { createSkyEvents } from '/sky-events.js';
 import { createFx, sprite } from '/fx.js';
 import { createAuroras } from '/aurora.js';
 import { createLandscape } from '/landscape.js';
+import { createGlassText } from '/glass-text.js';
+import { liquidGlass } from '/liquid-glass.js';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -138,6 +140,10 @@ const auroras=createAuroras();
 const FRICTION=1.1, BREAK=520, MAX_SPEED=4200;
 const root=document.documentElement;
 const heading=document.querySelector('h1');
+let glass=null;
+try{glass=createGlassText(heading,sky);}catch(err){console.warn(err);}
+const toolsLink=document.querySelector('body>a');
+if(toolsLink)liquidGlass(toolsLink,{bezel:20});
 const hitR=s=>7+s.r*2.5;
 const speedOf=s=>Math.hypot(s.vx,s.vy);
 let grab=null;
@@ -166,6 +172,7 @@ const hint=document.createElement('p');
 hint.className='hint';
 hint.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v1.5m0 0a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.4 15a1.6 1.6 0 0 1 2.6-1.9L8 14"/></svg>Grab a star and throw it';
 document.body.append(hint);
+liquidGlass(hint,{bezel:14,press:false});
 let hintSeen=false;
 try{hintSeen=localStorage.getItem('neo-thrown')==='1';}catch{}
 if(!hintSeen){
@@ -246,6 +253,7 @@ function boom(s){
     const k=Math.min(700,(1-d/R)**1.5*(260+s.r*60)*Math.min(1.6,.6+s.power));
     o.vx+=dx/d*k;o.vy+=dy/d*k;
   }
+  glass?.pulse(s.x,s.y,.5+s.power);
   s.dead=true;
 }
 function collide(){
@@ -543,6 +551,7 @@ function frame(now){
   fx.draw(ctx);
   ctx.restore();
   fx.drawTint(ctx,innerWidth,innerHeight);
+  if(glass&&!paused)glass.render(time,pdt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

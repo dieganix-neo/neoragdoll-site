@@ -141,5 +141,11 @@ header a img{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1px #ff33
 <label for="playlist">Competitive playlist</label><select id="playlist"><option>2v2 Doubles</option><option>3v3 Standard</option><option>1v1 Duel</option></select>
 <div class="fields"><label>Current MMR<input type="number" id="rating" min="-100" max="9999" value="566" required></label><label>MMR per win<input type="number" id="gain" min="1" max="100" value="9" required></label></div>
 <div id="rank-result" aria-live="polite"></div><small>Estimates assume consecutive wins. Actual gains and promotion thresholds vary. <a href="https://omnistats.org/mmr-chart" target="_blank" rel="noopener">MMR chart</a> · Dec 2026</small></dialog>
-<script src="/mmr.js"></script></body>
+<script src="/mmr.js"></script>
+<script type="module">
+import { liquidGlass } from '/liquid-glass.js';
+for (const b of document.querySelectorAll('.tools-actions button')) liquidGlass(b, { bezel: 24 });
+for (const d of document.querySelectorAll('dialog')) liquidGlass(d, { bezel: 28, press: false, blur: 7, frost: 16, tint: 'rgba(8,13,24,.58)', strength: .8 });
+for (const b of document.querySelectorAll('.dialog-head button')) liquidGlass(b, { bezel: 14 });
+</script></body>
 </html>
