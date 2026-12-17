@@ -19,6 +19,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D uBg, uText;
 uniform vec2 uView;
+uniform vec4 uBgRect;
 uniform vec4 uTextRect;
 uniform float uTextR, uHasText;
 uniform vec4 uRects[${MAX_RECTS}];
@@ -67,7 +68,7 @@ float liquid(vec2 p){
 }
 float H(vec2 p){ return shape(p).x * liquid(p); }
 
-vec3 bg(vec2 p){ return texture2D(uBg, clamp(p / uView, vec2(.001), vec2(.999))).rgb; }
+vec3 bg(vec2 p){ return texture2D(uBg, clamp((p - uBgRect.xy) / uBgRect.zw, vec2(.0005), vec2(.9995))).rgb; }
 
 void main(){
   vec2 p = vUv * uView;
@@ -200,7 +201,8 @@ function textTexture(el, pad, scale) {
     const p = Math.min(1, dIn[i] / R);
     hf[i] = Math.sqrt(Math.max(0, 1 - (1 - p) * (1 - p)));
   }
-  // No smoothing: the distance field's facets give the crisp, cut-crystal bevel.
+  // Only a whisper of smoothing: it removes banding on curves but keeps the crisp, cut-crystal bevel.
+  smoothField(hf, W, Hh, Math.max(1, Math.round(R * .1)), 2);
   const out = new Uint8Array(W * Hh * 4);
   for (let i = 0; i < W * Hh; i++) {
     out[i * 4] = a[i * 4 + 3];
@@ -245,7 +247,7 @@ export function createGlassLayer(opts) {
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uBg', 'uText', 'uView', 'uTextRect', 'uTextR', 'uHasText', 'uRects', 'uRectP', 'uRectN', 'uTime', 'uPtrE', 'uPulseA', 'uPulseT', 'uMotion', 'uPtr', 'uPulseAt', 'uLight']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uBg', 'uBgRect', 'uText', 'uView', 'uTextRect', 'uTextR', 'uHasText', 'uRects', 'uRectP', 'uRectN', 'uTime', 'uPtrE', 'uPulseA', 'uPulseT', 'uMotion', 'uPtr', 'uPulseAt', 'uLight']) U[n] = gl.getUniformLocation(prog, n);
   const tex = unit => {
     const t = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -269,14 +271,13 @@ export function createGlassLayer(opts) {
   const pills = (opts.pills || []).slice(0, MAX_RECTS);
 
   function layout() {
-    ratio = Math.min(devicePixelRatio || 1, 1.5);
+    // Full screen resolution (up to 2x) so the glass and what it shows stay sharp.
+    ratio = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(innerWidth * ratio);
     canvas.height = Math.round(innerHeight * ratio);
-    bgScale = Math.min(1, 1600 / innerWidth) * Math.min(devicePixelRatio || 1, 1.25);
-    bgCanvas.width = Math.max(1, Math.round(innerWidth * bgScale));
-    bgCanvas.height = Math.max(1, Math.round(innerHeight * bgScale));
+    bgScale = ratio;
     if (opts.text) {
-      text = textTexture(opts.text, .28, Math.min(devicePixelRatio || 1, 1.75));
+      text = textTexture(opts.text, .28, ratio);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, textTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -348,9 +349,24 @@ export function createGlassLayer(opts) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!boxes.length) return;
 
-      // Paint the background once, then only shade the area around the glass.
-      bgc.setTransform(bgScale, 0, 0, bgScale, 0, 0);
+      // Copy only the patch of background behind the glass (plus room for the
+      // bending), at full resolution, then only shade the area around the glass.
+      let ux0 = Infinity, uy0 = Infinity, ux1 = -Infinity, uy1 = -Infinity;
+      for (const [l, t, r, b] of boxes) {
+        ux0 = Math.min(ux0, l); uy0 = Math.min(uy0, t); ux1 = Math.max(ux1, r); uy1 = Math.max(uy1, b);
+      }
+      ux0 = Math.max(0, Math.floor(ux0 - 80)); uy0 = Math.max(0, Math.floor(uy0 - 80));
+      ux1 = Math.min(innerWidth, Math.ceil(ux1 + 80)); uy1 = Math.min(innerHeight, Math.ceil(uy1 + 80));
+      if (ux1 <= ux0 || uy1 <= uy0) return;
+      // Round the size up so the canvas isn't reallocated every time the glass moves a pixel.
+      const bwNeed = Math.ceil((ux1 - ux0) * bgScale / 64) * 64, bhNeed = Math.ceil((uy1 - uy0) * bgScale / 64) * 64;
+      if (bgCanvas.width !== bwNeed || bgCanvas.height !== bhNeed) {
+        bgCanvas.width = bwNeed;
+        bgCanvas.height = bhNeed;
+      }
+      bgc.setTransform(bgScale, 0, 0, bgScale, -ux0 * bgScale, -uy0 * bgScale);
       opts.paintBackground(bgc, innerWidth, innerHeight);
+      gl.uniform4f(U.uBgRect, ux0, uy0, bgCanvas.width / bgScale, bgCanvas.height / bgScale);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, bgTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);

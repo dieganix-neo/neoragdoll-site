@@ -9,7 +9,7 @@ const tau = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const smooth = p => p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p);
-const SCALE = 4;
+const SCALE = 1.5;   // buffer pixels are 1.5 CSS pixels: sharp rays, still cheap to draw
 
 // Colour families as hue ranges: [lower edge, middle, top]. Classic green
 // aurora is the most common; rarer ones are red, violet and gold.
@@ -182,7 +182,8 @@ export function createAuroras() {
     },
     draw(ctx, now, w, h) {
       if (!list.length) return;
-      const bw = Math.ceil(w / SCALE), bh = Math.ceil(h / SCALE);
+      const S = Math.max(SCALE, w / 1100);   // cap the strip count on very wide screens
+      const bw = Math.ceil(w / S), bh = Math.ceil(h / S);
       if (buffer.width !== bw || buffer.height !== bh) {
         buffer.width = bw;
         buffer.height = bh;
@@ -245,7 +246,7 @@ export function createAuroras() {
           }
         }
       }
-      const hw = Math.ceil(bw / 3), hh = Math.ceil(bh / 3);
+      const hw = Math.ceil(bw / 6), hh = Math.ceil(bh / 6);
       if (haze.width !== hw || haze.height !== hh) {
         haze.width = hw;
         haze.height = hh;
@@ -255,10 +256,10 @@ export function createAuroras() {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.imageSmoothingEnabled = true;
-      ctx.globalAlpha = .9;
+      ctx.globalAlpha = .5;
       ctx.drawImage(haze, 0, 0, w, h);
-      ctx.globalAlpha = .6;
-      ctx.drawImage(buffer, 0, 0, bw * SCALE, bh * SCALE);
+      ctx.globalAlpha = .9;
+      ctx.drawImage(buffer, 0, 0, bw * S, bh * S);
       // The aurora's light spills onto the sky near the horizon, behind the trees.
       for (const a of list) {
         const life = Math.min(smooth((now - a.start) / a.fadeIn), smooth((a.end - now) / a.fadeOut));
