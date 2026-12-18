@@ -1,0 +1,98 @@
+// Gives every tool its own link: /tools/cool-letters and so on.
+// Opening a tool updates the address bar, closing it goes back to /tools,
+// the browser's Back and Forward buttons work, and each tool gets a
+// "Copy link" button. Cool Letters links can carry your text (?text=...).
+(() => {
+  const tools = [
+    { slug: 'cool-letters', button: 'letters-open', dialog: '#letters-dialog' },
+    { slug: 'file-converter', button: 'convert', dialog: 'dialog[aria-labelledby="converter-title"]' },
+    { slug: 'file-compressor', button: 'compress-open', dialog: '#compress-dialog' },
+    { slug: 'background-remover', button: 'background-open', dialog: '#background-dialog' },
+    { slug: 'share-a-video', button: 'video-open', dialog: '#video-dialog' },
+    { slug: 'rocket-league-mmr', button: 'rank-open', dialog: '#rank' },
+  ];
+  for (const t of tools) t.el = document.querySelector(t.dialog);
+  const bySlug = slug => tools.find(t => t.slug === slug);
+  const slugFromPath = () => (location.pathname.match(/^\/tools\/([a-z-]+)\/?$/) || [])[1] || null;
+  let syncing = false;   // true while we open or close a dialog because of the address bar
+
+  function linkFor(t) {
+    const url = new URL(`/tools/${t.slug}`, location.origin);
+    if (t.slug === 'cool-letters') {
+      const text = document.getElementById('letters-input')?.value.trim();
+      if (text) url.searchParams.set('text', text);
+    }
+    return url.href;
+  }
+
+  for (const t of tools) {
+    if (!t.el) continue;
+    // Opening a tool puts its address in the bar.
+    new MutationObserver(() => {
+      if (syncing) return;
+      if (t.el.open && slugFromPath() !== t.slug) history.pushState({ tool: t.slug }, '', `/tools/${t.slug}`);
+    }).observe(t.el, { attributes: true, attributeFilter: ['open'] });
+    // Closing it goes back to /tools.
+    t.el.addEventListener('close', () => {
+      if (syncing || slugFromPath() !== t.slug) return;
+      if (history.state?.tool === t.slug && history.state?.pushed) history.back();
+      else history.replaceState(null, '', '/tools');
+    });
+    // A "Copy link" button next to the close button.
+    const head = t.el.querySelector('.dialog-head');
+    const close = head?.querySelector('button');
+    if (head && close) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'copy-link';
+      b.setAttribute('aria-label', 'Copy a link to this tool');
+      b.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span>Copy link</span>';
+      b.addEventListener('click', async () => {
+        const label = b.querySelector('span');
+        try {
+          await navigator.clipboard.writeText(linkFor(t));
+          label.textContent = 'Copied!';
+        } catch {
+          label.textContent = linkFor(t);
+        }
+        b.classList.add('done');
+        clearTimeout(b._t);
+        b._t = setTimeout(() => { label.textContent = 'Copy link'; b.classList.remove('done'); }, 1600);
+      });
+      close.parentNode.insertBefore(b, close);
+    }
+  }
+
+  function closeAll() {
+    for (const t of tools) if (t.el?.open) t.el.close();
+  }
+  function openFromAddress(first) {
+    const t = bySlug(slugFromPath());
+    syncing = true;
+    if (!t) closeAll();
+    else if (!t.el?.open) {
+      closeAll();
+      if (t.slug === 'cool-letters') {
+        const text = new URLSearchParams(location.search).get('text');
+        const input = document.getElementById('letters-input');
+        if (text && input) {
+          input.value = text.slice(0, 300);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      document.getElementById(t.button)?.click();
+      if (first) history.replaceState({ tool: t.slug }, '', location.pathname + location.search);
+    }
+    syncing = false;
+  }
+
+  // Remember which history entries we pushed, so closing a tool can step back instead of piling up entries.
+  const push = history.pushState.bind(history);
+  history.pushState = (state, title, url) => push({ ...(state || {}), pushed: true }, title, url);
+
+  addEventListener('popstate', () => openFromAddress(false));
+  // Wait until every tool's script has loaded (some load as modules, after this one).
+  const start = () => { if (slugFromPath()) openFromAddress(true); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();

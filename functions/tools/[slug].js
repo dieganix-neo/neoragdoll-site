@@ -1,0 +1,35 @@
+// Each tool has its own address, e.g. /tools/cool-letters. It serves the
+// normal Tools page with that tool's own title, description and preview tags,
+// and marks which tool to open; the page's script then opens it.
+export const TOOLS = {
+  'cool-letters': ['Cool Letters', 'Turn any text into fancy letters you can copy and paste: cursive, old English, bubbles, glitch, upside down and more.'],
+  'file-converter': ['File converter', 'Convert images, data and audio files to another format, right in your browser.'],
+  'file-compressor': ['File compressor', 'Shrink a file down to a target size, right in your browser.'],
+  'background-remover': ['Background remover', 'Cut the subject out of a photo and save it as a transparent PNG.'],
+  'share-a-video': ['Share a video', 'Upload a video and get a link to share. Videos are deleted after 7 days.'],
+  'rocket-league-mmr': ['Rocket League MMR', 'Work out how many wins you need to reach your next Rocket League rank.'],
+};
+
+export async function onRequestGet({ request, params, env }) {
+  const slug = String(params.slug || '').toLowerCase();
+  const tool = TOOLS[slug];
+  const url = new URL(request.url);
+  if (!tool) return Response.redirect(new URL('/tools', url), 302);
+  if (params.slug !== slug) return Response.redirect(new URL('/tools/' + slug + url.search, url), 301);
+  const page = await env.ASSETS.fetch(new URL('/tools', url));
+  const [name, description] = tool;
+  const title = `${name} · NEO Tools`;
+  const canonical = `https://neoragdoll.co.uk/tools/${slug}`;
+  const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value); } });
+  return new HTMLRewriter()
+    .on('title', { element(el) { el.setInnerContent(title); } })
+    .on('meta[name="description"]', setAttr('content', description))
+    .on('meta[property="og:title"]', setAttr('content', title))
+    .on('meta[property="og:description"]', setAttr('content', description))
+    .on('meta[property="og:url"]', setAttr('content', canonical))
+    .on('meta[name="twitter:title"]', setAttr('content', title))
+    .on('meta[name="twitter:description"]', setAttr('content', description))
+    .on('link[rel="canonical"]', setAttr('href', canonical))
+    .on('body', setAttr('data-open-tool', slug))
+    .transform(new Response(page.body, { status: 200, headers: page.headers }));
+}
