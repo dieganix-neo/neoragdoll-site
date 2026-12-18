@@ -9,7 +9,7 @@
     { slug: 'file-compressor', button: 'compress-open', dialog: '#compress-dialog' },
     { slug: 'background-remover', button: 'background-open', dialog: '#background-dialog' },
     { slug: 'share-a-video', button: 'video-open', dialog: '#video-dialog' },
-    { slug: 'rocket-league-mmr', button: 'rank-open', dialog: '#rank' },
+    { slug: 'rocket-league', button: 'rank-open', dialog: '#rank' },
   ];
   for (const t of tools) t.el = document.querySelector(t.dialog);
   const bySlug = slug => tools.find(t => t.slug === slug);

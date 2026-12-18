@@ -7,11 +7,13 @@ export const TOOLS = {
   'file-compressor': ['File compressor', 'Shrink a file down to a target size, right in your browser.'],
   'background-remover': ['Background remover', 'Cut the subject out of a photo and save it as a transparent PNG.'],
   'share-a-video': ['Share a video', 'Upload a video and get a link to share. Videos are deleted after 7 days.'],
-  'rocket-league-mmr': ['Rocket League MMR', 'Work out how many wins you need to reach your next Rocket League rank.'],
+  'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
 
 export async function onRequestGet({ request, params, env }) {
   const slug = String(params.slug || '').toLowerCase();
+  // Old address for the MMR calculator, which now lives inside the tracker.
+  if (slug === 'rocket-league-mmr') return Response.redirect(new URL('/tools/rocket-league', new URL(request.url)), 301);
   const tool = TOOLS[slug];
   const url = new URL(request.url);
   if (!tool) return Response.redirect(new URL('/tools', url), 302);

@@ -18,6 +18,6 @@ function update(){
  const rating=get('rating'),gain=get('gain');
  get('rank-result').innerHTML=!rating.validity.valid?'<p>Enter a whole MMR from −100 to 9999.</p>':!gain.validity.valid?'<p>Enter 1–100 MMR per win.</p>':calculate(get('playlist').selectedIndex,rating.valueAsNumber,gain.valueAsNumber);
 }
-get('rank-open').onclick=()=>{update();get('rank').showModal();get('rating').select()};
+get('rank-open').onclick=()=>{update();get('rank').showModal();if(!get('rl-calc').hidden)get('rating').select()};
 get('rank').oninput=update;
 document.querySelectorAll('.tools-actions button').forEach(b=>b.onpointermove=e=>b.style.setProperty('--x',e.clientX-b.getBoundingClientRect().left+'px'));
