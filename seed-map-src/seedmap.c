@@ -46,10 +46,27 @@ EXPORT int sm_height(int x, int z, int w, int h) {
     return mapApproxHeight(heights, 0, &g, &sn, x, z, w, h);
 }
 
+// Abandoned camps (26.3+): random spread 37/8, salt 91231127 (structure_set/abandoned_camp.json).
+// Any of the 18 camp variants generates if the biome at the start is one of theirs.
+#define CAMP 100
+static const StructureConfig campConf = { 91231127, 37, 29, Feature, DIM_OVERWORLD, 0 };
+static int campBiome(int id) {
+    switch (id) {
+    case bamboo_jungle: case birch_forest: case cherry_grove: case dappled_forest: case flower_forest:
+    case forest: case meadow: case old_growth_birch_forest: case old_growth_pine_taiga:
+    case old_growth_spruce_taiga: case pale_garden: case savanna: case snowy_taiga: case sparse_jungle:
+    case swamp: case taiga: case windswept_forest: case wooded_badlands: return 1;
+    }
+    return 0;
+}
+
 // Structures of one type in a block rectangle. Writes x,z pairs (plus a variant flag) into out.
 EXPORT int sm_structs(int st, int x0, int z0, int x1, int z1, int max) {
     StructureConfig sc;
-    if (!getStructureConfig(st, gMc, &sc)) return 0;
+    if (st == CAMP) {
+        if (gMc < MC_26_4 || gDim != DIM_OVERWORLD) return 0;
+        sc = campConf;
+    } else if (!getStructureConfig(st, gMc, &sc)) return 0;
     if (sc.dim != gDim) return 0;
     int rs = sc.regionSize * 16;
     int rx0 = (int)floor((double)x0 / rs) - 1, rz0 = (int)floor((double)z0 / rs) - 1;
@@ -58,6 +75,14 @@ EXPORT int sm_structs(int st, int x0, int z0, int x1, int z1, int max) {
     for (int rz = rz0; rz <= rz1; rz++)
     for (int rx = rx0; rx <= rx1; rx++) {
         Pos p;
+        if (st == CAMP) {
+            p = getFeaturePos(sc, gSeed, rx, rz);
+            if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+            if (!campBiome(getBiomeAt(&g, 4, (p.x >> 2) + 2, 319 >> 2, (p.z >> 2) + 2))) continue;
+            if (n + 3 > max) return n / 3;
+            out[n++] = p.x; out[n++] = p.z; out[n++] = 0;
+            continue;
+        }
         if (!getStructurePos(st, gMc, gSeed, rx, rz, &p)) continue;
         if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
         if (!isViableStructurePos(st, &g, p.x, p.z, 0)) continue;
@@ -120,6 +145,7 @@ EXPORT const char *sm_mc_name(int mc) { return mc2str(mc); }
 // Region size in blocks for a structure type, or 0 if it doesn't exist in this version/dimension.
 EXPORT int sm_struct_region(int st) {
     StructureConfig sc;
+    if (st == CAMP) return (gMc >= MC_26_4 && gDim == DIM_OVERWORLD) ? 37 * 16 : 0;
     if (!getStructureConfig(st, gMc, &sc) || sc.dim != gDim) return 0;
     return sc.regionSize * 16;
 }

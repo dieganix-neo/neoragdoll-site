@@ -7,7 +7,7 @@ const root = document.getElementById('seedmap-root');
 
 const WASM = '/seed-map.wasm?v=1';
 const VERSIONS = [ // [cubiomes id, label, chunkbase id]
-  [28, '1.21.4 and newer', 'java_1_21_4'], [27, '1.21.2 – 1.21.3', 'java_1_21_2'], [26, '1.21 – 1.21.1', 'java_1_21'],
+  [29, '26.4 (latest)', 'java_26_4'], [28, '1.21.4', 'java_1_21_4'], [27, '1.21.2 – 1.21.3', 'java_1_21_2'], [26, '1.21 – 1.21.1', 'java_1_21'],
   [25, '1.20', 'java_1_20'], [24, '1.19.3 – 1.19.4', 'java_1_19_3'], [23, '1.19 – 1.19.2', 'java_1_19'],
   [22, '1.18', 'java_1_18'], [21, '1.17', 'java_1_17'], [20, '1.16.2 – 1.16.5', 'java_1_16'], [19, '1.16 – 1.16.1', 'java_1_16'],
   [18, '1.15', 'java_1_15'], [17, '1.14', 'java_1_14'], [16, '1.13', 'java_1_13'], [15, '1.12', 'java_1_12'],
@@ -39,6 +39,7 @@ const P = {
   eye: 'M2 12q10-9 20 0-10 9-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
   star: 'M12 3l2.6 6 6.4.6-4.8 4.3 1.4 6.3L12 17l-5.6 3.2 1.4-6.3L3 9.6 9.4 9z',
   slime: 'M5 5h14v14H5zM9 10h1M14 10h1M9 15h6',
+  tent: 'M3 19 12 5l9 14zM12 5v14M9 19l3-5 3 5',
 };
 const TYPES = [
   { id: 5, name: 'Village', icon: P.house, color: '#c8872e', on: true },
@@ -55,6 +56,7 @@ const TYPES = [
   { id: 11, name: 'Ruined portal', icon: P.portal, color: '#8e44c9', on: false },
   { id: 13, name: 'Ancient city', icon: P.city, color: '#1f5f6b', on: true },
   { id: 23, name: 'Trail ruins', icon: P.brush, color: '#b0754b', on: false },
+  { id: 100, name: 'Abandoned camp', icon: P.tent, color: '#a35a2a', on: true },
   { id: 24, name: 'Trial chambers', icon: P.chamber, color: '#c06a2b', on: false },
   { id: 'mineshaft', name: 'Mineshaft', icon: P.pick, color: '#8d6e4f', on: false, region: 16 },
   { id: 'stronghold', name: 'Stronghold', icon: P.eye, color: '#3d9a55', on: true, dim: 0 },
@@ -448,7 +450,7 @@ function buildUI() {
     structList,
     h('span', { class: 'sm-label' }, 'Go to coordinates'), goForm,
     cb,
-    h('p', { class: 'sm-credit' }, 'Java Edition worldgen by cubiomes (MIT). Structure spots are where the game tries to place them; a few may not generate because of terrain.'),
+    h('p', { class: 'sm-credit' }, 'Java Edition world generation from cubiomes (MIT), with 26.4 biomes and structure rules taken from the official 26.4 game files. Structure spots are where the game tries to place them; a few may not generate because of terrain.'),
   );
 
   canvas = h('canvas', { class: 'sm-canvas', 'aria-label': 'Seed map. Drag to move, pinch or scroll to zoom.' });
@@ -694,7 +696,7 @@ function saveState() {
   if (S.y !== 320) p.set('y', S.y);
   p.set('x', Math.round(S.cx)); p.set('z', Math.round(S.cz)); p.set('zoom', +S.bpp.toFixed(3));
   history.replaceState(history.state, '', `/tools/seed-map?${p}`);
-  try { localStorage.setItem('neo-seedmap', JSON.stringify({ seed: S.seedText, mc: S.mc, on: S.on, terrain: S.terrain, grid: S.grid })); } catch {}
+  try { localStorage.setItem('neo-seedmap', JSON.stringify({ seed: S.seedText, on: S.on, terrain: S.terrain, grid: S.grid })); } catch {}
 }
 function loadState() {
   let saved = {};
@@ -702,7 +704,7 @@ function loadState() {
   const p = new URLSearchParams(location.pathname.startsWith('/tools/seed-map') ? location.search : '');
   S.seedText = p.get('seed') || saved.seed || randomSeed();
   S.seed = parseSeed(S.seedText);
-  const v = +(p.get('v') || saved.mc || VERSIONS[0][0]);
+  const v = +(p.get('v') || VERSIONS[0][0]);
   S.mc = VERSIONS.some(x => x[0] === v) ? v : VERSIONS[0][0];
   S.dim = [0, -1, 1].includes(+p.get('dim')) ? +p.get('dim') : 0;
   S.large = p.get('large') === '1';

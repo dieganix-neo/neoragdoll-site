@@ -51,7 +51,7 @@ onmessage = async ({ data: m }) => {
     e.sm_init(m.mc, m.dim, m.lo, m.hi, m.large ? 1 : 0);
     if (m.wantInfo) {
       const regions = {};
-      for (let st = 1; st <= 24; st++) regions[st] = e.sm_struct_region(st);
+      for (const st of [...Array(24).keys()].map(i => i + 1).concat(100)) regions[st] = e.sm_struct_region(st);
       postMessage({ type: 'info', key: m.key, regions, ...info(m.mc) });
     }
     return;
