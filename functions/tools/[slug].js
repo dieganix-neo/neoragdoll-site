@@ -8,6 +8,7 @@ export const TOOLS = {
   'background-remover': ['Background remover', 'Cut the subject out of a photo and save it as a transparent PNG.'],
   'share-a-video': ['Share a video', 'Upload a video and get a link to share. Videos are deleted after 7 days.'],
   'unit-converter': ['Unit converter', 'Convert any unit instantly: pounds to kg, inches to mm, °F to °C, mph to km/h, gallons to litres, MB to GB and hundreds more.'],
+  'chess': ['Chess: Game Review and Puzzles', 'Free chess game review with Stockfish: import your games from Chess.com or Lichess by username, see Brilliant moves, blunders and accuracy, then play infinite puzzles that get harder as you go.'],
   'seed-map': ['Seed Map', 'Minecraft Java seed map for 26.4 and older: biomes, villages, temples, strongholds, ancient cities, trial chambers, abandoned camps, slime chunks and more. Overworld, Nether and End.'],
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
