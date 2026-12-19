@@ -1,12 +1,12 @@
 // Chess tool: engine Game Review (imports games from Chess.com, Lichess or a
 // PGN) and an infinite Puzzles mode that gets harder as you solve.
 
-import { Chess } from '/vendor/chessjs.js?v=20261219004539';
-import { Board } from '/chess-board.js?v=20261219004539';
-import { Engine, winPct, evalText } from '/chess-engine.js?v=20261219004539';
-import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261219004539';
-import { createPuzzles } from '/chess-puzzles.js?v=20261219004539';
-import { sound } from '/chess-sound.js?v=20261219004539';
+import { Chess } from '/vendor/chessjs.js?v=20261219005910';
+import { Board } from '/chess-board.js?v=20261219005910';
+import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261219005910';
+import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261219005910';
+import { createPuzzles } from '/chess-puzzles.js?v=20261219005910';
+import { sound } from '/chess-sound.js?v=20261219005910';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');
@@ -43,7 +43,7 @@ tabs.innerHTML = `<button type="button" role="tab" data-mode="review"><svg viewB
 head.querySelector('h2').after(tabs);
 
 let mode = null;
-const engine = new Engine();
+const engine = new EnginePool();
 
 const board = new Board(boardEl, {
   canMove: () => mode === 'puzzles' ? puzzles.canMove() : !!R.game,
@@ -274,6 +274,7 @@ async function startReview(pgn, orientation) {
   loadOpenings();
   try {
     const started = performance.now();
+    let shown = 0;
     const evals = await analyseGame(engine, game, {
       depth: R.depth, signal: abort.signal,
       onProgress: (i, n) => {
@@ -281,9 +282,11 @@ async function startReview(pgn, orientation) {
         bar.style.width = (i / n * 100) + '%';
         const left = (performance.now() - started) / i * (n - i) / 1000;
         txt.textContent = `Analysing position ${i} of ${n}${i > 3 ? ` · about ${left < 60 ? Math.ceil(left) + 's' : Math.ceil(left / 60) + ' min'} left` : ''}`;
-        // Show the engine's verdict as it goes, like a live replay.
-        if (i > 1) {
-          const p = game.plies[i - 2];
+        // Replay the game on the board as the analysis moves along.
+        const k = Math.min(game.plies.length, Math.floor(i / n * game.plies.length));
+        if (k > 0 && k !== shown) {
+          shown = k;
+          const p = game.plies[k - 1];
           board.setPosition(p.after, { lastMove: [p.from, p.to] });
         }
       },
@@ -498,6 +501,8 @@ function setMode(m) {
   if (m === 'puzzles') { R.abort?.abort(); if (R.view === 'analysing') { R.game = null; R.view = 'import'; } puzzles.enter(); }
   else {
     puzzles.leave();
+    // Load Stockfish in the background so a review can start straight away.
+    setTimeout(() => engine.warm().catch(() => {}), 400);
     if (R.game && R.report) renderReview(false);
     else { board.setOrientation('white'); board.setPosition(new Chess().fen(), { animate: false }); renderPlayers(null); setEval(null); reviewPanel(); }
   }

@@ -2,8 +2,8 @@
 // and classifying each move (Brilliant, Great, Best, Excellent, Good, Book,
 // Inaccuracy, Mistake, Miss, Blunder) with Lichess's open accuracy formula.
 
-import { Chess } from '/vendor/chessjs.js?v=20261219004539';
-import { winPct } from '/chess-engine.js?v=20261219004539';
+import { Chess } from '/vendor/chessjs.js?v=20261219005910';
+import { winPct } from '/chess-engine.js?v=20261219005910';
 
 export const CLASSES = [
   ['brilliant', 'Brilliant'], ['great', 'Great'], ['best', 'Best'], ['excellent', 'Excellent'], ['good', 'Good'],
@@ -49,13 +49,24 @@ function terminal(fen) {
 
 export async function analyseGame(engine, game, { depth = 14, onProgress, signal } = {}) {
   const fens = [game.startFen, ...game.plies.map(p => p.after)];
-  const evals = [];
-  for (let i = 0; i < fens.length; i++) {
-    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-    const t = terminal(fens[i]);
-    evals.push(t ? [t] : await engine.analyse(fens[i], { depth, multipv: 2 }));
-    onProgress?.(i + 1, fens.length);
-  }
+  const evals = new Array(fens.length);
+  let done = 0;
+  // With an engine pool, every free engine takes the next position, so
+  // several are analysed side by side at the same depth.
+  const lanes = Math.max(1, engine.size || 1);
+  let next = 0;
+  const worker = async () => {
+    while (next < fens.length) {
+      if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const i = next++;
+      const t = terminal(fens[i]);
+      evals[i] = t ? [t] : await engine.analyse(fens[i], { depth, multipv: 2, fresh: true });
+      done++;
+      onProgress?.(done, fens.length, i);
+    }
+  };
+  await Promise.all(Array.from({ length: lanes }, worker));
+  if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   return evals;
 }
 

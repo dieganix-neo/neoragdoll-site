@@ -17,7 +17,7 @@ export class Engine {
     this.worker = new Worker(ENGINE_URL);
     this.worker.onmessage = e => { const line = typeof e.data === 'string' ? e.data : ''; for (const l of [...this.listeners]) l(line); };
     this.ready = this.waitFor('uciok', () => this.send('uci'))
-      .then(() => { this.send('setoption name Hash value 32'); return this.isReady(); });
+      .then(() => { this.send(`setoption name Hash value ${this.hash || 32}`); return this.isReady(); });
     return this.ready;
   }
   send(cmd) { this.worker.postMessage(cmd); }
@@ -36,10 +36,13 @@ export class Engine {
   terminate() { this.worker?.terminate(); this.worker = null; this.ready = null; this.listeners.clear(); this.queue = Promise.resolve(); }
 
   // Returns [{ multipv, depth, cp, mate, pv: [uci...] }] sorted by multipv, scores from White's side.
-  analyse(fen, { depth = 14, multipv = 1, movetime = 0, onInfo } = {}) {
+  analyse(fen, { depth = 14, multipv = 1, movetime = 0, onInfo, fresh = false } = {}) {
     const job = async () => {
       await this.start();
       if (multipv !== this.multipv) { this.send(`setoption name MultiPV value ${multipv}`); this.multipv = multipv; }
+      // A clean hash makes every position's result the same no matter which
+      // engine analyses it or in what order.
+      if (fresh) this.send('ucinewgame');
       await this.isReady();
       const white = fen.split(' ')[1] === 'w';
       const lines = [];
@@ -67,6 +70,39 @@ export class Engine {
     this.queue = p.catch(() => {});
     return p;
   }
+}
+
+// Several single-threaded engines side by side, one per spare CPU core.
+// Every position still gets the same depth, so the analysis is just as deep,
+// but a whole game finishes several times sooner.
+export class EnginePool {
+  constructor(size = EnginePool.defaultSize()) {
+    this.engines = Array.from({ length: size }, () => Object.assign(new Engine(), { hash: 16 }));
+    this.busy = new Set();
+    this.waiting = [];
+  }
+  static defaultSize() {
+    const cores = navigator.hardwareConcurrency || 2;
+    const mem = navigator.deviceMemory || 4;
+    return Math.max(1, Math.min(cores - 1, mem <= 2 ? 2 : 4, 4));
+  }
+  get size() { return this.engines.length; }
+  // Load and compile every engine now so the first review starts instantly.
+  warm() { return Promise.all(this.engines.map(e => e.start())); }
+  async acquire() {
+    const free = this.engines.find(e => !this.busy.has(e));
+    if (free) { this.busy.add(free); return free; }
+    return new Promise(r => this.waiting.push(r));
+  }
+  release(e) {
+    const next = this.waiting.shift();
+    if (next) next(e); else this.busy.delete(e);
+  }
+  async analyse(fen, opts = {}) {
+    const e = await this.acquire();
+    try { return await e.analyse(fen, opts); } finally { this.release(e); }
+  }
+  stop() { for (const e of this.engines) e.stop(); }
 }
 
 // Expected score for White, 0..100, from a centipawn or mate score (Lichess's curve).
