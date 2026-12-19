@@ -2,7 +2,7 @@
 // rating. Solve one and your rating and streak go up, so the next one is a
 // little harder; miss one and they ease off.
 
-import { Chess } from '/vendor/chessjs.js?v=20261219003254';
+import { Chess } from '/vendor/chessjs.js?v=20261219003324';
 
 const BANDS = [400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800];
 const bandCache = new Map();
@@ -108,6 +108,7 @@ export function createPuzzles({ board, panel, sound, store, esc, setEval, render
     const test = new Chess(cur.chess.fen());
     test.move({ from, to, promotion });
     const ok = uci === expected || test.isCheckmate();
+    board.setArrows([]); board.setHighlights([]);
     if (ok) {
       apply(uci);
       cur.step++;
