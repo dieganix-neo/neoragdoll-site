@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tag! · NEO</title>
+<meta name="description" content="Local multiplayer pixel-art tag for 2 to 4 players, with bots.">
+<meta name="theme-color" content="#1a1423">
+<link rel="icon" href="/tag/assets/icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #screen { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #touch { display: none; position: fixed; inset: auto 0 0 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); justify-content: space-between; pointer-events: none; }
+  #touch.show { display: flex; }
+  #touch div { display: flex; gap: 12px; pointer-events: auto; }
+  #touch button { width: 72px; height: 72px; border: 3px solid #1a1423; background: #4a4559; color: #f4f1e6; font: bold 26px monospace;
+                  box-shadow: inset -3px -3px 0 #2a2438, inset 3px 3px 0 #7c778a; opacity: .8; touch-action: none; border-radius: 0; padding: 0; }
+  #touch button.on { background: #7c778a; box-shadow: inset 3px 3px 0 #2a2438; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="384" height="216"></canvas>
+<div id="touch">
+  <div><button data-k="l" aria-label="Left">&lt;</button><button data-k="r" aria-label="Right">&gt;</button></div>
+  <div><button data-k="d" aria-label="Drop">v</button><button data-k="u" aria-label="Jump">^</button></div>
+</div>
+<script type="module" src="/tag/game.js"></script>
+</body>
+</html>
