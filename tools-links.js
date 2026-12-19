@@ -10,6 +10,7 @@
     { slug: 'background-remover', button: 'background-open', dialog: '#background-dialog' },
     { slug: 'share-a-video', button: 'video-open', dialog: '#video-dialog' },
     { slug: 'rocket-league', button: 'rank-open', dialog: '#rank' },
+    { slug: 'unit-converter', button: 'units-open', dialog: '#units-dialog' },
   ];
   for (const t of tools) t.el = document.querySelector(t.dialog);
   const bySlug = slug => tools.find(t => t.slug === slug);
@@ -22,6 +23,7 @@
       const text = document.getElementById('letters-input')?.value.trim();
       if (text) url.searchParams.set('text', text);
     }
+    if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
     return url.href;
   }
 
@@ -59,7 +61,12 @@
         clearTimeout(b._t);
         b._t = setTimeout(() => { label.textContent = 'Copy link'; b.classList.remove('done'); }, 1600);
       });
-      close.parentNode.insertBefore(b, close);
+      head.append(b);
+      // The close button becomes a back arrow at the start of the top bar.
+      head.prepend(close.closest('form') || close);
+      close.classList.add('tool-back');
+      close.setAttribute('aria-label', 'Back to Tools');
+      close.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     }
   }
 
@@ -79,6 +86,10 @@
           input.value = text.slice(0, 300);
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }
+      }
+      if (t.slug === 'unit-converter') {
+        const q = new URLSearchParams(location.search).get('q');
+        if (q) window.neoUnits?.run(q.slice(0, 120));
       }
       document.getElementById(t.button)?.click();
       if (first) history.replaceState({ tool: t.slug }, '', location.pathname + location.search);
