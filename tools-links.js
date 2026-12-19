@@ -12,6 +12,7 @@
     { slug: 'rocket-league', button: 'rank-open', dialog: '#rank' },
     { slug: 'unit-converter', button: 'units-open', dialog: '#units-dialog' },
     { slug: 'chess', button: 'chess-open', dialog: '#chess-dialog' },
+    { slug: 'seed-map', button: 'seedmap-open', dialog: '#seedmap-dialog' },
   ];
   for (const t of tools) t.el = document.querySelector(t.dialog);
   const bySlug = slug => tools.find(t => t.slug === slug);
@@ -26,6 +27,7 @@
     }
     if (t.slug === 'chess' && window.neoChess?.mode() === 'puzzles') url.searchParams.set('mode', 'puzzles');
     if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
+    if (t.slug === 'seed-map' && location.pathname.startsWith('/tools/seed-map')) url.search = location.search;
     return url.href;
   }
 
