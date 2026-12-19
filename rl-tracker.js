@@ -262,7 +262,7 @@
     setup.hidden = status !== 'offline' && status !== 'connecting';
     $('rl-setup-lead').textContent = everConnected
       ? 'Start Rocket League and this page will pick it up again.'
-      : "Rocket League needs one setting changed before this page can see your matches. It's a one-time thing:";
+      : "One-time setup: change one number in a Rocket League file.";
     $('rl-steps').hidden = everConnected;
 
     // The match in progress.
@@ -319,7 +319,7 @@
 
   // Copy the settings block for the game's config file.
   $('rl-copy-ini').addEventListener('click', async () => {
-    const text = '[TAGame.MatchStatsExporter_TA]\nPacketSendRate=10\nPort=49123\nWebPort=49124';
+    const text = 'PacketSendRate=10';
     try { await navigator.clipboard.writeText(text); $('rl-copy-ini').textContent = 'Copied'; } catch { $('rl-copy-ini').textContent = 'Select and copy it'; }
     setTimeout(() => { $('rl-copy-ini').textContent = 'Copy'; }, 1500);
   });
