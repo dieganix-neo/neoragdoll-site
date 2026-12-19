@@ -25,18 +25,39 @@ const screen = document.getElementById('screen');
 const sctx = screen.getContext('2d');
 const view = document.createElement('canvas'); view.width = VW; view.height = VH;
 const ctx = view.getContext('2d');
-let scale = 1;
+let scale = 1, fullW = VW, fullH = VH, ox = 0, oy = 0;
+// The arena is drawn at a whole-number scale; whatever screen is left around it is filled with the
+// map's own wall/ground tiles, so the game covers the full screen with no black bars.
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  const fit = Math.min(innerWidth / VW, innerHeight / VH);
-  let dev = Math.floor(fit * dpr);            // whole device pixels per game pixel
-  if (dev < 1) dev = Math.max(1, Math.floor(fit * dpr * 4) / 4);
+  const devW = Math.round(innerWidth * dpr), devH = Math.round(innerHeight * dpr);
+  let dev = Math.floor(Math.min(devW / VW, devH / VH));
+  if (dev < 1) dev = Math.min(devW / VW, devH / VH);
   scale = dev;
-  screen.width = VW * dev; screen.height = VH * dev;
-  screen.style.width = (VW * dev / dpr) + 'px'; screen.style.height = (VH * dev / dpr) + 'px';
+  fullW = Math.ceil(devW / dev); fullH = Math.ceil(devH / dev);
+  ox = Math.floor((fullW - VW) / 2); oy = Math.floor((fullH - VH) / 2);
+  screen.width = devW; screen.height = devH;
+  screen.style.width = innerWidth + 'px'; screen.style.height = innerHeight + 'px';
   sctx.imageSmoothingEnabled = false;
+  surroundCache = {};
+}
+let surroundCache = {};
+function surround(name) {
+  if (surroundCache[name]) return surroundCache[name];
+  const m = getMap(name), th = m.theme;
+  const c = document.createElement('canvas'); c.width = fullW; c.height = fullH;
+  const g = c.getContext('2d');
+  const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+  const tx0 = -Math.ceil(ox / TILE) - 1, ty0 = -Math.ceil(oy / TILE) - 1;
+  for (let ty = ty0; ty * TILE + oy < fullH; ty++) for (let tx = tx0; tx * TILE + ox < fullW; tx++) {
+    if (tx >= 0 && tx < COLS && ty >= 0 && ty < ROWS) continue;
+    const idx = hash(tx + 99, ty + 99) % 7 === 0 ? 16 + (hash(tx, ty) >>> 3) % 2 : 0;
+    g.drawImage(IMG.tiles, idx * TILE, th * TILE, TILE, TILE, ox + tx * TILE, oy + ty * TILE, TILE, TILE);
+  }
+  return surroundCache[name] = c;
 }
 addEventListener('resize', resize); resize();
+
 
 // ------------------------------------------------------------ assets
 const IMG = {};
@@ -137,7 +158,7 @@ function showTouch(v) { document.getElementById('touch').classList.toggle('show'
 let tapAt = null; // last tap/click position in game pixels
 screen.addEventListener('pointerdown', e => {
   const r = screen.getBoundingClientRect();
-  tapAt = { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH };
+  tapAt = { x: (e.clientX - r.left) / r.width * fullW - ox, y: (e.clientY - r.top) / r.height * fullH - oy };
 });
 
 // ------------------------------------------------------------ settings
@@ -583,8 +604,18 @@ function updateMenu() {
   }
 }
 
+const menuMapName = () => OPT.map === MAPS_MENU.length - 1 ? MAP_NAMES[(frame / 120 | 0) % MAP_NAMES.length] : MAP_NAMES[OPT.map];
+let ditherScr;
+function ditherScreenPat() {
+  if (!ditherScr) {
+    const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+    const g = c.getContext('2d'); g.fillStyle = C.ink; g.fillRect(0, 0, 1, 1); g.fillRect(1, 1, 1, 1);
+    ditherScr = sctx.createPattern(c, 'repeat');
+  }
+  return ditherScr;
+}
 function drawMenu() {
-  const name = OPT.map === MAPS_MENU.length - 1 ? MAP_NAMES[(frame / 120 | 0) % MAP_NAMES.length] : MAP_NAMES[OPT.map];
+  const name = menuMapName();
   ctx.drawImage(mapLayer(name), 0, 0);
   dither(0, 0, VW, VH);
   ctx.drawImage(IMG.logo, (VW - IMG.logo.width) / 2 | 0, 8);
@@ -681,8 +712,12 @@ function loop(now) {
   else if (state === 'over') drawOver();
   sctx.imageSmoothingEnabled = false;
   const sh = state === 'play' && G.shake > 0 ? ((G.shake % 2) ? 1 : -1) : 0;
-  sctx.fillStyle = '#000'; sctx.fillRect(0, 0, screen.width, screen.height);
-  sctx.drawImage(view, 0, 0, VW, VH, sh * scale, 0, VW * scale, VH * scale);
+  const mapName = state === 'menu' ? menuMapName() : G ? G.mapName : MAP_NAMES[0];
+  sctx.drawImage(surround(mapName), 0, 0, fullW, fullH, 0, 0, fullW * scale, fullH * scale);
+  if (state !== 'play') { // dim the surround like the arena (dither drawn at game-pixel size)
+    sctx.save(); sctx.scale(scale, scale); sctx.fillStyle = ditherScreenPat(); sctx.fillRect(0, 0, fullW, fullH); sctx.restore();
+  }
+  sctx.drawImage(view, 0, 0, VW, VH, (ox + sh) * scale, oy * scale, VW * scale, VH * scale);
   requestAnimationFrame(loop);
 }
 
