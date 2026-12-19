@@ -1,6 +1,12 @@
-// passwords.neoragdoll.co.uk serves only the password manager and its API.
+// passwords.rgdll.co.uk serves only the password manager and its API.
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
+  // The site moved from neoragdoll.co.uk to rgdll.co.uk: send old links to the same page on the new domain.
+  if (url.hostname === 'neoragdoll.co.uk' || url.hostname.endsWith('.neoragdoll.co.uk')) {
+    const host = url.hostname.replace(/neoragdoll\.co\.uk$/, 'rgdll.co.uk').replace(/^www\./, '');
+    // Keep the API reachable on the old name so an un-updated extension still syncs.
+    if (!url.pathname.startsWith('/api/')) return Response.redirect('https://' + host + url.pathname + url.search, 301);
+  }
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();

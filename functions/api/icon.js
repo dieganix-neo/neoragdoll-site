@@ -7,7 +7,7 @@ export async function onRequestGet({ request }) {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) || d.length > 253) return new Response('Bad domain', { status: 400 });
   const res = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`, {
     cf: { cacheTtl: 604800, cacheEverything: true },
-    headers: { 'user-agent': 'Mozilla/5.0 (neoragdoll icon fetch)' },
+    headers: { 'user-agent': 'Mozilla/5.0 (rgdll icon fetch)' },
   });
   if (!res.ok) return new Response('No icon', { status: 404, headers: { 'cache-control': 'public, max-age=86400' } });
   return new Response(res.body, {

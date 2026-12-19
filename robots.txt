@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://neoragdoll.co.uk/sitemap.xml
+Sitemap: https://rgdll.co.uk/sitemap.xml

@@ -1,4 +1,4 @@
-// Encrypted password vault storage for passwords.neoragdoll.co.uk.
+// Encrypted password vault storage for passwords.rgdll.co.uk.
 // The server never sees the master password or any password: it only stores
 // ciphertext produced in the browser (AES-GCM, key from PBKDF2-SHA256).
 // Writes need an auth token that is derived from the master password too.

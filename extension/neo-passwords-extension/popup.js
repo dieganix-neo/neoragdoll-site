@@ -1,7 +1,7 @@
 // NEO Passwords: toolbar popup.
 const $ = id => document.getElementById(id);
 const ask = msg => chrome.runtime.sendMessage(msg).then(r => { if (r?.error) throw new Error(r.error); return r; });
-const API = 'https://passwords.neoragdoll.co.uk';
+const API = 'https://passwords.rgdll.co.uk';
 
 function host(site) {
   let s = String(site || '').trim().toLowerCase();

@@ -10,7 +10,7 @@
   window.__neoPasswords = true;
 
   // On the vault's own site, just say hello so it stops suggesting the extension.
-  if (location.hostname === 'passwords.neoragdoll.co.uk') {
+  if (location.hostname === 'passwords.rgdll.co.uk') {
     document.documentElement.dataset.neoExtension = chrome.runtime.getManifest().version;
     return;
   }

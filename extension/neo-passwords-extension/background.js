@@ -7,7 +7,7 @@
 // only, never written to disk, not readable by web pages or content scripts),
 // and the vault locks itself after 15 minutes without use.
 
-const API = 'https://passwords.neoragdoll.co.uk';
+const API = 'https://passwords.rgdll.co.uk';
 const LOCK_MINUTES = 15;
 const enc = new TextEncoder(), dec = new TextDecoder();
 

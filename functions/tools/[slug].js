@@ -24,7 +24,7 @@ export async function onRequestGet({ request, params, env }) {
   const page = await env.ASSETS.fetch(new URL('/tools', url));
   const [name, description] = tool;
   const title = `${name} · NEO Tools`;
-  const canonical = `https://neoragdoll.co.uk/tools/${slug}`;
+  const canonical = `https://rgdll.co.uk/tools/${slug}`;
   const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value); } });
   return new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(title); } })

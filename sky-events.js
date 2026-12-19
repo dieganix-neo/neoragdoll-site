@@ -4,7 +4,7 @@
 // Events are deliberately rare: on average one every 40 seconds or so, at most
 // three at once, and nothing during the eclipse event in stars.js.
 
-import { sprite } from '/fx.js?v=20261219005910';
+import { sprite } from '/fx.js?v=20261219160156';
 
 const tau = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
