@@ -1,7 +1,6 @@
 // Unit converter: every everyday conversion (length, weight, temperature,
-// volume, speed, data and more). Type a whole conversion ("5 lbs to kg") or
-// pick units; both sides can be edited, and every unit in the category is
-// listed at once. Exposes window.neoUnits so tool links can carry ?q=...
+// volume, speed, data and more). Pick units and type on either side. Links
+// can carry a whole conversion (?q=5 lbs to kg). Exposes window.neoUnits so tool links can carry ?q=...
 (() => {
   // f: size of one unit in the category's base unit. Units with to/from are
   // not simple multiples (temperature, fuel economy).
@@ -234,9 +233,9 @@
   const dialog = document.getElementById('units-dialog');
   if (!dialog) return;
   const $ = s => dialog.querySelector(s);
-  const quick = $('#units-quick'), quickOut = $('#units-quick-out'), chips = $('#units-cats');
+  const catSel = $('#units-cat');
   const fromIn = $('#units-from'), toIn = $('#units-to'), fromSel = $('#units-from-unit'), toSel = $('#units-to-unit');
-  const formula = $('#units-formula'), grid = $('#units-all'), gridTitle = $('#units-all-title');
+  const formula = $('#units-formula');
 
   const saved = (() => { try { return JSON.parse(localStorage.getItem('neo-units')) || {}; } catch { return {}; } })();
   let cat = categories.find(c => c.id === saved.cat) || categories[0];
@@ -245,15 +244,8 @@
   let value = Number.isFinite(saved.value) ? saved.value : 1;
   let edited = 'from';
 
-  for (const c of categories) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.textContent = c.name;
-    b.dataset.cat = c.id;
-    b.onclick = () => { setCategory(c); quick.value = ''; showQuick(); render(); };
-    chips.append(b);
-  }
+  for (const c of categories) catSel.append(new Option(c.name, c.id));
+  catSel.onchange = () => { setCategory(categories.find(c => c.id === catSel.value)); render(); };
 
   function fillSelect(sel, chosen) {
     sel.replaceChildren(...cat.units.map(u => {
@@ -274,7 +266,7 @@
   }
 
   function render() {
-    for (const b of chips.children) b.classList.toggle('on', b.dataset.cat === cat.id);
+    catSel.value = cat.id;
     fillSelect(fromSel, from);
     fillSelect(toSel, to);
     const result = convert(value, from, to);
@@ -284,27 +276,6 @@
     formula.textContent = from.to || to.to
       ? `${format(value)} ${from.id} = ${format(result)} ${to.id}`
       : `1 ${from.id} = ${format(one)} ${to.id}   ·   1 ${to.id} = ${format(1 / one)} ${from.id}`;
-    gridTitle.textContent = `${format(value)} ${from.id} in every unit`;
-    grid.replaceChildren(...cat.units.map(u => {
-      const li = document.createElement('li');
-      const v = convert(value, from, u);
-      li.className = u === to ? 'on' : u === from ? 'src' : '';
-      li.innerHTML = '<b></b><span></span><small>Copy</small>';
-      li.querySelector('b').textContent = format(v);
-      li.querySelector('span').textContent = `${u.name} · ${u.id}`;
-      li.tabIndex = 0;
-      li.title = 'Copy';
-      const copy = async () => {
-        const label = li.querySelector('small');
-        try { await navigator.clipboard.writeText(format(v, true)); label.textContent = 'Copied!'; }
-        catch { label.textContent = format(v, true); }
-        li.classList.add('copied');
-        setTimeout(() => { label.textContent = 'Copy'; li.classList.remove('copied'); }, 1400);
-      };
-      li.onclick = copy;
-      li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(); } };
-      return li;
-    }));
     try { localStorage.setItem('neo-units', JSON.stringify({ cat: cat.id, from: from.id, to: to.id, value })); } catch {}
   }
 
@@ -360,23 +331,10 @@
     render();
     return { v, from, to };
   }
-  function showQuick() {
-    const r = quick.value.trim() ? run(quick.value) : null;
-    quickOut.classList.toggle('err', !!r?.error);
-    if (!r) { quickOut.textContent = ''; return; }
-    if (r.error) { quickOut.textContent = r.error; return; }
-    quickOut.innerHTML = '';
-    const big = document.createElement('b');
-    big.textContent = `${format(convert(r.v, r.from, r.to))} ${r.to.id}`;
-    quickOut.append(`${format(r.v)} ${r.from.id} = `, big);
-  }
-  quick.addEventListener('input', showQuick);
-  quick.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); quick.blur(); } });
-
   document.getElementById('units-open').onclick = () => {
     render();
     dialog.showModal();
-    if (matchMedia('(pointer:fine)').matches) quick.focus();
+    if (matchMedia('(pointer:fine)').matches) fromIn.focus();
   };
   dialog.querySelector('.dismiss').onclick = () => {
     dialog.classList.add('closing');
@@ -385,7 +343,7 @@
 
   window.neoUnits = {
     query: () => `${format(value, true)} ${from.id} to ${to.id}`,
-    run: q => { quick.value = q; showQuick(); },
+    run: q => run(q),
   };
   render();
 })();
