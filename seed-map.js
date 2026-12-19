@@ -39,7 +39,7 @@ const P = {
   eye: 'M2 12q10-9 20 0-10 9-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
   star: 'M12 3l2.6 6 6.4.6-4.8 4.3 1.4 6.3L12 17l-5.6 3.2 1.4-6.3L3 9.6 9.4 9z',
   slime: 'M5 5h14v14H5zM9 10h1M14 10h1M9 15h6',
-  tent: 'M3 19 12 5l9 14zM12 5v14M9 19l3-5 3 5',
+  tent: 'M5 20l14-4M5 16l14 4M12 3c3 3 3 7 0 10-3-3-3-7 0-10z',
 };
 const TYPES = [
   { id: 5, name: 'Village', icon: P.house, color: '#c8872e', on: true },
