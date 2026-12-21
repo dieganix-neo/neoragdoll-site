@@ -9,7 +9,7 @@
 <title>NEO Server</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/server/style.css?v=1">
+<link rel="stylesheet" href="/server/style.css?v=2">
 <link rel="preload" href="/server/items.webp" as="image">
 </head>
 <body>
@@ -50,13 +50,19 @@
     <!-- offline banner -->
     <div class="banner" id="offline" hidden>
       <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2V9h2z"/></svg>
-      <div><b>The server is offline.</b><span>Start it on the PC with "Start Server". This page reconnects by itself.</span></div>
+      <div><b>The server is offline.</b><span id="offText">You can start it from here. This page reconnects by itself.</span></div>
+      <button class="btn fill small" data-power="start" style="margin-left:auto">Start server</button>
     </div>
 
     <!-- OVERVIEW -->
     <section class="view" id="v-overview">
       <header class="head"><div><h1>Overview</h1><p class="sub" id="ovSub">Live from your server</p></div>
         <div class="head-actions"><button class="btn" id="saveBtn">Save world</button></div></header>
+      <div class="card power">
+        <div class="power-l"><span class="power-ico"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M13 3h-2v10h2zm4.8 2.2-1.4 1.4A7 7 0 1 1 7.6 6.6L6.2 5.2A9 9 0 1 0 17.8 5.2"/></svg></span>
+          <div><h2>Power</h2><div class="power-st"><span class="dot pw-dot wait"></span><span class="pw-text">Checking…</span></div><small class="dim" id="powerNote"></small></div></div>
+        <div class="row-btns" style="margin:0"><button class="btn fill" data-power="start">Start server</button><button class="btn" data-power="restart">Restart</button><button class="btn danger" data-power="stop">Stop</button></div>
+      </div>
       <div class="tiles">
         <div class="tile" id="tTps"><div class="t-label">TPS</div><div class="t-val"><b id="tpsVal">–</b><small>/ 20</small></div><canvas class="spark" id="tpsSpark"></canvas></div>
         <div class="tile" id="tMspt"><div class="t-label">Tick time</div><div class="t-val"><b id="msptVal">–</b><small>ms</small></div><div class="meter"><i id="msptBar"></i></div><div class="t-foot" id="msptFoot">P95 –</div></div>
@@ -133,6 +139,6 @@
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 <div id="toasts" aria-live="polite"></div>
 
-<script type="module" src="/server/app.js?v=1"></script>
+<script type="module" src="/server/app.js?v=2"></script>
 </body>
 </html>

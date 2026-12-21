@@ -336,3 +336,11 @@ h2,.t-label,.sub,.dim,.t-foot,.legend,.fine,.conn,.tab,.btn.small,.seg.small but
 .mp{min-width:0}
 .mini-players .hbar{width:clamp(40px,10vw,90px);flex-shrink:1}
 @media (max-width:900px){.mini-players .dim-badge{display:none}}
+
+.power{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;flex-wrap:wrap}
+.power-l{display:flex;align-items:center;gap:14px}
+.power-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#a8c7fa1f;color:var(--blue);box-shadow:inset 0 0 0 1px #a8c7fa33}
+.power-st{display:flex;align-items:center;gap:8px;margin-top:2px}
+#powerNote:empty{display:none}
+#powerNote{display:block}
+.banner .btn[hidden]{display:none}

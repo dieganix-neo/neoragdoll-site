@@ -31,6 +31,18 @@ async function rcon(cmds) {
   return d.out;
 }
 
+// Power helper on the PC (works while the game server is off).
+async function control(cmd) {
+  const r = await fetch('/api/mc/control', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'neo-dashboard' },
+    body: JSON.stringify({ password, cmd }),
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok || !d.ok) { const e = new Error(d.error || 'failed'); e.info = d; throw e; }
+  return d.out;
+}
+
 // Run commands from a control, show the reply, then refresh.
 async function run(cmds, { quiet = false, btn = null, ok = null } = {}) {
   if (typeof cmds === 'string') cmds = [cmds];
@@ -127,13 +139,18 @@ $('#loginForm').addEventListener('submit', async e => {
   $('#loginErr').textContent = '';
   password = pw;
   try {
-    await rcon(['list']);
+    try { await rcon(['list']); } catch (err) {
+      // Game server off: the power helper checks the same password instead.
+      if (err.message !== 'offline' && err.message !== 'setup') throw err;
+      try { power.state = (await control('status')).toLowerCase(); }
+      catch (e2) { throw e2.message === 'offline' || e2.message === 'setup' ? err : e2; }
+    }
     sessionStorage.setItem(KEY, pw);
     if ($('#remember').checked) localStorage.setItem(KEY, pw); else localStorage.removeItem(KEY);
     enter();
   } catch (err) {
     password = '';
-    const m = err.message === 'auth' ? 'Wrong password.' : err.message === 'offline' ? 'The server is offline, so it can\'t check the password. Start the server first.'
+    const m = err.message === 'auth' ? 'Wrong password.' : err.message === 'offline' ? 'The server and the PC helper are both unreachable. Is the PC on?'
       : err.message === 'locked' ? err.info.message : err.message === 'setup' ? 'Not set up yet: MC_RCON is missing in Cloudflare.' : 'Could not reach the server.';
     $('#loginErr').textContent = m;
     $('.lock-box').classList.remove('shake'); void $('.lock-box').offsetWidth; $('.lock-box').classList.add('shake');
@@ -155,7 +172,9 @@ async function enter() {
   $('#lock').hidden = true; $('#app').hidden = false;
   if (!$('#brandIcon').src) $('#brandIcon').src = '/server/img/inventory.png';
   buildRules();
+  renderPower();
   poll(true);
+  pollPower();
 }
 
 /* ---------------- polling ---------------- */
@@ -198,8 +217,9 @@ async function poll(first = false) {
     parse(out, names, slow);
     setOnline(true);
     render();
+    if (power.state !== 'running' && power.state !== 'unknown') { power.state = 'running'; renderPower(); }
   } catch (e) {
-    if (e.message === 'offline') setOnline(false); else handleErr(e);
+    if (e.message === 'offline') { setOnline(false); await pollPower(); } else handleErr(e);
   } finally {
     polling = false;
     if (password) pollTimer = setTimeout(poll, document.hidden ? 15000 : S.online === false ? 5000 : POLL_MS);
@@ -239,6 +259,51 @@ function parse(out, names, slow) {
   if (!S.sel || !S.players.includes(S.sel)) S.sel = S.players[0] || null;
 }
 
+/* ---------------- power (start / stop the server) ---------------- */
+const power = { state: 'unknown', helper: null, busy: '' };
+async function pollPower() {
+  try { power.state = (await control('status')).toLowerCase(); power.helper = true; }
+  catch (e) {
+    if (e.message === 'auth' || e.message === 'locked') { handleErr(e); return; }
+    power.helper = e.message === 'setup' ? null : false;
+    if (!S.online) power.state = 'down';
+  }
+  renderPower();
+}
+const POWER_TEXT = {
+  running: ['on', 'Running'], starting: ['wait', 'Starting up…'], stopping: ['wait', 'Stopping…'],
+  stopped: ['off', 'Stopped'], down: ['off', 'PC is off or asleep'], unknown: ['wait', 'Checking…'],
+};
+function renderPower() {
+  let st = power.busy || power.state;
+  if (S.online && !power.busy) st = 'running';
+  const [dot, txt] = POWER_TEXT[st] || ['wait', st];
+  $$('.pw-dot').forEach(d => { d.className = 'dot pw-dot ' + dot; });
+  $$('.pw-text').forEach(t => { t.textContent = txt; });
+  const can = power.helper !== false && !power.busy;
+  $$('[data-power=start]').forEach(b => { b.hidden = st === 'running' || st === 'starting'; b.disabled = !can || st === 'down'; });
+  $$('[data-power=stop],[data-power=restart]').forEach(b => { b.hidden = st !== 'running'; b.disabled = !can; });
+  $('#powerNote').textContent = power.helper === null ? 'Power controls need MC_CONTROL set in Cloudflare.'
+    : power.helper === false && !S.online ? 'Can\'t reach the PC helper. The PC is probably off or asleep.'
+    : st === 'starting' ? 'This takes about a minute. The page updates by itself.' : '';
+}
+async function powerDo(cmd, btn) {
+  if (cmd !== 'start' && !await confirmBox(cmd === 'stop' ? 'Stop the server? Everyone is disconnected and the world is saved to GitHub.' : 'Restart the server? Everyone is disconnected for about a minute.', cmd === 'stop' ? 'Stop server' : 'Restart')) return;
+  power.busy = cmd === 'stop' ? 'stopping' : 'starting'; renderPower();
+  try {
+    const out = await control(cmd);
+    toast(out || (cmd === 'start' ? 'Starting the server' : cmd === 'stop' ? 'Stopping the server' : 'Restarting the server'));
+  } catch (e) {
+    if (e.message === 'setup' || e.message === 'offline') {
+      if (cmd === 'stop' && S.online) { try { await rcon(['stop']); toast('Server is stopping'); } catch {} }
+      else toast(e.message === 'setup' ? 'Power controls are not set up yet (MC_CONTROL).' : 'Can\'t reach the PC helper.', true);
+    } else handleErr(e);
+  } finally {
+    setTimeout(() => { power.busy = ''; pollPower(); poll(); }, cmd === 'stop' ? 6000 : 3000);
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-power]'); if (b && !b.disabled) powerDo(b.dataset.power, b); });
+
 function setOnline(on) {
   const was = S.online;
   S.online = on;
@@ -246,6 +311,7 @@ function setOnline(on) {
   $('#conn .dot').className = 'dot ' + (on ? 'on' : 'off');
   $('#connText').textContent = on ? 'Live' : 'Server offline';
   if (on) S.lastOk = Date.now();
+  renderPower();
   if (was !== on && was !== null) toast(on ? 'Server is back online' : 'Lost connection to the server', !on);
 }
 
@@ -740,12 +806,7 @@ $('#titleForm').onsubmit = e => { e.preventDefault(); const t = clean($('#titleT
 const save = b => run('save-all', { btn: b, quiet: true, ok: 'World saved' });
 $('#saveBtn').onclick = e => save(e.currentTarget);
 $('#save2').onclick = e => save(e.currentTarget);
-$('#stopBtn').onclick = async () => {
-  if (!await confirmBox('Stop the server? Everyone is disconnected, and you\'ll need to start it again on the PC.', 'Stop server')) return;
-  try { await rcon(['say Server is stopping', 'stop']); } catch {}
-  toast('Server is stopping');
-  setTimeout(poll, 3000);
-};
+$('#stopBtn').onclick = e => powerDo('stop', e.currentTarget);
 
 /* ---------------- console ---------------- */
 const hist = []; let hi = -1;
