@@ -66,7 +66,7 @@ function handleErr(e) {
   if (e.message === 'auth') { lock('That password no longer works.'); return; }
   if (e.message === 'offline') { setOnline(false); return; }
   if (e.message === 'locked') { lock(e.info?.message); return; }
-  if (e.message === 'setup') { toast('The dashboard is not set up yet: MC_RCON is missing in Cloudflare.', true); return; }
+  if (e.message === 'setup') { toast('The dashboard is not set up yet: MC_BRIDGE is missing in Cloudflare.', true); return; }
   toast(e.info?.message || 'Could not reach the server.', true);
 }
 
@@ -151,7 +151,7 @@ $('#loginForm').addEventListener('submit', async e => {
   } catch (err) {
     password = '';
     const m = err.message === 'auth' ? 'Wrong password.' : err.message === 'offline' ? 'The server and the PC helper are both unreachable. Is the PC on?'
-      : err.message === 'locked' ? err.info.message : err.message === 'setup' ? 'Not set up yet: MC_RCON is missing in Cloudflare.' : 'Could not reach the server.';
+      : err.message === 'locked' ? err.info.message : err.message === 'setup' ? 'Not set up yet: MC_BRIDGE is missing in Cloudflare.' : 'Could not reach the server.';
     $('#loginErr').textContent = m;
     $('.lock-box').classList.remove('shake'); void $('.lock-box').offsetWidth; $('.lock-box').classList.add('shake');
   } finally { btn.disabled = false; btn.textContent = 'Unlock dashboard'; }
@@ -283,7 +283,7 @@ function renderPower() {
   const can = power.helper !== false && !power.busy;
   $$('[data-power=start]').forEach(b => { b.hidden = st === 'running' || st === 'starting'; b.disabled = !can || st === 'down'; });
   $$('[data-power=stop],[data-power=restart]').forEach(b => { b.hidden = st !== 'running'; b.disabled = !can; });
-  $('#powerNote').textContent = power.helper === null ? 'Power controls need MC_CONTROL set in Cloudflare.'
+  $('#powerNote').textContent = power.helper === null ? 'Power controls need MC_BRIDGE set in Cloudflare.'
     : power.helper === false && !S.online ? 'Can\'t reach the PC helper. The PC is probably off or asleep.'
     : st === 'starting' ? 'This takes about a minute. The page updates by itself.' : '';
 }
@@ -296,7 +296,7 @@ async function powerDo(cmd, btn) {
   } catch (e) {
     if (e.message === 'setup' || e.message === 'offline') {
       if (cmd === 'stop' && S.online) { try { await rcon(['stop']); toast('Server is stopping'); } catch {} }
-      else toast(e.message === 'setup' ? 'Power controls are not set up yet (MC_CONTROL).' : 'Can\'t reach the PC helper.', true);
+      else toast(e.message === 'setup' ? 'Power controls are not set up yet (MC_BRIDGE).' : 'Can\'t reach the PC helper.', true);
     } else handleErr(e);
   } finally {
     setTimeout(() => { power.busy = ''; pollPower(); poll(); }, cmd === 'stop' ? 6000 : 3000);
