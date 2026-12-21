@@ -35,6 +35,6 @@ export async function onRequestPost({ request, env }) {
   } catch (e) {
     if (e.message === 'auth') { await fails(request, true); return json({ error: 'auth' }, 401); }
     if (e.message === 'offline') return json({ error: 'offline' }, 503);
-    return json({ error: 'failed', message: String(e.message || e) }, 502);
+    return json({ error: 'failed', message: String(e.message || e) }, 500);
   }
 }
