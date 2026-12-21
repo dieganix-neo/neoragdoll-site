@@ -10,8 +10,11 @@ const MAX_FAILS = 8, LOCK_SECONDS = 900;
 
 // Failed logins are counted per IP in the edge cache to slow down guessing.
 async function fails(request, add) {
+  try { return await failsInner(request, add); } catch { return 0; }
+}
+async function failsInner(request, add) {
   const ip = request.headers.get('cf-connecting-ip') || 'x';
-  const key = new Request('https://mc-rcon-fails.invalid/' + encodeURIComponent(ip));
+  const key = new Request(new URL('/__mc-fails/' + encodeURIComponent(ip), request.url));
   const cache = caches.default;
   const hit = await cache.match(key);
   let n = hit ? +(await hit.text()) || 0 : 0;
