@@ -1,0 +1,37 @@
+// Power control for server.neoragdoll.co.uk: talks to server-helper.ps1 on the PC
+// (plain RCON, same password as the server), which keeps running while the
+// Minecraft server is off. Address in the MC_CONTROL environment variable.
+import { rcon, parseAddr } from '../../../lib/mc-rcon.js';
+
+const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+const CMDS = new Set(['status', 'start', 'stop', 'restart']);
+const MAX_FAILS = 8, LOCK_SECONDS = 900;
+
+async function fails(request, add) {
+  const ip = request.headers.get('cf-connecting-ip') || 'x';
+  const key = new Request('https://mc-rcon-fails.invalid/' + encodeURIComponent(ip));
+  const hit = await caches.default.match(key);
+  let n = hit ? +(await hit.text()) || 0 : 0;
+  if (add) { n++; await caches.default.put(key, new Response(String(n), { headers: { 'cache-control': `max-age=${LOCK_SECONDS}` } })); }
+  return n;
+}
+
+export async function onRequestPost({ request, env }) {
+  if (request.headers.get('x-requested-with') !== 'neo-dashboard') return json({ error: 'forbidden' }, 403);
+  const addr = parseAddr(env.MC_CONTROL);
+  if (!addr) return json({ error: 'setup', message: 'MC_CONTROL is not set in Cloudflare.' }, 500);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'bad' }, 400); }
+  const { password, cmd } = body || {};
+  if (typeof password !== 'string' || !password || password.length > 200 || !CMDS.has(cmd)) return json({ error: 'bad' }, 400);
+  if (await fails(request, false) >= MAX_FAILS) return json({ error: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
+  try {
+    const [out] = await rcon(addr, password, [cmd]);
+    return json({ ok: true, out: out.trim(), t: Date.now() });
+  } catch (e) {
+    if (e.message === 'auth') { await fails(request, true); return json({ error: 'auth' }, 401); }
+    if (e.message === 'offline') return json({ error: 'offline' }, 503);
+    return json({ error: 'failed', message: String(e.message || e) }, 502);
+  }
+}

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>NEO Server</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/server/style.css?v=2">
+<link rel="preload" href="/server/items.webp" as="image">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+
+<!-- ============ login ============ -->
+<main id="lock">
+  <form class="lock-box" id="loginForm" autocomplete="on">
+    <div class="srv-icon" id="srvIcon"><img alt="" id="srvIconImg" hidden></div>
+    <h1>NEO Server</h1>
+    <div class="status-line" id="pubStatus"><span class="dot"></span><span>Checking server…</span></div>
+    <input type="text" name="username" autocomplete="username" value="rcon" hidden>
+    <div class="pw-wrap">
+      <input class="input" id="pw" type="password" name="password" autocomplete="current-password" placeholder="RCON password" required>
+    </div>
+    <label class="check"><input type="checkbox" id="remember"> <span>Remember on this device</span></label>
+    <p class="error" id="loginErr" role="alert"></p>
+    <button class="btn fill" id="loginBtn" type="submit">Unlock dashboard</button>
+    <p class="fine">Controls only work while the server is running on Uthman's PC.</p>
+  </form>
+</main>
+
+<!-- ============ dashboard ============ -->
+<div id="app" hidden>
+  <nav class="side">
+    <div class="brand"><img alt="" id="brandIcon"><div><b>NEO Server</b><small id="brandVer">Minecraft</small></div></div>
+    <button class="tab on" data-tab="overview"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z"/></svg><span>Overview</span></button>
+    <button class="tab" data-tab="players"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3m-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3m0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13m8 0c-.3 0-.6 0-1 .1a4.2 4.2 0 0 1 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5"/></svg><span>Players</span><em id="tabCount"></em></button>
+    <button class="tab" data-tab="world"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2m6.9 6h-3a15.7 15.7 0 0 0-1.3-3.6A8 8 0 0 1 18.9 8M12 4a14 14 0 0 1 1.9 4h-3.8A14 14 0 0 1 12 4M4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16m3-8h-3a8 8 0 0 1 4.3-3.6A15.7 15.7 0 0 0 8.1 8M12 20a14 14 0 0 1-1.9-4h3.8A14 14 0 0 1 12 20m2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4m.3 5.6a15.7 15.7 0 0 0 1.3-3.6h3a8 8 0 0 1-4.3 3.6m1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4z"/></svg><span>World</span></button>
+    <button class="tab" data-tab="console"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 14H4V8h16zM6 16l4-4-4-4 1.4-1.4L12.8 12l-5.4 5.4zm6 0h6v2h-6z"/></svg><span>Console</span></button>
+    <div class="side-foot">
+      <div class="conn" id="conn"><span class="dot"></span><span id="connText">Connecting…</span></div>
+      <button class="btn small" id="lockBtn"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2M9 6a3 3 0 0 1 6 0v2H9zm9 14H6V10h12z"/></svg>Lock</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- offline banner -->
+    <div class="banner" id="offline" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2V9h2z"/></svg>
+      <div><b>The server is offline.</b><span id="offText">You can start it from here. This page reconnects by itself.</span></div>
+      <button class="btn fill small" data-power="start" style="margin-left:auto">Start server</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="view" id="v-overview">
+      <header class="head"><div><h1>Overview</h1><p class="sub" id="ovSub">Live from your server</p></div>
+        <div class="head-actions"><button class="btn" id="saveBtn">Save world</button></div></header>
+      <div class="card power">
+        <div class="power-l"><span class="power-ico"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M13 3h-2v10h2zm4.8 2.2-1.4 1.4A7 7 0 1 1 7.6 6.6L6.2 5.2A9 9 0 1 0 17.8 5.2"/></svg></span>
+          <div><h2>Power</h2><div class="power-st"><span class="dot pw-dot wait"></span><span class="pw-text">Checking…</span></div><small class="dim" id="powerNote"></small></div></div>
+        <div class="row-btns" style="margin:0"><button class="btn fill" data-power="start">Start server</button><button class="btn" data-power="restart">Restart</button><button class="btn danger" data-power="stop">Stop</button></div>
+      </div>
+      <div class="tiles">
+        <div class="tile" id="tTps"><div class="t-label">TPS</div><div class="t-val"><b id="tpsVal">–</b><small>/ 20</small></div><canvas class="spark" id="tpsSpark"></canvas></div>
+        <div class="tile" id="tMspt"><div class="t-label">Tick time</div><div class="t-val"><b id="msptVal">–</b><small>ms</small></div><div class="meter"><i id="msptBar"></i></div><div class="t-foot" id="msptFoot">P95 –</div></div>
+        <div class="tile"><div class="t-label">Players</div><div class="t-val"><b id="plVal">–</b><small id="plMax">/ –</small></div><canvas class="spark" id="plSpark"></canvas></div>
+        <div class="tile clock-tile"><div class="t-label">Time</div><div class="clock"><svg viewBox="0 0 100 100" id="dial"><defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f86d9"/><stop offset=".5" stop-color="#88b6ef"/><stop offset=".5" stop-color="#151b33"/><stop offset="1" stop-color="#070a16"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#skyg)" stroke="#ffffff22"/><g id="dialHand"><circle cx="50" cy="12" r="8" fill="#ffd76a"/><circle cx="50" cy="88" r="6.5" fill="#e8ecf8"/></g><rect x="0" y="49.4" width="100" height="1.2" fill="#ffffff30"/></svg><div><b id="timeVal">–</b><small id="dayVal">Day –</small></div></div></div>
+        <div class="tile"><div class="t-label">Weather</div><div class="t-val weather"><span id="wxIcon"></span><b id="wxVal">–</b></div><div class="t-foot" id="diffVal">Difficulty –</div></div>
+        <div class="tile"><div class="t-label">Ping</div><div class="t-val"><b id="pingVal">–</b><small>ms</small></div><div class="t-foot" id="verVal">–</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div class="card-h"><h2>Performance</h2><div class="legend"><span class="lg a">TPS</span><span class="lg b">Tick ms</span></div></div><canvas class="chart" id="perfChart"></canvas></div>
+        <div class="card"><div class="card-h"><h2>Online now</h2><button class="link" data-go="players">Manage</button></div><div class="mini-players" id="miniPlayers"></div></div>
+      </div>
+      <div class="card"><div class="card-h"><h2>Player map</h2><div class="seg small" id="mapDim"><button data-d="overworld" class="on">Overworld</button><button data-d="the_nether">Nether</button><button data-d="the_end">End</button></div></div><canvas class="chart map" id="mapCanvas"></canvas></div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section class="view" id="v-players" hidden>
+      <header class="head"><div><h1>Players</h1><p class="sub">Pick a player to edit them live</p></div></header>
+      <div class="players-layout">
+        <div class="plist card" id="plist"></div>
+        <div class="pdetail" id="pdetail"><div class="empty card">Nobody is online right now.</div></div>
+      </div>
+    </section>
+
+    <!-- WORLD -->
+    <section class="view" id="v-world" hidden>
+      <header class="head"><div><h1>World</h1><p class="sub">Time, weather and rules</p></div></header>
+      <div class="grid2">
+        <div class="card pad">
+          <h2>Time of day</h2>
+          <div class="row-btns" id="timeBtns">
+            <button class="chip" data-t="day">Sunrise</button><button class="chip" data-t="noon">Noon</button><button class="chip" data-t="night">Sunset</button><button class="chip" data-t="midnight">Midnight</button>
+          </div>
+          <div class="slider-row"><input type="range" id="timeSlider" min="0" max="23999" step="100"><output id="timeOut">–</output></div>
+          <div class="row-btns"><button class="btn small" id="timeSet">Set time</button><button class="btn small" id="timePause">Freeze time</button></div>
+        </div>
+        <div class="card pad">
+          <h2>Weather</h2>
+          <div class="seg big" id="wxSeg"><button data-w="clear">☀ Clear</button><button data-w="rain">🌧 Rain</button><button data-w="thunder">⛈ Thunder</button></div>
+          <h2 class="mt">Difficulty</h2>
+          <div class="seg big" id="diffSeg"><button data-d="peaceful">Peaceful</button><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div>
+        </div>
+      </div>
+      <div class="card pad">
+        <div class="card-h flat"><h2>Game rules</h2><small class="dim">Changes apply straight away</small></div>
+        <div class="rules" id="rules"></div>
+      </div>
+      <div class="grid2">
+        <div class="card pad">
+          <h2>Broadcast</h2>
+          <form class="inline-form" id="sayForm"><input class="input" id="sayText" placeholder="Message everyone in chat" maxlength="200"><button class="btn fill">Send</button></form>
+          <form class="inline-form" id="titleForm"><input class="input" id="titleText" placeholder="Big title on everyone's screen" maxlength="60"><button class="btn">Show</button></form>
+        </div>
+        <div class="card pad">
+          <h2>Server</h2>
+          <dl class="kv" id="worldInfo"></dl>
+          <div class="row-btns"><button class="btn small" id="save2">Save world</button><button class="btn small danger" id="stopBtn">Stop server</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONSOLE -->
+    <section class="view" id="v-console" hidden>
+      <header class="head"><div><h1>Console</h1><p class="sub">Run any server command</p></div></header>
+      <div class="card console">
+        <div class="log" id="log"></div>
+        <form class="cmd" id="cmdForm"><span>/</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="time set day"><button class="btn fill small">Run</button></form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- item picker / slot editor -->
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script type="module" src="/server/app.js?v=2"></script>
+</body>
+</html>
