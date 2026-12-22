@@ -184,13 +184,13 @@ void PaintTip(HWND tip) {
   const UINT dpi = GetDpiForWindow(tip); const int pad = MulDiv(14, dpi, 96);
   POINT p{}; GetCursorPos(&p);
   const wstring where = L"X " + std::to_wstring(p.x) + L"    Y " + std::to_wstring(p.y);
-  HFONT big = TipFont(16, FW_SEMIBOLD, dpi), small = TipFont(12, FW_NORMAL, dpi);
+  HFONT big = TipFont(16, FW_SEMIBOLD, dpi), normal = TipFont(12, FW_NORMAL, dpi);
   HGDIOBJ oldFont = SelectObject(dc, big); SetTextColor(dc, RGB(168, 199, 250));
   TextOutW(dc, pad, MulDiv(8, dpi, 96), where.c_str(), static_cast<int>(where.size()));
-  SelectObject(dc, small); SetTextColor(dc, RGB(170, 176, 184));
+  SelectObject(dc, normal); SetTextColor(dc, RGB(170, 176, 184));
   TextOutW(dc, pad, MulDiv(32, dpi, 96), g_tipHint.c_str(), static_cast<int>(g_tipHint.size()));
   BitBlt(screen, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
-  SelectObject(dc, oldFont); DeleteObject(big); DeleteObject(small);
+  SelectObject(dc, oldFont); DeleteObject(big); DeleteObject(normal);
   SelectObject(dc, oldBitmap); DeleteObject(bitmap); DeleteDC(dc);
   EndPaint(tip, &ps);
 }
