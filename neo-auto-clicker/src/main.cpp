@@ -409,14 +409,13 @@ void Reveal() {
   KillTimer(g_window, TIMER_REVEAL);
   if (IsWindowVisible(g_window)) return;
   ShowWindow(g_window, SW_SHOWNORMAL); SetForegroundWindow(g_window);
-  Tell(L"shown");
 }
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
   switch (message) {
     case WM_NCCALCSIZE: if (w) return 0; break;                 // the page draws the title bar
     case WM_NCACTIVATE: return DefWindowProcW(window, message, w, -1);
-    case WM_APP_SHOW: Reveal(); return 0;
+    case WM_APP_SHOW: Reveal(); Tell(L"shown"); return 0;   // told even if the timer already showed the window on a slow start
     case WM_APP_FINISHED: Finished(); return 0;
     case WM_APP_PICKED: EndPicking(w != 0); return 0;
     case WM_TIMER:
