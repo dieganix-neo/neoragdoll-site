@@ -23,6 +23,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Install it and click through it
+        shell: pwsh
+        run: |
+          Start-Process dist\NEO-Launcher-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'NEO Launcher.exe' | Select-Object -First 1
+          node test/app.js $exe.FullName
       - uses: actions/upload-artifact@v4
         with:
           name: installer

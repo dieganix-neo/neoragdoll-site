@@ -1,0 +1,36 @@
+// Opens the installed launcher, clicks through every page and adds a name.
+// node test/app.js "path to NEO Launcher.exe"
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'neo-app-'));
+  const app = spawn(process.argv[2], ['--remote-debugging-port=9333', ...process.argv.slice(3)], { env: { ...process.env, NEO_HOME: home }, stdio: 'inherit' });
+  let page;
+  for (let i = 0; i < 60 && !page; i++) { await wait(500); page = await fetch('http://127.0.0.1:9333/json').then(r => r.json()).then(l => l.find(p => p.type === 'page')).catch(() => null); }
+  if (!page) throw new Error('the window never opened');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  let n = 0;
+  const run = expression => new Promise((ok, no) => {
+    const id = ++n;
+    ws.addEventListener('message', function on(e) { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener('message', on); if (m.result.exceptionDetails) no(new Error(m.result.exceptionDetails.exception?.description)); else ok(m.result.result.value); });
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+  });
+  const until = async (what, expression) => { for (let i = 0; i < 60; i++) { const v = await run(expression).catch(() => null); if (v) { console.log('ok', what, v === true ? '' : v); return; } await wait(250); } throw new Error(`failed: ${what}`); };
+  await until('play page', `document.querySelector('.hero h1')?.textContent`);
+  await run(`document.querySelector('#account').click(); document.querySelector('dialog input').value = 'NeoTest'; [...document.querySelectorAll('dialog button')].find(b => b.textContent === 'Add').click()`);
+  await until('offline name', `document.querySelector('#account b').textContent === 'NeoTest'`);
+  await run(`document.querySelector('[data-view=versions]').click()`);
+  await until('version list', `document.querySelectorAll('.row').length > 90 && document.querySelectorAll('.row').length`);
+  const pack = await run(`window.neo.call('createPack', { name: 'Test', mc: '1.21.1', loader: 'fabric' }).then(r => r.error || r.ok.id)`);
+  if (pack !== 'test') throw new Error(pack);
+  await run(`refresh().then(() => go('packs', 'test'))`);
+  await until('mods from Modrinth', `document.querySelectorAll('.row').length > 5`);
+  await run(`document.querySelector('[data-project]').click()`);
+  await until('add a mod', `S.packs.find(p => p.id === 'test').items.length > 0 && document.querySelector('.toast')?.textContent`);
+  app.kill(); process.exit(0);
+})().catch(e => { console.error(e.message); process.exit(1); });
