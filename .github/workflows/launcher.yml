@@ -1,0 +1,85 @@
+name: NEO Launcher
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', '.github/workflows/launcher.yml']
+  pull_request:
+    paths: ['launcher/**', '.github/workflows/launcher.yml']
+permissions:
+  contents: read
+concurrency:
+  group: launcher-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    working-directory: launcher
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: launcher/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: |
+            launcher/dist/NEO-Launcher-Setup.exe
+            launcher/dist/NEO-Launcher-Setup.exe.blockmap
+            launcher/dist/latest.yml
+          if-no-files-found: error
+
+  # Installs and really starts the game on Windows, with a software graphics driver.
+  play:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: vanilla, games: '26.4.1 1.21.11 1.12.2 1.5.2 b1.7.3' }
+          - { name: fabric-quilt, games: '26.4.1:fabric:fabric-api:sodium 1.20.1:quilt' }
+          - { name: forge-neoforge, games: '1.20.1:forge 1.12.2:forge 1.21.1:neoforge 1.7.10:forge' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: launcher/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - name: Get a software OpenGL driver
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download --repo pal1000/mesa-dist-win --pattern '*-release-msvc.7z' --dir $env:RUNNER_TEMP
+          7z x (Get-ChildItem "$env:RUNNER_TEMP\*-release-msvc.7z").FullName "-o$env:RUNNER_TEMP\mesa" -y | Out-Null
+      - name: Start the games
+        shell: pwsh
+        env:
+          NEO_TEST_MESA: ${{ runner.temp }}\mesa\x64
+          NEO_SHOTS: ${{ runner.temp }}\shots
+          GALLIUM_DRIVER: llvmpipe
+        run: node test/live.js ${{ matrix.games }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'games-${{ matrix.name }}', path: '${{ runner.temp }}\shots' }
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: installer, path: files }
+      - name: Replace the files in the neo-launcher release
+        working-directory: files
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release view neo-launcher >/dev/null 2>&1 || gh release create neo-launcher --target "$GITHUB_SHA" --latest=false --title "NEO Launcher" \
+            --notes "Minecraft launcher for Windows. Download NEO-Launcher-Setup.exe and open it. Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft."
+          gh release upload neo-launcher NEO-Launcher-Setup.exe NEO-Launcher-Setup.exe.blockmap --clobber
+          gh release upload neo-launcher latest.yml --clobber

@@ -13,10 +13,16 @@ export const TOOLS = {
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
 
+// Apps for Windows: their address downloads the installer from GitHub.
+const DOWNLOADS = {
+  'neo-launcher': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/NEO-Launcher-Setup.exe',
+};
+
 export async function onRequestGet({ request, params, env }) {
   const slug = String(params.slug || '').toLowerCase();
   // Old address for the MMR calculator, which now lives inside the tracker.
   if (slug === 'rocket-league-mmr') return Response.redirect(new URL('/tools/rocket-league', new URL(request.url)), 301);
+  if (Object.hasOwn(DOWNLOADS, slug)) return Response.redirect(DOWNLOADS[slug], 302);
   const tool = TOOLS[slug];
   const url = new URL(request.url);
   if (!tool) return Response.redirect(new URL('/tools', url), 302);
