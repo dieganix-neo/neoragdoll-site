@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.modrinth.com https://mc-heads.net; font-src 'self'">
+<title>NEO Launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas></div>
+<div class="titlebar"></div>
+<div id="app">
+  <nav class="side">
+    <div class="brand"><img src="icon.png" alt=""><b>NEO Launcher</b></div>
+    <button class="tab" data-view="play"><svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z"/></svg>Play</button>
+    <button class="tab" data-view="versions"><svg viewBox="0 0 24 24"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8zm0 2.3 6.2 3.3L12 10.9 5.8 7.6zM5 9.3l6 3.2v6.6l-6-3.2zm8 9.8v-6.6l6-3.2v6.6z"/></svg>Versions</button>
+    <button class="tab" data-view="packs"><svg viewBox="0 0 24 24"><path d="M4 3h7v7H4zm9 0h7v7h-7zM4 12h7v7H4zm11.5 0h2v2.5H20v2h-2.5V19h-2v-2.5H13v-2h2.5z" transform="translate(0 1)"/></svg>Modpacks<em id="pack-count"></em></button>
+    <button class="tab" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 6h9.2a3 3 0 0 1 5.6 0H20v2h-1.2a3 3 0 0 1-5.6 0H4zm0 10h1.2a3 3 0 0 1 5.6 0H20v2h-9.2a3 3 0 0 1-5.6 0H4z"/></svg>Settings</button>
+    <div class="side-foot">
+      <button id="update" class="btn small" hidden>Restart to update</button>
+      <button id="account" class="account"></button>
+    </div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="job" class="job" hidden><b></b><div class="meter"><i></i></div></div>
+<dialog id="dialog"></dialog>
+<script src="sky.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

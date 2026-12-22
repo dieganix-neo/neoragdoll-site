@@ -1,0 +1,33 @@
+{
+  "name": "neo-launcher",
+  "productName": "NEO Launcher",
+  "version": "1.0.0",
+  "description": "A clean Minecraft launcher with every version, mod loaders and a modpack maker.",
+  "author": "NEO",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "test:live": "node test/live.js",
+    "build": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "uk.co.neoragdoll.launcher",
+    "files": ["src/**/*", "package.json"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "runAfterFinish": true, "artifactName": "NEO-Launcher-Setup.exe", "deleteAppDataOnUninstall": false },
+    "publish": { "provider": "generic", "url": "https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/" },
+    "electronLanguages": ["en-US", "en-GB"]
+  }
+}

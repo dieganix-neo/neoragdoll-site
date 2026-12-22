@@ -1,0 +1,12 @@
+# NEO Launcher
+
+A Minecraft launcher for Windows: every version Mojang has published, Fabric, Forge, NeoForge and Quilt, and a modpack maker that uses Modrinth.
+
+- `src/main/core/` downloads and starts the game. It has no Electron code, so `npm test` and `npm run test:live` can run it alone.
+- `src/main/main.js` is the app, `src/ui/` is the window.
+- Game files go in `%APPDATA%\.neo-launcher`. The normal profile uses the usual `.minecraft` folder, and each modpack has its own.
+- `npm install`, then `npm start` to run it, `npm run build` to make the installer.
+
+Every merge to `main` that changes this folder builds the installer on GitHub and replaces the one in the `neo-launcher` release. Installed copies update themselves from there, but only when `version` in `package.json` goes up.
+
+Microsoft sign-in needs an app registration (public client, redirect `http://localhost`) that Mojang has approved at https://aka.ms/mce-reviewappid. Put its ID in `src/main/config.json`.
