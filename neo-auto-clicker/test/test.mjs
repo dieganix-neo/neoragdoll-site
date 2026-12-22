@@ -17,7 +17,9 @@ const TARGET = { x: 680, y: 60, w: 300, h: 300 };
 let failed = 0;
 function check(name, ok, detail = '') { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  (${detail})`}`); if (!ok) { failed++; console.log(`::error::${name} (${detail})`); } }
 function screenshot(name) {
-  execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${join(shots, name + '.png')}')`]);
+  execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${join(shots, name + '.png')}'); $b.Save('${join(shots, name + '.jpg')}',[Drawing.Imaging.ImageFormat]::Jpeg)`]);
+  // In CI the picture also goes into the log, for whoever can't download artifacts.
+  if (process.env.CI) console.log(`JPG ${name} ${readFileSync(join(shots, name + '.jpg')).toString('base64')}`);
 }
 const allClicks = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(l => { const [b, x, y, t] = l.trim().split(' '); return { b, x: +x, y: +y, t: +t }; });
 let seen = 0;
@@ -108,7 +110,9 @@ try {
   check('settings come back after a restart', await page.inputValue('#ms') === '77' && await page.textContent('#toggle') === 'Toggle (F8)', await page.inputValue('#ms'));
   await page.click('#reset'); await sleep(300); check('Reset Settings', await page.inputValue('#ms') === '100' && await page.textContent('#toggle') === 'Toggle (-)');
   screenshot('6-reset'); await page.click('#close').catch(() => {}); await sleep(1500);
-} catch (e) { failed++; console.log('::error::' + String(e?.stack || e).replaceAll('\n', '%0A')); try { screenshot('error'); } catch {} }
+} catch (e) { failed++; console.log('::error::' + String(e?.stack || e).replaceAll('\n', '%0A')); 
+  console.log('window:', run('state'), 'exit code:', app?.exitCode);
+  try { screenshot('error'); console.log(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process -Filter "name=\'msedgewebview2.exe\'" | Select-Object -First 1 -ExpandProperty CommandLine'], { encoding: 'utf8' })); } catch {} }
 finally { target.kill(); app?.kill(); rmSync(settingsFile, { force: true }); }
 console.log(failed ? `${failed} failed` : 'All passed');
 process.exit(failed ? 1 : 0);
