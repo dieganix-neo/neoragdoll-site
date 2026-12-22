@@ -40,10 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: vanilla, games: '26.4.1 1.21.11 1.12.2 1.5.2 b1.7.3' }
-          - { name: fabric-quilt, games: '26.4.1:fabric:fabric-api:sodium 1.20.1:quilt' }
-          - { name: forge-neoforge, games: '1.20.1:forge 1.12.2:forge 1.21.1:neoforge 1.7.10:forge' }
+        game: ['26.4.1', '1.21.11', '1.12.2', '1.5.2', 'b1.7.3', '26.4.1:fabric:fabric-api:sodium', '1.20.1:quilt', '1.20.1:forge', '1.12.2:forge', '1.7.10:forge', '1.21.1:neoforge']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,10 +58,10 @@ jobs:
           NEO_TEST_MESA: ${{ runner.temp }}\mesa\x64
           NEO_SHOTS: ${{ runner.temp }}\shots
           GALLIUM_DRIVER: llvmpipe
-        run: node test/live.js ${{ matrix.games }}
+        run: node test/live.js ${{ matrix.game }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'games-${{ matrix.name }}', path: '${{ runner.temp }}\shots' }
+        with: { name: 'game-${{ strategy.job-index }}', path: '${{ runner.temp }}\shots' }
 
   release:
     if: github.event_name == 'push'
