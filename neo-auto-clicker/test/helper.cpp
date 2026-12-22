@@ -51,6 +51,10 @@ int wmain(int argc, wchar_t** argv) {
   } else if (!wcscmp(command, L"place")) {    // place x y, moves the app
     HWND app = FindWindowW(L"NeoAutoClicker", nullptr); if (!app) return 1;
     SetWindowPos(app, nullptr, number(2), number(3), 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+  } else if (!wcscmp(command, L"show")) {     // show, as soon as the app has a window: what a very slow start looks like
+    HWND app = nullptr; for (int n = 0; n < 5000 && !(app = FindWindowW(L"NeoAutoClicker", nullptr)); n++) Sleep(2);
+    if (!app) return 1;
+    puts(IsWindowVisible(app) ? "already" : "early"); ShowWindow(app, SW_SHOWNOACTIVATE);
   } else if (!wcscmp(command, L"state")) {    // prints left top right bottom minimized
     HWND app = FindWindowW(L"NeoAutoClicker", nullptr); if (!app) { puts("none"); return 0; }
     RECT r; GetWindowRect(app, &r); printf("%ld %ld %ld %ld %d\n", r.left, r.top, r.right, r.bottom, IsIconic(app) ? 1 : 0);
