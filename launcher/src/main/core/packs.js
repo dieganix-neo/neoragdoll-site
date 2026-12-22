@@ -102,8 +102,16 @@ function packs(dirs, ld) {
   const updateAll = (id, opts = {}) => update(id, async p => {
     const mods = p.items.filter(i => i.type === 'mod' && i.project && i.sha1);
     const found = await mr.updates(mods.map(i => i.sha1), p);
-    const swaps = mods.map(i => [i, found[i.sha1]]).filter(([i, v]) => v && v.id !== i.version)
+    let swaps = mods.map(i => [i, found[i.sha1]]).filter(([i, v]) => v && v.id !== i.version)
       .map(([i, v]) => [i, { ...i, ...mr.toItem(v, i.type, i.auto), enabled: i.enabled }]);
+    // Leave out anything that would break a mod that needs an exact version of another.
+    for (;;) {
+      const next = p.items.map(i => swaps.find(([old]) => old === i)?.[1] || i), at = new Map(next.map(i => [i.project, i.version]));
+      const bad = new Set(next.filter(i => i.enabled).flatMap(i => Object.entries(i.pins || {}).filter(([q, v]) => at.has(q) && at.get(q) !== v).flatMap(([q]) => [q, i.project])));
+      const kept = swaps.filter(([old]) => !bad.has(old.project));
+      if (kept.length === swaps.length) break;
+      swaps = kept;
+    }
     await downloadAll(swaps.map(([, n]) => ({ url: n.url, path: itemPath(id, n), sha1: n.sha1, size: n.size })), opts);
     for (const [old, n] of swaps) {
       if (itemPath(id, old) !== itemPath(id, n)) await fsp.rm(itemPath(id, old), { force: true });
@@ -204,7 +212,7 @@ function packs(dirs, ld) {
     // Look up names, pictures and dependencies; the pack still works without them.
     try {
       const found = await mr.byHash(items.map(i => i.sha1));
-      for (const i of items) { const v = found[i.sha1]; if (v) Object.assign(i, { project: v.project_id, version: v.id, number: v.version_number, needs: v.dependencies.filter(d => d.dependency_type === 'required' && d.project_id).map(d => d.project_id) }); }
+      for (const i of items) { const v = found[i.sha1]; if (v) Object.assign(i, { project: v.project_id, version: v.id, number: v.version_number, needs: v.dependencies.filter(d => d.dependency_type === 'required' && d.project_id).map(d => d.project_id), pins: mr.pinsOf(v) }); }
       await mr.describe(items.filter(i => i.project));
     } catch { /* keep the file names */ }
     const p = await create({ name: ix.name || path.basename(file, '.mrpack'), mc: ix.dependencies.minecraft, loader, loaderVersion: ix.dependencies[DEP[loader]], copyFrom: opts.copyFrom });

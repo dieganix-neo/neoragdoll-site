@@ -53,12 +53,15 @@ const safeName = n => {
   return n;
 };
 
+/** Mods that this version needs in one exact version, such as Iris with Sodium. */
+const pinsOf = v => Object.fromEntries(v.dependencies.filter(d => d.dependency_type === 'required' && d.project_id && d.version_id).map(d => [d.project_id, d.version_id]));
+
 function toItem(v, type, auto) {
   const f = v.files.find(x => x.primary) || v.files[0];
   if (!f) throw new Error(`${v.name} has no file to download`);
   return {
     type, project: v.project_id, version: v.id, number: v.version_number, file: safeName(f.filename), url: f.url, sha1: f.hashes.sha1, size: f.size,
-    needs: v.dependencies.filter(d => d.dependency_type === 'required' && d.project_id).map(d => d.project_id), auto: Boolean(auto), enabled: true,
+    needs: v.dependencies.filter(d => d.dependency_type === 'required' && d.project_id).map(d => d.project_id), pins: pinsOf(v), auto: Boolean(auto), enabled: true,
   };
 }
 
@@ -98,4 +101,4 @@ async function describe(items) {
   return items;
 }
 
-module.exports = { search, versionsFor, best, version, versions, projects, byHash, updates, plan, describe, toItem, safeName, TYPES };
+module.exports = { search, versionsFor, best, version, versions, projects, byHash, updates, plan, describe, toItem, pinsOf, safeName, TYPES };
