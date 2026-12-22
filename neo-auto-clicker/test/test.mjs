@@ -115,7 +115,7 @@ try {
   await page.click('#reset'); await sleep(300); check('Reset Settings', await page.inputValue('#ms') === '100' && await page.textContent('#toggle') === 'Toggle (-)');
   screenshot('6-reset'); await page.click('#close').catch(() => {}); await sleep(1500);
 } catch (e) { failed++; console.log('::error::' + String(e?.stack || e).replaceAll('\n', '%0A')); 
-  console.log('window:', run('state'), 'targets:', await fetch('http://127.0.0.1:9333/json').then(r => r.text()).catch(String), 'exit code:', app?.exitCode);
+  console.log('window:', run('state'), 'exit code:', app?.exitCode);
   try { screenshot('error'); console.log(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process -Filter "name=\'msedgewebview2.exe\'" | Select-Object -First 1 -ExpandProperty CommandLine'], { encoding: 'utf8' })); } catch {} }
 finally { target.kill(); app?.kill(); rmSync(settingsFile, { force: true }); }
 console.log(failed ? `${failed} failed` : 'All passed');

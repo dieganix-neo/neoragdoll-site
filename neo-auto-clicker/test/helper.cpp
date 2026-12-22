@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <share.h>
 
 static FILE* g_log;
 
@@ -32,7 +33,7 @@ int wmain(int argc, wchar_t** argv) {
   const wchar_t* command = argc > 1 ? argv[1] : L"";
   const auto number = [&](int i) { return i < argc ? _wtoi(argv[i]) : 0; };
   if (!wcscmp(command, L"target")) {          // target <log file> x y w h
-    if (_wfopen_s(&g_log, argv[2], L"w")) return 1;
+    g_log = _wfsopen(argv[2], L"w", _SH_DENYNO); if (!g_log) return 1;   // the test reads it meanwhile
     WNDCLASSEXW c{}; c.cbSize = sizeof(c); c.style = CS_DBLCLKS; c.lpfnWndProc = Target; c.hInstance = GetModuleHandleW(nullptr);
     c.lpszClassName = L"ClickTarget"; c.hbrBackground = CreateSolidBrush(RGB(40, 60, 90)); c.hCursor = LoadCursorW(nullptr, IDC_CROSS); RegisterClassExW(&c);
     CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE, c.lpszClassName, L"Click target", WS_POPUP | WS_VISIBLE, number(3), number(4), number(5), number(6), nullptr, nullptr, c.hInstance, nullptr);
