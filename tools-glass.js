@@ -2,7 +2,7 @@
 // use the clear CSS glass material (thin bright rim, pointer glare, springy
 // press, and real edge refraction in Chromium browsers).
 
-import { liquidGlass } from '/liquid-glass.js?v=20261222222844';
+import { liquidGlass } from '/liquid-glass.js?v=20261222223049';
 
 for (const b of document.querySelectorAll('.tools-actions button, .tools-actions a')) liquidGlass(b, { bezel: 24 });
 // Tools open full screen, so the dialogs themselves are no longer glass panels.
