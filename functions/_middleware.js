@@ -1,5 +1,5 @@
 // passwords.neoragdoll.co.uk serves only the password manager and its API.
-// tag.neoragdoll.co.uk serves only the Tag! game (files live in /tag/).
+// tag.neoragdoll.co.uk serves only the Meltdown game (files live in /meltdown/).
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
   if (url.hostname.startsWith('tag.')) return tagSite(url, request, env, next);
@@ -22,10 +22,10 @@ export async function onRequest({ request, env, next }) {
 }
 
 async function tagSite(url, request, env, next) {
-  if (url.pathname.startsWith('/tag/') && url.pathname !== '/tag/') return next();
+  if (url.pathname.startsWith('/meltdown/') && url.pathname !== '/meltdown/') return next();
   if (url.pathname === '/favicon.ico') return next();
   if (url.pathname === '/' || url.pathname === '/index.html') {
-    const page = await env.ASSETS.fetch(new Request(new URL('/tag/', url), request));
+    const page = await env.ASSETS.fetch(new Request(new URL('/meltdown/', url), request));
     const res = new Response(page.body, page);
     res.headers.set('cache-control', 'no-cache');
     return res;
