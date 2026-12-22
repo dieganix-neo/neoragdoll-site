@@ -766,11 +766,11 @@ function slotDialog(n, key, it) {
     </div>
     <div class="dlg-f"><button type="button" class="btn danger left" id="del">Remove item</button><button class="btn" value="no">Close</button></div>`, f => {
     const mod = (fn, ok) => { dlg.close(); run(`item modify ${T} ${fn}`, { quiet: true, ok }); };
-    f.querySelector('#setCnt').onclick = () => mod(`{function:"minecraft:set_count",count:${clamp(Math.round(+f.querySelector('#cnt').value || 1), 1, 99)}}`, 'Amount changed');
-    f.querySelector('#addEn').onclick = () => mod(`{function:"minecraft:set_enchantments",enchantments:{"minecraft:${f.querySelector('#en').value}":${+f.querySelector('#enl').value}},add:false}`, 'Enchantment added');
-    f.querySelector('#rmEn')?.addEventListener('click', () => { dlg.close(); run([`item modify ${T} {function:"minecraft:set_components",components:{"!minecraft:enchantments":{}}}`], { ok: 'Enchantments removed' }); });
-    f.querySelector('#fix')?.addEventListener('click', () => mod('{function:"minecraft:set_damage",damage:1.0}', 'Repaired'));
-    f.querySelector('#rename').onclick = async () => { dlg.close(); const r = await promptBox('Rename item', 'New name', 'Rename'); if (r) run(`item modify ${T} {function:"minecraft:set_name",name:${JSON.stringify(clean(r))},target:"custom_name"}`, { ok: 'Renamed' }); };
+    f.querySelector('#setCnt').onclick = () => mod(`{type:"minecraft:set_count",count:${clamp(Math.round(+f.querySelector('#cnt').value || 1), 1, 99)}}`, 'Amount changed');
+    f.querySelector('#addEn').onclick = () => mod(`{type:"minecraft:set_enchantments",enchantments:{"minecraft:${f.querySelector('#en').value}":${+f.querySelector('#enl').value}},add:false}`, 'Enchantment added');
+    f.querySelector('#rmEn')?.addEventListener('click', () => { dlg.close(); run([`item modify ${T} {type:"minecraft:set_components",components:{"!minecraft:enchantments":{}}}`], { ok: 'Enchantments removed' }); });
+    f.querySelector('#fix')?.addEventListener('click', () => mod('{type:"minecraft:set_damage",damage:1.0}', 'Repaired'));
+    f.querySelector('#rename').onclick = async () => { dlg.close(); const r = await promptBox('Rename item', 'New name', 'Rename'); if (r) run(`item modify ${T} {type:"minecraft:set_name",name:${JSON.stringify(clean(r))},target:"custom_name"}`, { ok: 'Renamed' }); };
     f.querySelector('#swap').onclick = () => { dlg.close(); setTimeout(() => pickItem({ title: 'Replace with', count: inf.count, onPick: (id, c) => run(`item replace ${T} with minecraft:${id} ${Math.min(c, 99)}`) }), 50); };
     f.querySelector('#del').onclick = () => { dlg.close(); run(`item replace ${T} with minecraft:air`, { quiet: true, ok: 'Removed' }); };
   });
