@@ -12,8 +12,8 @@ static LRESULT CALLBACK Target(HWND window, UINT message, WPARAM w, LPARAM l) {
   const char* name = nullptr;
   switch (message) {
     case WM_LBUTTONDOWN: name = "left"; break;
-    case WM_RBUTTONDOWN: name = "right"; break;
-    case WM_MBUTTONDOWN: name = "middle"; break;
+    case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: name = "right"; break;
+    case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: name = "middle"; break;
     case WM_LBUTTONDBLCLK: name = "left-double"; break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
   }
