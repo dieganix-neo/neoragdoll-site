@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neo Auto Clicker</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --card:rgba(24,25,30,.62);--card2:rgba(255,255,255,.045);--field:rgba(255,255,255,.07);--line:rgba(255,255,255,.085);--line2:rgba(255,255,255,.14);
+  --text:#e6e7ea;--dim:#9aa0a6;--blue:#a8c7fa;--blue-line:#0b57d0;--red:#f2b8b5;--ok:#6dd58c;--warn:#ffd36a;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)
+}
+html{background:#000}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--text);color-scheme:dark;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+svg{display:block;flex:none}
+
+/* The sky from passwords.neoragdoll.co.uk: a cool light beam and drifting motes */
+#sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645 0%,#0b0f1d 45%,transparent 75%),radial-gradient(ellipse 60% 45% at 8% 100%,#141a33 0%,transparent 70%),#000}
+#sky:before{content:"";position:absolute;inset:-10%;transform-origin:80% 0;
+  background:conic-gradient(from 198deg at 84% -3%,transparent 0deg,#9fb5ff1c 10deg,#c4b5ff40 19deg,#f1ecff38 27deg,#b7c8ff30 35deg,#8fb8ff1a 45deg,transparent 60deg),radial-gradient(ellipse 26% 34% at 84% 0%,#e6ecff55,transparent 70%);
+  -webkit-mask-image:linear-gradient(#000 5%,transparent 85%);mask-image:linear-gradient(#000 5%,transparent 85%);animation:beam 18s ease-in-out infinite alternate}
+#sky:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 55%,transparent 50%,#000b 100%)}
+#sky i{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 20% 100%,#1d6b4366,transparent 70%);opacity:0;transition:opacity .8s var(--ease)}
+.running #sky i{opacity:1}
+#motes{position:absolute;inset:0;width:100%;height:100%}
+.asleep #sky:before,.asleep .dot{animation-play-state:paused}
+@keyframes beam{0%{opacity:.75;transform:rotate(-3deg)}100%{opacity:1;transform:rotate(4deg) scale(1.06)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+/* Title bar */
+#bar{display:flex;align-items:center;gap:10px;height:44px;padding-inline-start:16px;color:#d7d9dd;font-size:13px}
+#bar b{font-weight:500;flex:1}
+#bar button{width:46px;height:44px;display:grid;place-items:center;color:var(--dim);transition:background .2s,color .2s}
+#bar button:hover{background:#ffffff14;color:#fff}
+#bar button:active{background:#ffffff24}
+#bar #close:hover{background:#c42b1c;color:#fff}
+#bar button:focus-visible{outline-offset:-4px}
+
+main{padding:4px 20px 20px;display:grid;gap:12px}
+body:not(.shown) main,body:not(.shown) #bar{opacity:0}
+.shown main>*{animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--i)*45ms)}
+main,#bar{transition:opacity .16s,transform .16s var(--ease)}
+.closing main,.closing #bar,.closing #sky{opacity:0;transform:scale(.98);transition:opacity .16s,transform .16s}
+
+.top{display:flex;align-items:center;gap:12px;height:38px}
+.status{display:flex;align-items:center;gap:9px;min-width:0;flex:1;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#777;flex:none;transition:background .3s}
+.running .dot{background:var(--ok);animation:beat 1.6s infinite}
+.running .status{color:var(--text)}
+.blocked .dot,.warned .dot{background:var(--warn);animation:none}
+@keyframes beat{0%{box-shadow:0 0 0 0 #6dd58c88}70%,100%{box-shadow:0 0 0 7px #6dd58c00}}
+
+/* Glass groups */
+.card{padding:12px 16px 16px;min-width:0;border-radius:16px;border:1px solid var(--line);
+  background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.035)),var(--card);
+  backdrop-filter:blur(18px) saturate(130%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 40px rgba(0,0,0,.35);transition:border-color .3s}
+.card:hover{border-color:var(--line2)}
+.card h2{margin:0 0 10px;font-size:13px;font-weight:500;color:#c4c7cc}
+fieldset{all:unset;display:block}
+.card>*{transition:opacity .3s}
+fieldset:disabled .card>*{opacity:.42}   /* not the card itself: that would switch off its blur */
+fieldset:disabled *{pointer-events:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.interval{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.unit{display:grid;gap:5px}
+.unit small{color:var(--dim);font-size:12px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.input{width:100%;min-width:0;height:36px;padding:0 12px;background:var(--field);border:0;border-bottom:1px solid #8e918f;border-radius:8px 8px 0 0;outline:none;text-align:right;font-variant-numeric:tabular-nums;user-select:text;cursor:text;transition:background .2s,border-color .2s,box-shadow .25s}
+.input:hover{background:rgba(255,255,255,.1)}
+.input:focus{border-bottom-color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue);background:rgba(255,255,255,.1)}
+.unit .input{text-align:center;font-size:16px;height:40px}
+
+.row{display:flex;align-items:center;gap:10px;min-height:36px}
+.row+.row{margin-top:8px}
+.row .input{width:86px}
+.row label.name{flex:1;min-width:0}
+.radio{display:flex;align-items:center;gap:10px;cursor:pointer}
+.radio input{appearance:none;margin:0;width:20px;height:20px;flex:none;border-radius:50%;border:2px solid #8e918f;display:grid;place-items:center;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.radio input:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--blue);transform:scale(0);transition:transform .3s var(--spring)}
+.radio input:checked{border-color:var(--blue)}
+.radio input:checked:after{transform:none}
+.radio:hover input{box-shadow:0 0 0 7px #a8c7fa14}
+.faint{opacity:.5}
+.xy,.times{transition:opacity .25s}
+
+/* Drop-downs */
+.select{display:flex;align-items:center;justify-content:space-between;gap:8px;height:36px;min-width:112px;padding:0 10px 0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--card2);transition:background .2s,border-color .2s}
+.select:hover{background:#ffffff14;border-color:#ffffff30}
+.select svg{color:var(--dim);transition:transform .3s var(--ease)}
+.select[aria-expanded=true]{border-color:#a8c7fa99}
+.select[aria-expanded=true] svg{transform:rotate(180deg)}
+.menu{position:fixed;z-index:20;margin:0;padding:5px;list-style:none;border-radius:12px;border:1px solid var(--line2);background:rgba(30,31,37,.97);box-shadow:0 18px 50px #000b,inset 0 1px 0 #ffffff17;transform-origin:50% 0;animation:menu .22s var(--ease)}
+.menu.out{opacity:0;transform:translateY(-4px) scale(.98);transition:.13s}
+.menu li{padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.menu li.at{background:#ffffff14}
+.menu li[aria-selected=true]{color:var(--blue)}
+@keyframes menu{from{opacity:0;transform:translateY(-6px) scale(.96)}}
+
+/* Buttons */
+.buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{position:relative;overflow:hidden;isolation:isolate;height:42px;padding:0 14px;border-radius:100px;border:1px solid var(--blue-line);color:var(--blue);font-weight:500;white-space:nowrap;text-overflow:ellipsis;transition:transform .18s var(--ease),background-color .25s,border-color .25s,color .25s,box-shadow .25s,opacity .25s}
+.btn:hover:not(:disabled){background-color:#a8c7fa14;border-color:var(--blue)}
+.btn:active:not(:disabled){transform:scale(.96)}
+.btn.fill{background-color:var(--blue);color:#062e6f;border-color:var(--blue)}
+.btn.fill:hover:not(:disabled){background-color:#c2d7fc;box-shadow:0 4px 18px #a8c7fa40}
+.btn.stop:not(:disabled){background-color:var(--red);border-color:var(--red);color:#601410}
+.btn.stop:hover:not(:disabled){background-color:#f9d3d1;box-shadow:0 4px 18px #f2b8b540}
+.btn:disabled{background-color:#e3e3e314;color:#e3e3e361;border-color:transparent;cursor:default}
+.btn.quiet{border-color:var(--line2);color:var(--text);background-color:var(--card2)}
+.btn.quiet:hover:not(:disabled){background-color:#ffffff14;border-color:#ffffff30}
+.btn.done{border-color:#6dd58c80;color:var(--ok)}
+.btn.small{height:36px}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0);animation:ripple .6s var(--ease) forwards;z-index:-1}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+
+/* Hotkeys */
+dialog{width:min(400px,calc(100vw - 40px));padding:20px;color:var(--text);border-radius:20px;border:1px solid var(--line2);background:linear-gradient(155deg,rgba(255,255,255,.08),rgba(255,255,255,0) 50%),rgba(24,25,31,.97);box-shadow:0 24px 80px #000c;outline:none}
+dialog[open]{animation:pop .32s var(--spring)}
+dialog.out{animation:popOut .16s var(--ease) forwards}
+dialog::backdrop{background:#0009;backdrop-filter:blur(5px);animation:fade .25s}
+dialog.out::backdrop{opacity:0;transition:opacity .16s}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.95)}}
+@keyframes popOut{to{opacity:0;transform:translateY(6px) scale(.97)}}
+@keyframes fade{from{opacity:0}}
+dialog h2{margin:0 0 4px;font-size:18px;font-weight:400}
+dialog p{margin:0 0 14px;color:var(--dim);font-size:13px;min-height:36px}
+dialog p.bad{color:var(--warn)}
+.key{display:flex;align-items:center;gap:8px}
+.key+.key{margin-top:8px}
+.key span{flex:1}
+.key button{height:36px;border-radius:10px;border:1px solid var(--line2);background:var(--card2);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
+.key button:hover{background:#ffffff14;border-color:#ffffff30}
+.key .set{width:168px;font-weight:500}
+.key .clear{width:36px;display:grid;place-items:center;color:var(--dim)}
+.key .set.listening{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 4px #a8c7fa1f}
+.foot{display:flex;justify-content:flex-end;margin-top:18px}
+.foot .btn{min-width:96px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas><i></i></div>
+
+<div id="bar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 10l10.5 4-4.6 1.9L14 20.5z" fill="#a8c7fa"/><path d="M9 2.5v3M2.5 9h3M4.4 4.4l2.1 2.1M13.6 4.4l-2.1 2.1M4.4 13.6l2.1-2.1"/></svg>
+  <b>Neo Auto Clicker</b>
+  <div style="display:flex">
+    <button id="min" data-label="minimize"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" aria-hidden="true"><path d="M1 6.5h10"/></svg></button>
+    <button id="close" data-label="close"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M1 1l10 10M11 1 1 11"/></svg></button>
+  </div>
+</div>
+
+<main>
+  <div class="top" style="--i:0">
+    <div class="status" role="status"><i class="dot"></i><span id="status"></span></div>
+    <span class="dim" data-t="language" id="language-name"></span>
+    <button class="select" id="language" aria-labelledby="language-name"></button>
+  </div>
+
+  <fieldset style="--i:1"><section class="card">
+    <h2 data-t="interval"></h2>
+    <div class="interval">
+      <label class="unit"><input class="input" id="hours" inputmode="numeric" maxlength="4"><small data-t="hours"></small></label>
+      <label class="unit"><input class="input" id="minutes" inputmode="numeric" maxlength="5"><small data-t="minutes"></small></label>
+      <label class="unit"><input class="input" id="seconds" inputmode="numeric" maxlength="6"><small data-t="seconds"></small></label>
+      <label class="unit"><input class="input" id="ms" inputmode="numeric" maxlength="7"><small data-t="ms"></small></label>
+    </div>
+  </section></fieldset>
+
+  <fieldset style="--i:2"><div class="two">
+    <section class="card">
+      <h2 data-t="repeat"></h2>
+      <div class="row"><label class="radio"><input type="radio" name="repeat" value="0"><span data-t="infinite"></span></label></div>
+      <div class="row"><label class="radio"><input type="radio" name="repeat" value="1" data-label="times"></label>
+        <span class="row times"><input class="input" id="times" inputmode="numeric" maxlength="9" data-label="times"><span data-t="times"></span></span></div>
+    </section>
+    <section class="card">
+      <h2 data-t="options"></h2>
+      <div class="row"><label class="name" data-t="button" id="button-name"></label><button class="select" id="button" aria-labelledby="button-name"></button></div>
+      <div class="row"><label class="name" data-t="type" id="type-name"></label><button class="select" id="type" aria-labelledby="type-name"></button></div>
+    </section>
+  </div></fieldset>
+
+  <fieldset style="--i:3"><section class="card">
+    <h2 data-t="position"></h2>
+    <div class="row"><label class="radio"><input type="radio" name="fixed" value="0"><span data-t="current"></span></label></div>
+    <div class="row"><label class="radio"><input type="radio" name="fixed" value="1" aria-label="X Y"></label>
+      <span class="row xy" dir="ltr"><span>X</span><input class="input" id="x" maxlength="6" aria-label="X"><span style="margin-inline-start:8px">Y</span><input class="input" id="y" maxlength="6" aria-label="Y"></span>
+      <button class="btn small quiet" id="pick" data-t="pick" style="margin-inline-start:auto"></button></div>
+  </section></fieldset>
+
+  <div class="buttons" style="--i:4">
+    <button class="btn fill" id="start"></button><button class="btn stop" id="stop" disabled></button><button class="btn" id="toggle"></button>
+    <button class="btn quiet" id="save" data-t="save"></button><button class="btn quiet" id="reset" data-t="reset"></button><button class="btn quiet" id="hotkeys" data-t="hotkeys"></button>
+  </div>
+</main>
+
+<dialog id="keys" aria-labelledby="keys-title">
+  <h2 id="keys-title" data-t="hotkeys"></h2>
+  <p id="keys-note" role="status"></p>
+  <div id="keys-list"></div>
+  <div class="foot"><button class="btn fill small" id="keys-done" data-t="done"></button></div>
+</dialog>
+<script>
+/*STRINGS*/
+/*APP*/
+</script>
+</body>
+</html>

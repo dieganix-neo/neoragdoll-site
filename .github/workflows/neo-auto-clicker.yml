@@ -1,0 +1,74 @@
+# Builds NeoAutoClicker.exe and tries it out on a real Windows desktop.
+# On main it then replaces the exe in the "neo-auto-clicker" release, which is
+# what the Tools page downloads.
+name: Neo Auto Clicker
+
+on:
+  pull_request:
+    paths: ['neo-auto-clicker/**', '.github/workflows/neo-auto-clicker.yml']
+  push:
+    branches: [main]
+    paths: ['neo-auto-clicker/**', '.github/workflows/neo-auto-clicker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-auto-clicker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: pwsh
+        run: neo-auto-clicker/build.ps1
+      - name: Try it out
+        working-directory: neo-auto-clicker
+        run: |
+          npm install --no-save --no-package-lock playwright-core@1
+          node test/test.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NeoAutoClicker
+          path: neo-auto-clicker/build/NeoAutoClicker.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: neo-auto-clicker/build/screenshots
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-auto-clicker
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: NeoAutoClicker
+      - name: Put the exe in the release
+        run: |
+          version=$(sed -n 's/#define APP_VERSION "\(.*\)"/\1/p' neo-auto-clicker/src/resource.h)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" NeoAutoClicker.exe --clobber
+            gh release edit "$TAG" --title "Neo Auto Clicker $version" --notes-file neo-auto-clicker/RELEASE.md
+          else
+            gh release create "$TAG" NeoAutoClicker.exe --target "$GITHUB_SHA" --latest=false --title "Neo Auto Clicker $version" --notes-file neo-auto-clicker/RELEASE.md
+          fi
