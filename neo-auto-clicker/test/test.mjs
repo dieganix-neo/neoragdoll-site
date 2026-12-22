@@ -32,9 +32,13 @@ async function open() {
   app = spawn(exe, { stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' } });
   app.gone = new Promise(r => app.on('exit', r));
   for (let i = 0; ; i++) {
-    try { browser = await chromium.connectOverCDP('http://127.0.0.1:9333'); break; } catch (e) { if (i > 60) throw e; await sleep(500); }
+    try {
+      browser = await chromium.connectOverCDP('http://127.0.0.1:9333');
+      page = browser.contexts()[0]?.pages()[0];
+      if (page) break;
+      await browser.close(); throw new Error('the window has no page yet');
+    } catch (e) { if (i > 40) throw e; await sleep(500); }
   }
-  page = browser.contexts()[0].pages()[0];
   await page.waitForSelector('body.shown', { timeout: 20000 });
   await sleep(900); run('place', 20, 40); await sleep(200);
 }
@@ -111,7 +115,7 @@ try {
   await page.click('#reset'); await sleep(300); check('Reset Settings', await page.inputValue('#ms') === '100' && await page.textContent('#toggle') === 'Toggle (-)');
   screenshot('6-reset'); await page.click('#close').catch(() => {}); await sleep(1500);
 } catch (e) { failed++; console.log('::error::' + String(e?.stack || e).replaceAll('\n', '%0A')); 
-  console.log('window:', run('state'), 'exit code:', app?.exitCode);
+  console.log('window:', run('state'), 'targets:', await fetch('http://127.0.0.1:9333/json').then(r => r.text()).catch(String), 'exit code:', app?.exitCode);
   try { screenshot('error'); console.log(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process -Filter "name=\'msedgewebview2.exe\'" | Select-Object -First 1 -ExpandProperty CommandLine'], { encoding: 'utf8' })); } catch {} }
 finally { target.kill(); app?.kill(); rmSync(settingsFile, { force: true }); }
 console.log(failed ? `${failed} failed` : 'All passed');
