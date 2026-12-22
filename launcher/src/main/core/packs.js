@@ -58,7 +58,7 @@ function packs(dirs, ld) {
   async function duplicate(id) {
     const p = await get(id), copy = await create({ ...p, name: `${p.name} copy` });
     await fsp.cp(gameDir(id), gameDir(copy.id), { recursive: true, filter: s => !/[\\/]logs$/.test(s) });
-    copy.items = p.items; copy.settings = p.settings;
+    copy.icon = p.icon; copy.items = p.items; copy.settings = p.settings;
     return save(copy);
   }
 

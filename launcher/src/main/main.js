@@ -172,6 +172,14 @@ const api = {
       p.settings.server = s || undefined;
     }
   }),
+  setIcon: async (id, icon) => {
+    let clean;
+    if (/^([0-9a-f]{6}){192}$/.test(icon?.cells)) clean = { cells: icon.cells };
+    else if (icon?.image?.length < 600000 && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(icon.image)) clean = { image: icon.image };
+    else if (icon) throw new Error('That icon can’t be saved');
+    if (id === 'main') { store.data.main.icon = clean; await store.save(); } else await neo.pk.update(id, p => { p.icon = clean; });
+    return state();
+  },
   deletePack: async id => { if (running.has(id) || jobs.has(id)) throw new Error('Close the game first'); await neo.pk.remove(id); return state(); },
   duplicatePack: id => neo.pk.duplicate(id),
   search: o => mr.search(o),

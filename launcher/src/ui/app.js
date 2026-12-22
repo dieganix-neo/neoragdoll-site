@@ -25,6 +25,7 @@ function svg(d) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', d); s.append(p); return s;
 }
+const PENCIL = 'M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z';
 const X = 'M6 6l12 12M18 6L6 18', DOWN = 'M6 9l6 6 6-6', BACK = 'M15 5l-7 7 7 7';
 
 async function call(name, ...args) {
@@ -45,34 +46,8 @@ async function during(btn, fn) {
 }
 
 // ---------- pictures ----------
-const PALETTE = {
-  blue: ['#8fb6ff', '#4e7fe0', '#2f56ab'], purple: ['#c9a8ff', '#8a5fe0', '#5c3aa8'], green: ['#8fe3a0', '#4aa863', '#2d7345'], red: ['#ff9d94', '#d9534c', '#983230'],
-  gold: ['#ffe08a', '#dba53a', '#9c6f1f'], cyan: ['#93ecee', '#3fb2ba', '#24777f'], pink: ['#ffb3dc', '#e06aae', '#9f3f79'], grey: ['#d5dae3', '#8a93a3', '#575f6e'],
-};
-const cubes = new Map();
-/** A pixel block drawn from the pack's colour and id, so every pack looks a little different. */
-function cube(color, seed) {
-  const key = `${color}|${seed}`;
-  if (!cubes.has(key)) {
-    let r = 2166136261; for (const c of seed) r = Math.imul(r ^ c.charCodeAt(0), 16777619);
-    const rnd = () => { r = Math.imul(r ^ (r >>> 15), 2246822507) + 0x9e3779b9 | 0; return ((r ^ (r >>> 13)) >>> 0) / 4294967296; };
-    const c = document.createElement('canvas'); c.width = 500; c.height = 560;
-    const g = c.getContext('2d'), [top, left, right] = PALETTE[color] || PALETTE.blue, n = 8, a = 240 / n, b = 120 / n, t = 280 / n;
-    const crust = Array.from({ length: n * 2 }, () => 2 + Math.floor(rnd() * 2.4));
-    const quad = (m, base, u, v, light) => {
-      g.setTransform(...m); g.fillStyle = base; g.fillRect(u, v, 1.03, 1.03);
-      g.fillStyle = light > 0 ? `rgba(255,255,255,${light})` : `rgba(0,0,30,${-light})`; g.fillRect(u, v, 1.03, 1.03);
-    };
-    for (let u = 0; u < n; u++) for (let v = 0; v < n; v++) {
-      const j = (Math.floor(rnd() * 5) - 2) * .06;
-      quad([a, b, -a, b, 250, 20], top, u, v, j + .04);
-      quad([a, b, 0, t, 10, 140], v < crust[u] ? top : left, u, v, (v < crust[u] ? -.18 : 0) + (Math.floor(rnd() * 5) - 2) * .055);
-      quad([a, -b, 0, t, 250, 260], v < crust[n + u] ? top : right, u, v, (v < crust[n + u] ? -.34 : 0) + (Math.floor(rnd() * 5) - 2) * .05);
-    }
-    cubes.set(key, c.toDataURL());
-  }
-  return h('img.cube', { src: cubes.get(key), alt: '', draggable: 'false' });
-}
+const PALETTE = NEO_ICONS.COLORS;
+const cube = (color, seed) => h('img.cube', { src: NEO_ICONS.url(NEO_ICONS.standard(color, seed)), alt: '', draggable: 'false' });
 function face(a) {
   const f = h('div.face', {}, a.name[0].toUpperCase());
   const img = h('img', { alt: '' });
@@ -80,14 +55,15 @@ function face(a) {
   img.src = `https://mc-heads.net/avatar/${encodeURIComponent(a.type === 'microsoft' ? a.uuid.replace(/-/g, '') : a.name)}/68`;
   return f;
 }
-const icon = i => { const img = h('img.icon', { alt: '', loading: 'lazy' }); if (i.icon) img.src = i.icon; else img.src = cubes.get('grey|mod') || cube('grey', 'mod').src; return img; };
+const icon = i => { const img = h('img.icon', { alt: '', loading: 'lazy' }); img.src = i.icon || cube('grey', 'mod').src; return img; };
 
 // ---------- helpers ----------
 const target = id => {
   if (id !== 'main') { const p = S.packs.find(x => x.id === id); if (p) return p; }
-  return { id: 'main', name: `Minecraft ${S.main.mc}`, mc: S.main.mc, loader: 'vanilla', color: 'green', played: S.main.played, time: S.main.time, items: [] };
+  return { id: 'main', name: `Minecraft ${S.main.mc}`, mc: S.main.mc, loader: 'vanilla', color: 'green', icon: S.main.icon, played: S.main.played, time: S.main.time, items: [] };
 };
-const art = p => cube(p.color, p.id);
+const art = p => (p.icon?.image ? h('img.cube.pic', { src: p.icon.image, alt: '', draggable: 'false' }) : p.icon?.cells ? h('img.cube', { src: NEO_ICONS.url(p.icon.cells), alt: '', draggable: 'false' }) : cube(p.color, p.id));
+const editArt = p => h('button.edit-art', { 'aria-label': `Change the icon of ${p.name}`, title: 'Change icon', onclick: () => editIcon(p) }, art(p), h('span', {}, svg(PENCIL)));
 const loaderTag = p => h(`span.tag.${p.loader}`, {}, LOADERS[p.loader]);
 const mb = n => (n / 1048576 >= 100 ? Math.round(n / 1048576) : (n / 1048576).toFixed(1));
 const date = d => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -156,7 +132,7 @@ const VIEWS = {
     const recent = S.packs.filter(x => x.id !== p.id).slice(0, 4);
     if (p.id !== 'main') { recent.unshift(target('main')); recent.length = Math.min(4, recent.length); }
     return h('section.view.play', {},
-      h('div.hero', {}, art(p), h('div', {}, h('h1', {}, p.name),
+      h('div.hero', {}, editArt(p), h('div', {}, h('h1', {}, p.name),
         h('p', {}, loaderTag(p), p.id !== 'main' && `Minecraft ${p.mc}`, p.items.length > 0 && h('span', {}, count(p)), h('span', {}, [ago(p.played), played(p.time)].filter(Boolean).join(', '))))),
       h('div.dock.glass', {},
         h('button.picker', { onclick: pickProfile, 'aria-label': 'Choose what to play' }, art(p),
@@ -357,17 +333,67 @@ async function sharePack(p) {
 }
 
 function packSettings(p) {
-  const c = { name: p.name, color: p.color, memory: p.settings.memory || null, server: p.settings.server || '' }, err = h('div.err');
+  const c = { name: p.name, memory: p.settings.memory || null, server: p.settings.server || '' }, err = h('div.err');
   const mem = h('div', { style: 'display:flex;gap:12px;align-items:center' });
   const drawMem = () => mem.replaceChildren(toggle(c.memory != null, v => { c.memory = v ? S.settings.memory : null; drawMem(); }, 'Own memory setting'), ...(c.memory != null ? memory(c.memory, v => { c.memory = v; }) : [h('span.dim', {}, 'Same as in Settings')]));
   drawMem();
-  box('Modpack settings', h('label.field', {}, 'Name', h('input.input', { value: c.name, maxlength: '60', oninput: e => { c.name = e.target.value; } })), colorPick(p.id, c.color, v => { c.color = v; }),
+  box('Modpack settings', h('label.field', {}, 'Name', h('input.input', { value: c.name, maxlength: '60', oninput: e => { c.name = e.target.value; } })), h('div.field', {}, 'Icon', h('div.check', {}, h('div', { style: 'width:52px' }, art(p)), h('button.btn.small.quiet', { onclick: () => editIcon(p) }, 'Edit icon'))),
     h('div.field', {}, 'Memory', mem),
     h('label.field', {}, 'Join a server when it starts', h('input.input', { value: c.server, placeholder: 'play.example.com', spellcheck: false, oninput: e => { c.server = e.target.value; } })), err,
     h('div.dlg-f', {},
       h('button.btn.danger', { style: 'margin-right:auto', onclick: () => sure(`Delete ${p.name}?`, 'Its worlds, mods and settings are deleted too. This can’t be undone.', 'Delete', async () => { await refresh(await call('deletePack', p.id)); go('packs'); }) }, 'Delete'),
       h('button.btn.quiet', { onclick: e => during(e.currentTarget, async () => { const n = await call('duplicatePack', p.id); await refresh(); dlg.close(); go('packs', n.id); }) }, 'Duplicate'),
       h('button.btn.fill', { onclick: async () => { try { await call('editPack', p.id, c); await refresh(); dlg.close(); render(); } catch (e) { err.textContent = e.message; } } }, 'Save')));
+}
+
+/** Block styles, painting straight on the block, or a picture. */
+function editIcon(p) {
+  const st = { one: PALETTE[p.color]?.[0] || '#8fb6ff', two: PALETTE[p.color]?.[1] || '#4e7fe0', style: 'Grass', seed: p.id, brush: '#ffffff', tool: 'paint' };
+  let cells = p.icon?.cells || NEO_ICONS.standard(p.color, p.id), image = p.icon?.image || null, past = [], painting = false, plain = false;
+  const err = h('div.err'), canvas = h('canvas.cube', { 'aria-label': 'Your block. Paint on it.' }), pic = h('img.cube.pic', { alt: '' });
+  const undo = h('button.btn.small.quiet', { onclick: () => { if (past.length) { ({ cells, image, plain } = past.pop()); show(); } } }, 'Undo');
+  const keep = () => { past.push({ cells, image, plain }); if (past.length > 60) past.shift(); };
+  const show = () => { canvas.hidden = Boolean(image); pic.hidden = !image; if (image) pic.src = image; else NEO_ICONS.draw(canvas, cells); undo.disabled = !past.length; };
+  const restyle = () => { keep(); image = null; plain = false; cells = NEO_ICONS.make(st.style, st.one, st.two, st.seed); show(); thumbs(); };
+
+  const paint = e => {
+    const box = canvas.getBoundingClientRect(), i = NEO_ICONS.hit((e.clientX - box.left) / box.width * canvas.width, (e.clientY - box.top) / box.height * canvas.height);
+    if (i < 0) return;
+    const old = cells.slice(i * 6, i * 6 + 6), now = st.brush.slice(1);
+    if (st.tool === 'pick') { st.brush = brush.value = `#${old}`; tool('paint'); return; }
+    if (st.tool === 'fill') {
+      const face = Math.floor(i / 64);
+      cells = cells.slice(0, face * 384) + now.repeat(64) + cells.slice(face * 384 + 384);
+    } else if (old !== now) cells = cells.slice(0, i * 6) + now + cells.slice(i * 6 + 6);
+    plain = false; show();
+  };
+  canvas.addEventListener('pointerdown', e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); if (st.tool !== 'pick') keep(); painting = st.tool === 'paint'; paint(e); });
+  canvas.addEventListener('pointermove', e => { if (painting) for (const m of e.getCoalescedEvents?.() || [e]) paint(m); });
+  for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { painting = false; });
+
+  const tools = seg([['paint', 'Paint'], ['fill', 'Fill side'], ['pick', 'Pick colour']], 'paint', v => { st.tool = v; });
+  const tool = v => { st.tool = v; [...tools.children].forEach((x, i) => x.classList.toggle('on', ['paint', 'fill', 'pick'][i] === v)); };
+  const well = (label, value, change) => h('input.well', { type: 'color', value, 'aria-label': label, title: label, oninput: e => change(e.target.value) });
+  const brush = well('Paint colour', st.brush, v => { st.brush = v; if (st.tool === 'pick') tool('paint'); });
+  const dots = h('div.dots', {}, ['#ffffff', '#1b1d26', ...Object.values(PALETTE).map(x => x[1]), '#8b5a34', '#ff8b3d'].map(x => h('button', { style: `background:${x}`, 'aria-label': `Paint with ${x}`, onclick: () => { st.brush = brush.value = x; if (st.tool === 'pick') tool('paint'); } })), brush);
+
+  const styles = h('div.styles');
+  const thumbs = () => styles.replaceChildren(...Object.keys(NEO_ICONS.STYLES).map(k => h(`button${k === st.style ? '.on' : ''}`, { title: k, 'aria-label': `${k} block`, onclick: () => { st.style = k; restyle(); } }, h('img.cube', { src: NEO_ICONS.url(NEO_ICONS.make(k, st.one, st.two, st.seed)), alt: '' }), h('small', {}, k))));
+  let wait; const recolour = () => { clearTimeout(wait); wait = setTimeout(restyle, 60); };
+  const one = well('First block colour', st.one, v => { st.one = v; recolour(); }), two = well('Second block colour', st.two, v => { st.two = v; recolour(); });
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { err.textContent = ''; const f = file.files[0]; file.value = ''; if (!f) return; try { const got = await NEO_ICONS.picture(f); keep(); image = got; plain = false; show(); } catch (e) { err.textContent = e.message; } } });
+  const save = h('button.btn.fill', { onclick: () => during(save, async () => {
+    await refresh(await call('setIcon', p.id, plain ? null : image ? { image } : { cells })); dlg.close(); render();
+  }) }, 'Save');
+
+  box('Edit icon', h('div.icon-edit', {},
+    h('div.stage', {}, canvas, pic, h('div.acts', {}, undo, h('button.btn.small.quiet', { onclick: () => { keep(); image = null; cells = NEO_ICONS.standard(p.color, p.id); plain = true; show(); } }, 'Reset'))),
+    h('div', {}, h('div.field', {}, 'Block', styles),
+      h('div.check', {}, one, two, h('button.btn.small.quiet', { onclick: () => { st.seed = String(Math.random()); restyle(); } }, 'Shuffle')),
+      h('div.field', {}, 'Paint on the block', tools, dots),
+      h('div.field', {}, 'Or use a picture', h('div', {}, h('button.btn.small.quiet', { onclick: () => file.click() }, 'Choose picture'), file)))), err,
+  h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Cancel'), save)).classList.add('wide');
+  thumbs(); show();
 }
 
 async function showLog(id) {
@@ -387,7 +413,7 @@ function packView() {
   const body = h('div'), tab = tabs[p.id] || (p.items.length || p.loader === 'vanilla' ? 'list' : 'add');
   const show = t => { tabs[p.id] = t; body.replaceChildren(t === 'add' ? addMods(p) : modList(p, show)); };
   const el = h('section.view', {},
-    h('div.p-head', {}, h('button.x', { 'aria-label': 'Back to modpacks', onclick: () => go('packs') }, svg(BACK)), art(p),
+    h('div.p-head', {}, h('button.x', { 'aria-label': 'Back to modpacks', onclick: () => go('packs') }, svg(BACK)), editArt(p),
       h('div.who', {}, h('h1', {}, p.name), h('p', {}, loaderTag(p), `Minecraft ${p.mc}`, h('span', {}, [ago(p.played), played(p.time)].filter(Boolean).join(', ')))),
       h('div.acts', {}, h('button.btn.quiet', { onclick: () => sharePack(p) }, 'Share'), h('button.btn.quiet', { onclick: () => call('openFolder', p.id) }, 'Folder'), h('button.btn.quiet', { onclick: () => packSettings(p) }, 'Settings'),
         h('button.btn.fill', { onclick: async () => { await refresh(await call('select', p.id)); go('play'); play(p.id); } }, 'Play'))),
@@ -484,5 +510,4 @@ document.addEventListener('visibilitychange', () => document.body.classList.togg
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.view)));
 $('#account').addEventListener('click', () => accounts());
 $('#update').addEventListener('click', () => call('installUpdate'));
-cube('grey', 'mod');
 refresh().then(() => go('play')).catch(e => toast(e.message, { bad: true }));

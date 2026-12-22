@@ -32,5 +32,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await until('mods from Modrinth', `document.querySelectorAll('.row').length > 5`);
   await run(`document.querySelector('[data-project]').click()`);
   await until('add a mod', `S.packs.find(p => p.id === 'test').items.length > 0 && document.querySelector('.toast')?.textContent`);
+  await run(`editIcon(target('main')); [...document.querySelectorAll('.styles button')].find(b => b.title === 'Bricks').click(); document.querySelector('.icon-edit').closest('dialog').querySelector('.btn.fill').click()`);
+  await until('icon editor', `S.main.icon?.cells.length === 1152 && !document.querySelector('dialog').open`);
   app.kill(); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });
