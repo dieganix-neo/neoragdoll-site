@@ -6,6 +6,7 @@ const { engine } = require('./engine');
 const { openStore } = require('./store');
 const auth = require('./core/auth');
 const mr = require('./core/modrinth');
+const { textures } = require('./core/textures');
 const config = require('./config.json');
 
 const ROOT = process.env.NEO_HOME || path.join(app.getPath('appData'), '.neo-launcher');
@@ -172,9 +173,10 @@ const api = {
       p.settings.server = s || undefined;
     }
   }),
+  textures: names => textures(names, path.join(ROOT, 'meta', 'icon-textures.json')),
   setIcon: async (id, icon) => {
     let clean;
-    if (/^([0-9a-f]{6}){192}$/.test(icon?.cells)) clean = { cells: icon.cells };
+    if (/^(block|item|mob):[a-z_]{1,40}$/.test(icon?.game)) clean = { game: icon.game };
     else if (icon?.image?.length < 600000 && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(icon.image)) clean = { image: icon.image };
     else if (icon) throw new Error('That icon can’t be saved');
     if (id === 'main') { store.data.main.icon = clean; await store.save(); } else await neo.pk.update(id, p => { p.icon = clean; });

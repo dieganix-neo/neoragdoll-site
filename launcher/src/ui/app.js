@@ -46,8 +46,19 @@ async function during(btn, fn) {
 }
 
 // ---------- pictures ----------
-const PALETTE = NEO_ICONS.COLORS;
-const cube = (color, seed) => h('img.cube', { src: NEO_ICONS.url(NEO_ICONS.standard(color, seed)), alt: '', draggable: 'false' });
+const STARTERS = NEO_ICONS.starters;
+/** One of Minecraft's own icons. The first time, the textures are still on their way. */
+const gameIcon = (id, small) => {
+  const img = h('img.cube', { alt: '', draggable: 'false' }), src = NEO_ICONS.url(id, small);
+  if (src) img.src = src; else { img.classList.add('soon'); texturesReady.then(() => { img.src = NEO_ICONS.url(id, small) || 'icon.png'; img.classList.remove('soon'); }); }
+  return img;
+};
+let texturesReady = loadTextures();
+async function loadTextures() {
+  try { await NEO_ICONS.load(await call('textures', NEO_ICONS.needs)); return true; } catch { return false; }
+}
+// Opened without internet the first time: get them once it's back.
+addEventListener('online', async () => { if (await texturesReady) return; texturesReady = loadTextures(); if (await texturesReady && S && !dlg.open) render(); });
 function face(a) {
   const f = h('div.face', {}, a.name[0].toUpperCase());
   const img = h('img', { alt: '' });
@@ -55,14 +66,15 @@ function face(a) {
   img.src = `https://mc-heads.net/avatar/${encodeURIComponent(a.type === 'microsoft' ? a.uuid.replace(/-/g, '') : a.name)}/68`;
   return f;
 }
-const icon = i => { const img = h('img.icon', { alt: '', loading: 'lazy' }); img.src = i.icon || cube('grey', 'mod').src; return img; };
+const icon = i => { const img = h('img.icon', { alt: '', loading: 'lazy' }); if (!i.icon) return h('div.icon.none', {}, gameIcon('block:crafting_table', true)); img.src = i.icon; return img; };
 
 // ---------- helpers ----------
 const target = id => {
   if (id !== 'main') { const p = S.packs.find(x => x.id === id); if (p) return p; }
   return { id: 'main', name: `Minecraft ${S.main.mc}`, mc: S.main.mc, loader: 'vanilla', color: 'green', icon: S.main.icon, played: S.main.played, time: S.main.time, items: [] };
 };
-const art = p => (p.icon?.image ? h('img.cube.pic', { src: p.icon.image, alt: '', draggable: 'false' }) : p.icon?.cells ? h('img.cube', { src: NEO_ICONS.url(p.icon.cells), alt: '', draggable: 'false' }) : cube(p.color, p.id));
+const iconId = p => (NEO_ICONS.has(p.icon?.game) ? p.icon.game : NEO_ICONS.starter(p.color));
+const art = p => (p.icon?.image ? h('img.cube.pic', { src: p.icon.image, alt: '', draggable: 'false' }) : gameIcon(iconId(p)));
 const editArt = p => h('button.edit-art', { 'aria-label': `Change the icon of ${p.name}`, title: 'Change icon', onclick: () => editIcon(p) }, art(p), h('span', {}, svg(PENCIL)));
 const loaderTag = p => h(`span.tag.${p.loader}`, {}, LOADERS[p.loader]);
 const mb = n => (n / 1048576 >= 100 ? Math.round(n / 1048576) : (n / 1048576).toFixed(1));
@@ -270,13 +282,13 @@ function setupMicrosoft(then) {
     h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => accounts(then) }, 'Back'), h('button.btn.fill', { onclick: () => call('setClientId', id.value).then(s => { S = s; accounts(then); }, x => { err.textContent = x.message; }) }, 'Save')));
 }
 
-const colorPick = (seed, value, change) => {
-  const el = h('div.colors', {}, Object.keys(PALETTE).map(c => h(`button${c === value ? '.on' : ''}`, { 'aria-label': c, onclick: e => { for (const b of el.children) b.classList.toggle('on', b === e.currentTarget); change(c); } }, cube(c, seed))));
+const starterPick = (value, change) => {
+  const el = h('div.colors', {}, STARTERS.map(c => h(`button${c === value ? '.on' : ''}`, { 'aria-label': NEO_ICONS.name(NEO_ICONS.starter(c)), title: NEO_ICONS.name(NEO_ICONS.starter(c)), onclick: e => { for (const b of el.children) b.classList.toggle('on', b === e.currentTarget); change(c); } }, gameIcon(NEO_ICONS.starter(c), true))));
   return el;
 };
 
 async function newPack({ mc, loader } = {}) {
-  const st = { name: '', mc: mc || S.main.mc, loader: loader && loader !== 'vanilla' ? loader : 'fabric', loaderVersion: '', color: Object.keys(PALETTE)[S.packs.length % 8], copy: true };
+  const st = { name: '', mc: mc || S.main.mc, loader: loader && loader !== 'vanilla' ? loader : 'fabric', loaderVersion: '', color: STARTERS[S.packs.length % 8], copy: true };
   const err = h('div.err'), name = h('input.input', { placeholder: 'My modpack', maxlength: '60', oninput: () => { st.name = name.value; } });
   const mcSel = h('select.input'), lvSel = h('select.input'), snaps = { on: false };
   const make = h('button.btn.fill', { onclick: () => during(make, async () => {
@@ -308,7 +320,7 @@ async function newPack({ mc, loader } = {}) {
   const load = () => { fillVersions().catch(e => { err.textContent = e.message; }); };
   mcSel.onchange = () => { st.mc = mcSel.value; err.textContent = ''; fillLoader().catch(e => { err.textContent = e.message; }); };
   lvSel.onchange = () => { st.loaderVersion = lvSel.value; };
-  box('New modpack', h('label.field', {}, 'Name', name), colorPick(`new${S.packs.length}`, st.color, c => { st.color = c; }),
+  box('New modpack', h('label.field', {}, 'Name', name), h('div.field', {}, 'Icon', starterPick(st.color, c => { st.color = c; })),
     h('div.field', {}, 'Mod loader', seg(Object.entries(LOADERS), st.loader, v => { st.loader = v; err.textContent = ''; load(); })),
     h('div.two', {}, h('label.field', {}, 'Minecraft version', mcSel), h('label.field', {}, 'Loader version', lvSel)),
     h('div.check', {}, toggle(false, v => { snaps.on = v; load(); }, 'Show snapshots'), 'Show snapshots'),
@@ -346,54 +358,28 @@ function packSettings(p) {
       h('button.btn.fill', { onclick: async () => { try { await call('editPack', p.id, c); await refresh(); dlg.close(); render(); } catch (e) { err.textContent = e.message; } } }, 'Save')));
 }
 
-/** Block styles, painting straight on the block, or a picture. */
+/** Every Minecraft icon in three groups. Calls change(id) when one is picked. */
+function iconPick(value, change) {
+  const grid = h('div.styles');
+  let group = Object.keys(NEO_ICONS.groups).find(g => NEO_ICONS.groups[g].some(x => x.id === value)) || 'Blocks';
+  const fill = () => grid.replaceChildren(...NEO_ICONS.groups[group].map(x => h(`button${x.id === value ? '.on' : ''}`, { title: x.name, 'aria-label': x.name, 'data-icon': x.id, onclick: () => { mark(x.id); change(x.id); } }, gameIcon(x.id, true))));
+  const mark = id => { value = id; for (const b of grid.children) b.classList.toggle('on', b.dataset.icon === id); };
+  const tabs = seg(Object.keys(NEO_ICONS.groups).map(g => [g, g]), group, v => { group = v; fill(); grid.scrollTop = 0; });
+  fill();
+  return { el: h('div.icon-pick', {}, tabs, grid), mark };
+}
+
+/** A Minecraft icon, or the person's own picture. */
 function editIcon(p) {
-  const st = { one: PALETTE[p.color]?.[0] || '#8fb6ff', two: PALETTE[p.color]?.[1] || '#4e7fe0', style: 'Grass', seed: p.id, brush: '#ffffff', tool: 'paint' };
-  let cells = p.icon?.cells || NEO_ICONS.standard(p.color, p.id), image = p.icon?.image || null, past = [], painting = false, plain = false;
-  const err = h('div.err'), canvas = h('canvas.cube', { 'aria-label': 'Your block. Paint on it.' }), pic = h('img.cube.pic', { alt: '' });
-  const undo = h('button.btn.small.quiet', { onclick: () => { if (past.length) { ({ cells, image, plain } = past.pop()); show(); } } }, 'Undo');
-  const keep = () => { past.push({ cells, image, plain }); if (past.length > 60) past.shift(); };
-  const show = () => { canvas.hidden = Boolean(image); pic.hidden = !image; if (image) pic.src = image; else NEO_ICONS.draw(canvas, cells); undo.disabled = !past.length; };
-  const restyle = () => { keep(); image = null; plain = false; cells = NEO_ICONS.make(st.style, st.one, st.two, st.seed); show(); thumbs(); };
-
-  const paint = e => {
-    const box = canvas.getBoundingClientRect(), i = NEO_ICONS.hit((e.clientX - box.left) / box.width * canvas.width, (e.clientY - box.top) / box.height * canvas.height);
-    if (i < 0) return;
-    const old = cells.slice(i * 6, i * 6 + 6), now = st.brush.slice(1);
-    if (st.tool === 'pick') { st.brush = brush.value = `#${old}`; tool('paint'); return; }
-    if (st.tool === 'fill') {
-      const face = Math.floor(i / 64);
-      cells = cells.slice(0, face * 384) + now.repeat(64) + cells.slice(face * 384 + 384);
-    } else if (old !== now) cells = cells.slice(0, i * 6) + now + cells.slice(i * 6 + 6);
-    plain = false; show();
-  };
-  canvas.addEventListener('pointerdown', e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); if (st.tool !== 'pick') keep(); painting = st.tool === 'paint'; paint(e); });
-  canvas.addEventListener('pointermove', e => { if (painting) for (const m of e.getCoalescedEvents?.() || [e]) paint(m); });
-  for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { painting = false; });
-
-  const tools = seg([['paint', 'Paint'], ['fill', 'Fill side'], ['pick', 'Pick colour']], 'paint', v => { st.tool = v; });
-  const tool = v => { st.tool = v; [...tools.children].forEach((x, i) => x.classList.toggle('on', ['paint', 'fill', 'pick'][i] === v)); };
-  const well = (label, value, change) => h('input.well', { type: 'color', value, 'aria-label': label, title: label, oninput: e => change(e.target.value) });
-  const brush = well('Paint colour', st.brush, v => { st.brush = v; if (st.tool === 'pick') tool('paint'); });
-  const dots = h('div.dots', {}, ['#ffffff', '#1b1d26', ...Object.values(PALETTE).map(x => x[1]), '#8b5a34', '#ff8b3d'].map(x => h('button', { style: `background:${x}`, 'aria-label': `Paint with ${x}`, onclick: () => { st.brush = brush.value = x; if (st.tool === 'pick') tool('paint'); } })), brush);
-
-  const styles = h('div.styles');
-  const thumbs = () => styles.replaceChildren(...Object.keys(NEO_ICONS.STYLES).map(k => h(`button${k === st.style ? '.on' : ''}`, { title: k, 'aria-label': `${k} block`, onclick: () => { st.style = k; restyle(); } }, h('img.cube', { src: NEO_ICONS.url(NEO_ICONS.make(k, st.one, st.two, st.seed)), alt: '' }), h('small', {}, k))));
-  let wait; const recolour = () => { clearTimeout(wait); wait = setTimeout(restyle, 60); };
-  const one = well('First block colour', st.one, v => { st.one = v; recolour(); }), two = well('Second block colour', st.two, v => { st.two = v; recolour(); });
-  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { err.textContent = ''; const f = file.files[0]; file.value = ''; if (!f) return; try { const got = await NEO_ICONS.picture(f); keep(); image = got; plain = false; show(); } catch (e) { err.textContent = e.message; } } });
-  const save = h('button.btn.fill', { onclick: () => during(save, async () => {
-    await refresh(await call('setIcon', p.id, plain ? null : image ? { image } : { cells })); dlg.close(); render();
-  }) }, 'Save');
-
-  box('Edit icon', h('div.icon-edit', {},
-    h('div.stage', {}, canvas, pic, h('div.acts', {}, undo, h('button.btn.small.quiet', { onclick: () => { keep(); image = null; cells = NEO_ICONS.standard(p.color, p.id); plain = true; show(); } }, 'Reset'))),
-    h('div', {}, h('div.field', {}, 'Block', styles),
-      h('div.check', {}, one, two, h('button.btn.small.quiet', { onclick: () => { st.seed = String(Math.random()); restyle(); } }, 'Shuffle')),
-      h('div.field', {}, 'Paint on the block', tools, dots),
-      h('div.field', {}, 'Or use a picture', h('div', {}, h('button.btn.small.quiet', { onclick: () => file.click() }, 'Choose picture'), file)))), err,
-  h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Cancel'), save)).classList.add('wide');
-  thumbs(); show();
+  let id = iconId(p), image = p.icon?.image || null;
+  const err = h('div.err'), stage = h('div.stage');
+  const show = () => stage.replaceChildren(image ? h('img.cube.pic', { src: image, alt: '' }) : gameIcon(id), h('b', {}, image ? 'Your picture' : NEO_ICONS.name(id)));
+  const pick = iconPick(image ? null : id, v => { id = v; image = null; show(); });
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { err.textContent = ''; const f = file.files[0]; file.value = ''; if (!f) return; try { image = await NEO_ICONS.picture(f); pick.mark(null); show(); } catch (e) { err.textContent = e.message; } } });
+  const save = h('button.btn.fill', { onclick: () => during(save, async () => { await refresh(await call('setIcon', p.id, image ? { image } : { game: id })); dlg.close(); render(); }) }, 'Save');
+  box('Edit icon', h('div.icon-edit', {}, stage, pick.el), err,
+    h('div.dlg-f', {}, h('button.btn.quiet', { style: 'margin-right:auto', onclick: () => file.click() }, 'Use my own picture'), file, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Cancel'), save)).classList.add('wide');
+  show();
 }
 
 async function showLog(id) {
