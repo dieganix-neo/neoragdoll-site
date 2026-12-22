@@ -262,18 +262,23 @@ function parse(out, names, slow) {
 }
 
 /* ---------------- power (start / stop the server) ---------------- */
-const power = { state: 'unknown', helper: null, busy: '' };
+const power = { state: 'unknown', helper: null, busy: '', host: '' };
 async function pollPower() {
-  try { power.state = (await control('status')).toLowerCase(); power.helper = true; }
+  try {
+    power.state = (await control('status')).toLowerCase(); power.helper = true;
+    const host = (await control('host')).toLowerCase();
+    power.host = host === 'pc' || host === 'pi' ? host : '';
+  }
   catch (e) {
     if (e.message === 'auth' || e.message === 'locked') { handleErr(e); return; }
     power.helper = e.message === 'setup' ? null : false;
+    power.host = '';
     if (!S.online) power.state = 'down';
   }
   renderPower();
 }
 const POWER_TEXT = {
-  running: ['on', 'Running'], starting: ['wait', 'Starting up…'], stopping: ['wait', 'Stopping…'],
+  running: ['on', 'Running'], starting: ['wait', 'Starting up…'], stopping: ['wait', 'Stopping…'], moving: ['wait', 'Moving…'],
   stopped: ['off', 'Stopped'], down: ['off', 'PC is off or asleep'], unknown: ['wait', 'Checking…'],
 };
 function renderPower() {
@@ -285,7 +290,9 @@ function renderPower() {
   const can = power.helper !== false && !power.busy;
   $$('[data-power=start]').forEach(b => { b.hidden = st === 'running' || st === 'starting'; b.disabled = !can || st === 'down'; });
   $$('[data-power=stop],[data-power=restart]').forEach(b => { b.hidden = st !== 'running'; b.disabled = !can; });
-  $('#powerNote').textContent = power.helper === null ? 'Power controls need MC_BRIDGE set in Cloudflare.'
+  $$('[data-move]').forEach(b => { b.hidden = power.host !== (b.dataset.move === 'topi' ? 'pc' : 'pi'); b.disabled = !can; });
+  $('#powerNote').textContent = power.host && !power.busy ? (power.host === 'pc' ? 'Hosted on your PC.' : 'Hosted on the Raspberry Pi.')
+    : power.helper === null ? 'Power controls need MC_BRIDGE set in Cloudflare.'
     : power.helper === false && !S.online ? 'Can\'t reach the PC helper. The PC is probably off or asleep.'
     : st === 'starting' ? 'This takes about a minute. The page updates by itself.' : '';
 }
@@ -304,6 +311,18 @@ async function powerDo(cmd, btn) {
     setTimeout(() => { power.busy = ''; pollPower(); poll(); }, cmd === 'stop' ? 6000 : 3000);
   }
 }
+async function moveHost(cmd) {
+  const toPi = cmd === 'topi';
+  if (!await confirmBox(toPi
+    ? 'Move the server to the Raspberry Pi? Everyone is disconnected for about a minute. It stays on the Pi, even while your PC is on, until you press Move to PC or restart the PC.'
+    : 'Move the server to your PC? Everyone is disconnected for about a minute. This only happens while your PC is on.', toPi ? 'Move to Pi' : 'Move to PC')) return;
+  power.busy = 'moving'; renderPower();
+  let wait = 3000;
+  try { toast(await control(cmd)); wait = 45000; }
+  catch (e) { handleErr(e); }
+  setTimeout(() => { power.busy = ''; pollPower(); poll(); }, wait);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-move]'); if (b && !b.disabled) moveHost(b.dataset.move); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-power]'); if (b && !b.disabled) powerDo(b.dataset.power, b); });
 
 function setOnline(on) {
