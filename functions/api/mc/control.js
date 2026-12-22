@@ -6,7 +6,7 @@ import { bridgeBase, bridgeCall } from '../../../lib/mc-bridge.js';
 
 const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
-const CMDS = new Set(['status', 'start', 'stop', 'restart']);
+const CMDS = new Set(['status', 'start', 'stop', 'restart', 'host', 'topi', 'topc']);
 
 export async function onRequestPost({ request, env }) {
   if (request.headers.get('x-requested-with') !== 'neo-dashboard') return json({ error: 'forbidden' }, 403);
