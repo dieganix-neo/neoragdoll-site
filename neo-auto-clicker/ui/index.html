@@ -110,9 +110,9 @@ fieldset:disabled *{pointer-events:none}
 .btn.fill:hover:not(:disabled){background-color:#c2d7fc;box-shadow:0 4px 18px #a8c7fa40}
 .btn.stop:not(:disabled){background-color:var(--red);border-color:var(--red);color:#601410}
 .btn.stop:hover:not(:disabled){background-color:#f9d3d1;box-shadow:0 4px 18px #f2b8b540}
-.btn:disabled{background-color:#e3e3e314;color:#e3e3e361;border-color:transparent;cursor:default}
 .btn.quiet{border-color:var(--line2);color:var(--text);background-color:var(--card2)}
 .btn.quiet:hover:not(:disabled){background-color:#ffffff14;border-color:#ffffff30}
+.btn:disabled,.btn.quiet:disabled{background-color:#e3e3e314;color:#e3e3e361;border-color:transparent;cursor:default}
 .btn.done{border-color:#6dd58c80;color:var(--ok)}
 .btn.small{height:36px}
 .ripple{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0);animation:ripple .6s var(--ease) forwards;z-index:-1}
