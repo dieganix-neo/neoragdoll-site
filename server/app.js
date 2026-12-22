@@ -160,6 +160,7 @@ $('#loginForm').addEventListener('submit', async e => {
 function lock(msg) {
   password = ''; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY);
   clearTimeout(pollTimer);
+  clearTimeout(savesTimer); savesSig = ''; $('#saveList').innerHTML = '';
   $('#app').hidden = true; $('#lock').hidden = false;
   $('#loginErr').textContent = msg || '';
   $('#pw').value = '';
@@ -175,6 +176,7 @@ async function enter() {
   renderPower();
   poll(true);
   pollPower();
+  loadSaves();
 }
 
 /* ---------------- polling ---------------- */
@@ -324,6 +326,7 @@ function go(t) {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + t; });
   render();
+  if (t === 'restore') { savesSig = ''; loadSaves(); }
   if (t === 'console') setTimeout(() => $('#cmd').focus(), 50);
   scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -807,6 +810,84 @@ const save = b => run('save-all', { btn: b, quiet: true, ok: 'World saved' });
 $('#saveBtn').onclick = e => save(e.currentTarget);
 $('#save2').onclick = e => save(e.currentTarget);
 $('#stopBtn').onclick = e => powerDo('stop', e.currentTarget);
+
+/* ---------------- restore ---------------- */
+let savesTimer = 0, savesSig = '';
+
+async function savesApi(body) {
+  const r = await fetch('/api/mc/saves', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'neo-dashboard' },
+    body: JSON.stringify({ password, ...body }),
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok || !d.ok) { const e = new Error(d.error || 'failed'); e.info = d; throw e; }
+  return d.out;
+}
+
+function restoreNote(text) {
+  const n = $('#restoreNote');
+  n.textContent = text; n.hidden = !text;
+}
+
+const dayName = d => {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+const clock = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function ago(d) {
+  const m = Math.max(0, Math.round((Date.now() - d) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} days ago`;
+}
+const REASONS = [[/every \d+ min, (\d+)/, m => `While ${m[1]} ${m[1] === '1' ? 'player was' : 'players were'} on`], [/server start/, () => 'Server started'], [/server stop/, () => 'Server stopped'],
+  [/from the PC/, () => 'Played on the PC'], [/moved to the PC/, () => 'Moved to the PC'], [/before the PC/, () => 'Before the PC took over'], [/before a restore/, () => 'Before a restore']];
+function reasonText(r) {
+  for (const [re, f] of REASONS) { const m = re.exec(r); if (m) return f(m); }
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}
+
+function renderSaves(saves, busy) {
+  const sig = JSON.stringify([saves.map(s => s.id), busy, new Date().getHours()]);
+  if (sig === savesSig) return;
+  savesSig = sig;
+  let day = '', html = '';
+  for (const s of saves) {
+    const d = new Date(s.time * 1000);
+    if (dayName(d) !== day) {
+      if (day) html += '</div>';
+      day = dayName(d);
+      html += `<div class="card saves"><h2>${esc(day)}</h2>`;
+    }
+    html += `<div class="save"><div><b>${clock(d)}</b><small>${esc(reasonText(s.reason))} · ${ago(d)}</small></div><button class="btn small" data-save="${esc(s.id)}" data-when="${esc(`${clock(d)} ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : 'on ' + day}`)}"${busy ? ' disabled' : ''}>Restore</button></div>`;
+  }
+  $('#saveList').innerHTML = html ? html + '</div>' : '<div class="empty card">No saves yet. One is kept every 10 minutes while people play.</div>';
+}
+
+// Loads the list, and keeps looking while the tab is open (quickly while a restore runs).
+async function loadSaves(body = { action: 'list' }) {
+  clearTimeout(savesTimer);
+  if (!password || $('#v-restore').hidden) return;
+  let wait = 30000;
+  try {
+    const out = await savesApi(body);
+    renderSaves(out.saves, out.busy);
+    restoreNote(out.message);
+    if (out.busy) wait = 3000;
+  } catch (e) {
+    if (e.message === 'auth' || e.message === 'locked') { handleErr(e); return; }
+    savesSig = ''; $('#saveList').innerHTML = '';
+    restoreNote(e.message === 'pi' ? 'Restoring works while the Raspberry Pi is hosting. If your PC is hosting, press Stop on the Overview page, wait a minute, then come back here.'
+      : e.info?.message || 'Could not reach the server.');
+    wait = 8000;
+  }
+  savesTimer = setTimeout(loadSaves, wait);
+}
+
+$('#saveList').onclick = async e => {
+  const b = e.target.closest('button[data-save]'); if (!b) return;
+  if (await confirmBox(`Restore the world to ${b.dataset.when}? Everything after that is undone, and anyone playing is disconnected. The world as it is now is saved first.`, 'Restore')) loadSaves({ action: 'restore', id: b.dataset.save });
+};
+$('#savesRefresh').onclick = () => { savesSig = ''; loadSaves(); };
 
 /* ---------------- console ---------------- */
 const hist = []; let hi = -1;

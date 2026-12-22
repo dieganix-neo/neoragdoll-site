@@ -344,3 +344,12 @@ h2,.t-label,.sub,.dim,.t-foot,.legend,.fine,.conn,.tab,.btn.small,.seg.small but
 #powerNote:empty{display:none}
 #powerNote{display:block}
 .banner .btn[hidden]{display:none}
+
+/* restore menu */
+#restoreNote[hidden]{display:none}
+.saves{padding:16px 18px 6px}
+.saves h2{margin:0 0 4px}
+.save{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff14}
+.save:first-of-type{border-top:0}
+.save b{font-weight:400;font-size:18px;font-variant-numeric:tabular-nums}
+.save small{display:block;color:var(--dim);font-size:14px}
