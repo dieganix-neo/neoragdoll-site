@@ -1,6 +1,7 @@
 // Really installs and starts Minecraft, using the live download servers.
 // node test/live.js 26.4.1 1.20.1:forge 1.21.1:fabric:sodium
 // With exact versions (fabric@0.19.5, sodium@1.2.3) the game has to refuse them first, and start after NEO fixes the pack.
+// With 26.3>26.4.1:fabric:sodium the pack is made for 26.3 and then changed to 26.4.1.
 // NEO_TEST_MESA can point at a software OpenGL for computers without a graphics card.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -23,8 +24,8 @@ function screenshot(file) {
 }
 
 async function one(neo, spec) {
-  const [mc, loaderSpec = 'vanilla', ...mods] = spec.split(':'), [loader, loaderVersion] = loaderSpec.split('@');
-  const pack = await neo.pk.create({ name: spec, mc, loader, loaderVersion });
+  const [mcs, loaderSpec = 'vanilla', ...mods] = spec.split(':'), [first, mc = first] = mcs.split('>'), [loader, loaderVersion] = loaderSpec.split('@');
+  const pack = await neo.pk.create({ name: spec, mc: first, loader, loaderVersion });
   for (const m of mods) {
     const [slug, number] = m.split('@'), version = number && (await mr.versionsFor(slug, pack)).find(v => v.version_number === number)?.id;
     if (number && !version) throw new Error(`${m} doesn't exist`);
@@ -40,6 +41,7 @@ async function one(neo, spec) {
     if (!refused || !closed) throw new Error('the broken pack was not refused and closed');
     console.log('  refused, fixing:', JSON.stringify((await neo.pk.fix(pack.id)).changes));
   }
+  if (mc !== first) console.log('  changed version:', JSON.stringify((await neo.pk.changeVersion(pack.id, mc)).changes));
   const p = await neo.pk.get(pack.id), log = [];
   let step = '', exited = null, ready = 0, t0 = Date.now();
   if (process.env.NEO_TEST_MESA) {

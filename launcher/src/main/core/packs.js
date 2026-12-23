@@ -17,6 +17,12 @@ const LOADERS = ['vanilla', ...Object.keys(DEP)];
 const COLORS = ['blue', 'purple', 'green', 'red', 'gold', 'cyan', 'pink', 'grey'];
 const CODE = 'NEO1-';
 
+/** The versions that a small update builds on: 26.4.2 -> 26.4, 26.4.1. Before 26.1 a third number could be a big change. */
+function smaller(mc) {
+  const m = mc.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  return m && Number(m[1]) >= 26 ? Array.from({ length: Number(m[3]) }, (_, n) => `${m[1]}.${m[2]}${n ? `.${n}` : ''}`) : [];
+}
+
 function packs(dirs, ld) {
   const root = dirs.packs;
   const home = id => { if (!/^[a-z0-9-]{1,80}$/.test(id)) throw new Error('No such modpack'); return path.join(root, id); };
@@ -57,9 +63,9 @@ function packs(dirs, ld) {
 
   async function remove(id) { await get(id); await locked(id, () => fsp.rm(home(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })); }
 
-  async function duplicate(id) {
-    const p = await get(id), copy = await create({ ...p, name: `${p.name} copy` });
-    await fsp.cp(gameDir(id), gameDir(copy.id), { recursive: true, filter: s => !/[\\/]logs$/.test(s) });
+  async function duplicate(id, name) {
+    const p = await get(id), copy = await create({ ...p, name: name || `${p.name} copy` });
+    try { await fsp.cp(gameDir(id), gameDir(copy.id), { recursive: true, filter: s => !/[\\/]logs$/.test(s) }); } catch (err) { await remove(copy.id); throw err; }
     copy.icon = p.icon; copy.items = p.items; copy.settings = p.settings;
     return save(copy);
   }
@@ -95,9 +101,8 @@ function packs(dirs, ld) {
   const toggle = (id, file, on) => update(id, async p => {
     const i = p.items.find(x => x.file === file);
     if (!i || i.enabled === on) return;
-    const from = itemPath(id, i);
-    i.enabled = on;
-    await rename(from, itemPath(id, i)).catch(err => { if (err.code !== 'ENOENT') { i.enabled = !on; throw err; } });
+    await setOn(p, i, on);
+    i.waiting = undefined;   // from now on it's the person's own choice
   });
 
   /** Newer versions for mods that came from Modrinth. */
@@ -127,6 +132,115 @@ function packs(dirs, ld) {
     }
   }
 
+  /** Mods from the person's own files may be on Modrinth too, and then have other versions. */
+  async function identify(p) {
+    const loose = [];
+    for (const i of p.items) if (i.type === 'mod' && !i.version) { const sum = await hashFile(itemPath(p.id, i)).catch(() => null); if (sum) loose.push([i, sum]); }
+    if (!loose.length) return;
+    const found = await mr.byHash(loose.map(([, sum]) => sum));
+    for (const [i, sum] of loose) {
+      const v = found[sum], file = v?.files.find(f => f.hashes.sha1 === sum);
+      if (file) Object.assign(i, { ...mr.toItem(v, 'mod', i.auto), file: i.file, url: file.url, sha1: sum, size: file.size, enabled: i.enabled, local: undefined });
+    }
+    await mr.describe(loose.map(([i]) => i).filter(i => i.project)).catch(() => {});
+  }
+
+  /**
+   * What Modrinth has for each item on the pack's Minecraft version: Map of item -> version, or null when there is none.
+   * Mods are often not marked for a small update such as 26.4.1 while the one for 26.4 works. Those are in near, and their own file decides.
+   */
+  async function match(p) {
+    const out = new Map(), near = new Set();
+    for (const mods of [true, false]) {
+      const items = p.items.filter(i => i.project && i.sha1 && (i.type === 'mod') === mods);
+      const found = items.length ? await mr.newest(items.map(i => i.sha1), p, mods ? 'mod' : 'other') : {};
+      for (const i of items) out.set(i, found[i.sha1] || null);
+    }
+    const left = [...out].filter(([i, v]) => !v && i.type === 'mod').map(([i]) => i), mcs = smaller(p.mc);
+    if (left.length && mcs.length) {
+      const found = await mr.newest(left.map(i => i.sha1), p, 'mod', mcs);
+      for (const i of left) if (found[i.sha1]) { out.set(i, found[i.sha1]); near.add(i); }
+    }
+    return { found: out, near };
+  }
+  const nameOf = i => i.title || i.file;
+
+  /** What changing to another Minecraft version would mean for the mods that are on. Changes nothing. */
+  async function preview(id, mc) {
+    const p = { ...await get(id), mc };
+    await identify(p);
+    const { found, near } = await match(p), mods = p.items.filter(i => i.type === 'mod' && (i.enabled || (i.waiting && found.get(i))));
+    const pick = fn => mods.filter(fn).map(nameOf).sort((a, b) => a.localeCompare(b));
+    return { total: mods.length, ready: pick(i => found.get(i) && !near.has(i)).length, near: pick(i => near.has(i)), none: pick(i => found.get(i) === null), own: pick(i => !found.has(i)) };
+  }
+
+  /**
+   * Moves a pack to another Minecraft version: newest loader, a fitting version of every mod, and mods without one turned off.
+   * Everything is prepared in a folder next to the pack, so a lost connection leaves the pack as it was.
+   */
+  const changeVersion = async (id, mc, opts = {}) => {
+    await scan(id);
+    const tmp = await fsp.mkdtemp(path.join(dirs.meta, 'fix-')), next = `${id}--next`;   // no pack can have this id
+    const drop = () => fsp.rm(home(next), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+    try {
+      await drop();
+      return await update(id, async p => {
+        const from = p.mc, n = { ...structuredClone(p), id: next, mc };
+        if (p.loader !== 'vanilla') n.loaderVersion = await ld.newest(p.loader, mc);
+        for (const i of n.items) {
+          const to = itemPath(next, i);
+          await fsp.mkdir(path.dirname(to), { recursive: true });
+          await fsp.copyFile(itemPath(id, i), to).catch(err => { if (err.code !== 'ENOENT') throw err; });
+        }
+        await identify(n);
+        const key = i => i.project || i.file, was = new Map(n.items.map(i => [key(i), { ...i }]));
+        const { found } = await match(n), swaps = [];
+        for (const i of n.items) {
+          const v = found.get(i);
+          if (v) { if (v.id !== i.version || i.waiting) swaps.push([i, { ...i, ...mr.toItem(v, i.type, i.auto), enabled: i.enabled || Boolean(i.waiting), waiting: undefined }]); }
+          else if (v === undefined && i.waiting) { await setOn(n, i, true); i.waiting = undefined; }   // the check below decides
+          // Resource packs and shaders usually keep working, so only mods are turned off.
+          else if (v === null && i.type === 'mod' && i.enabled) await setOn(n, i, false);
+        }
+        await swapIn(n, swaps, opts);
+        const why = new Map((await fixPack(n, tmp, opts)).changes.filter(c => c.kind === 'off').map(c => [c.title, c.why]));
+
+        const changes = [];
+        for (const i of n.items) {
+          const old = was.get(key(i)), to = plain(i.number || '');
+          if (!old) changes.push({ kind: 'add', title: nameOf(i), to });
+          else if (old.waiting && !i.enabled) i.waiting = true;
+          else if (old.enabled && !i.enabled) { i.waiting = true; changes.push({ kind: 'off', title: nameOf(i), why: why.get(nameOf(i)) || '' }); }
+          else if (!old.enabled && i.enabled) changes.push({ kind: 'on', title: nameOf(i), to });
+          else if (i.enabled && old.version !== i.version) changes.push({ kind: 'update', title: nameOf(i), from: old.number, to: i.number });
+        }
+        await commit(p, n);
+        return { pack: p, from, changes };
+      });
+    } finally { await drop(); await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+  };
+
+  /** Puts the prepared files in the pack's own folder. Files that aren't in the list stay where they are. */
+  async function commit(p, n) {
+    const before = new Set(p.items.map(i => itemPath(p.id, i))), after = new Set(n.items.map(i => itemPath(p.id, i))), added = [];
+    try {
+      for (const i of n.items) {
+        const to = itemPath(p.id, i);
+        await fsp.mkdir(path.dirname(to), { recursive: true });
+        await rename(itemPath(n.id, i), to).then(() => { if (!before.has(to)) added.push(to); }, err => { if (err.code !== 'ENOENT') throw err; });
+      }
+    } catch (err) { for (const f of added) await fsp.rm(f, { force: true }).catch(() => {}); throw err; }
+    Object.assign(p, { mc: n.mc, loaderVersion: n.loaderVersion, items: n.items });
+    await save(p);
+    for (const f of before) if (!after.has(f)) await fsp.rm(f, { force: true });
+  }
+
+  async function setOn(p, i, on) {
+    const from = itemPath(p.id, i);
+    await rename(from, itemPath(p.id, { ...i, enabled: on })).catch(err => { if (err.code !== 'ENOENT') throw err; });
+    i.enabled = on;
+  }
+
   /** Finds mods that can't run together and changes versions, adds what is missing, or turns a mod off as a last resort. */
   const fix = async (id, opts = {}) => {
     await scan(id);
@@ -138,16 +252,7 @@ function packs(dirs, ld) {
     if (p.loader === 'vanilla') return { pack: p, before: [], changes: [] };
     await sync(p, opts);
     const mods = p.items.filter(i => i.type === 'mod'), read = file => fsp.readFile(file).then(b => readMod(b, p.loader)).catch(() => null);
-    // Mods from the person's own files may be on Modrinth too, and then have other versions.
-    const loose = mods.filter(i => !i.version);
-    if (loose.length) try {
-      const sums = await Promise.all(loose.map(i => hashFile(itemPath(p.id, i)))), found = await mr.byHash(sums);
-      for (const [n, i] of loose.entries()) {
-        const v = found[sums[n]], file = v?.files.find(f => f.hashes.sha1 === sums[n]);
-        if (file) Object.assign(i, { ...mr.toItem(v, 'mod', i.auto), file: i.file, url: file.url, sha1: sums[n], size: file.size, enabled: i.enabled, local: undefined });
-      }
-      await mr.describe(loose.filter(i => i.project));
-    } catch { /* they stay as they are */ }
+    await identify(p).catch(() => {});   // without it they stay as they are
 
     const parts = new Map(), item = new Map();
     for (const i of mods) { item.set(i.file, i); parts.set(i.file, { title: i.title || i.file, start: i.enabled ? 0 : -1, project: i.project, options: [{ meta: await read(itemPath(p.id, i)), item: i, cost: 1 }] }); }
@@ -218,9 +323,7 @@ function packs(dirs, ld) {
     for (const [key, n] of Object.entries(state)) {
       const i = item.get(key), on = n >= 0;
       if (key === LOADER || !i || n > 0 || i.enabled === on) continue;
-      const from = itemPath(p.id, i);
-      await rename(from, itemPath(p.id, { ...i, enabled: on }));
-      i.enabled = on;
+      await setOn(p, i, on);
     }
     return { pack: p, before, changes };
   }
@@ -343,7 +446,7 @@ function packs(dirs, ld) {
     try { return await importFile(file, opts); } finally { await fsp.rm(file, { force: true }); }
   }
 
-  return { list, get, create, remove, duplicate, update, sync, add, removeItem, toggle, updateAll, fix, addFiles, scan, exportFile, shareCode, importCode, importFile, installPack, gameDir, home };
+  return { list, get, create, remove, duplicate, update, sync, add, removeItem, toggle, updateAll, fix, preview, changeVersion, addFiles, scan, exportFile, shareCode, importCode, importFile, installPack, gameDir, home };
 }
 
-module.exports = { packs, COLORS };
+module.exports = { packs, smaller, COLORS };

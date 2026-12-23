@@ -65,6 +65,13 @@ function toItem(v, type, auto) {
   };
 }
 
+/** The best version of each file's project for a Minecraft version: finished ones first. Resource packs and shaders have no mod loader. */
+async function newest(hashes, pack, type = 'mod', mcs = [pack.mc]) {
+  const out = {}, body = { algorithm: 'sha1', game_versions: mcs, ...(type === 'mod' ? { loaders: loaderTags(pack) } : {}) };
+  for (const more of [{ version_types: ['release'] }, {}]) for (const c of chunks(hashes.filter(h => !out[h]), 200)) Object.assign(out, await postJson(`${API}version_files/update`, { ...body, ...more, hashes: c }));
+  return out;
+}
+
 /** A project plus everything it needs that the pack doesn't have yet. */
 async function plan(project, pack, type = 'mod', versionId) {
   const have = new Set(pack.items.map(i => i.project)), items = [], missing = [];
@@ -101,4 +108,4 @@ async function describe(items) {
   return items;
 }
 
-module.exports = { search, versionsFor, best, version, versions, projects, byHash, updates, plan, describe, toItem, pinsOf, safeName, TYPES };
+module.exports = { search, versionsFor, best, version, versions, projects, byHash, updates, newest, plan, describe, toItem, pinsOf, safeName, TYPES };

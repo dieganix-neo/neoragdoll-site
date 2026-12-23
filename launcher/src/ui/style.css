@@ -176,6 +176,12 @@ img.cube{object-fit:contain}
 .p-head .who{min-width:200px}
 .p-head p{color:var(--dim);display:flex;gap:9px;align-items:center;margin-top:5px;flex-wrap:wrap}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.ver{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 11px;border-radius:100px;border:1px solid var(--line2);color:var(--text);font-weight:600;font-size:13px;transition:background .2s,border-color .2s}
+.ver:hover{background:#ffffff14;border-color:#ffffff40}
+.ver svg{width:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.about{min-height:118px}
+.check small{display:block}
+.check .cube{width:52px;height:52px;display:block}
 
 /* Settings */
 .card.pad{padding:20px;margin-bottom:14px}

@@ -198,6 +198,21 @@ const api = {
     jobs.set(id, new AbortController());   // so the game can't start halfway
     try { return await withProgress('Fixing mods', o => neo.pk.fix(id, o))(); } finally { jobs.delete(id); }
   },
+  previewVersion: (id, mc) => neo.pk.preview(id, mc),
+  changeVersion: async (id, mc, keepCopy) => {
+    if (running.has(id) || jobs.has(id)) throw new Error('Close the game first');
+    if (!(await neo.mj.manifest()).versions.some(v => v.id === mc)) throw new Error('No such version');
+    jobs.set(id, new AbortController());   // so the game can't start halfway
+    let copy = null;
+    try {
+      return await withProgress('Changing version', async o => {
+        const p = await neo.pk.get(id);
+        o.onProgress({});
+        if (keepCopy) copy = await neo.pk.duplicate(id, `${p.name.slice(0, 40)} (${p.mc})`);
+        return { ...await neo.pk.changeVersion(id, mc, o), copy: copy?.name };
+      })();
+    } catch (err) { if (copy) await neo.pk.remove(copy.id).catch(() => {}); throw err; } finally { jobs.delete(id); }
+  },
   addFiles: async id => {
     const r = await dialog.showOpenDialog(win, { title: 'Add mod files', filters: [{ name: 'Mods', extensions: ['jar'] }], properties: ['openFile', 'multiSelections'] });
     return r.canceled ? null : neo.pk.addFiles(id, r.filePaths);

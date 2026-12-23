@@ -12,7 +12,9 @@ const { neoMinecraft, forgeWorks, mergeVersions, byNewest } = require('../src/ma
 const { splitArgs, logReader, buildArgs } = require('../src/main/core/launch');
 const { downloadAll } = require('../src/main/core/http');
 const { inside } = require('../src/main/core/mojang');
-const { safeName } = require('../src/main/core/modrinth');
+const mr = require('../src/main/core/modrinth');
+const { safeName } = mr;
+const { smaller } = require('../src/main/core/packs');
 const { readMod, semverMatches, mavenMatches, toml } = require('../src/main/core/modmeta');
 const { solver, LOADER, CONFLICT } = require('../src/main/core/fix');
 const { engine } = require('../src/main/engine');
@@ -202,6 +204,45 @@ test('a missing mod is added', async () => {
   const parts = new Map([[LOADER, { title: 'Fabric Loader', start: 0, options: [{ version: '0.20.1' }] }], ['a', part('A', mod('a', '1', { lib: '>=2' }))]]);
   const s = solver({ mc: '26.3', loader: 'fabric', parts, find: async id => { parts.set('+lib', { title: 'Lib', start: -1, options: [mod(id, '2.1')] }); return ['+lib']; } });
   assert.deepEqual((await s.solve()).state, { '+lib': 0 });
+});
+
+test('changing the Minecraft version moves the mods, and a failure changes nothing', async t => {
+  assert.deepEqual([smaller('26.4.2'), smaller('26.4'), smaller('1.21.4')], [['26.4', '26.4.1'], [], []]);
+  const { pk, ld } = engine(tmp()), files = {};
+  const server = http.createServer((req, res) => (files[req.url] ? res.end(files[req.url]) : res.destroy()));
+  await new Promise(r => server.listen(0, r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const make = (project, number, mc, on = mc) => {
+    const data = jar({ 'fabric.mod.json': JSON.stringify({ id: project, version: number, depends: { minecraft: mc } }) }), url = `/${project}-${number}.jar`;
+    files[url] = data;
+    return { id: `${project}${number}`, project_id: project, version_number: number, version_type: 'release', game_versions: [on], dependencies: [], files: [{ primary: true, filename: url.slice(1), url: `http://localhost:${server.address().port}${url}`, size: data.length, hashes: { sha1: crypto.createHash('sha1').update(data).digest('hex') } }] };
+  };
+  const all = [make('good', '1', '26.3'), make('good', '2', '26.4.1'), make('gone', '1', '26.3'), make('near', '1', '26.3'), make('near', '2', '~26.4', '26.4'), make('strict', '1', '26.3'), make('strict', '2', '26.4')];
+  const of = sha1 => all.find(v => v.files[0].hashes.sha1 === sha1);
+  t.mock.method(ld, 'newest', async () => '0.20.1');
+  t.mock.method(mr, 'byHash', async () => ({}));
+  t.mock.method(mr, 'versionsFor', async (id, p) => all.filter(v => v.project_id === id && v.game_versions.includes(p.mc)));
+  t.mock.method(mr, 'newest', async (hashes, p, type, mcs = [p.mc]) => Object.fromEntries(hashes.map(h => [h, all.findLast(v => v.project_id === of(h).project_id && mcs.includes(v.game_versions[0]))]).filter(([, v]) => v)));
+  const { id } = await pk.create({ name: 'v', mc: '26.3', loader: 'fabric', loaderVersion: '0.19.5' }), mods = () => fs.readdirSync(path.join(pk.gameDir(id), 'mods')).sort();
+  await pk.update(id, p => { p.items = all.filter(v => v.version_number === '1').map(v => ({ ...mr.toItem(v, 'mod'), title: v.project_id })); });
+  await pk.sync(await pk.get(id));
+  fs.writeFileSync(path.join(pk.gameDir(id), 'mods', 'own.jar'), jar({ 'fabric.mod.json': '{"id":"own","version":"1","depends":{"minecraft":"26.3"}}' }));
+  await pk.scan(id);
+
+  assert.deepEqual(await pk.preview(id, '26.4.1'), { total: 5, ready: 1, near: ['near', 'strict'], none: ['gone'], own: ['own'] });
+  const before = JSON.stringify(await pk.get(id)), had = mods(), good = files['/good-2.jar'];
+  files['/good-2.jar'] = Buffer.from('damaged');
+  await assert.rejects(pk.changeVersion(id, '26.4.1'));
+  assert.deepEqual([JSON.stringify(await pk.get(id)), mods(), (await pk.list()).length], [before, had, 1]);
+  files['/good-2.jar'] = good;
+
+  const r = await pk.changeVersion(id, '26.4.1');
+  assert.deepEqual(r.changes.map(c => [c.title, c.kind]), [['good', 'update'], ['gone', 'off'], ['near', 'update'], ['strict', 'off'], ['own', 'off']]);
+  assert.deepEqual(mods(), ['gone-1.jar.disabled', 'good-2.jar', 'near-2.jar', 'own.jar.disabled', 'strict-2.jar.disabled']);
+  assert.deepEqual([r.pack.mc, r.pack.loaderVersion], ['26.4.1', '0.20.1']);
+  // Going back turns on what was only off because nothing fitted.
+  await pk.changeVersion(id, '26.3');
+  assert.deepEqual(mods(), had);
 });
 
 test('the error that Fabric prints is recognised', () => {
