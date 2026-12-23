@@ -350,6 +350,7 @@ function packSettings(p) {
   const drawMem = () => mem.replaceChildren(toggle(c.memory != null, v => { c.memory = v ? S.settings.memory : null; drawMem(); }, 'Own memory setting'), ...(c.memory != null ? memory(c.memory, v => { c.memory = v; }) : [h('span.dim', {}, 'Same as in Settings')]));
   drawMem();
   box('Modpack settings', h('label.field', {}, 'Name', h('input.input', { value: c.name, maxlength: '60', oninput: e => { c.name = e.target.value; } })), h('div.field', {}, 'Icon', h('div.check', {}, h('div', { style: 'width:52px' }, art(p)), h('button.btn.small.quiet', { onclick: () => editIcon(p) }, 'Edit icon'))),
+    h('div.field', {}, 'Minecraft version', h('div.check', {}, `${p.loader === 'vanilla' ? '' : `${LOADERS[p.loader]} `}${p.mc}`, h('button.btn.small.quiet', { onclick: () => changeVersion(p) }, 'Change version'))),
     h('div.field', {}, 'Memory', mem),
     h('label.field', {}, 'Join a server when it starts', h('input.input', { value: c.server, placeholder: 'play.example.com', spellcheck: false, oninput: e => { c.server = e.target.value; } })), err,
     h('div.dlg-f', {},
@@ -400,7 +401,7 @@ function packView() {
   const show = t => { tabs[p.id] = t; body.replaceChildren(t === 'add' ? addMods(p) : modList(p, show)); };
   const el = h('section.view', {},
     h('div.p-head', {}, h('button.x', { 'aria-label': 'Back to modpacks', onclick: () => go('packs') }, svg(BACK)), editArt(p),
-      h('div.who', {}, h('h1', {}, p.name), h('p', {}, loaderTag(p), `Minecraft ${p.mc}`, h('span', {}, [ago(p.played), played(p.time)].filter(Boolean).join(', ')))),
+      h('div.who', {}, h('h1', {}, p.name), h('p', {}, loaderTag(p), h('button.ver', { title: 'Change version', 'aria-label': `Minecraft ${p.mc}, change version`, onclick: () => changeVersion(p) }, `Minecraft ${p.mc}`, svg(DOWN)), h('span', {}, [ago(p.played), played(p.time)].filter(Boolean).join(', ')))),
       h('div.acts', {}, h('button.btn.quiet', { onclick: () => sharePack(p) }, 'Share'), h('button.btn.quiet', { onclick: () => call('openFolder', p.id) }, 'Folder'), h('button.btn.quiet', { onclick: () => packSettings(p) }, 'Settings'),
         h('button.btn.fill', { onclick: async () => { await refresh(await call('select', p.id)); go('play'); play(p.id); } }, 'Play'))),
     h('div.tools', {}, seg([['list', 'In this pack'], ['add', p.loader === 'vanilla' ? 'Add resource packs' : 'Add mods']], tab, show)), body);
@@ -438,12 +439,70 @@ async function fixMods(id) {
   render();
   if (!r.changes.length) return box('No incompatible mods found', h('p.dim', {}, 'NEO checked what every mod in this pack needs, and they all fit together. If the game still closes, the log says why.'),
     h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => showLog(id) }, 'Show log'), h('button.btn.fill', { onclick: () => dlg.close() }, 'Done')));
-  const say = { update: c => `${c.from} to ${c.to}`, older: c => `${c.from} to ${c.to}, an older version that fits`, add: c => `Added ${c.to}, because another mod needs it`, on: () => 'Turned back on, because another mod needs it', off: c => `No version fits: ${c.why}` };
-  const tag = { update: 'Updated', older: 'Changed', add: 'Added', on: 'Turned on', off: 'Turned off' };
   const off = r.changes.filter(c => c.kind === 'off').length;
-  box('Mods fixed', h('p.dim', {}, off ? `${off === 1 ? 'One mod is' : `${off} mods are`} turned off for now. You can turn ${off === 1 ? 'it' : 'them'} back on in the pack when a version that fits comes out.` : 'Everything in this pack fits together now.'),
-    h('div.changes', {}, r.changes.map(c => h('div', {}, h('div.who', {}, h('b', {}, c.title), h('small', {}, say[c.kind](c))), h(`span.tag${c.kind === 'off' ? '.neoforge' : '.forge'}`, {}, tag[c.kind])))),
+  changed(id, 'Mods fixed', off ? `${off === 1 ? 'One mod is' : `${off} mods are`} turned off for now. You can turn ${off === 1 ? 'it' : 'them'} back on in the pack when a version that fits comes out.` : 'Everything in this pack fits together now.', r.changes);
+}
+/** The list of what happened to each mod. */
+function changed(id, title, text, changes, words) {
+  const say = { update: c => `${c.from} to ${c.to}`, older: c => `${c.from} to ${c.to}, an older version that fits`, add: c => `Added ${c.to}, because another mod needs it`, on: () => 'Turned back on, because another mod needs it', off: c => (c.why ? `No version fits: ${c.why}` : 'There’s no version that fits'), ...words };
+  const tag = { update: 'Updated', older: 'Changed', add: 'Added', on: 'Turned on', off: 'Turned off' };
+  box(title, text && h('p.dim', {}, text),
+    changes.length > 0 && h('div.changes', {}, changes.map(c => h('div', {}, h('div.who', {}, h('b', {}, c.title), h('small', {}, say[c.kind](c))), h(`span.tag${c.kind === 'off' ? '.neoforge' : '.forge'}`, {}, tag[c.kind])))),
     h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Done'), h('button.btn.fill', { onclick: async () => { dlg.close(); await refresh(await call('select', id)); go('play'); play(id); } }, 'Play')));
+}
+/** Picks another Minecraft version for a pack, and shows beforehand what that means for its mods. */
+async function changeVersion(p) {
+  const st = { mc: '', snaps: false, copy: true }, pick = h('select.input', { disabled: true }), about = h('div.changes.about');
+  const some = (list, n = 6) => list.slice(0, n).join(', ') + (list.length > n ? ` and ${list.length - n} more` : '');
+  const save = h('button.btn.fill', { disabled: true, onclick: () => apply() }, 'Change version');
+  let all = [], turn = 0;
+  const look = async () => {
+    const mine = ++turn;
+    st.mc = pick.value; save.disabled = true;
+    if (!st.mc) return about.replaceChildren(h('div', {}, 'There’s no other version to pick.'));
+    save.replaceChildren(`Change to ${st.mc}`);
+    const at = id => all.findIndex(v => v.id === id), older = at(p.mc) >= 0 && at(st.mc) > at(p.mc);
+    const say = (title, text) => h('div', {}, h('div.who', {}, h('b', {}, title), text && h('small', {}, text)));
+    const worlds = older && say('Worlds may not open', `Worlds you played in ${p.mc} can break in an older version.`);
+    about.replaceChildren(say('Looking for your mods…', `Asking Modrinth what there is for ${st.mc}`));
+    try {
+      const r = p.items.some(i => i.type === 'mod') ? await call('previewVersion', p.id, st.mc) : { total: 0, near: [], none: [], own: [] };
+      if (mine !== turn) return;
+      about.replaceChildren(...[
+        r.total ? say(`${r.ready} of ${r.total} mods are ready for ${st.mc}`, r.ready === r.total ? 'All of them move over.' : '') : say('No mods to move', 'Only the Minecraft version changes.'),
+        r.near.length > 0 && say(`${r.near.length} ${r.near.length === 1 ? 'is' : 'are'} made for an earlier ${st.mc.split('.').slice(0, 2).join('.')}`, `${r.near.length === 1 ? 'It stays on if it says it fits' : 'They stay on if they say they fit'}: ${some(r.near)}`),
+        r.none.length > 0 && say(`${r.none.length} will be turned off`, `No version for ${st.mc}: ${some(r.none)}`),
+        r.own.length > 0 && say(`${r.own.length} can’t be looked up`, `Not on Modrinth, so ${r.own.length === 1 ? 'it stays' : 'they stay'} on if ${r.own.length === 1 ? 'it fits' : 'they fit'}: ${some(r.own)}`),
+        worlds].filter(Boolean));
+      save.disabled = false;
+    } catch (e) { if (mine === turn) about.replaceChildren(h('div', {}, h('div.who', {}, e.message), h('button.btn.small.quiet', { onclick: look }, 'Try again'))); }
+  };
+  const fill = async () => {
+    try {
+      manifest ||= await call('versions'); all = manifest.versions;
+      if (p.loader !== 'vanilla') support[p.loader] ||= new Set(await call('supported', p.loader));
+    } catch (e) { return about.replaceChildren(h('div', {}, h('div.who', {}, e.message), h('button.btn.small.quiet', { onclick: fill }, 'Try again'))); }
+    const list = all.filter(v => v.id !== p.mc && (p.loader === 'vanilla' || support[p.loader].has(v.id)) && (v.type === 'release' || st.snaps));
+    pick.replaceChildren(...list.map(v => h('option', { value: v.id }, v.id)));
+    pick.value = list.some(v => v.id === st.mc) ? st.mc : (list.find(v => v.type === 'release') || list[0])?.id || ''; pick.disabled = !list.length;
+    look();
+  };
+  const apply = async () => {
+    dlg.close();
+    let r;
+    try { r = await call('changeVersion', p.id, st.mc, st.copy); await refresh(); } catch (e) { return toast(`${e.message}. The modpack is unchanged.`.replace('..', '.'), { bad: true, action: 'Try again', run: () => changeVersion(p) }); }
+    render();
+    const off = r.changes.filter(c => c.kind === 'off').length, order = ['off', 'on', 'add', 'update'];
+    changed(p.id, `${p.name} is now on ${st.mc}`, [off ? `${off === 1 ? 'One mod is' : `${off} mods are`} turned off because no version fits ${st.mc}.` : p.items.length ? `Everything in this pack fits ${st.mc}.` : '', r.copy && `The old pack is saved as “${r.copy}”.`].filter(Boolean).join(' '),
+      r.changes.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.title.localeCompare(b.title)), { on: () => 'There’s a version that fits again', update: c => (c.from === c.to ? `${c.to} for ${st.mc}` : `${c.from} to ${c.to}`) });
+  };
+  pick.onchange = look;
+  box('Change version', h('label.field', {}, `${p.loader === 'vanilla' ? 'Minecraft' : `Minecraft with ${LOADERS[p.loader]}`}, now ${p.mc}`, pick),
+    h('div.check', {}, toggle(false, v => { st.snaps = v; fill(); }, 'Show snapshots'), 'Show snapshots'), about,
+    h('div.check', {}, toggle(true, v => { st.copy = v; }, 'Keep a copy'), h('div.who', {}, `Keep a copy on ${p.mc}`, h('small', {}, 'With its mods, worlds and settings, so you can go back'))),
+    h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Cancel'), save));
+  about.replaceChildren(h('div', {}, 'Loading versions…'));
+  fill();
 }
 async function conflict(id) {
   const text = (await call('log', id)).map(l => l.text).join('\n');
