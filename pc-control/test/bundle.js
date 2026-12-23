@@ -24,8 +24,11 @@ if ($w) {
   "PNG " + [Convert]::ToBase64String($m.ToArray())
 }
 if (!$w) { 'no window, only:'; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }; exit 1 }
+Add-Type -Namespace Neo -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr i);'
 foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
-  if ($e.Current.Name -like '${button.replace("'", "''")}*' -and $e.Current.ControlType.ProgrammaticName -eq 'ControlType.Button') { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; exit 0 }
+  if ($e.Current.Name -notlike '${button.replace("'", "''")}*') { continue }
+  $r = $e.Current.BoundingRectangle; $null = [Neo.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 200
+  [Neo.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Neo.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); 'pressed'; exit 0
 }
 'no button'; exit 1`;
 const press = button => new Promise(resolve => {
