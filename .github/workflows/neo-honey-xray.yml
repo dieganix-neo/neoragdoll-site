@@ -1,0 +1,60 @@
+# Builds NEO-Honey-Xray.zip.
+# On main it then replaces the zip in the "neo-honey-xray" release.
+name: NEO Honey Xray
+
+on:
+  pull_request:
+    paths: ['neo-honey-xray/**', '.github/workflows/neo-honey-xray.yml']
+  push:
+    branches: [main]
+    paths: ['neo-honey-xray/**', '.github/workflows/neo-honey-xray.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-honey-xray-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 neo-honey-xray/build.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-honey-xray
+          path: neo-honey-xray/build/NEO-Honey-Xray.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-honey-xray
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-honey-xray
+      - name: Put the zip in the release
+        run: |
+          version=$(sed -n "s/^VERSION = '\(.*\)'/\1/p" neo-honey-xray/build.py)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" NEO-Honey-Xray.zip --clobber
+            gh release edit "$TAG" --title "NEO Honey Xray $version" --notes-file neo-honey-xray/RELEASE.md
+          else
+            gh release create "$TAG" NEO-Honey-Xray.zip --target "$GITHUB_SHA" --latest=false --title "NEO Honey Xray $version" --notes-file neo-honey-xray/RELEASE.md
+          fi
