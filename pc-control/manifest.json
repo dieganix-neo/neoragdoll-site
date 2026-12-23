@@ -1,0 +1,56 @@
+{
+  "manifest_version": "0.3",
+  "name": "neo-pc-control",
+  "display_name": "NEO PC Control",
+  "version": "1.0.0",
+  "description": "Lets Claude read, write and delete files, run commands and change settings on this PC.",
+  "long_description": "Gives Claude tools for this Windows PC: files, PowerShell and Command Prompt, apps, processes, services, the registry and Windows settings.\n\nRisky actions show a window on this PC and only go ahead when you press Allow. Everything Claude does is written to log.txt in the \"NEO PC Control\" folder in your user folder, along with a copy of every file it changes. Turn it off at any time with \"Turn off.bat\" in that folder.\n\nOnly turn this on for chats you trust: with commands allowed, Claude can do almost anything you can do on this PC.",
+  "author": { "name": "NEO", "url": "https://neoragdoll.co.uk" },
+  "homepage": "https://neoragdoll.co.uk/tools",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js", "${user_config.folders}"],
+      "env": {
+        "NEO_ASK_RISKY": "${user_config.ask_risky}",
+        "NEO_ASK_ALL": "${user_config.ask_all}",
+        "NEO_ALLOW_COMMANDS": "${user_config.allow_commands}"
+      }
+    }
+  },
+  "user_config": {
+    "ask_risky": {
+      "type": "boolean",
+      "title": "Ask me before risky actions",
+      "description": "Shows an Allow window on this PC before Claude deletes files, changes the registry or services, installs apps, uses admin rights or runs a command that looks risky.",
+      "default": true,
+      "required": false
+    },
+    "ask_all": {
+      "type": "boolean",
+      "title": "Ask me before every change",
+      "description": "Also asks before every file change and every command.",
+      "default": false,
+      "required": false
+    },
+    "allow_commands": {
+      "type": "boolean",
+      "title": "Allow commands",
+      "description": "Lets Claude run PowerShell and Command Prompt commands. Turn this off to leave only the file and settings tools.",
+      "default": true,
+      "required": false
+    },
+    "folders": {
+      "type": "directory",
+      "title": "Only these folders",
+      "description": "Leave empty to let the file tools reach the whole PC. If you pick folders, the file tools stay inside them and every command asks first.",
+      "multiple": true,
+      "required": false
+    }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["win32"], "runtimes": { "node": ">=18.0.0" } }
+}

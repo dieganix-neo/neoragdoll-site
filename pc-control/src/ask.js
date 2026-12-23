@@ -1,0 +1,39 @@
+// The Allow window. It opens on the PC itself, so the answer comes from the
+// person sitting there and not from Claude. No answer counts as no.
+const { config } = require('./config');
+const ps = require('./powershell');
+
+const SECONDS = 30;
+const WINDOW = `
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$left = [int]$a.seconds
+$font = New-Object Drawing.Font 'Segoe UI', 10
+$f = New-Object Windows.Forms.Form -Property @{ Text='NEO PC Control'; ClientSize='560,330'; StartPosition='CenterScreen'; FormBorderStyle='FixedDialog'; MaximizeBox=$false; MinimizeBox=$false; TopMost=$true; Font=$font; BackColor='White'; AutoScaleMode='Dpi' }
+$t = New-Object Windows.Forms.Label -Property @{ Text=$a.title; Location='20,16'; Size='520,46'; Font=(New-Object Drawing.Font 'Segoe UI Semibold', 12); UseMnemonic=$false }
+$d = New-Object Windows.Forms.TextBox -Property @{ Text=$a.detail; Location='20,68'; Size='520,190'; Multiline=$true; ReadOnly=$true; ScrollBars='Vertical'; Font=(New-Object Drawing.Font 'Consolas', 10); BackColor='WhiteSmoke'; TabStop=$false }
+$no = New-Object Windows.Forms.Button -Property @{ Text="Don't allow ($left)"; Location='260,276'; Size='150,36'; DialogResult='No' }
+$yes = New-Object Windows.Forms.Button -Property @{ Text='Allow'; Location='420,276'; Size='120,36'; DialogResult='Yes'; Enabled=$false }
+$f.Controls.AddRange(@($t,$d,$no,$yes)); $f.CancelButton = $no; $f.ActiveControl = $no
+$timer = New-Object Windows.Forms.Timer -Property @{ Interval=1000 }
+# Allow wakes up after a second, so a click or key meant for another window can't press it.
+$timer.Add_Tick({ $script:left--; $yes.Enabled = $true; $no.Text = "Don't allow ($script:left)"; if ($script:left -le 0) { $f.DialogResult = 'No'; $f.Close() } })
+$f.Add_Shown({ $timer.Start(); $f.Activate(); [Media.SystemSounds]::Asterisk.Play() })
+$answer = $f.ShowDialog()
+if ($answer -eq 'Yes') { exit 10 } else { exit 11 }`;
+
+let queue = Promise.resolve();
+function ask(title, detail) {
+  const next = queue.then(() => new Promise(resolve => {
+    const p = ps.start(ps.withArgs({ title, detail: detail.replace(/\r?\n/g, '\r\n'), seconds: SECONDS }, WINDOW), { stdio: 'ignore' });
+    const timer = setTimeout(() => p.kill(), (SECONDS + 15) * 1000);
+    p.on('error', () => resolve(false));
+    p.on('close', code => { clearTimeout(timer); resolve(code === 10); });
+  }));
+  queue = next;
+  return next;
+}
+
+const needed = risky => config.askAll || (risky && config.askRisky);
+
+module.exports = { ask, needed };
