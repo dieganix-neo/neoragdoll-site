@@ -199,6 +199,7 @@ const RULES = [
   ['locator_bar', 'Locator bar', 'Shows players on the XP bar'],
   ['players_sleeping_percentage', 'Sleep percentage', '% who must sleep', 'int'],
   ['random_tick_speed', 'Random tick speed', 'Crop growth speed (3)', 'int'],
+  ['villager_job_radius', 'Villager job radius', 'Blocks they look for a job (48 is normal)', 'int', 48],   // from neo-villager-jobs
 ];
 const WX_RAIN = 'execute if predicate {type:"minecraft:weather_check",raining:true}';
 const WX_THUNDER = 'execute if predicate {type:"minecraft:weather_check",thundering:true}';
@@ -797,11 +798,11 @@ function slotDialog(n, key, it) {
 
 /* ---------------- world ---------------- */
 function buildRules() {
-  $('#rules').innerHTML = RULES.map(([k, label, sub, type]) => `<div class="rule"><span>${esc(label)}<small>${esc(sub)}</small></span>${type === 'int'
-    ? `<input class="input" type="number" data-r="${k}" min="0" max="1000">`
+  $('#rules').innerHTML = RULES.map(([k, label, sub, type, max = 1000]) => `<div class="rule"><span>${esc(label)}<small>${esc(sub)}</small></span>${type === 'int'
+    ? `<input class="input" type="number" data-r="${k}" min="0" max="${max}">`
     : `<button class="switch" data-r="${k}" role="switch" aria-label="${esc(label)}"></button>`}</div>`).join('');
   $$('#rules .switch').forEach(b => b.onclick = () => { const v = !b.classList.contains('on'); b.classList.toggle('on', v); S.rules[b.dataset.r] = String(v); run(`gamerule ${b.dataset.r} ${v}`, { quiet: true, ok: `${b.closest('.rule').querySelector('span').firstChild.textContent}: ${v ? 'on' : 'off'}` }); });
-  $$('#rules input').forEach(i => i.onchange = () => { const v = clamp(Math.round(+i.value || 0), 0, 1000); S.rules[i.dataset.r] = String(v); run(`gamerule ${i.dataset.r} ${v}`, { ok: 'Game rule changed' }); });
+  $$('#rules input').forEach(i => i.onchange = () => { const v = clamp(Math.round(+i.value || 0), 0, +i.max); i.value = v; S.rules[i.dataset.r] = String(v); run(`gamerule ${i.dataset.r} ${v}`, { ok: 'Game rule changed' }); });
 }
 function renderWorld() {
   $$('#rules .switch').forEach(b => b.classList.toggle('on', S.rules[b.dataset.r] === 'true'));

@@ -1,0 +1,65 @@
+# Builds neo-villager-jobs.jar and tries the gamerule with real villagers on a real server.
+# On main it then replaces the jar in the "neo-villager-jobs" release.
+name: NEO Villager Jobs
+
+on:
+  pull_request:
+    paths: ['neo-villager-jobs/**', '.github/workflows/neo-villager-jobs.yml']
+  push:
+    branches: [main]
+    paths: ['neo-villager-jobs/**', '.github/workflows/neo-villager-jobs.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-villager-jobs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: python3 neo-villager-jobs/build.py
+      - run: python3 neo-villager-jobs/test.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-villager-jobs
+          path: neo-villager-jobs/build/neo-villager-jobs.jar
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-villager-jobs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-villager-jobs
+      - name: Put the jar in the release
+        run: |
+          version=$(jq -r .version neo-villager-jobs/resources/fabric.mod.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" neo-villager-jobs.jar --clobber
+            gh release edit "$TAG" --title "NEO Villager Jobs $version" --notes-file neo-villager-jobs/RELEASE.md
+          else
+            gh release create "$TAG" neo-villager-jobs.jar --target "$GITHUB_SHA" --latest=false --title "NEO Villager Jobs $version" --notes-file neo-villager-jobs/RELEASE.md
+          fi
