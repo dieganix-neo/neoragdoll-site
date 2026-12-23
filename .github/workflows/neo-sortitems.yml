@@ -1,0 +1,65 @@
+# Builds neo-sortitems.jar and tries /sortitems on a real server.
+# On main it then replaces the jar in the "neo-sortitems" release.
+name: NEO SortItems
+
+on:
+  pull_request:
+    paths: ['neo-sortitems/**', '.github/workflows/neo-sortitems.yml']
+  push:
+    branches: [main]
+    paths: ['neo-sortitems/**', '.github/workflows/neo-sortitems.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-sortitems-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: python3 neo-sortitems/build.py
+      - run: python3 neo-sortitems/test.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-sortitems
+          path: neo-sortitems/build/neo-sortitems.jar
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-sortitems
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-sortitems
+      - name: Put the jar in the release
+        run: |
+          version=$(jq -r .version neo-sortitems/resources/fabric.mod.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" neo-sortitems.jar --clobber
+            gh release edit "$TAG" --title "NEO SortItems $version" --notes-file neo-sortitems/RELEASE.md
+          else
+            gh release create "$TAG" neo-sortitems.jar --target "$GITHUB_SHA" --latest=false --title "NEO SortItems $version" --notes-file neo-sortitems/RELEASE.md
+          fi
