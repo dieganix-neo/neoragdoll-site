@@ -93,8 +93,7 @@ function detached(job, add, script, { cwd, admin, shell }) {
     ? ['$env:ComSpec', quote(`/d /s /c "chcp 65001>nul & ${script}"`)]
     : [quote(EXE), quote(launch(`${body(script)}exit $code`, !admin && `${base}.ps1`))];
   const wrapped = `try {
-Set-Location -LiteralPath ${quote(cwd || process.env.USERPROFILE)} -ErrorAction Stop
-$p = Start-Process ${file} -ArgumentList ${args} -NoNewWindow -PassThru -ErrorAction Stop -RedirectStandardOutput ${quote(`${base}.out`)} -RedirectStandardError ${quote(`${base}.err`)}
+$p = Start-Process ${file} -ArgumentList ${args} -NoNewWindow -PassThru -ErrorAction Stop -WorkingDirectory ([WildcardPattern]::Escape(${quote(cwd || process.env.USERPROFILE)})) -RedirectStandardOutput ${quote(`${base}.out`)} -RedirectStandardError ${quote(`${base}.err`)}
 $null = $p.Handle
 $p.WaitForExit(); $code = $p.ExitCode
 } catch { $code = 1; Set-Content -LiteralPath ${quote(`${base}.err`)} $_.Exception.Message -Encoding utf8 }
@@ -159,7 +158,7 @@ async function stop(job) {
 
 // For the built-in tools: runs a fixed script with some values, and throws if it fails.
 async function call(script, args = {}, options = {}) {
-  const job = await run(`$ErrorActionPreference='Stop'\ntry {\n${withArgs(args, script)}\n} catch { Write-Output $_.Exception.Message; exit 1 }`, options);
+  const job = await run(`$ErrorActionPreference='Stop'\ntry {\n${withArgs(args, script)}\nexit 0\n} catch { Write-Output $_.Exception.Message; exit 1 }`, options);
   await wait(job, options.timeout || 40000);
   if (!job.done) throw new Error(options.admin
     ? `Still waiting. Windows may be asking for admin permission on the PC. Check with command_output, id ${job.id}.`

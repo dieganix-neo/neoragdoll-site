@@ -13,14 +13,14 @@ const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json')));
 const env = { ...process.env };
 for (const [k, v] of Object.entries(manifest.server.mcp_config.env)) env[k] = String(manifest.user_config[v.match(/user_config\.(\w+)/)[1]].default);
 
-const PRESS = button => `
+const PRESS = button => `$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 $name = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'NEO PC Control'
 for ($i = 0; $i -lt 60 -and !$w; $i++) { Start-Sleep -Milliseconds 300; $w = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $name) }
-if (!$w) { 'no window'; exit 1 }
-Start-Sleep 2
+if ($w) { Start-Sleep 2 }
 $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height
 [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\\window-${button.length}.png")
+if (!$w) { 'no window, only:'; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }; exit 1 }
 foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
   if ($e.Current.Name -like '${button.replace("'", "''")}*' -and $e.Current.ControlType.ProgrammaticName -eq 'ControlType.Button') { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; exit 0 }
 }
@@ -56,4 +56,4 @@ const press = button => new Promise(resolve => {
   console.log(`no answer: ${Math.round((Date.now() - start) / 1000)}s |`, said);
   assert.match(said, /did not answer in time/); assert.ok(Date.now() - start < 45000 && fs.existsSync(file));
   await client.close();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); console.error(fs.readFileSync(path.join(os.homedir(), 'NEO PC Control', 'log.txt'), 'utf8')); process.exit(1); });

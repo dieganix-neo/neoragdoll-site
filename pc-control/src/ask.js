@@ -2,6 +2,7 @@
 // person sitting there and not from Claude. No answer counts as no.
 const { config } = require('./config');
 const ps = require('./powershell');
+const { log } = require('./log');
 
 const SECONDS = 30;
 const WINDOW = `
@@ -28,10 +29,12 @@ if ($answer -eq 'Yes') { exit 10 } else { exit 11 }`;
 let queue = Promise.resolve();
 function ask(title, detail) {
   const next = queue.then(() => new Promise(resolve => {
-    const p = ps.start(ps.withArgs({ title, detail: detail.replace(/\r?\n/g, '\r\n'), seconds: SECONDS }, WINDOW), { stdio: 'ignore' });
+    const p = ps.start(ps.withArgs({ title, detail: detail.replace(/\r?\n/g, '\r\n'), seconds: SECONDS }, WINDOW), { stdio: ['ignore', 'ignore', 'pipe'] });
+    let problem = '';
+    p.stderr.on('data', d => { problem += d; });
     const timer = setTimeout(() => p.kill(), (SECONDS + 15) * 1000);
     p.on('error', () => resolve(false));
-    p.on('close', code => { clearTimeout(timer); resolve(code === 10); });
+    p.on('close', code => { clearTimeout(timer); if (code !== 10 && code !== 11) log('allow window', {}, `FAILED: ${problem.trim().replace(/\s+/g, ' ') || `closed with code ${code}`}`); resolve(code === 10); });
   }));
   queue = next;
   return next;
