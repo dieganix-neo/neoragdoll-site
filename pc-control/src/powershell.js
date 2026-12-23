@@ -15,9 +15,8 @@ const { config } = require('./config');
 
 const KEEP = 2 * 1024 * 1024;
 const EXE = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-const FLAGS = ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
+const FLAGS = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass';
 const SETUP = "$ProgressPreference='SilentlyContinue'; $OutputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding $false;";
-const encode = script => Buffer.from(script, 'utf16le').toString('base64');
 const quote = s => `'${String(s).replace(/['‘’‚‛]/g, '$&$&')}'`;
 // Values go in as data, never as script text.
 const withArgs = (args, script) => `$a = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(JSON.stringify(args)).toString('base64')}')) | ConvertFrom-Json\n${script}`;
@@ -25,7 +24,22 @@ const withArgs = (args, script) => `$a = [Text.Encoding]::UTF8.GetString([Conver
 const jobs = new Map();
 let nextId = 1;
 
-const start = (script, options = {}) => spawn(EXE, [...FLAGS, '-OutputFormat', 'Text', '-EncodedCommand', encode(SETUP + script)], { windowsHide: true, ...options });
+const tempName = () => path.join(config.jobs, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`);
+
+// Command line arguments that run a script. Admin scripts travel inside the
+// command line, because a file could be swapped before Windows' prompt is answered.
+function launch(script, file) {
+  if (!file) return `${FLAGS} -Command "& ([scriptblock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${Buffer.from(SETUP + script, 'utf16le').toString('base64')}'))))"`;
+  fs.writeFileSync(file, `\uFEFF${SETUP}\n${script}`);
+  return `${FLAGS} -File "${file}"`;
+}
+
+function start(script, options = {}) {
+  const file = `${tempName()}.ps1`;
+  const child = spawn(EXE, [launch(script, file)], { windowsHide: true, windowsVerbatimArguments: true, ...options });
+  child.on('close', () => fs.rm(file, { force: true }, () => {}));
+  return child;
+}
 
 const PACKAGE_CHECK = `
 Add-Type -Namespace Neo -Name Package -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);'
@@ -45,7 +59,7 @@ function isPackaged() {
 }
 
 // Keeps the script's own exit code, or 1 when its last command failed.
-const body = script => `$global:LASTEXITCODE = $null\n& {\n${script}\n}\n$ok = $?\n$code = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } elseif ($ok) { 0 } else { 1 }\n`;
+const body = script => `$global:LASTEXITCODE = $null\n& {\n${script}\n$global:NeoOk = $?\n}\n$code = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } elseif ($NeoOk) { 0 } else { 1 }\n`;
 
 async function run(script, { cwd, admin = false, shell = 'powershell', label = script } = {}) {
   const job = { id: String(nextId++), label, output: '', dropped: 0, code: null, done: false, started: Date.now() };
@@ -73,24 +87,24 @@ async function run(script, { cwd, admin = false, shell = 'powershell', label = s
 }
 
 function detached(job, add, script, { cwd, admin, shell }) {
-  const base = path.join(config.jobs, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`);
+  const base = tempName();
   const codeFile = `${base}.code`;
   const [file, args] = shell === 'cmd'
     ? ['$env:ComSpec', quote(`/d /s /c "chcp 65001>nul & ${script}"`)]
-    : [quote(EXE), `(${quote(`${[...FLAGS, '-OutputFormat', 'Text'].join(' ')} -EncodedCommand `)} + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(${quote(`${SETUP}${body(script)}exit $code`)})))`];
+    : [quote(EXE), quote(launch(`${body(script)}exit $code`, !admin && `${base}.ps1`))];
   const wrapped = `try {
-$p = Start-Process ${file} -ArgumentList ${args} -NoNewWindow -PassThru -ErrorAction Stop -WorkingDirectory ${quote(cwd || process.env.USERPROFILE)} -RedirectStandardOutput ${quote(`${base}.out`)} -RedirectStandardError ${quote(`${base}.err`)}
+Set-Location -LiteralPath ${quote(cwd || process.env.USERPROFILE)} -ErrorAction Stop
+$p = Start-Process ${file} -ArgumentList ${args} -NoNewWindow -PassThru -ErrorAction Stop -RedirectStandardOutput ${quote(`${base}.out`)} -RedirectStandardError ${quote(`${base}.err`)}
 $null = $p.Handle
 $p.WaitForExit(); $code = $p.ExitCode
 } catch { $code = 1; Set-Content -LiteralPath ${quote(`${base}.err`)} $_.Exception.Message -Encoding utf8 }
 Set-Content -LiteralPath ${quote(codeFile)} $code`;
-  const encoded = encode(wrapped);
-  if (encoded.length > 30000) { add('This command is too long to run this way. Save it as a .ps1 file and run that file.'); job.finish(1); return; }
-  const line = [...FLAGS, '-WindowStyle', 'Hidden', '-EncodedCommand', encoded].join(' ');
+  const line = `-WindowStyle Hidden ${launch(wrapped, !admin && `${base}-run.ps1`)}`;
+  if (line.length > 30000) { add('This command is too long to run this way. Save it as a .ps1 file and run that file.'); job.finish(1); return; }
   const starter = start(admin
-    ? `try { (Start-Process ${quote(EXE)} -ArgumentList '${line}' -Verb RunAs -WindowStyle Hidden -PassThru -ErrorAction Stop).Id } catch { 'FAILED ' + $_.Exception.Message }`
+    ? `try { (Start-Process ${quote(EXE)} -ArgumentList ${quote(line)} -Verb RunAs -WindowStyle Hidden -PassThru -ErrorAction Stop).Id } catch { 'FAILED ' + $_.Exception.Message }`
     : `$look = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
-$r = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = '"${EXE}" ${line}'; ProcessStartupInformation = $look }
+$r = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = ${quote(`"${EXE}" ${line}`)}; ProcessStartupInformation = $look }
 if ($r.ReturnValue) { "FAILED Windows error $($r.ReturnValue)" } else { $r.ProcessId }`, { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   for (const s of [starter.stdout, starter.stderr]) { s.setEncoding('utf8'); s.on('data', d => { said += d; }); }
@@ -127,7 +141,7 @@ if ($r.ReturnValue) { "FAILED Windows error $($r.ReturnValue)" } else { $r.Proce
     if (!code) return;
     read();
     job.finish(Number(code));
-    for (const f of [`${base}.out`, `${base}.err`, codeFile]) fs.rm(f, { force: true }, () => {});
+    for (const f of [`${base}.out`, `${base}.err`, codeFile, `${base}.ps1`, `${base}-run.ps1`]) fs.rm(f, { force: true }, () => {});
   }, 150);
 }
 

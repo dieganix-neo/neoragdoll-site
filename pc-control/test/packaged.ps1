@@ -41,12 +41,11 @@ Remove-Item $log, $done -ErrorAction SilentlyContinue
 $boot = "$work\boot.js"
 @"
 const { spawnSync } = require('child_process'); const fs = require('fs');
-process.env.NEO_MSIX = '1';
+process.env.GITHUB_ACTIONS = 'true'; // not passed on by Windows
 const out = fs.openSync($(ConvertTo-Json $log), 'w');
 process.chdir($(ConvertTo-Json (Get-Location).Path));
-let code = 1;
-if ($(ConvertTo-Json $Script).endsWith('.test.js')) code = spawnSync(process.execPath, ['--test', '--test-isolation=none', '--test-reporter=spec', $(ConvertTo-Json $Script)], { stdio: ['ignore', out, out] }).status;
-else code = spawnSync(process.execPath, [$(ConvertTo-Json $Script), ...$(ConvertTo-Json -Compress @($Rest))], { stdio: ['ignore', out, out] }).status;
+let code;
+code = spawnSync(process.execPath, [$(ConvertTo-Json $Script), ...$(ConvertTo-Json -Compress @($Rest))], { stdio: ['ignore', out, out] }).status;
 fs.writeFileSync($(ConvertTo-Json $done), String(code));
 "@ | Set-Content -Encoding utf8 $boot
 powershell -NoProfile -Command "Invoke-CommandInDesktopPackage -PackageFamilyName '$family' -AppId App -Command node.exe -Args '$boot' -PreventBreakaway"

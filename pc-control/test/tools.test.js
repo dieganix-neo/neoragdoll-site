@@ -10,13 +10,14 @@ const { execFileSync } = require('child_process');
 const skip = !(process.platform === 'win32' && process.env.GITHUB_ACTIONS) && 'only on GitHub\'s Windows machines';
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "neo it's [test] "));
 const realHome = process.env.USERPROFILE;
-process.env.USERPROFILE = path.join(work, 'user');
+process.env.USERPROFILE = fs.mkdtempSync(path.join(os.tmpdir(), "neo it's home "));
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = require('@modelcontextprotocol/sdk/inMemory.js');
 const { config, prepare } = require('../src/config');
 const { createServer } = require('../src/server');
 const { commandRisk } = require('../src/risk');
 const files = require('../src/files');
+const pc = require('../src/pc');
 
 let client;
 let asked = [];
@@ -51,6 +52,8 @@ test('risky commands are spotted, everyday ones are not', () => {
 test('folders Windows depends on are refused', { skip }, () => {
   for (const p of ['C:\\', 'C:\\Windows', 'C:\\Windows\\System32\\drivers', 'C:\\Users', 'C:\\Program Files', process.env.USERPROFILE, realHome.slice(0, realHome.lastIndexOf('\\')), process.env.APPDATA, path.dirname(process.env.APPDATA)]) assert.throws(() => files.protect(p), /too important/, p);
   assert.doesNotThrow(() => files.protect(at('anything')));
+  for (const k of ['HKCU\\Software', 'HKCU\\Software\\Microsoft', 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion', 'HKLM\\SYSTEM\\CurrentControlSet', 'HKCR\\.exe']) assert.throws(() => pc.protectKey(pc.key(k)), /too important/, k);
+  assert.doesNotThrow(() => pc.protectKey(pc.key(KEY)));
 });
 
 test('files: write, read, edit, append, back up', { skip }, async () => {
@@ -153,7 +156,7 @@ test('commands: risky and admin ones ask first', { skip }, async () => {
 });
 
 test('commands: admin', { skip }, async () => {
-  assert.match(await good('run_command', { command: '"é $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(\'Administrators\'))"; cmd /c exit 4', admin: true, wait_seconds: 20, folder: process.env.SystemRoot }), /é True[^]*exit code 4/);
+  assert.match(await good('run_command', { command: '"é $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(\'Administrators\'))"; cmd /c exit 4', admin: true, wait_seconds: 20, folder: work }), /é True[^]*exit code 4/);
   assert.match(await good('run_command', { command: 'echo hi & exit 5', shell: 'cmd', admin: true, wait_seconds: 20, folder: process.env.SystemRoot }), /hi[^]*exit code 5/);
 });
 

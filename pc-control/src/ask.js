@@ -19,6 +19,9 @@ $timer = New-Object Windows.Forms.Timer -Property @{ Interval=1000 }
 # Allow wakes up after a second, so a click or key meant for another window can't press it.
 $timer.Add_Tick({ $script:left--; $yes.Enabled = $true; $no.Text = "Don't allow ($script:left)"; if ($script:left -le 0) { $f.DialogResult = 'No'; $f.Close() } })
 $f.Add_Shown({ $timer.Start(); $f.Activate(); [Media.SystemSounds]::Asterisk.Play() })
+# This runs in a hidden process, and Windows hides the first window of one of
+# those whatever it asks for. So the first window is an empty one.
+$first = New-Object Windows.Forms.Form -Property @{ ShowInTaskbar=$false; Opacity=0 }; $first.Show(); $first.Dispose()
 $answer = $f.ShowDialog()
 if ($answer -eq 'Yes') { exit 10 } else { exit 11 }`;
 

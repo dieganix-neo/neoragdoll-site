@@ -46,7 +46,7 @@ const SYSTEM = ['SystemRoot', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData'
 // Folders that Windows or the whole account depend on.
 function protect(p) {
   const t = real(p);
-  if (path.parse(t).root === t || SYSTEM.some(dir => inside(dir, t)) || (process.env.SystemRoot && inside(t, process.env.SystemRoot))) throw new Error(`Refused: ${p} is too important to delete or move.`);
+  if (path.parse(t).root === t || SYSTEM.some(dir => inside(real(dir), t)) || (process.env.SystemRoot && inside(t, real(process.env.SystemRoot)))) throw new Error(`Refused: ${p} is too important to delete or move.`);
 }
 
 const SECRETS = /[\\/]\.ssh[\\/](?!known_hosts|config$|.*\.pub$)|[\\/](login data|cookies|logins\.json|key4\.db|web data|local state)(-journal)?$|\.(kdbx|pfx|p12)$|[\\/](ntuser\.dat|credentials|sam)$/i;

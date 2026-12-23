@@ -140,7 +140,7 @@ function createServer({ ask = asking.ask } = {}) {
     a => ({ title: 'Let Claude change the registry?', detail: `${pc.key(a.key)}\n${a.name || '(Default)'} = ${a.data} (${a.type})` }));
   tool('delete_registry', 'Delete a registry value, or a whole key when name is left out. A copy is saved first.', { key: keyArg, name: z.string().optional() }, 'risky',
     a => pc.deleteRegistry(a.key, a.name),
-    a => ({ title: 'Let Claude delete from the registry?', detail: `${pc.key(a.key)}\n${a.name === undefined ? 'The whole key and everything in it' : a.name || '(Default)'}` }));
+    a => (a.name === undefined && pc.protectKey(pc.key(a.key)), { title: 'Let Claude delete from the registry?', detail: `${pc.key(a.key)}\n${a.name === undefined ? 'The whole key and everything in it' : a.name || '(Default)'}` }));
   tool('change_setting', 'Change a Windows setting. dark_mode and mute take on or off, volume and brightness 0 to 100, wallpaper a picture path, power_plan part of its name.', { setting: z.enum(Object.keys(pc.SETTINGS)), value: z.string() }, 'write',
     a => pc.SETTINGS[a.setting](a.setting === 'wallpaper' ? files.locate(a.value) : a.value));
   tool('power', 'Lock, sleep, sign out, restart or shut down the PC.', { action: z.enum(Object.keys(pc.POWER)) }, 'risky', a => pc.power(a.action),

@@ -72,9 +72,15 @@ $d = switch ($a.type) {
 [Microsoft.Win32.Registry]::SetValue($a.key, $a.name, $d, $a.type)
 "Set $($a.key)\\$($a.name).$saved"`, { key: key(k), name: name || '', type, data, backup: backupFile() }, { admin: needsAdmin(key(k)) });
 
+// Whole keys that Windows can't do without. Deleting single values in them is fine.
+function protectKey(full) {
+  const under = full.split('\\').slice(1).join('\\');
+  if (!under.includes('\\') || /^(system|sam|security|hardware|bcd\w*)(\\[^\\]+){1,2}$|^software\\(wow6432node\\)?(classes|clients|policies|wow6432node|microsoft(\\windows( nt)?(\\currentversion)?)?)$/i.test(under)) throw new Error('Refused: that key is too important to delete.');
+}
+
 function deleteRegistry(k, name) {
   const full = key(k);
-  if (name === undefined && full.split('\\').length < 4) throw new Error('Refused: that key is too close to the top of the registry to delete.');
+  if (name === undefined) protectKey(full);
   return call(`
 if (!(Test-Path -LiteralPath "Registry::$($a.key)")) { throw 'That key does not exist.' }
 ${SAVE_KEY}
@@ -154,4 +160,4 @@ const POWER = {
   sign_out: `shutdown.exe /l; 'Signing out.'`,
 };
 
-module.exports = { info, processes, stopProcess, services, changeService, key, readRegistry, writeRegistry, deleteRegistry, apps, open, SETTINGS, POWER, power: action => call(POWER[action]) };
+module.exports = { protectKey, info, processes, stopProcess, services, changeService, key, readRegistry, writeRegistry, deleteRegistry, apps, open, SETTINGS, POWER, power: action => call(POWER[action]) };
