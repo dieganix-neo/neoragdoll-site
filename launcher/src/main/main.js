@@ -6,6 +6,7 @@ const { engine } = require('./engine');
 const { openStore } = require('./store');
 const auth = require('./core/auth');
 const mr = require('./core/modrinth');
+const { CONFLICT } = require('./core/fix');
 const { textures } = require('./core/textures');
 const config = require('./config.json');
 
@@ -82,21 +83,24 @@ async function play(id, { repair = false } = {}) {
     const log = [];
     logs.set(id, log);
     const started = Date.now();
+    let conflict = false;
     const child = await neo.play({
       mc: pack ? pack.mc : store.data.main.mc, loader: pack?.loader, loaderVersion: pack?.loaderVersion, pack,
       gameDir: pack ? neo.pk.gameDir(id) : mainDir(), account, signal: stop.signal, deep: repair, server: own.server || undefined,
       settings: { memory: own.memory || s.memory, javaArgs: s.javaArgs, width: s.width, height: s.height, fullscreen: s.fullscreen },
-      launcherVersion: app.getVersion(),
+      launcherVersion: app.getVersion(), quietErrors: pack?.loader === 'fabric' && s.onLaunch !== 'close',
       onStep: (t, part) => { step = t; report({ part }); },
       onProgress: p => report(p),
-      onLog: lines => { log.push(...lines); if (log.length > 3000) log.splice(0, log.length - 3000); send('log', { id, lines }); },
+      onLog: lines => { log.push(...lines); if (log.length > 3000) log.splice(0, log.length - 3000); send('log', { id, lines });
+        conflict ||= Boolean(pack) && lines.some(l => CONFLICT.test(l.text));
+      },
       onExit: async code => {
         const entry = running.get(id); running.delete(id);
         const time = Date.now() - started;
         if (pack) await neo.pk.update(id, p => { p.time = (p.time || 0) + time; }).catch(() => {}); else { store.data.main.time += time; await store.save(); }
         // Closing Minecraft gives 0. The Stop button doesn't count as a crash.
-        const crashed = code !== 0 && !entry?.stopped;
-        send('game', { id, running: false, crashed, code });
+        const crashed = (code !== 0 || conflict) && !entry?.stopped;
+        send('game', { id, running: false, crashed, code, conflict: crashed && conflict });
         if (win && s.onLaunch === 'minimize') { win.restore(); if (crashed) win.focus(); }
       },
     });
@@ -189,6 +193,11 @@ const api = {
   removeItem: (id, file) => neo.pk.removeItem(id, file),
   toggleItem: (id, file, on) => neo.pk.toggle(id, file, on),
   updateItems: id => neo.pk.updateAll(id),
+  fixMods: async id => {
+    if (running.has(id) || jobs.has(id)) throw new Error('Close the game first');
+    jobs.set(id, new AbortController());   // so the game can't start halfway
+    try { return await withProgress('Fixing mods', o => neo.pk.fix(id, o))(); } finally { jobs.delete(id); }
+  },
   addFiles: async id => {
     const r = await dialog.showOpenDialog(win, { title: 'Add mod files', filters: [{ name: 'Mods', extensions: ['jar'] }], properties: ['openFile', 'multiSelections'] });
     return r.canceled ? null : neo.pk.addFiles(id, r.filePaths);

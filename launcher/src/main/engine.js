@@ -12,12 +12,14 @@ function engine(root) {
   const mj = mojang(dirs), ld = loaders(dirs, mj), pk = packs(dirs, ld);
 
   /** Installs whatever is missing, then starts the game. */
-  async function play({ mc, loader = 'vanilla', loaderVersion, pack, gameDir, account, settings = {}, server, signal, deep, onStep = () => {}, onProgress, onLog, onExit, launcherVersion }) {
+  async function play({ mc, loader = 'vanilla', loaderVersion, pack, gameDir, account, settings = {}, server, signal, deep, onStep = () => {}, onProgress, onLog, onExit, launcherVersion, quietErrors }) {
     onStep('Getting ready');
     const version = await ld.resolve(mc, loader, loaderVersion, { signal, onStep, onProgress });
     const files = await install({ mj, version, gameDir, signal, onStep, onProgress, deep });
     if (pack) { onStep('Downloading mods'); await pk.sync(pack, { signal, onProgress }); }
     signal?.throwIfAborted();
+    // Without its own error window, Fabric closes right away and the launcher can say what is wrong.
+    if (quietErrors) settings = { ...settings, javaArgs: `${settings.javaArgs || ''} -Dfabric.noGui=true` };
     const args = buildArgs({ ...settings, version, files, account, gameDir, mj, server, launcherVersion });
     onStep('Starting Minecraft');
     return start({ java: files.java, args, gameDir, logPath: path.join(gameDir, 'logs', 'neo-launcher.log'), onLog, onExit });
