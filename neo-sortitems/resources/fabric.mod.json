@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "neo_sortitems",
+  "version": "1.0.0",
+  "name": "NEO SortItems",
+  "description": "Type /sortitems to tidy every chest and barrel near you.",
+  "environment": "server",
+  "entrypoints": { "main": ["uk.co.neoragdoll.sortitems.SortItems"] },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "fabric-command-api-v2": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}
