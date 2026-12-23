@@ -64,7 +64,7 @@ jobs:
           NEO_TEST_MESA: ${{ runner.temp }}\mesa\x64
           NEO_SHOTS: ${{ runner.temp }}\shots
           GALLIUM_DRIVER: llvmpipe
-        run: node test/live.js ${{ matrix.game }}
+        run: node test/live.js '${{ matrix.game }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'game-${{ strategy.job-index }}', path: '${{ runner.temp }}\shots' }
