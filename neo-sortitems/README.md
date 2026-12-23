@@ -6,7 +6,8 @@ What it does and how to install it is in [RELEASE.md](RELEASE.md).
 It is a mod because a datapack can't add a command of its own; the closest it gets is `/trigger sortitems`.
 
 - `SortItems.java`: the command, and finding the chests
-- `Sorter.java`: joining stacks and laying out one chest
+- `Sorter.java`: which theme goes in which chest, and laying each chest out
+- `Category.java`: the themes, and what belongs in them
 - `ItemOrder.java`: which item comes before which
 
 Needs Java 25 and Python 3:

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "neo_sortitems",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "NEO SortItems",
-  "description": "Type /sortitems to tidy every chest and barrel near you.",
+  "description": "Type /sortitems to sort the chests and barrels near you: wood in one, stone in another, and so on.",
   "environment": "server",
   "entrypoints": { "main": ["uk.co.neoragdoll.sortitems.SortItems"] },
   "depends": {
