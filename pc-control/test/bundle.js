@@ -18,8 +18,11 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.For
 $name = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'NEO PC Control'
 for ($i = 0; $i -lt 60 -and !$w; $i++) { Start-Sleep -Milliseconds 300; $w = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $name) }
 if ($w) { Start-Sleep 2 }
-$s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height
-[Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\\window-${button.length}.png")
+if ($w) {
+  $r = $w.Current.BoundingRectangle; $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
+  [Drawing.Graphics]::FromImage($b).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $m = New-Object IO.MemoryStream; $b.Save($m, 'Png')
+  "PNG " + [Convert]::ToBase64String($m.ToArray())
+}
 if (!$w) { 'no window, only:'; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }; exit 1 }
 foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
   if ($e.Current.Name -like '${button.replace("'", "''")}*' -and $e.Current.ControlType.ProgrammaticName -eq 'ControlType.Button') { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; exit 0 }
@@ -29,7 +32,7 @@ const press = button => new Promise(resolve => {
   let out = '';
   const p = spawn('powershell.exe', ['-NoProfile', '-OutputFormat', 'Text', '-EncodedCommand', Buffer.from(PRESS(button), 'utf16le').toString('base64')]);
   for (const s of [p.stdout, p.stderr]) s.on('data', d => { out += d; });
-  p.on('close', () => resolve(out.trim()));
+  p.on('close', () => { console.log(out.match(/^PNG .*$/m)?.[0] || 'no picture'); resolve(out.replace(/^PNG .*$/m, '').trim()); });
 });
 
 (async () => {

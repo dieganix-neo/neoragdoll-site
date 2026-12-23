@@ -107,18 +107,18 @@ const VOLUME = `
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IVolume { int a(); int b(); int c(); int d(); int SetLevel(float level, Guid ctx); int e(); int GetLevel(out float level); int f(); int g(); int h(); int i(); int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, Guid ctx); }
+interface IVolume { int a(); int b(); int c(); int d(); [PreserveSig] int SetLevel(float level, IntPtr ctx); int e(); int GetLevel(out float level); int f(); int g(); int h(); int i(); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr ctx); }
 [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IDevice { int Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+interface IDevice { [PreserveSig] int Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IDevices { int a(); int GetDefaultAudioEndpoint(int flow, int role, out IDevice device); }
+interface IDevices { int a(); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice device); }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Devices {}
 public static class NeoVolume {
   static IVolume Get() { IDevice d; object o; var id = typeof(IVolume).GUID;
     if (((IDevices)new Devices()).GetDefaultAudioEndpoint(0, 1, out d) != 0) throw new Exception("This PC has no speakers or headphones connected.");
     Marshal.ThrowExceptionForHR(d.Activate(ref id, 23, IntPtr.Zero, out o)); return (IVolume)o; }
-  public static void Level(float v) { Marshal.ThrowExceptionForHR(Get().SetLevel(v, Guid.Empty)); }
-  public static void Mute(bool m) { int hr = Get().SetMute(m, Guid.Empty); if (hr < 0) Marshal.ThrowExceptionForHR(hr); }
+  public static void Level(float v) { Marshal.ThrowExceptionForHR(Get().SetLevel(v, IntPtr.Zero)); }
+  public static void Mute(bool m) { int hr = Get().SetMute(m, IntPtr.Zero); if (hr < 0) Marshal.ThrowExceptionForHR(hr); }
 }
 '@
 `;
