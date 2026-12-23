@@ -7,11 +7,11 @@ so that the lines no longer fit, the build stops instead of making a broken pack
 """
 import hashlib, io, json, pathlib, struct, urllib.request, zipfile, zlib
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 MINECRAFT = '26.4'
 SODIUM = 'mc26.4-0.9.4-fabric'
-# Resource pack formats: 97 is Minecraft 26.3, 104 is 26.4.
-FORMATS = (97, 104)
+# Resource pack format of Minecraft 26.4. Older versions have a different terrain shader.
+FORMAT = 104
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / 'build' / 'NEO-Honey-Xray.zip'
@@ -152,7 +152,7 @@ def main():
     files = {
         'pack.mcmeta': {'pack': {
             'description': f'§6NEO Honey Xray {VERSION}\n§7See full beehives through walls',
-            'min_format': FORMATS[0], 'max_format': [FORMATS[1], 2147483647]},
+            'min_format': FORMAT, 'max_format': [FORMAT, 2147483647]},
             # Sodium warns about packs that change this one. It has its own copy, which is in the pack too.
             'sodium': {'ignored_shaders': ['terrain.vsh']}},
         'pack.png': png(FRONT, FRAMES['beehive'], 16),

@@ -12,7 +12,7 @@ Needs Python 3:
 python3 build.py    # makes build/NEO-Honey-Xray.zip
 ```
 
-When Minecraft or Sodium updates, change `MINECRAFT`, `SODIUM` and `FORMATS` in `build.py`.
+When Minecraft or Sodium updates, change `MINECRAFT`, `SODIUM` and `FORMAT` in `build.py`.
 The build stops if their shader no longer fits; if it passes, still look at a hive in the game.
 
 Every merge to `main` that changes this folder puts the new zip in the `neo-honey-xray` release.
