@@ -199,7 +199,7 @@ const RULES = [
   ['locator_bar', 'Locator bar', 'Shows players on the XP bar'],
   ['players_sleeping_percentage', 'Sleep percentage', '% who must sleep', 'int'],
   ['random_tick_speed', 'Random tick speed', 'Crop growth speed (3)', 'int'],
-  ['villager_job_radius', 'Villager job radius', 'Blocks they look for a job (48 is normal)', 'int', 48],   // from neo-villager-jobs
+  ['villager_job_radius', 'Villager job radius', 'In blocks (48 is normal)', 'int', 48],   // from neo-villager-jobs
 ];
 const WX_RAIN = 'execute if predicate {type:"minecraft:weather_check",raining:true}';
 const WX_THUNDER = 'execute if predicate {type:"minecraft:weather_check",thundering:true}';
