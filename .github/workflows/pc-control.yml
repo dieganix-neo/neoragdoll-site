@@ -1,0 +1,21 @@
+name: NEO PC Control
+on:
+  push:
+    branches: [claude/project-thread-bbudkb]
+defaults:
+  run:
+    working-directory: pc-control
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: pwsh
+        run: |
+          ./test/packaged.ps1 (Resolve-Path test/probe.js).Path
+          "--- outside"
+          Get-ChildItem $env:APPDATA\neoprobe | select Name,Length
+          Get-Content $env:APPDATA\neoprobe\wmi.txt
+          Get-ChildItem HKCU:\Software | ? Name -match NeoProbe | select Name

@@ -1,0 +1,12 @@
+const { spawnSync } = require('child_process'); const fs = require('fs'); const path = require('path');
+const ps = s => { const r = spawnSync('powershell.exe', ['-NoProfile','-EncodedCommand', Buffer.from(s,'utf16le').toString('base64')], {encoding:'utf8'}); return (r.stdout + r.stderr.replace(/#< CLIXML[\s\S]*/,'')).trim(); };
+const id = `Add-Type -Namespace N -Name K -MemberDefinition '[DllImport("kernel32.dll",CharSet=CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int l, System.Text.StringBuilder s);'; $l=300; $s=New-Object Text.StringBuilder 300; "id rc=$([N.K]::GetCurrentPackageFullName([ref]$l,$s)) $s"`;
+console.log('exec', process.execPath);
+console.log('child ps:', ps(id));
+const enc = Buffer.from(id,'utf16le').toString('base64');
+console.log('grandchild ps:', ps(`powershell -NoProfile -EncodedCommand ${enc}`));
+const base = path.join(process.env.APPDATA, 'neoprobe'); fs.mkdirSync(base,{recursive:true}); fs.writeFileSync(path.join(base,'node.txt'),'x');
+ps(`Set-Content "$env:APPDATA\\neoprobe\\child.txt" x; New-Item HKCU:\\Software\\NeoProbeChild -Force; powershell -NoProfile -Command 'New-Item HKCU:\\Software\\NeoProbeGrand -Force; Set-Content "$env:APPDATA\\neoprobe\\grand.txt" x'`);
+const w = (n,c)=>ps(`$r=Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='powershell -NoProfile -EncodedCommand ${Buffer.from(c,'utf16le').toString('base64')}'}; "wmi $($r.ReturnValue)"`);
+console.log(w('x', `New-Item HKCU:\\Software\\NeoProbeWmi -Force; Set-Content "$env:APPDATA\\neoprobe\\wmi.txt" "$((Get-Process -Id $PID).SessionId)"`));
+spawnSync('powershell',['-Command','sleep 6']);
