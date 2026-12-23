@@ -88,10 +88,19 @@ def fill(rc, pos, block, items={}):
 def read(rc, pos):
     """Slot -> (count, everything else about the item)."""
     found = {}
-    for part in re.split(r'(?=\{Slot: \d+b)', rc(f'data get block {pos} Items'))[1:]:
-        slot = int(re.match(r'\{Slot: (\d+)b', part)[1])
-        count = re.search(r'\bcount: (\d+)', part)
-        found[slot] = (int(count[1]) if count else 1, re.sub(r'\b(count: \d+|Slot: \d+b)(, )?', '', part).strip(', ]').replace(', }', '}'))
+    text = rc(f'data get block {pos} Items').partition('block data: [')[2]
+    depth = start = 0
+    for at, char in enumerate(text):
+        if char == '{':
+            start, depth = start if depth else at, depth + 1
+        elif char == '}':
+            depth -= 1
+            if not depth:
+                # Without the outer fields, whose order isn't always the same.
+                item = text[start + 1:at]
+                slot = int(re.search(r'\bSlot: (\d+)b', item)[1])
+                count = re.search(r'(?:^|, )count: (\d+)', item)
+                found[slot] = (int(count[1]) if count else 1, re.sub(r'(^|, )(count: \d+|Slot: \d+b)(?=, |$)', '', item).removeprefix(', '))
     return found
 
 
