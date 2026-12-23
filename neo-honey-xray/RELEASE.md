@@ -2,7 +2,7 @@ See every beehive and bee nest that is **full of honey** through walls, hills an
 
 - Yellow frame: a beehive. White frame: a wild bee nest.
 - Hives that aren't full yet look like they always do.
-- Far away hives stay big enough to spot, and they glow at night.
+- Hives are drawn at their real size, so a small one is far away. They glow at night.
 
 **Install:** for Minecraft 26.4, with or without Sodium (0.9.4). Put **NEO-Honey-Xray.zip** in your `resourcepacks` folder without unzipping it. In the game go to Options, Resource Packs, and move it to the top of the right side.
 
