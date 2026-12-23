@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ['26.4.1', '1.21.11', '1.12.2', '1.5.2', 'b1.7.3', '26.4.1:fabric:fabric-api:sodium', '1.20.1:quilt', '1.20.1:forge', '1.12.2:forge', '1.7.10:forge', '1.21.1:neoforge']
+        game: ['26.4.1', '1.21.11', '1.12.2', '1.5.2', 'b1.7.3', '26.4.1:fabric:fabric-api:sodium', '26.3:fabric@0.19.5:sodium@mc26.3-0.9.2-fabric:sodium-extra@mc26.3-0.9.7+fabric:moreculling@1.9.2', '1.20.1:quilt', '1.20.1:forge', '1.12.2:forge', '1.7.10:forge', '1.21.1:neoforge']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

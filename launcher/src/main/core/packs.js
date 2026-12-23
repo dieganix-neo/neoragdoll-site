@@ -8,6 +8,8 @@ const AdmZip = require('adm-zip');
 const { writeAtomic, downloadAll, hashFile, rename } = require('./http');
 const { inside } = require('./mojang');
 const mr = require('./modrinth');
+const { readMod } = require('./modmeta');
+const { solver, LOADER, LOADER_ID, LOADER_NAME, plain } = require('./fix');
 
 const HOSTS = ['cdn.modrinth.com', 'github.com', 'raw.githubusercontent.com', 'gitlab.com'];
 const DEP = { fabric: 'fabric-loader', quilt: 'quilt-loader', forge: 'forge', neoforge: 'neoforge' };
@@ -112,13 +114,116 @@ function packs(dirs, ld) {
       if (kept.length === swaps.length) break;
       swaps = kept;
     }
-    await downloadAll(swaps.map(([, n]) => ({ url: n.url, path: itemPath(id, n), sha1: n.sha1, size: n.size })), opts);
-    for (const [old, n] of swaps) {
-      if (itemPath(id, old) !== itemPath(id, n)) await fsp.rm(itemPath(id, old), { force: true });
-      p.items[p.items.indexOf(old)] = n;
-    }
+    await swapIn(p, swaps, opts);
     return { pack: p, updated: swaps.map(([, n]) => n.title || n.file) };
   });
+
+  /** Puts new versions in the place of old ones: [[old item, new item]]. */
+  async function swapIn(p, swaps, opts) {
+    await downloadAll(swaps.map(([, n]) => ({ url: n.url, path: itemPath(p.id, n), sha1: n.sha1, size: n.size })), opts);
+    for (const [old, n] of swaps) {
+      if (itemPath(p.id, old) !== itemPath(p.id, n)) await fsp.rm(itemPath(p.id, old), { force: true });
+      p.items[p.items.indexOf(old)] = n;
+    }
+  }
+
+  /** Finds mods that can't run together and changes versions, adds what is missing, or turns a mod off as a last resort. */
+  const fix = async (id, opts = {}) => {
+    await scan(id);
+    const tmp = await fsp.mkdtemp(path.join(dirs.meta, 'fix-'));
+    try { return await update(id, p => fixPack(p, tmp, opts)); } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+  };
+
+  async function fixPack(p, tmp, opts) {
+    if (p.loader === 'vanilla') return { pack: p, before: [], changes: [] };
+    await sync(p, opts);
+    const mods = p.items.filter(i => i.type === 'mod'), read = file => fsp.readFile(file).then(b => readMod(b, p.loader)).catch(() => null);
+    // Mods from the person's own files may be on Modrinth too, and then have other versions.
+    const loose = mods.filter(i => !i.version);
+    if (loose.length) try {
+      const sums = await Promise.all(loose.map(i => hashFile(itemPath(p.id, i)))), found = await mr.byHash(sums);
+      for (const [n, i] of loose.entries()) {
+        const v = found[sums[n]], file = v?.files.find(f => f.hashes.sha1 === sums[n]);
+        if (file) Object.assign(i, { ...mr.toItem(v, 'mod', i.auto), file: i.file, url: file.url, sha1: sums[n], size: file.size, enabled: i.enabled, local: undefined });
+      }
+      await mr.describe(loose.filter(i => i.project));
+    } catch { /* they stay as they are */ }
+
+    const parts = new Map(), item = new Map();
+    for (const i of mods) { item.set(i.file, i); parts.set(i.file, { title: i.title || i.file, start: i.enabled ? 0 : -1, project: i.project, options: [{ meta: await read(itemPath(p.id, i)), item: i, cost: 1 }] }); }
+    if (LOADER_ID[p.loader]) parts.set(LOADER, { title: LOADER_NAME[p.loader], start: 0, options: [{ version: p.loaderVersion }] });
+
+    /** Reads some versions of a mod from Modrinth and makes them options. */
+    async function offer(part, versions, cost) {
+      let room = 60 << 20;
+      const items = versions.flatMap(v => { try { return [[v, mr.toItem(v, 'mod', true)]]; } catch { return []; } }).filter(([, i], n) => (room -= i.size) > 0 || n < 2);
+      const at = i => path.join(tmp, `${i.sha1}.jar`);
+      await downloadAll(items.map(([, i]) => ({ url: i.url, path: at(i), sha1: i.sha1, size: i.size })), { signal: opts.signal, onProgress: opts.onProgress, concurrency: 8 });
+      for (const [v, i] of items) { const meta = await read(at(i)); if (meta) part.options.push({ meta, item: i, jar: at(i), cost: cost(v) }); }
+    }
+    let early = false;   // beta versions only count when the finished ones aren't enough
+    const loads = new Map(), once = (key, fn) => { if (!loads.has(key)) loads.set(key, fn()); return loads.get(key); };
+    const more = key => once(`${key} ${early}`, async () => {
+      const part = parts.get(key);
+      if (key === LOADER) {
+        if (early) return;
+        const all = await ld.versions(p.loader, p.mc), now = all.findIndex(v => v.version === p.loaderVersion);
+        const near = [...all.filter(v => v.stable).slice(0, 10), ...all.slice(0, 10)].filter((v, n, l) => v.version !== p.loaderVersion && l.findIndex(x => x.version === v.version) === n);
+        for (const v of near) { const n = all.indexOf(v); part.options.push({ version: v.version, cost: (now < 0 || n < now ? 1 : 4) + n * 0.01 + (v.stable ? 0 : 0.3) }); }
+        return;
+      }
+      if (!part.project) return;
+      const all = await once(`list ${part.project}`, () => mr.versionsFor(part.project, p));
+      const known = new Set(part.options.map(o => o.item.version)), at = all.findIndex(v => v.id === part.options[0]?.item.version);
+      const done = all.some(v => v.version_type === 'release'), list = all.filter(v => !known.has(v.id) && (v.version_type !== 'release' && done) === early);
+      const newer = v => at < 0 || all.indexOf(v) < at;
+      await offer(part, [...list.filter(newer).slice(0, 8), ...list.filter(v => !newer(v)).slice(0, 5)], v => (newer(v) ? 1 : 3) + all.indexOf(v) * 0.01 + (early ? 0.5 : 0));
+    });
+    /** Other mods that could bring a missing one: turned off in this pack, or not in it yet. */
+    const find = (mod, by, option) => once(`find ${mod} ${by} ${option.item.version}`, async () => {
+      const has = part => part.options?.some(o => o.meta && [...o.meta.mods, ...o.meta.inner].some(m => m.id === mod || m.provides.includes(mod)));
+      const here = [...parts].filter(([k, part]) => k !== by && has(part)).map(([k]) => k);
+      if (here.some(k => parts.get(k).start < 0 || parts.get(k).options[0].meta?.mods.some(m => m.id === mod))) return here;
+      const guesses = [...(option.item.needs || []), /^fabric$|^fabric-.*-v\d+$/.test(mod) ? 'fabric-api' : mod.replace(/_/g, '-')];
+      for (const g of await mr.projects(guesses).catch(() => [])) {
+        if ([...parts.values()].some(x => x.project === g.id)) continue;
+        const part = { title: g.title, start: -1, project: g.id, options: [] };
+        await once(`list ${g.id}`, () => mr.versionsFor(g.id, p)).then(all => offer(part, [mr.best(all)].filter(Boolean), () => 1.5));
+        if (has(part)) { parts.set(`+${g.id}`, part); here.push(`+${g.id}`); }
+      }
+      return here;
+    });
+
+    const s = solver({ mc: p.mc, loader: p.loader, parts, more, find });
+    let { state, before, why } = await s.solve();
+    if (Object.values(state).includes(-1)) { early = true; ({ state, before, why } = await s.solve()); }
+
+    const changes = [], swaps = [], added = [], label = o => (o.version ? o.version : plain(o.meta?.mods[0]?.version || o.item.number || ''));
+    for (const [key, n] of Object.entries(state)) {
+      const part = parts.get(key), to = part.options[n], old = item.get(key);
+      if (key === LOADER) { changes.push({ kind: 'update', title: part.title, from: p.loaderVersion, to: to.version }); p.loaderVersion = to.version; continue; }
+      if (n < 0) { changes.push({ kind: 'off', title: part.title, why: why[key] }); continue; }
+      if (!old) { added.push(to); changes.push({ kind: 'add', title: part.title, to: label(to) }); continue; }
+      if (n === 0) { changes.push({ kind: 'on', title: part.title }); continue; }
+      swaps.push([old, { ...old, ...to.item, auto: old.auto, enabled: true }]);
+      changes.push({ kind: Math.floor(to.cost) >= 3 ? 'older' : 'update', title: part.title, from: label(part.options[0]), to: label(to) });
+    }
+    // The chosen versions were already downloaded to look inside them.
+    for (const [key, n] of Object.entries(state)) { const o = parts.get(key).options[n]; if (o?.jar) { await fsp.mkdir(path.join(gameDir(p.id), 'mods'), { recursive: true }); await fsp.copyFile(o.jar, itemPath(p.id, { ...o.item, enabled: true })); } }
+    await mr.describe(added.map(o => o.item)).catch(() => {});
+    await swapIn(p, swaps, opts);
+    p.items.push(...added.map(o => o.item));
+    // Helpers disappear with the last mod that lists them, so keep one that no mod lists.
+    for (const { item: i } of added) i.auto = p.items.some(x => x.needs?.includes(i.project));
+    for (const [key, n] of Object.entries(state)) {
+      const i = item.get(key), on = n >= 0;
+      if (key === LOADER || !i || n > 0 || i.enabled === on) continue;
+      const from = itemPath(p.id, i);
+      await rename(from, itemPath(p.id, { ...i, enabled: on }));
+      i.enabled = on;
+    }
+    return { pack: p, before, changes };
+  }
 
   /** Files the person put in the folder themselves. */
   async function addFiles(id, files) {
@@ -238,7 +343,7 @@ function packs(dirs, ld) {
     try { return await importFile(file, opts); } finally { await fsp.rm(file, { force: true }); }
   }
 
-  return { list, get, create, remove, duplicate, update, sync, add, removeItem, toggle, updateAll, addFiles, scan, exportFile, shareCode, importCode, importFile, installPack, gameDir, home };
+  return { list, get, create, remove, duplicate, update, sync, add, removeItem, toggle, updateAll, fix, addFiles, scan, exportFile, shareCode, importCode, importFile, installPack, gameDir, home };
 }
 
 module.exports = { packs, COLORS };

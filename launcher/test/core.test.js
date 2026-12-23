@@ -13,6 +13,8 @@ const { splitArgs, logReader, buildArgs } = require('../src/main/core/launch');
 const { downloadAll } = require('../src/main/core/http');
 const { inside } = require('../src/main/core/mojang');
 const { safeName } = require('../src/main/core/modrinth');
+const { readMod, semverMatches, mavenMatches, toml } = require('../src/main/core/modmeta');
+const { solver, LOADER, CONFLICT } = require('../src/main/core/fix');
 const { engine } = require('../src/main/engine');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'neo-'));
@@ -148,4 +150,62 @@ test('a harmful modpack cannot write outside its folder', async () => {
   const zip2 = new AdmZip(); zip2.addFile('modrinth.index.json', index([{ path: 'mods/a.jar', hashes: { sha1: 'x' }, downloads: ['https://evil.example/x'], fileSize: 1 }])); zip2.writeZip(file);
   await assert.rejects(pk.importFile(file), /allowed site/);
   assert.equal((await pk.list()).length, 0);
+});
+
+test('version rules work like the loaders', () => {
+  const yes = [['0.9.4+mc26.3', '0.9.4'], ['26.3', '26.3.x'], ['26.3', '~26.3-'], ['0.9.4', '>0.9.3-beta.1 <0.10-'], ['1.0.0-beta.2', '<1.0.0'], ['1.0.0-beta.10', '>1.0.0-beta.2'], ['1.9', '^1.2'], ['weird', '*'], ['weird', 'weird']];
+  const no = [['0.9.2+mc26.3', '>0.9.3-beta.1'], ['0.10.0-beta.1', '<0.10-'], ['26.4', '26.3.x'], ['1.3.0', '~1.2.3'], ['2.0.0', '^1.2'], ['weird', '>1.0']];
+  for (const [v, r] of yes) assert.ok(semverMatches(v, r), `${v} fits ${r}`);
+  for (const [v, r] of no) assert.ok(!semverMatches(v, r), `${v} doesn't fit ${r}`);
+  for (const [v, r] of [['21.1.270', '[21.1.262,)'], ['1.8.12', '(,1.8.13)'], ['5', '1.21.1'], ['2', '[1],[2,3)'], ['1.0', '[1,2)'], ['1.0-beta', '(,1.0)']]) assert.ok(mavenMatches(v, r), `${v} fits ${r}`);
+  for (const [v, r] of [['1.8.13', '(,1.8.13)'], ['1.1', '[1.0]'], ['3', '[1],[2,3)'], ['1.0-beta', '[1.0,)']]) assert.ok(!mavenMatches(v, r), `${v} doesn't fit ${r}`);
+});
+
+const jar = files => { const z = new AdmZip(); for (const [n, d] of Object.entries(files)) z.addFile(n, Buffer.from(d)); return z.toBuffer(); };
+test('mod files tell what they need', () => {
+  const inner = jar({ 'fabric.mod.json': '{"id":"api-base","version":"2.0"}' });
+  const f = readMod(jar({ 'fabric.mod.json': '{"id":"a","version":"1.0","description":"two\nlines","depends":{"b":[">=1","0.5"]},"breaks":{"c":"*"},"provides":["old-a"]}', 'META-INF/jars/x.jar': inner }), 'fabric');
+  assert.deepEqual(f, { style: 'semver', mods: [{ id: 'a', version: '1.0', provides: ['old-a'] }], needs: [{ id: 'b', any: ['>=1', '0.5'] }], clashes: [{ id: 'c', any: ['*'] }], inner: [{ id: 'api-base', version: '2.0', provides: [] }] });
+  const text = `[[mods]] #x\nmodId="m" #y\nversion="\${file.jarVersion}"\ndescription='''\nmodId="fake"\n'''\n[[dependencies.m]]\n  modId="n"\n  mandatory=true\n  versionRange="[2,)"\n[[dependencies.m]]\nmodId="o"\ntype="incompatible"\nversionRange="[1,)"\n[[dependencies.m]]\nmodId="s"\nside="SERVER"\n`;
+  const n = readMod(jar({ 'META-INF/mods.toml': text, 'META-INF/MANIFEST.MF': 'Implementation-Version: 3.1\r\n' }), 'forge');
+  assert.deepEqual([n.mods[0].id, n.mods[0].version, n.needs, n.clashes], ['m', '3.1', [{ id: 'n', any: ['[2,)'] }], [{ id: 'o', any: ['[1,)'] }]]);
+  assert.equal(toml('a = "x" # y').a, 'x');
+  assert.equal(readMod(Buffer.from('not a jar'), 'fabric'), null);
+});
+
+const mod = (id, version, needs = {}, clashes = {}) => { const d = o => Object.entries(o).map(([k, r]) => ({ id: k, any: [r] })); return { cost: 1, meta: { style: 'semver', mods: [{ id, version, provides: [] }], inner: [], needs: d(needs), clashes: d(clashes) } }; };
+const solve = (parts, o = {}) => solver({ mc: '26.3', loader: 'fabric', parts: new Map(Object.entries({ [LOADER]: { title: 'Fabric Loader', start: 0, options: [{ version: '0.19.5' }, { version: '0.20.1', cost: 1 }] }, ...parts })), ...o }).solve();
+const part = (title, ...options) => ({ title, start: 0, options });
+
+test('mods that need other versions are changed as little as possible', async () => {
+  // The real case: Sodium is too old for two mods, and one of them needs a newer Fabric.
+  const r = await solve({
+    sodium: part('Sodium', mod('sodium', '0.9.2'), mod('sodium', '0.9.4'), mod('sodium', '0.9.3')),
+    extra: part('Sodium Extra', mod('sodium-extra', '0.9.7', { fabricloader: '>=0.20.1', sodium: '0.9.4+mc26.3' }), mod('sodium-extra', '0.9.6', { sodium: '0.9.3' })),
+    more: part('More Culling', mod('moreculling', '1.9.2', { minecraft: '>=26.3' }, { sodium: '<=0.9.3-beta.1' })),
+  });
+  assert.deepEqual(r.state, { [LOADER]: 1, sodium: 1 });
+  assert.equal(r.before.length, 3);
+  assert.deepEqual((await solve({ a: part('A', mod('a', '1', { minecraft: '26.3' })) })).state, {});
+});
+
+test('two mods can change together, and one that never fits is turned off', async () => {
+  const pair = await solve({ a: part('A', mod('a', '1', { b: '3' }), mod('a', '2', { b: '2' })), b: part('B', mod('b', '1'), mod('b', '2')) });
+  assert.deepEqual(pair.state, { a: 1, b: 1 });
+  const off = await solve({ a: part('A', mod('a', '1', {}, { b: '*' })), c: part('C', mod('c', '1', {}, { b: '*' })), b: part('B', mod('b', '1'), mod('b', '2')), old: part('Old', mod('old', '1', { a: '>=2' }), mod('old', '2', { a: '>=1' })) });
+  assert.deepEqual(off.state, { b: -1, old: 1 });
+  assert.match(off.why.b, /doesn’t work with B/);
+  assert.ok((await solve({ x: part('X', mod('x', '1')), y: part('X', mod('x', '2')) })).state);
+});
+
+test('a missing mod is added', async () => {
+  const parts = new Map([[LOADER, { title: 'Fabric Loader', start: 0, options: [{ version: '0.20.1' }] }], ['a', part('A', mod('a', '1', { lib: '>=2' }))]]);
+  const s = solver({ mc: '26.3', loader: 'fabric', parts, find: async id => { parts.set('+lib', { title: 'Lib', start: -1, options: [mod(id, '2.1')] }); return ['+lib']; } });
+  assert.deepEqual((await s.solve()).state, { '+lib': 0 });
+});
+
+test('the error that Fabric prints is recognised', () => {
+  assert.match('[14:02:11] [main/ERROR]: Incompatible mods found!', CONFLICT);
+  assert.match('net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!', CONFLICT);
+  assert.doesNotMatch('Loading 48 mods:', CONFLICT);
 });

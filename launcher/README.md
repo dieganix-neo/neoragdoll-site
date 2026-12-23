@@ -3,6 +3,7 @@
 A Minecraft launcher for Windows: every version Mojang has published, Fabric, Forge, NeoForge and Quilt, and a modpack maker that uses Modrinth.
 
 - `src/main/core/` downloads and starts the game. It has no Electron code, so `npm test` and `npm run test:live` can run it alone.
+- `core/modmeta.js` reads what each mod file says it needs, and `core/fix.js` picks versions that fit together (the Fix incompatible mods button).
 - `src/main/main.js` is the app, `src/ui/` is the window.
 - Game files go in `%APPDATA%\.neo-launcher`. The normal profile uses the usual `.minecraft` folder, and each modpack has its own.
 - Profile icons use Minecraft's own textures. They aren't in this repository: `core/textures.js` gets them from Mojang the first time.

@@ -426,7 +426,31 @@ function modList(p, show) {
   draw();
   return h('div', {}, h('div.tools', {}, h('input.input', { placeholder: 'Search this pack', oninput: e => { st.q = e.target.value.toLowerCase(); draw(); } }),
     p.loader !== 'vanilla' && h('button.btn.quiet', { onclick: e => during(e.currentTarget, async () => { const n = await call('addFiles', p.id); if (n) swap(n); }) }, 'Add a .jar'),
-    p.loader !== 'vanilla' && h('button.btn.quiet', { onclick: e => during(e.currentTarget, async () => { const r = await call('updateItems', p.id); toast(r.updated.length ? `Updated ${r.updated.join(', ')}` : 'Everything is up to date'); swap(r.pack); }) }, 'Update all')), rows);
+    p.loader !== 'vanilla' && h('button.btn.quiet', { onclick: e => during(e.currentTarget, async () => { const r = await call('updateItems', p.id); toast(r.updated.length ? `Updated ${r.updated.join(', ')}` : 'Everything is up to date'); swap(r.pack); }) }, 'Update all'),
+    p.loader !== 'vanilla' && h('button.btn.quiet', { onclick: e => during(e.currentTarget, () => fixMods(p.id)) }, 'Fix incompatible mods')), rows);
+}
+
+/** Makes the mods in a pack fit together, then shows what changed. */
+async function fixMods(id) {
+  dlg.close();
+  let r;
+  try { r = await call('fixMods', id); await refresh(); } catch (e) { return toast(e.message, { bad: true, action: 'Try again', run: () => fixMods(id) }); }
+  render();
+  if (!r.changes.length) return box('No incompatible mods found', h('p.dim', {}, 'NEO checked what every mod in this pack needs, and they all fit together. If the game still closes, the log says why.'),
+    h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => showLog(id) }, 'Show log'), h('button.btn.fill', { onclick: () => dlg.close() }, 'Done')));
+  const say = { update: c => `${c.from} to ${c.to}`, older: c => `${c.from} to ${c.to}, an older version that fits`, add: c => `Added ${c.to}, because another mod needs it`, on: () => 'Turned back on, because another mod needs it', off: c => `No version fits: ${c.why}` };
+  const tag = { update: 'Updated', older: 'Changed', add: 'Added', on: 'Turned on', off: 'Turned off' };
+  const off = r.changes.filter(c => c.kind === 'off').length;
+  box('Mods fixed', h('p.dim', {}, off ? `${off === 1 ? 'One mod is' : `${off} mods are`} turned off for now. You can turn ${off === 1 ? 'it' : 'them'} back on in the pack when a version that fits comes out.` : 'Everything in this pack fits together now.'),
+    h('div.changes', {}, r.changes.map(c => h('div', {}, h('div.who', {}, h('b', {}, c.title), h('small', {}, say[c.kind](c))), h(`span.tag${c.kind === 'off' ? '.neoforge' : '.forge'}`, {}, tag[c.kind])))),
+    h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => dlg.close() }, 'Done'), h('button.btn.fill', { onclick: async () => { dlg.close(); await refresh(await call('select', id)); go('play'); play(id); } }, 'Play')));
+}
+async function conflict(id) {
+  const text = (await call('log', id)).map(l => l.text).join('\n');
+  const found = [...new Set([...text.matchAll(/^\s*- (Mod '[^\n]+)/gm)].map(m => m[1].replace(/ \([a-z0-9_-]+\)/g, '').replace(/\+[\w.]+/g, '')))].slice(0, 6);
+  box('Some mods don’t work together', h('p.dim', {}, `${target(id).name} can’t start like this. NEO can pick versions that fit.`),
+    found.length > 0 && h('div.changes', {}, found.map(t => h('div', {}, t))),
+    h('div.dlg-f', {}, h('button.btn.quiet', { onclick: () => showLog(id) }, 'Show log'), h('button.btn.fill', { onclick: () => fixMods(id) }, 'Fix all incompatible mods')));
 }
 
 /** A searchable list from Modrinth that loads more as you scroll. */
@@ -488,7 +512,8 @@ window.neo.on(async (event, d) => {
   if (event === 'game') {
     await refresh();
     if (view === 'play' && !d.running) render(); else paint();
-    if (d.crashed) toast('Minecraft closed with an error', { bad: true, action: 'Show log', run: () => showLog(d.id) });
+    if (d.conflict) conflict(d.id);
+    else if (d.crashed) toast('Minecraft closed with an error', { bad: true, action: 'Show log', run: () => showLog(d.id) });
   }
   if (event === 'update') { S.updateReady = true; chrome(); }
 });

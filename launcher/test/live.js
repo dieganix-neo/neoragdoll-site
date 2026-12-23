@@ -1,11 +1,14 @@
 // Really installs and starts Minecraft, using the live download servers.
 // node test/live.js 26.4.1 1.20.1:forge 1.21.1:fabric:sodium
+// With exact versions (fabric@0.19.5, sodium@1.2.3) the game has to refuse them first, and start after NEO fixes the pack.
 // NEO_TEST_MESA can point at a software OpenGL for computers without a graphics card.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { engine } = require('../src/main/engine');
+const mr = require('../src/main/core/modrinth');
+const { CONFLICT } = require('../src/main/core/fix');
 const { offlineAccount } = require('../src/main/core/auth');
 
 const root = process.env.NEO_HOME || path.join(os.tmpdir(), 'neo-live');
@@ -20,9 +23,23 @@ function screenshot(file) {
 }
 
 async function one(neo, spec) {
-  const [mc, loader = 'vanilla', ...mods] = spec.split(':');
-  const pack = await neo.pk.create({ name: spec, mc, loader });
-  for (const m of mods) { const r = await neo.pk.add(pack.id, m); console.log('  added', r.added.join(', ')); }
+  const [mc, loaderSpec = 'vanilla', ...mods] = spec.split(':'), [loader, loaderVersion] = loaderSpec.split('@');
+  const pack = await neo.pk.create({ name: spec, mc, loader, loaderVersion });
+  for (const m of mods) {
+    const [slug, number] = m.split('@'), version = number && (await mr.versionsFor(slug, pack)).find(v => v.version_number === number)?.id;
+    if (number && !version) throw new Error(`${m} doesn't exist`);
+    const r = await neo.pk.add(pack.id, slug, 'mod', { version }); console.log('  added', r.added.join(', '));
+  }
+  if (spec.includes('@')) {
+    const broken = await neo.pk.get(pack.id);
+    let refused = false, closed = false;
+    const child = await neo.play({ mc, loader, loaderVersion: broken.loaderVersion, pack: broken, gameDir: neo.pk.gameDir(pack.id), account: offlineAccount('NeoTest'), settings: { memory: 2048 }, quietErrors: true,
+      onLog: l => { for (const x of l) if (CONFLICT.test(x.text)) refused = true; }, onExit: () => { closed = true; } });
+    for (let i = 0; !closed && i < 240; i++) await wait(500);
+    if (!closed) child.kill();
+    if (!refused || !closed) throw new Error('the broken pack was not refused and closed');
+    console.log('  refused, fixing:', JSON.stringify((await neo.pk.fix(pack.id)).changes));
+  }
   const p = await neo.pk.get(pack.id), log = [];
   let step = '', exited = null, ready = 0, t0 = Date.now();
   if (process.env.NEO_TEST_MESA) {
