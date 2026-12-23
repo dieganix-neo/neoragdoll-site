@@ -3,7 +3,7 @@
 A Minecraft resource pack that shows beehives and bee nests full of honey through walls.
 What it does and how to install it is in [RELEASE.md](RELEASE.md).
 
-- `honey.glsl`: spots the corners of a full hive, brings them in front of everything and keeps far ones big enough to see
+- `honey.glsl`: spots the corners of a full hive, and brings them in front of everything
 - `build.py`: draws the textures, makes the block models, and adds `honey.glsl` to Minecraft's and Sodium's terrain shaders
 
 Needs Python 3:

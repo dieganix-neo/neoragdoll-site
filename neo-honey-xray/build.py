@@ -7,7 +7,7 @@ so that the lines no longer fit, the build stops instead of making a broken pack
 """
 import hashlib, io, json, pathlib, struct, urllib.request, zipfile, zlib
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 MINECRAFT = '26.4'
 SODIUM = 'mc26.4-0.9.4-fabric'
 # Resource pack format of Minecraft 26.4. Older versions have a different terrain shader.
@@ -63,7 +63,6 @@ def vanilla_shader(source, honey):
         ('void main() {\n', honey + '\nvoid main() {\n'),
         ('    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);\n',
          '    bool hive = honeyIsHive(vertexData.position);\n'
-         '    if (hive) pos = honeyGrow(vertexData.position, pos);\n'
          '    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);\n'
          '    if (hive) gl_Position = honeyInFront(gl_Position);\n'),
         ('    sphericalVertexDistance = fog_spherical_distance(pos);\n',
@@ -79,7 +78,6 @@ def sodium_shader(source, honey):
         ('void main() {\n', honey + '\nvoid main() {\n'),
         ('    v_FragDistance = getFragDistance(position);\n',
          '    bool hive = honeyIsHive(_vert_position);\n'
-         '    if (hive) position = honeyGrow(_vert_position, position);\n'
          '    v_FragDistance = hive ? vec2(0.0) : getFragDistance(position);\n'),
         ('    v_fadeFactor = (chunkFade < 0) ? 1.0 : fade;\n',
          '    v_fadeFactor = (hive || chunkFade < 0) ? 1.0 : fade;\n'),
