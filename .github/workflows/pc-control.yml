@@ -1,0 +1,68 @@
+name: NEO PC Control
+on:
+  push:
+    branches: [main]
+    paths: ['pc-control/**', '.github/workflows/pc-control.yml']
+  pull_request:
+    paths: ['pc-control/**', '.github/workflows/pc-control.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pc-control-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    working-directory: pc-control
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: pc-control/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Start the packed extension and answer its Allow window
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          Copy-Item dist/NEO-PC-Control.mcpb $env:RUNNER_TEMP/bundle.zip
+          Expand-Archive $env:RUNNER_TEMP/bundle.zip $env:RUNNER_TEMP/bundle
+          node test/bundle.js $env:RUNNER_TEMP/bundle
+      - name: Run inside a packaged app, like the Windows version of Claude
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          'x' | Set-Content $env:APPDATA\neo-before.txt
+          ./test/packaged.ps1 (Resolve-Path test/appdata.js).Path
+          if ($LASTEXITCODE) { exit 1 }
+          $files = (Get-ChildItem $env:APPDATA\neo-packaged | Sort-Object Name).Name -join ' '
+          $text = Get-Content $env:APPDATA\neo-packaged\by-move.txt
+          $reg = (Get-ItemProperty HKCU:\Software\NeoPackaged).a
+          $light = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize).AppsUseLightTheme
+          $before = Test-Path $env:APPDATA\neo-before.txt
+          "Seen from outside: $files | $text | $reg | $light | $before"
+          if ("$files|$text|$reg|$light|$before" -ne 'by-cmd.txt by-command.txt by-move.txt by-write.txt|two|b|0|False') { throw 'Some changes did not reach the real PC' }
+      - uses: actions/upload-artifact@v4
+        with: { name: extension, path: pc-control/dist/NEO-PC-Control.mcpb, if-no-files-found: error }
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: extension, path: files }
+      - name: Replace the file in the neo-pc-control release
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release view neo-pc-control >/dev/null 2>&1 || gh release create neo-pc-control --target "$GITHUB_SHA" --latest=false --title "NEO PC Control" \
+            --notes "Extension for the Claude app on Windows. Download NEO-PC-Control.mcpb and open it. Not made by or associated with Anthropic."
+          gh release upload neo-pc-control files/NEO-PC-Control.mcpb --clobber
