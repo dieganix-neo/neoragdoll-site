@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "neo_villager_jobs",
+  "version": "1.0.0",
+  "name": "NEO Villager Jobs",
+  "description": "Adds the gamerule villager_job_radius: how many blocks around them villagers look for a job.",
+  "environment": "server",
+  "mixins": ["neo-villager-jobs.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.4",
+    "java": ">=25"
+  }
+}
