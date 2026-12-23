@@ -28,7 +28,7 @@ if (-not $pkg) {
   & "$sdk\makeappx.exe" pack /o /d "$work\app" /p "$work\test.msix" | Out-Host
   if ($LASTEXITCODE) { throw 'makeappx failed' }
   $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=$name" -CertStoreLocation Cert:\CurrentUser\My
-  Export-Certificate $cert -FilePath "$work\test.cer" | Out-Null
+  Export-Certificate -Cert $cert -FilePath "$work\test.cer" | Out-Null
   Import-Certificate "$work\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
   & "$sdk\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint "$work\test.msix" | Out-Host
   if ($LASTEXITCODE) { throw 'signtool failed' }
