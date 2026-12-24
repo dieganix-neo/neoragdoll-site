@@ -1,6 +1,6 @@
-# Builds the NEO Pixel 16 font.
+# Builds the NEO Pixel 8 font.
 # On main it then replaces the files in the "neo-pixel-font" release.
-name: NEO Pixel 16
+name: NEO Pixel 8
 
 on:
   pull_request:
@@ -56,7 +56,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
             gh release upload "$TAG" files/* --clobber
-            gh release edit "$TAG" --title "NEO Pixel 16 $version" --notes-file neo-pixel-font/RELEASE.md
+            gh release edit "$TAG" --title "NEO Pixel 8 $version" --notes-file neo-pixel-font/RELEASE.md
           else
-            gh release create "$TAG" files/* --target "$GITHUB_SHA" --latest=false --title "NEO Pixel 16 $version" --notes-file neo-pixel-font/RELEASE.md
+            gh release create "$TAG" files/* --target "$GITHUB_SHA" --latest=false --title "NEO Pixel 8 $version" --notes-file neo-pixel-font/RELEASE.md
           fi

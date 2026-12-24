@@ -1,9 +1,9 @@
-"""Builds the NEO Pixel 16 font from the drawings in glyphs/.
+"""Builds the NEO Pixel 8 font from the drawings in glyphs/.
 
     pip install fonttools brotli pillow
     python3 build.py            # everything lands in build/
 
-Output: NEOPixel16-Regular.ttf and .woff2, a PNG sheet with one 16x16 tile per
+Output: NEOPixel8-Regular.ttf and .woff2, a PNG sheet with one 8x8 tile per
 character, a JSON file that says which tile is which, and a zip of it all.
 """
 import json
@@ -17,14 +17,15 @@ from fontTools.ttLib import TTFont
 from PIL import Image
 
 VERSION = '1.0.0'
-FAMILY = 'NEO Pixel 16'
-FILE = 'NEOPixel16-Regular'
+FAMILY = 'NEO Pixel 8'
+FILE = 'NEOPixel8-Regular'
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'build'
 
-SIZE = 16          # the grid
-BASELINE = 13      # rows above the baseline
-PX = 64            # font units per pixel, so the em is 1024
+SIZE = 8           # the grid
+BASELINE = 7       # rows above the baseline
+PX = 128           # font units per pixel, so the em is 1024
+LINE_GAP = 2       # rows between lines of text, unless the app sets its own line height
 SHEET_COLUMNS = 32
 
 # A shape is a set of (x, y) pixels, y counted down from the top of the grid.
@@ -40,7 +41,7 @@ def read_drawings():
             if line[:1] in '@%' and line[1:2].isdigit():
                 top, *names = line[1:].split()
                 block = (int(top), names, line[0] == '%', [])
-            elif line.strip() and not line.startswith('# ') and block:
+            elif line.strip() and not line.startswith('//') and block:
                 cells = line.split()
                 if len(cells) != len(block[1]):
                     raise SystemExit(f'{path.name}:{number}: {len(cells)} drawings, expected {len(block[1])}')
@@ -93,12 +94,8 @@ def turn(s):
 def rect(x, y, w, h):
     return {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
 
-def shrink(s):
-    around = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-    return {(x, y) for x, y in s if all((x + dx, y + dy) in s for dx, dy in around)}
-
-def outline(s):
-    return s - shrink(s)
+def rim(s):
+    return {(x, y) for x, y in s if not {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} <= s}
 
 def row(*parts, gap=1):
     out, x = set(), 0
@@ -120,86 +117,120 @@ DOUBLE_GRAVE, INVERTED_BREVE, HORN, DOT_BELOW = '\u030f', '\u0311', '\u031b', '\
 DIAERESIS_BELOW, RING_BELOW, COMMA_BELOW, CEDILLA = '\u0324', '\u0325', '\u0326', '\u0327'
 OGONEK, CIRCUMFLEX_BELOW, BREVE_BELOW, TILDE_BELOW, MACRON_BELOW = '\u0328', '\u032d', '\u032e', '\u0330', '\u0331'
 
-# (two rows tall for capitals, three rows tall for small letters)
+# Drawn on rows 0 and 1; the letter underneath starts on row 2
 ABOVE = {
-    GRAVE: ('##.. .###', '##.. .##. ..##'),
-    ACUTE: ('..## ###.', '..## .##. ##..'),
-    CIRCUMFLEX: ('..##.. ##..##', '..##.. .####. ##..##'),
-    TILDE: ('.##.## ##.##.', '.##..# ###### #..##.'),
-    MACRON: ('###### ######',) * 2,
-    BREVE: ('##..## .####.', '##..## ##..## .####.'),
-    DOT: ('## ##',) * 2,
-    DIAERESIS: ('##..## ##..##',) * 2,
-    HOOK: ('###. ..##', '###. ..## .##.'),
-    RING: ('.##. #..# .##.',) * 2,
-    DOUBLE_ACUTE: ('.##.## ##.##.', '..##.## .##.##. ##.##..'),
-    CARON: ('##..## ..##..', '##..## .####. ..##..'),
-    DOUBLE_GRAVE: ('##.##. .##.##', '##.##.. .##.##. ..##.##'),
-    INVERTED_BREVE: ('.####. ##..##', '.####. ##..## ##..##'),
-}
-BELOW = {
-    DOT_BELOW: (14, '## ##'),
-    DIAERESIS_BELOW: (14, '##..## ##..##'),
-    RING_BELOW: (13, '.##. #..# .##.'),
-    COMMA_BELOW: (14, '.## ##.'),
-    CEDILLA: (13, '##. .## ##.'),
-    OGONEK: (13, '.## ##. .##'),
-    CIRCUMFLEX_BELOW: (14, '..##.. ##..##'),
-    BREVE_BELOW: (14, '##..## .####.'),
-    TILDE_BELOW: (14, '.##.## ##.##.'),
-    MACRON_BELOW: (14, '###### ######'),
+    GRAVE: '#. .#', ACUTE: '.# #.', CIRCUMFLEX: '.#. #.#', TILDE: '.#.# #.#.', MACRON: '####',
+    BREVE: '#..# .##.', DOT: '#', DIAERESIS: '#.#', HOOK: '## .#', RING: '.#. #.# .#.',
+    DOUBLE_ACUTE: '.#.# #.#.', CARON: '#.# .#.', DOUBLE_GRAVE: '#.#. .#.#', INVERTED_BREVE: '.##. #..#',
 }
 # Two accents on one letter (Vietnamese and friends) sit side by side
-SMALL = {
-    GRAVE: '#. .#', ACUTE: '.# #.', CIRCUMFLEX: '.##. #..#', TILDE: '.#.# #.#.', BREVE: '#..# .##.',
-    HOOK: '## .#', MACRON: '.... ####', DIAERESIS: '#.# #.#', DOT: '# #', CARON: '#..# .##.', RING: '## ##',
-}
+SMALL = {**ABOVE, BREVE: '#.# .#.', MACRON: '###', RING: '## ##'}
+# On row 7. The first few hang from the letter, the rest leave a gap, so the letter moves up for them
+HANGING = {COMMA_BELOW: '#', CEDILLA: '##', OGONEK: '##'}
+APART = {DOT_BELOW: '#', DIAERESIS_BELOW: '#.#', RING_BELOW: '##', CIRCUMFLEX_BELOW: '.##.', BREVE_BELOW: '#..#',
+         TILDE_BELOW: '##.#', MACRON_BELOW: '####'}
 
-def add_accents(base, letter, marks):
+def squash(s, height):
+    """The same shape with some repeated rows taken out, or None if it has too few."""
+    top, bottom = min(y for _, y in s), max(y for _, y in s)
+    rows = [{x for x, y in s if y == line} for line in range(top, bottom + 1)]
+    while len(rows) > height:
+        runs = [i for i in range(1, len(rows)) if rows[i] == rows[i - 1]]
+        if not runs:
+            return None
+        # thin out the longest run, so the shape keeps its balance
+        def run(i):
+            a = b = i
+            while a and rows[a - 1] == rows[i]:
+                a -= 1
+            while b + 1 < len(rows) and rows[b + 1] == rows[i]:
+                b += 1
+            return b - a
+        del rows[max(runs, key=run)]
+    return {(x, bottom + 1 - len(rows) + i) for i, row_ in enumerate(rows) for x in row_}
+
+def add_accents(d, letter, marks):
     """The letter with its accents, or None when one of them isn't drawn."""
     above = [m for m in marks if m in ABOVE]
-    below = [m for m in marks if m in BELOW]
+    hanging = [m for m in marks if m in HANGING]
+    apart = [m for m in marks if m in APART]
     horn = HORN in marks
-    if len(above) + len(below) + horn != len(marks) or len(above) > 2:
+    if len(above) + len(hanging) + len(apart) + horn != len(marks) or len(above) > 2 or len(hanging + apart) > 1:
         return None
-    s, w = set(base), width(base)
-    middle = {'h': 2, 'b': 2, 'd': 14, 'k': 2, 'l': 2, 'L': 2, 't': 4}.get(letter, w)
-    if letter in 'dtlL' and above == [CARON]:              # ď ť ľ Ľ take an apostrophe
-        x = {'l': 3, 'L': 4}.get(letter, w + 1)
-        s |= move(pic('.## .## ##.'), x, 2 if letter != 'L' else 3)
-        above = []
+    s = set(d[letter])
+    tall = min(y for _, y in s) < 2
+    if letter == 'l' and above == [CARON]:
+        return s | move(pic('.# #.'), 2)               # ľ and friends take an apostrophe
+    if letter in 'dt' and above == [CARON]:
+        return s | move(pic('.# #.'), width(s))
+    if letter == 'L' and above == [CARON]:
+        return s | move(pic('.# #.'), 2)
+    side = letter in 'bhkdf' and bool(above)           # the accent fits beside the tall stem
+    if side and above == [MACRON]:
+        return None
+    if tall and not side and (above or apart or horn):
+        s = d.get(letter + ':5') or squash(s, 5)
+        if s is None:
+            return None
+        s = set(s)
+    if letter in 'IІΙ' and above:
+        s = squash(s, 4)
+    if letter in 'ıȷ' and above:
+        s = {(x, y) for x, y in s if y > 2}            # a gap under the accent, or it looks like a hook
+    if letter in 'HUVWuvwyn' and not apart and any(max(y for _, y in pic(ABOVE[m])) for m in above):
+        s = squash(s, 5 if letter == 'y' else 4) or s   # open tops need the gap, or Ĥ turns into Â
+    w = width(s)
+    if apart:
+        if max(y for _, y in s) > 6:
+            return None
+        if side:
+            return None
+        if not above:
+            if min(y for _, y in s) == 0:
+                s = squash(s, 6)
+                if s is None:
+                    return None
+            s = move(s, 0, -1)
     if above:
-        if letter in 'hbdkl' and min(y for _, y in s) == 2:
-            s = {(x, y) for x, y in s if y > 2}            # make room above tall letters
-        top = min(y for _, y in s)
         if len(above) == 1:
-            low = top >= 5
-            art = pic(ABOVE[above[0]][low])
-            if above[0] == RING and not low:
-                bottom = top                                # Å: the ring rests on the letter
-            else:
-                bottom = top - 1
+            art = pic(ABOVE[above[0]])
+            if above[0] == MACRON:
+                art = rect(0, 0, max(3, w), 1)
+            elif above[0] == DIAERESIS and w > 3 and w % 2 == 0:
+                art = pic('#..#')
+            elif above[0] == DOT and w % 2 == 0 and w > 2:
+                art = pic('##')
         else:
             if any(m not in SMALL for m in above):
                 return None
             art = row(pic(SMALL[above[0]]), pic(SMALL[above[1]]))
-            bottom = top - 1
-        height = max(y for _, y in art) + 1
-        s |= move(art, (middle - width(art)) // 2, max(0, bottom - height))
-    if horn:
-        s |= move(pic('.## .## ##.'), w - 1, max(0, min(y for _, y in base) - 1))
-    for m in below:
-        y, art = BELOW[m]
-        art = pic(art)
-        if m == COMMA_BELOW and letter == 'g':             # ģ wears its comma on top
-            s |= move(pic('.## ##. ##.'), 3, 1)
-        elif m == OGONEK:
-            x = {'E': w - 4, 'I': 1, 'i': 0}.get(letter, w - 3)
-            s |= move(art, x, y)
-        else:
-            if letter in 'gpqyj' or max(yy for _, yy in s) >= y - 1 and max(yy for _, yy in s) > 12:
+        if side:
+            x = {'d': 0, 'f': 0}.get(letter, 2)
+            if letter == 'd':
+                art = {p for p in art if p[0] < 3}
+            elif letter == 'f':
                 return None
-            s |= move(art, (w - width(art)) // 2, y)
+            s |= move(art, x)
+        else:
+            x = (w - width(art)) // 2
+            if above[0] in (ACUTE, DOUBLE_ACUTE) and len(above) == 1 and (w - width(art)) % 2:
+                x += 1
+            s |= move(art, x)
+    if horn:
+        s |= move(pic('.# .# #.'), w - 1, min(y for _, y in s if y > 0) - 1 if not above else 1)
+    for m in hanging:
+        if m == COMMA_BELOW and letter == 'g':         # ģ wears its comma on top
+            s |= move(pic('.# #.'), 1)
+            continue
+        if any(y == 7 for _, y in s):
+            return None
+        x = {CEDILLA: (w - 1) // 2, COMMA_BELOW: (w - 1) // 2}.get(m, max(0, w - 2 + (w > 1)))
+        s |= move(pic(HANGING[m]), x, 7)
+    for m in apart:
+        art = pic(APART[m])
+        if m == DOT_BELOW and w % 2 == 0:
+            art = pic('##')
+        s |= move(art, (w - width(art)) // 2, 7)
     return trim(s)
 
 
@@ -229,7 +260,7 @@ def build_shapes():
     d = read_drawings()
     small = {k: trim(d.pop(k)) for k in list(d) if len(k) == 2}     # s0, s1, sa...
     d = {k: trim(v) for k, v in d.items()}
-    d['ɵ'] = d['o'] | rect(1, 8, 6, 2)
+    d['ɵ'] = d['o'] | rect(0, 4, 4, 1)
     for new, old in SAME.items():
         if new != old and old in d:
             d[new] = d[old]
@@ -253,21 +284,22 @@ def build_shapes():
             if c in 'ĢģĶķĻļŅņŖŗ':
                 marks = [COMMA_BELOW]
             if letter in d:
-                shape = add_accents(d[letter], letter, marks)
+                shape = add_accents(d, letter, marks)
                 if shape:
                     d[c] = shape
     # Greek tonos goes in front of capitals, and is one accent on top of small letters
     for c, letter in zip('ΆΈΉΊΌΎΏ', 'ΑΕΗΙΟΥΩ'):
-        d[c] = row(move(pic('.# ## #.'), 0, 2), d[letter])
+        d[c] = row(pic('# #'), d[letter])
     for c in 'ΐΰ':
         base = d['ι' if c == 'ΐ' else 'υ']
-        d[c] = trim(base | move(pic('##.#.## ##.#.##'), (width(base) - 7) // 2, 2))
-    d['΄'], d['΅'] = d['´'], move(pic('##.#.## ##.#.##'), 0, 2)
+        d[c] = trim({p for p in base if p[1] > 2} | move(pic('..#.. #...#'), (width(base) - 5) // 2))
+    d['΄'], d['΅'] = d['´'], pic('..#.. #...#')
 
+    d = {c: s for c, s in d.items() if not c.endswith(':5')}
     for c, s in d.items():
         ys = [y for _, y in s]
         if len(c) != 1 or width(s) > SIZE or s and (min(ys) < 0 or max(ys) >= SIZE):
-            raise SystemExit(f'{c!r} does not fit the 16x16 grid')
+            raise SystemExit(f'{c!r} does not fit the 8x8 grid')
     return d
 
 
@@ -287,157 +319,146 @@ def shapes_and_symbols(d, small):
     d['↺'] = flip_x(d['↻'])
     d['⇆'] = flip_x(d['⇄'])
     d['⇅'] = turn(d['⇄'])
-    d['⇢'] = d['→'] - rect(2, 7, 2, 2) - rect(6, 7, 2, 2)
+    d['⇢'] = d['→'] - {(1, 3), (3, 3)}
     d['⇠'], d['⇣'] = flip_x(d['⇢']), turn(d['⇢'])
     d['⇡'] = flip_y(d['⇣'])
     d['⬅'], d['⬇'] = flip_x(d['➡']), turn(d['➡'])
     d['⬆'] = flip_y(d['⬇'])
 
     # Punctuation
-    d['‗'] = rect(0, 11, 8, 2) | rect(0, 14, 8, 2)
-    d['‾'] = rect(0, 0, 8, 2)
+    d['‗'] = rect(0, 5, 5, 1) | rect(0, 7, 5, 1)
+    d['‾'] = rect(0, 0, 5, 1)
     d['‖'] = d['∥']
-    d['‴'] = row(d['′'], d['′'], d['′'], gap=0)
+    d['‴'] = row(d['′'], d['′'], d['′'], gap=1)
     d['‵'] = flip_x(d['′'])
-    d['‼'], d['⁇'] = row(d['!'], d['!'], gap=2), row(d['?'], d['?'], gap=0)
-    d['⁉'], d['⁈'] = row(d['!'], d['?'], gap=2), row(d['?'], d['!'], gap=2)
-    d['‥'] = rect(0, 11, 2, 2) | rect(4, 11, 2, 2)
-    d['⁂'] = move(pic('#.# .#. #.#'), 4, 3) | move(pic('#.# .#. #.#'), 0, 9) | move(pic('#.# .#. #.#'), 8, 9)
-    d['‰'] = d['%'] | rect(12, 10, 3, 3)
-    d['‣'] = move(pic('##... ####. ##### ##### ####. ##...'), 0, 5)
-    d['Ґ'] = d['Γ'] | rect(6, 1, 2, 2)
-    d['ﬁ'] = row(d['f'], d['i'], gap=1)
-    d['ﬂ'] = row(d['f'], d['l'], gap=1)
+    d['‼'], d['⁇'] = row(d['!'], d['!'], gap=1), pic('###.### ..#...# ..#...# .#...#. .#...#. ....... .#...#.')
+    d['⁉'], d['⁈'] = row(d['!'], d['?'], gap=1), row(d['?'], d['!'], gap=1)
+    d['‥'] = move(pic('#.#'), 0, 6)
+    d['⁂'] = pic('...#... ..###.. ...#... ....... .#...#. ###.### .#...#.')
+    d['‰'] = pic('##..#.. ##..#.. ...#... ..#.... .#..... #..#.## #..#.##')
+    d['‣'] = move(pic('#.. ##. ### ##. #..'), 0, 1)
+    d['Ґ'] = squash(d['Γ'], 6) | {(4, 0)}
+    d['ﬁ'], d['ﬂ'] = row(d['f'], d['i']), row(d['f'], d['l'])
 
     # Superscripts, subscripts and fractions
     digits = '0123456789'
     up = dict(zip('⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ', digits + '+-=()ni'))
     down = dict(zip('₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜ', digits + '+-=()aeoxhklmnpst'))
     for c, s in up.items():
-        d[c] = move(small['s' + s], 0, 2)
+        d[c] = small['s' + s]
     for c, s in down.items():
-        d[c] = move(small['s' + s], 0, 10)
-    slash = {(9 - (y - 3) // 2 - 2, y) for y in range(3, 13)}
+        d[c] = move(small['s' + s], 0, 4)
+    slash = rect(4, 0, 1, 4) | rect(3, 4, 1, 4)
     for c, (a, b) in {'½': '12', '¼': '14', '¾': '34', '⅐': '17', '⅑': '19', '⅓': '13', '⅔': '23', '⅕': '15',
                       '⅖': '25', '⅗': '35', '⅘': '45', '⅙': '16', '⅚': '56', '⅛': '18', '⅜': '38', '⅝': '58',
                       '⅞': '78', '↉': '03'}.items():
-        d[c] = trim(move(small['s' + a], 0, 3) | slash | move(small['s' + b], 7, 8))
-    d['⅒'] = trim(move(small['s1'], 0, 3) | slash | move(small['s1'], 6, 8) | move(small['s0'], 10, 8))
-    d['⅟'] = trim(move(small['s1'], 0, 3) | slash)
+        d[c] = trim(move(small['s' + a], 3 - width(small['s' + a])) | slash | move(small['s' + b], 5, 4))
+    d['⅒'] = small['s1'] | {(4, 0), (3, 1), (3, 2), (2, 3), (1, 4), (1, 5), (0, 6)} | move(pic('.# ## .# .#'), 2, 4) | move(small['s0'], 5, 4)
+    d['⅟'] = trim(move(small['s1'], 1) | slash)
 
     # Circles
-    disc = {(x, y) for y in range(12) for x in range(12)
-            if (2 * x - 11) ** 2 + (2 * y - 11) ** 2 <= 146}
-    disc = move(disc, 0, 2)
-    hole = {(x, y) for x, y in disc if (2 * x - 11) ** 2 + (2 * y - 15) ** 2 <= 66}
-    ring = disc - hole
+    disc = pic('..###.. .#####. ####### ####### ####### .#####. ..###..')
+    ring = rim(disc)
     d['●'], d['○'] = disc, ring
     d['◯'], d['⚪'] = ring, ring
-    d['◉'] = d['⦿'] = ring | rect(4, 6, 4, 4)
-    d['◎'] = ring | outline(rect(4, 6, 4, 4))
+    d['◉'] = d['⦿'] = ring | rect(2, 2, 3, 3)
+    d['◎'] = ring | pic('....... ....... ..###.. ..#.#.. ..###..')
+    d['⊙'] = ring | {(3, 3)}
+    d['⊖'] = ring | rect(0, 3, 7, 1)
+    d['⊕'] = d['⊖'] | rect(3, 0, 1, 7)
+    rising = {(6 - i, i) for i in range(1, 6)}
+    d['⊘'], d['⊗'] = ring | rising, ring | rising | flip_y(rising)
     d['⌀'] = d['∅']
-    d['◐'] = ring | {p for p in disc if p[0] < 6}
-    d['◑'] = ring | {p for p in disc if p[0] > 5}
-    d['◒'] = ring | {p for p in disc if p[1] > 7}
-    d['◓'] = ring | {p for p in disc if p[1] < 8}
-    d['◌'] = {(x, y) for x, y in outline(disc) if (x // 2 + y // 2) % 2}
+    d['◐'], d['◑'] = ring | {p for p in disc if p[0] < 4}, ring | {p for p in disc if p[0] > 2}
+    d['◒'], d['◓'] = ring | {p for p in disc if p[1] > 2}, ring | {p for p in disc if p[1] < 4}
+    d['◌'] = {(x, y) for x, y in ring if (x + y) % 2}
     d['⏺'] = disc
-    big = move({(x, y) for y in range(14) for x in range(14)
-                if (2 * x - 13) ** 2 + (2 * y - 13) ** 2 <= 200}, 0, 1)
-    rim = outline(big)
-    rising = {(x, y) for x, y in big if x + y in (14, 15)}
-    d['⊙'], d['⊖'] = rim | rect(5, 6, 4, 4), rim | rect(0, 7, 14, 2)
-    d['⊕'] = d['⊖'] | rect(6, 1, 2, 14)
-    d['⊘'], d['⊗'] = rim | rising, rim | rising | {(13 - x, y) for x, y in rising}
+    big = pic('..####.. .######. ######## ######## ######## ######## .######. ..####..')
     for i in range(10):
-        digit = small[f's{i}']
-        at = move(digit, 5, 5)
-        d[chr(0x24ea if i == 0 else 0x245f + i)] = outline(big) | at
-        d[chr(0x24ff if i == 0 else 0x2775 + i)] = big - at
+        digit = move(small[f's{i}'], 3 if i == 1 else 2, 2)
+        d[chr(0x24ea if i == 0 else 0x245f + i)] = rim(big) | digit
+        d[chr(0x24ff if i == 0 else 0x2775 + i)] = big - digit
 
     # Squares, triangles, diamonds
-    box = rect(0, 2, 12, 12)
-    d['■'], d['□'] = box, box - rect(2, 4, 8, 8)
-    d['⬜'], d['▢'] = d['□'], d['□'] - {(0, 2), (11, 2), (0, 13), (11, 13)}
-    d['▣'] = d['□'] | rect(4, 6, 4, 4)
-    d['▪'], d['▫'] = rect(0, 5, 6, 6), outline(rect(0, 5, 6, 6))
-    d['◾'], d['◽'] = rect(0, 4, 8, 8), outline(rect(0, 4, 8, 8))
-    d['▬'], d['▭'] = rect(0, 5, 14, 6), rect(0, 5, 14, 6) - rect(2, 7, 10, 2)
-    d['▮'], d['▯'] = rect(0, 2, 6, 12), rect(0, 2, 6, 12) - rect(2, 4, 2, 8)
-    d['◧'], d['◨'] = d['□'] | rect(0, 2, 6, 12), d['□'] | rect(6, 2, 6, 12)
-    d['⬒'], d['⬓'] = d['□'] | rect(0, 2, 12, 6), d['□'] | rect(0, 8, 12, 6)
-    tri = {(x, 2 + y) for y in range(12) for x in range(2 * min(y, 11 - y) + 2)}
-    d['▶'], d['▷'] = tri, tri - {(x, y) for x, y in tri if 2 <= x < 2 * min(y - 2, 13 - y) - 1}
-    little = {(x, 4 + y) for y in range(8) for x in range(2 * min(y, 7 - y) + 1)}
-    d['▸'], d['▹'] = little, outline(little)
+    box = rect(0, 0, 7, 7)
+    d['■'], d['□'] = box, rim(box)
+    d['⬜'], d['▢'] = d['□'], d['□'] - {(0, 0), (6, 0), (0, 6), (6, 6)}
+    d['▣'] = d['□'] | rect(2, 2, 3, 3)
+    d['▪'], d['▫'] = rect(0, 2, 3, 3), rim(rect(0, 2, 3, 3))
+    d['◾'], d['◽'] = rect(0, 1, 5, 5), rim(rect(0, 1, 5, 5))
+    d['▬'], d['▭'] = rect(0, 2, 7, 3), rim(rect(0, 2, 7, 3))
+    d['▮'], d['▯'] = rect(0, 0, 4, 7), rim(rect(0, 0, 4, 7))
+    d['◧'], d['◨'] = d['□'] | rect(0, 0, 3, 7), d['□'] | rect(4, 0, 3, 7)
+    d['⬒'], d['⬓'] = d['□'] | rect(0, 0, 7, 3), d['□'] | rect(0, 4, 7, 3)
+    d['▶'] = {(x, y) for y in range(7) for x in range(2 * min(y, 6 - y) + 1)}
+    d['▷'] = rim(d['▶'])
+    d['▸'] = {(x, 1 + y) for y in range(5) for x in range(min(y, 4 - y) + 1)}
+    d['▹'] = rim(d['▸'])
     for right_, left_, down_, up_ in ('▶◀▼▲', '▷◁▽△', '▸◂▾▴', '▹◃▿▵'):
         d[left_], d[down_] = flip_x(d[right_]), turn(d[right_])
         d[up_] = flip_y(d[down_])
     d['►'], d['◄'] = d['▶'], d['◀']
-    d['◣'] = {(x, y) for x, y in box if x <= y - 2}
+    d['◣'] = {(x, y) for x, y in box if x <= y}
     d['◢'], d['◤'] = flip_x(d['◣']), flip_y(d['◣'])
     d['◥'] = flip_x(d['◤'])
-    d['◆'] = {(x, 1 + y) for y in range(14) for x in range(14)
-              if abs(2 * x - 13) + abs(2 * y - 13) <= 14}
-    d['◇'] = {p for p in d['◆'] if abs(2 * p[0] - 13) + abs(2 * p[1] - 15) > 8}
-    d['◈'] = d['◇'] | {p for p in d['◆'] if abs(2 * p[0] - 13) + abs(2 * p[1] - 15) <= 4}
-    d['❖'] = {p for p in d['◆'] if abs(2 * p[0] - 13) != abs(2 * p[1] - 15)}
-    d['◊'] = trim({(x, 2 + y) for y in range(12) for x in range(10)
-                   if 3 <= abs(2 * x - 9) / 2 * 1.2 + abs(2 * y - 11) / 2 <= 6})
+    d['◆'], d['◇'] = d['♦'], d['♢']
+    d['◈'] = d['◇'] | pic('....... ....... ...#... ..###.. ...#...')
+    d['❖'] = {(x, y) for x, y in d['◆'] if abs(x - 3) != abs(y - 3)}
+    d['◊'] = pic('..#.. .#.#. .#.#. #...# .#.#. .#.#. ..#..')
 
     # Media buttons
-    thin = {(x // 2, y) for x, y in tri}
-    d['⏩'], d['⏪'] = row(thin, thin, gap=1), flip_x(row(thin, thin, gap=1))
-    d['⏭'], d['⏮'] = row(thin, thin, rect(0, 2, 2, 12), gap=0), flip_x(row(thin, thin, rect(0, 2, 2, 12), gap=0))
-    d['⏯'] = row(thin, rect(0, 2, 2, 12), rect(0, 2, 2, 12), gap=2)
-    d['⏸'] = rect(0, 2, 4, 12) | rect(7, 2, 4, 12)
+    thin = {(x, y) for y in range(7) for x in range(min(y, 6 - y) + 1)}
+    slim = {(x, y) for y in range(7) for x in range((min(y, 6 - y) + 2) // 2 + (y == 3))}
+    bar = rect(0, 0, 1, 7)
+    d['⏩'] = row(thin, move(thin, 0), gap=0)
+    d['⏪'] = flip_x(d['⏩'])
+    d['⏭'] = row(slim, slim, bar, gap=0)
+    d['⏮'] = flip_x(d['⏭'])
+    d['⏯'] = row(slim, bar, bar)
+    d['⏸'] = rect(0, 0, 2, 7) | rect(4, 0, 2, 7)
     d['⏹'] = box
-    d['⏏'] = {(x, 2 + y) for y in range(6) for x in range(5 - y, 7 + y)} | rect(0, 10, 12, 3)
+    d['⏏'] = pic('...#... ..###.. .#####. ####### ....... ####### #######')
     d['⏵'], d['⏴'], d['⏷'], d['⏶'] = d['▶'], d['◀'], d['▼'], d['▲']
 
     # Tick boxes and dice
-    frame = rect(0, 1, 14, 14) - rect(2, 3, 10, 10)
-    tick = move(pic('.......# ......## #....##. ##..##.. .####... ..##....'), 3, 5)
-    cross = move(d['x'], 3, -1)
+    full = rect(0, 0, 8, 8)
+    frame = rim(full)
+    tick = pic('........ ........ .....#.. ..#.#... ...#....')
+    cross = pic('........ ........ ..#..#.. ...##... ...##... ..#..#..')
     d['☐'], d['☑'], d['☒'] = frame, frame | tick, frame | cross
-    d['✅'] = rect(0, 1, 14, 14) - tick
-    d['❎'] = rect(0, 1, 14, 14) - cross
-    die = outline(rect(0, 1, 14, 14)) - {(0, 1), (13, 1), (0, 14), (13, 14)}
+    d['✅'], d['❎'] = full - tick, full - cross
+    die = box - {(0, 0), (6, 0), (0, 6), (6, 6)}
     spots = {1: [(1, 1)], 2: [(0, 0), (2, 2)], 3: [(0, 0), (1, 1), (2, 2)], 4: [(0, 0), (2, 0), (0, 2), (2, 2)]}
     spots[5] = spots[4] + [(1, 1)]
     spots[6] = spots[4] + [(0, 1), (2, 1)]
     for n, places in spots.items():
-        d[chr(0x267f + n)] = die.union(*(rect(2 + 4 * x, 3 + 4 * y, 2, 2) for x, y in places))
+        d[chr(0x267f + n)] = die - {(1 + 2 * x, 1 + 2 * y) for x, y in places}
 
-    # Outlined twins
-    for solid, hollow in ('★☆', '♥♡', '♦♢', '♣♧', '♠♤', '✦✧', '♟♙', '♜♖', '♞♘', '♝♗', '♛♕', '♚♔', '⚑⚐'):
-        d[hollow] = outline(d[solid])
-    d['☼'] = outline(d['☀']) 
-    bite = move(big, 5, -3)
-    d['☾'] = trim(big - bite)
+    # Twins
     d['☽'] = flip_x(d['☾'])
     d['♯'] = d['#']
     d['✖'] = d['✕'] | move(d['✕'], 1)
     d['✏'] = flip_x(d['✎'])
-    d['✚'] = d['➕'] = rect(4, 2, 4, 12) | rect(0, 6, 12, 4)
-    d['➖'] = rect(0, 6, 12, 4)
+    d['✚'] = d['➕'] = rect(2, 0, 3, 7) | rect(0, 2, 7, 3)
+    d['➖'] = rect(0, 2, 7, 3)
     d['✱'] = d['*']
 
     # Maths
-    plus, equals, tilde = d['+'], d['='], d['~']
+    equals = d['=']
     def struck(s):
-        w = max(width(s), 8)
-        return move(s, (w - width(s)) // 2) | move(d['/'], (w - 8) // 2)
+        w = max(width(s), 5)
+        return move(s, (w - width(s)) // 2) | move(d['/'], (w - 5) // 2)
+    wave = pic('.##.# #.##.')
     d['∓'] = flip_y(d['±'])
     d['≠'] = struck(equals)
     d['≢'] = struck(d['≡'])
-    d['≈'] = move(tilde, 0, -3) | move(tilde, 0, 2)
-    d['≃'] = move(tilde, 0, -2) | rect(0, 10, 9, 2)
-    d['≅'] = move(tilde, 0, -4) | rect(0, 8, 9, 2) | rect(0, 11, 9, 2)
+    d['≈'] = move(wave, 0, 1) | move(wave, 0, 4)
+    d['≃'] = move(wave, 0, 1) | rect(0, 4, 5, 1)
+    d['≅'] = wave | rect(0, 3, 5, 1) | rect(0, 5, 5, 1)
     d['≉'] = struck(d['≈'])
-    d['∼'] = tilde
+    d['∼'] = d['~']
     d['≥'], d['⩾'] = flip_x(d['≤']), flip_x(d['⩽'])
-    d['≪'], d['≫'] = d['<'] | move(d['<'], 5), d['>'] | move(d['>'], 5)
+    d['≪'], d['≫'] = d['<'] | move(d['<'], 3), d['>'] | move(d['>'], 3)
     d['∋'], d['∉'] = flip_x(d['∈']), struck(d['∈'])
     d['∃'] = flip_x(d['E'])
     d['∄'] = struck(d['∃'])
@@ -445,18 +466,16 @@ def shapes_and_symbols(d, small):
     d['∩'], d['∧'] = flip_y(d['U']), flip_y(d['v'])
     d['⋂'], d['⋃'] = d['∩'], d['U']
     d['⊥'] = flip_y(d['T'])
-    d['⊢'] = rect(0, 3, 2, 10) | rect(2, 7, 7, 2)
+    d['⊢'] = rect(0, 0, 1, 7) | rect(1, 3, 4, 1)
     d['⊣'] = flip_x(d['⊢'])
     d['⊃'] = flip_x(d['⊂'])
     d['⊄'] = struck(d['⊂'])
-    d['⊆'] = move(d['⊂'], 0, -1) | rect(0, 12, 8, 2)
+    d['⊆'] = move(d['⊂'], 0, -1) | rect(0, 6, 4, 1)
     d['⊇'] = flip_x(d['⊆'])
     d['∵'] = flip_y(d['∴'])
-    d['∷'] = rect(0, 5, 2, 2) | rect(5, 5, 2, 2) | rect(0, 10, 2, 2) | rect(5, 10, 2, 2)
-    d['∬'] = d['∫'] | move(d['∫'], 5)
-    circle = move(pic('.######. ##....## ##....## .######.'), 0, 6)
-    d['∮'] = d['∫'] | circle
-    d['∛'], d['∜'] = d['√'] | move(small['s3'], 1, 2), d['√'] | move(small['s4'], 1, 2)
+    d['∷'] = {(0, 1), (3, 1), (0, 5), (3, 5)}
+    d['∬'] = d['∫'] | move(d['∫'], 3)
+    d['∛'], d['∜'] = d['√'] | small['s3'], d['√'] | small['s4']
     d['⟩'] = flip_x(d['⟨'])
     d['〉'] = d['⟩']
     d['⌉'], d['⌊'] = flip_x(d['⌈']), flip_y(d['⌈'])
@@ -464,21 +483,20 @@ def shapes_and_symbols(d, small):
     d['⌐'] = flip_x(d['¬'])
 
     # Shading, blocks and lines: these fill the whole cell so they join up
-    full = rect(0, 0, 16, 16)
     for i in range(8):
-        d[chr(0x2581 + i)] = rect(0, 14 - 2 * i, 16, 2 + 2 * i)     # ▁ to █
-        d[chr(0x258f - i)] = rect(0, 0, 2 + 2 * i, 16)              # ▏ to █
-    d['▀'], d['▐'] = rect(0, 0, 16, 8), rect(8, 0, 8, 16)
-    d['▔'], d['▕'] = rect(0, 0, 16, 2), rect(14, 0, 2, 16)
-    d['░'] = {(x, y) for x, y in full if x % 4 == (y % 4 // 2) * 2 and y % 2 == 0}
+        d[chr(0x2581 + i)] = rect(0, 7 - i, 8, 1 + i)     # ▁ to █
+        d[chr(0x258f - i)] = rect(0, 0, 1 + i, 8)              # ▏ to █
+    d['▀'], d['▐'] = rect(0, 0, 8, 4), rect(4, 0, 4, 8)
+    d['▔'], d['▕'] = rect(0, 0, 8, 1), rect(7, 0, 1, 8)
+    d['░'] = {(x, y) for x, y in full if x % 4 == y % 4 and y % 2 == 0}
     d['▒'] = {(x, y) for x, y in full if (x + y) % 2 == 0}
     d['▓'] = full - d['░']
-    quarter = [rect(0, 0, 8, 8), rect(8, 0, 8, 8), rect(0, 8, 8, 8), rect(8, 8, 8, 8)]
+    quarter = [rect(0, 0, 4, 4), rect(4, 0, 4, 4), rect(0, 4, 4, 4), rect(4, 4, 4, 4)]
     for c, used in zip('▖▗▘▙▚▛▜▝▞▟', ('2', '3', '0', '023', '03', '012', '013', '1', '12', '123')):
         d[c] = set().union(*(quarter[int(q)] for q in used))
     for i in range(256):
         order = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3)]
-        d[chr(0x2800 + i)] = set().union(*(rect(1 + 5 * x, 1 + 4 * y, 2, 2)
+        d[chr(0x2800 + i)] = set().union(*({(1 + 2 * x, 2 * y)}
                                            for bit, (x, y) in enumerate(order) if i >> bit & 1))
     for code in range(0x2500, 0x2580):
         d[chr(code)] = box_line(unicodedata.name(chr(code)))
@@ -488,82 +506,54 @@ def box_line(name):
     """Draws a line character from what Unicode calls it, such as DOWN HEAVY AND RIGHT LIGHT."""
     words = name.replace('BOX DRAWINGS ', '').replace('-', ' ').split()
     if 'DIAGONAL' in words:
-        rising = {(15 - y, y) for y in range(16)} | {(min(15, 16 - y), y) for y in range(16)}
-        falling = {(15 - x, y) for x, y in rising}
+        rising = {(7 - y, y) for y in range(8)}
+        falling = {(y, y) for y in range(8)}
         if 'CROSS' in words:
             return rising | falling
         return rising if name.endswith('LOWER LEFT') else falling
     if 'DASH' in words:
-        count = {'DOUBLE': 2, 'TRIPLE': 3, 'QUADRUPLE': 4}[words[1]]
-        thick = 4 if words[0] == 'HEAVY' else 2
-        cuts = {2: (range(6, 8), range(14, 16)), 3: (range(4, 5), range(9, 11), range(15, 16)),
-                4: (range(3, 4), range(7, 8), range(11, 12), range(15, 16))}[count]
-        kept = [i for i in range(16) if not any(i in c for c in cuts)]
-        line = {(i, j) for i in kept for j in range(8 - thick // 2, 8 + thick // 2)}
+        cells = {'DOUBLE': (0, 1, 2, 4, 5, 6), 'TRIPLE': (0, 1, 3, 4, 6), 'QUADRUPLE': (0, 2, 4, 6)}[words[1]]
+        line = {(i, j) for i in cells for j in STROKES[words[0]]}
         return line if words[-1] == 'HORIZONTAL' else {(y, x) for x, y in line}
-    arms, styles = {}, ('LIGHT', 'HEAVY', 'DOUBLE', 'SINGLE')
-    if 'ARC' in words:
+    arc = 'ARC' in words
+    if arc:
         words = ['LIGHT'] + [w for w in words if w not in ('ARC', 'LIGHT')]
-        arc = True
-    else:
-        arc = False
     sides = {'UP': 'u', 'DOWN': 'd', 'LEFT': 'l', 'RIGHT': 'r', 'VERTICAL': 'ud', 'HORIZONTAL': 'lr'}
-    groups = ' '.join(words).split(' AND ')
+    styles = ('LIGHT', 'HEAVY', 'DOUBLE', 'SINGLE')
     shared = words[0] if words[0] in styles else None
-    for group in groups:
+    arms = {}
+    for group in ' '.join(words).split(' AND '):
         g = group.split()
         style = next((w for w in g if w in styles), shared)
         for w in g:
             for side in sides.get(w, ''):
                 arms[side] = 'LIGHT' if style == 'SINGLE' else style
-    if any(s == 'DOUBLE' for s in arms.values()):
-        return double_line(arms)
-    thickness = {k: 2 if v == 'HEAVY' else 1 for k, v in arms.items()}   # half the width
-    out = set()
-    reach_x = max((thickness[k] for k in arms if k in 'ud'), default=0)
-    reach_y = max((thickness[k] for k in arms if k in 'lr'), default=0)
-    for k, t in thickness.items():
-        if k == 'u':
-            out |= rect(8 - t, 0, 2 * t, 8 + reach_y)
-        elif k == 'd':
-            out |= rect(8 - t, 8 - reach_y, 2 * t, 8 + reach_y)
-        elif k == 'l':
-            out |= rect(0, 8 - t, 8 + reach_x, 2 * t)
-        else:
-            out |= rect(8 - reach_x, 8 - t, 8 + reach_x, 2 * t)
+
+    def lines(which):
+        used = [i for k in which if k in arms for i in STROKES[arms[k]]]
+        return (min(used), max(used)) if used else (3, 3)
+
+    across, up_down = lines('lr'), lines('ud')
+    band, gap = set(), set()
+    for k, style in arms.items():
+        first, last = across if k in 'ud' else up_down
+        ends = range(0, last + 1) if k in 'ul' else range(first, 8)
+        width_ = range(2, 5) if style == 'DOUBLE' else STROKES[style]
+        band |= {(i, j) if k in 'ud' else (j, i) for i in width_ for j in ends}
+        if style == 'DOUBLE':
+            other = [arms[o] for o in ('lr' if k in 'ud' else 'ud') if o in arms]
+            meets = not other or 'DOUBLE' in other or {'u': 'd', 'd': 'u', 'l': 'r', 'r': 'l'}[k] in arms
+            ends = range(0, 4 if meets else 3) if k in 'ul' else range(3 if meets else 4, 8)
+            gap |= {(3, j) if k in 'ud' else (j, 3) for j in ends}
+    if len(arms) == 4 and sorted(arms.values()) == ['DOUBLE', 'DOUBLE', 'LIGHT', 'LIGHT']:
+        gap.discard((3, 3))                             # the single line runs through the double one
     if arc:
-        x, y = (7 if 'r' in arms else 8), (7 if 'd' in arms else 8)
-        out.discard((x, y))
-        out.add((x + (2 if 'r' in arms else -2), y + (2 if 'd' in arms else -2)))
-    return out
-
-
-def double_line(arms):
-    """Paint a wide band for each double arm, then hollow it out where the gap runs."""
-    band, gap, single = set(), set(), set()
-    has = arms.get
-    up_down = has('u') or has('d')
-    across = has('l') or has('r')
-    half_x = 3 if up_down == 'DOUBLE' else 1 if up_down else 0
-    half_y = 3 if across == 'DOUBLE' else 1 if across else 0
-    for k in arms:
-        double = arms[k] == 'DOUBLE'
-        t = 3 if double else 1
-        def arm(t, start):
-            return {'u': rect(8 - t, 0, 2 * t, 8 + start), 'd': rect(8 - t, 8 - start, 2 * t, 8 + start),
-                    'l': rect(0, 8 - t, 8 + start, 2 * t), 'r': rect(8 - start, 8 - t, 8 + start, 2 * t)}[k]
-        band |= arm(t, half_y if k in 'ud' else half_x)
-        if double:
-            other = half_y if k in 'ud' else half_x
-            through = ({'u', 'd'} if k in 'ud' else {'l', 'r'}) <= set(arms)
-            gap |= arm(1, 1 if other == 3 or through else (-1 if other else 0))
-    if not across or not up_down:
-        return band - gap
-    if 'LIGHT' in arms.values():
-        singles = [k for k in arms if arms[k] == 'LIGHT']
-        if len(singles) == 2 and len(arms) == 4:                    # ╪ ╫: the single line crosses
-            gap -= rect(7, 0, 2, 16) if 'u' in singles else rect(0, 7, 16, 2)
+        band.discard((3, 3))
     return band - gap
+
+
+# Which rows (or columns) of the cell each kind of line uses
+STROKES = {'LIGHT': (3,), 'HEAVY': (3, 4), 'DOUBLE': (2, 4)}
 
 
 # ---------- font files ----------
@@ -606,20 +596,20 @@ def contours(shape):
 def joins(c):
     return 0x2500 <= ord(c) < 0x25a0
 
-SPACES = {' ': 6, '\u00a0': 6, '\u2002': 8, '\u2003': 16, '\u2004': 5, '\u2005': 4, '\u2006': 3, '\u2007': 10,
-          '\u2008': 4, '\u2009': 3, '\u200a': 1, '\u202f': 3, '\u205f': 4, '\u3000': 16, '\u200b': 0, '\ufeff': 0}
+SPACES = {' ': 4, '\u00a0': 4, '\u2002': 4, '\u2003': 8, '\u2004': 3, '\u2005': 2, '\u2006': 1, '\u2007': 6,
+          '\u2008': 2, '\u2009': 2, '\u200a': 1, '\u202f': 2, '\u205f': 2, '\u3000': 8, '\u200b': 0, '\ufeff': 0}
 
 def advance(c, shape):
     if joins(c):
         return SIZE
     if 0x2800 <= ord(c) < 0x2900:
-        return 10
-    return width(shape) + 2                         # one empty pixel on each side
+        return 5
+    return width(shape) + 1                         # one empty pixel on the right
 
 
 def build_font(shapes):
     names, glyphs, metrics, cmap = ['.notdef'], {}, {}, {}
-    missing = rect(0, 3, 8, 10) - rect(2, 5, 4, 6)
+    missing = rim(rect(0, 0, 5, 7))
 
     def glyph(name, shape, adv, dx):
         pen = TTGlyphPen(None)
@@ -632,7 +622,7 @@ def build_font(shapes):
         glyphs[name] = pen.glyph()
         metrics[name] = (adv * PX, (left(shape) + dx) * PX if shape else 0)
 
-    glyph('.notdef', missing, 10, 1)
+    glyph('.notdef', missing, 6, 0)
     for c in sorted({**shapes, **SPACES}):
         name = f'uni{ord(c):04X}'
         names.append(name)
@@ -640,8 +630,7 @@ def build_font(shapes):
         if c in SPACES:
             glyph(name, set(), SPACES[c], 0)
         else:
-            side = 0 if joins(c) or 0x2800 <= ord(c) < 0x2900 else 1
-            glyph(name, shapes[c], advance(c, shapes[c]), side)
+            glyph(name, shapes[c], advance(c, shapes[c]), 0)
 
     fb = FontBuilder(SIZE * PX, isTTF=True)
     fb.setupGlyphOrder(names)
@@ -649,18 +638,18 @@ def build_font(shapes):
     fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics(metrics)
     up, below = BASELINE * PX, (SIZE - BASELINE) * PX
-    fb.setupHorizontalHeader(ascent=up, descent=-below, lineGap=0)
+    fb.setupHorizontalHeader(ascent=up, descent=-below, lineGap=LINE_GAP * PX)
     fb.setupNameTable({
         'familyName': FAMILY, 'styleName': 'Regular', 'uniqueFontIdentifier': f'{FILE};{VERSION}',
         'fullName': FAMILY, 'psName': FILE, 'version': f'Version {VERSION}',
-        'description': 'A pixel font drawn on a 16x16 grid. Sharpest at 16, 32, 48, 64 px and so on.',
+        'description': 'A pixel font drawn on an 8x8 grid. Sharpest at 8, 16, 24, 32 px and so on.',
         'vendorURL': 'https://neoragdoll.co.uk',
     })
-    fb.setupOS2(sTypoAscender=up, sTypoDescender=-below, sTypoLineGap=0, usWinAscent=up, usWinDescent=below,
-                sxHeight=8 * PX, sCapHeight=10 * PX, fsSelection=0x40 | 0x80, version=4, fsType=0,
+    fb.setupOS2(sTypoAscender=up, sTypoDescender=-below, sTypoLineGap=LINE_GAP * PX, usWinAscent=up, usWinDescent=below,
+                sxHeight=5 * PX, sCapHeight=7 * PX, fsSelection=0x40 | 0x80, version=4, fsType=0,
                 achVendID='NEO ', ulCodePageRange1=0x9f | 1 << 29)
     fb.font['OS/2'].recalcUnicodeRanges(fb.font)
-    fb.setupPost(isFixedPitch=0, underlinePosition=-2 * PX, underlineThickness=PX)
+    fb.setupPost(isFixedPitch=0, underlinePosition=-PX, underlineThickness=PX)
     fb.font['head'].created = fb.font['head'].modified = 3880000000     # same drawings, same file
     fb.font.recalcTimestamp = False
     fb.save(OUT / f'{FILE}.ttf')
@@ -682,10 +671,10 @@ def build_sheet(shapes):
             sheet.putpixel((col * SIZE + dx + x, line * SIZE + y), (255, 255, 255, 255))
         where[c] = {'code': f'U+{ord(c):04X}', 'column': col, 'row': line, 'left': dx, 'width': width(shape),
                     'advance': advance(c, shape)}
-    sheet.save(OUT / 'NEOPixel16-sheet.png', optimize=True)
+    sheet.save(OUT / 'NEOPixel8-sheet.png', optimize=True)
     info = {'name': FAMILY, 'version': VERSION, 'tile': SIZE, 'columns': SHEET_COLUMNS, 'rows': rows,
             'baseline': BASELINE, 'glyphs': where}
-    (OUT / 'NEOPixel16-sheet.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8')
+    (OUT / 'NEOPixel8-sheet.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 def main():
@@ -693,8 +682,8 @@ def main():
     shapes = build_shapes()
     build_font(shapes)
     build_sheet(shapes)
-    files = [f'{FILE}.ttf', f'{FILE}.woff2', 'NEOPixel16-sheet.png', 'NEOPixel16-sheet.json']
-    with zipfile.ZipFile(OUT / 'NEO-Pixel-16.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    files = [f'{FILE}.ttf', f'{FILE}.woff2', 'NEOPixel8-sheet.png', 'NEOPixel8-sheet.json']
+    with zipfile.ZipFile(OUT / 'NEO-Pixel-8.zip', 'w', zipfile.ZIP_DEFLATED) as z:
         for name in files:
             z.write(OUT / name, name)
     print(f'{len(shapes)} characters')
