@@ -1,8 +1,8 @@
 // passwords.neoragdoll.co.uk serves only the password manager and its API.
-// tag.neoragdoll.co.uk is retired: without this answer it would show the homepage while the domain is still attached.
+// tag.neoragdoll.co.uk used to host a game; it now answers 404.
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
-  if (url.hostname.startsWith('tag.')) return new Response('This site has been removed.\n', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  if (url.hostname.startsWith('tag.')) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();

@@ -170,19 +170,23 @@ function textTexture(el, pad, scale) {
   m.height = Hh;
   const g = m.getContext('2d');
   const fs = font * scale;
-  g.font = `${fs}px ${getComputedStyle(el).fontFamily}`;
+  g.font = `700 ${fs}px Arial, Helvetica, sans-serif`;
   const text = el.textContent.trim();
+  const spacing = fs * .04;
   const chars = [...text];
   const widths = chars.map(ch => g.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0);
+  const total = widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1);
   const mt = g.measureText(text);
   const asc = mt.actualBoundingBoxAscent || fs * .72, desc = mt.actualBoundingBoxDescent || 0;
   let x = (W - total) / 2;
   const y = Hh / 2 + (asc - desc) / 2;
-  g.fillStyle = '#fff';
+  g.fillStyle = g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
+  g.lineWidth = fs * .03;
   chars.forEach((ch, i) => {
     g.fillText(ch, x, y);
-    x += widths[i];
+    g.strokeText(ch, x, y);
+    x += widths[i] + spacing;
   });
   const a = g.getImageData(0, 0, W, Hh).data;
   const inside = new Uint8Array(W * Hh), outside = new Uint8Array(W * Hh);
@@ -191,7 +195,7 @@ function textTexture(el, pad, scale) {
     outside[i] = 1 - inside[i];
   }
   const dIn = distance(inside, W, Hh), dOut = distance(outside, W, Hh);
-  const R = fs * .06;   // just under half a pixel block, so every block keeps its bevel
+  const R = fs * .075;
   const hf = new Float32Array(W * Hh);
   for (let i = 0; i < W * Hh; i++) {
     const p = Math.min(1, dIn[i] / R);
@@ -263,7 +267,7 @@ export function createGlassLayer(opts) {
 
   const bgCanvas = document.createElement('canvas');
   const bgc = bgCanvas.getContext('2d');
-  let ratio = 1, bgScale = 1, text = null, fontReady = false;
+  let ratio = 1, bgScale = 1, text = null;
   const pills = (opts.pills || []).slice(0, MAX_RECTS);
 
   function layout() {
@@ -272,7 +276,7 @@ export function createGlassLayer(opts) {
     canvas.width = Math.round(innerWidth * ratio);
     canvas.height = Math.round(innerHeight * ratio);
     bgScale = ratio;
-    if (opts.text && fontReady) {
+    if (opts.text) {
       text = textTexture(opts.text, .28, ratio);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, textTex);
@@ -291,10 +295,6 @@ export function createGlassLayer(opts) {
   });
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   layout();
-  // The lettering is drawn once the page's font has arrived (or failed to).
-  if (opts.text) {
-    document.fonts.load(`16px ${getComputedStyle(opts.text).fontFamily}`).catch(() => {}).then(() => { fontReady = true; layout(); });
-  }
   let pending;
   addEventListener('resize', () => {
     clearTimeout(pending);
