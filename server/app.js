@@ -1,5 +1,6 @@
 // NEO Server dashboard: live stats and controls for the Minecraft server over RCON.
 import { entityData, textOf } from './snbt.js?v=1';
+import { startChat } from './chat.js?v=1';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -7,6 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KEY = 'neo-mc-pw';
 const POLL_MS = 3000;
+const CHAT_TAB_POLL_MS = 6000;   // the chat asks more often by itself, so this can slow down
 
 let password = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 let DATA = null;           // items.json
@@ -160,6 +162,7 @@ $('#loginForm').addEventListener('submit', async e => {
 function lock(msg) {
   password = ''; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY);
   clearTimeout(pollTimer);
+  chat.stop();
   clearTimeout(savesTimer); savesSig = ''; $('#saveList').innerHTML = '';
   $('#app').hidden = true; $('#lock').hidden = false;
   $('#loginErr').textContent = msg || '';
@@ -175,6 +178,7 @@ async function enter() {
   buildRules();
   renderPower();
   poll(true);
+  chat.start();
   pollPower();
   loadSaves();
 }
@@ -214,8 +218,10 @@ async function poll(first = false) {
   const names = S.players.slice(0, 20);
   const cmds = ['list', 'tick query', 'time query time', WX_RAIN, WX_THUNDER, 'difficulty', ...names.map(n => `data get entity ${n}`)];
   if (slow) cmds.push(...RULES.map(r => `gamerule ${r[0]}`), 'version', 'seed', 'worldborder get', 'whitelist list', 'banlist players');
+  cmds.push(chat.command());
   try {
     const out = await rcon(cmds);
+    chat.read(out.pop());
     pollN++;
     parse(out, names, slow);
     setOnline(true);
@@ -225,7 +231,7 @@ async function poll(first = false) {
     if (e.message === 'offline') { setOnline(false); await pollPower(); } else handleErr(e);
   } finally {
     polling = false;
-    if (password) pollTimer = setTimeout(poll, document.hidden ? 15000 : S.online === false ? 5000 : POLL_MS);
+    if (password) pollTimer = setTimeout(poll, document.hidden ? 15000 : S.online === false ? 5000 : tab === 'chat' ? CHAT_TAB_POLL_MS : POLL_MS);
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && password) poll(); });
@@ -346,6 +352,7 @@ function go(t) {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + t; });
   render();
+  chat.shown(t === 'chat');
   if (t === 'restore') { savesSig = ''; loadSaves(); }
   if (t === 'console') setTimeout(() => $('#cmd').focus(), 50);
   scrollTo({ top: 0, behavior: 'smooth' });
@@ -369,6 +376,7 @@ function render() {
   if (tab === 'overview') renderOverview();
   if (tab === 'players') renderPlayers();
   if (tab === 'world') renderWorld();
+  chat.players(S.players);
 }
 
 function renderOverview() {
@@ -936,6 +944,9 @@ addEventListener('resize', () => { if (password) { $('#invBox') && ($('#invBox')
 // Player heads come from mc-heads.net; offline-mode names without a skin get Steve.
 document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.hasAttribute('data-hide')) t.hidden = true;
   else if (t.tagName === 'IMG' && t.hasAttribute('data-fallback') && !t.src.endsWith('/steve.png')) t.src = '/server/img/steve.png'; }, true);
+
+/* ---------------- chat ---------------- */
+const chat = startChat({ rcon, handleErr, toast, headUrl, open: () => go('chat'), online: () => S.online });
 
 /* ---------------- start ---------------- */
 checkPublic().then(() => { if (password) { rcon(['list']).then(() => enter()).catch(e => { if (e.message === 'offline') enter(); else lock(); }); } });

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "neo_chat",
+  "version": "1.0.0",
+  "name": "NEO Chat",
+  "description": "Lets the server dashboard read the chat, talk as a player and send notifications.",
+  "environment": "server",
+  "entrypoints": { "main": ["uk.co.neoragdoll.chat.NeoChat"] },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "fabric-command-api-v2": "*",
+    "fabric-message-api-v1": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}

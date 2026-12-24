@@ -9,7 +9,8 @@
 <title>NEO Server</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/server/style.css?v=5">
+<link rel="manifest" href="/server/app.webmanifest">
+<link rel="stylesheet" href="/server/style.css?v=6">
 <link rel="preload" href="/server/items.webp" as="image">
 </head>
 <body>
@@ -38,6 +39,7 @@
     <div class="brand"><img alt="" id="brandIcon"><div><b>NEO Server</b><small id="brandVer">Minecraft</small></div></div>
     <button class="tab on" data-tab="overview"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z"/></svg><span>Overview</span></button>
     <button class="tab" data-tab="players"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3m-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3m0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13m8 0c-.3 0-.6 0-1 .1a4.2 4.2 0 0 1 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5"/></svg><span>Players</span><em id="tabCount"></em></button>
+    <button class="tab" data-tab="chat"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2m0 14H5.2L4 17.2V4h16zM6 12h9v2H6zm0-3h12v2H6zm0-3h12v2H6z"/></svg><span>Chat</span><em id="tabChat"></em></button>
     <button class="tab" data-tab="world"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2m6.9 6h-3a15.7 15.7 0 0 0-1.3-3.6A8 8 0 0 1 18.9 8M12 4a14 14 0 0 1 1.9 4h-3.8A14 14 0 0 1 12 4M4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16m3-8h-3a8 8 0 0 1 4.3-3.6A15.7 15.7 0 0 0 8.1 8M12 20a14 14 0 0 1-1.9-4h3.8A14 14 0 0 1 12 20m2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4m.3 5.6a15.7 15.7 0 0 0 1.3-3.6h3a8 8 0 0 1-4.3 3.6m1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4z"/></svg><span>World</span></button>
     <button class="tab" data-tab="console"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 14H4V8h16zM6 16l4-4-4-4 1.4-1.4L12.8 12l-5.4 5.4zm6 0h6v2h-6z"/></svg><span>Console</span></button>
     <button class="tab" data-tab="restore"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3m-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z"/></svg><span>Restore</span></button>
@@ -53,6 +55,13 @@
       <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2V9h2z"/></svg>
       <div><b>The server is offline.</b><span id="offText">You can start it from here. This page reconnects by itself.</span></div>
       <button class="btn fill small" data-power="start" style="margin-left:auto">Start server</button>
+    </div>
+
+    <!-- asks for notifications -->
+    <div class="banner ask" id="noteAsk" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2m6-6v-5a6 6 0 0 0-4.5-5.8V4.5a1.5 1.5 0 0 0-3 0v.7A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"/></svg>
+      <div><b>Get chat notifications?</b><span id="noteAskText">Know when someone joins, leaves or talks, even with this page closed.</span></div>
+      <div class="ask-btns"><button class="btn small" id="noteLater">Not now</button><button class="btn fill small" id="noteAllow">Allow</button></div>
     </div>
 
     <!-- OVERVIEW -->
@@ -85,6 +94,22 @@
       <div class="players-layout">
         <div class="plist card" id="plist"></div>
         <div class="pdetail" id="pdetail"><div class="empty card">Nobody is online right now.</div></div>
+      </div>
+    </section>
+
+    <!-- CHAT -->
+    <section class="view" id="v-chat" hidden>
+      <header class="head"><div><h1>Chat</h1><p class="sub">Everything players see, live</p></div>
+        <div class="head-actions"><button class="btn" id="noteBtn">Notifications</button></div></header>
+      <div class="card chat">
+        <div class="mcchat" id="chatLog" role="log" aria-live="polite" tabindex="0"></div>
+        <button class="btn small fill chat-new" id="chatNew" hidden>New messages</button>
+        <div class="chat-as"><span class="dim">Speak as</span><div class="chat-names" id="chatNames"></div></div>
+        <form class="chat-form" id="chatForm">
+          <input class="input" id="chatName" placeholder="Name" aria-label="Speak as" maxlength="16" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
+          <input class="input" id="chatText" placeholder="Message" aria-label="Message" maxlength="256" autocomplete="off" enterkeyhint="send">
+          <button class="btn fill">Send</button>
+        </form>
       </div>
     </section>
 
@@ -146,8 +171,9 @@
 
 <!-- item picker / slot editor -->
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="chatPop" class="mcchat" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script type="module" src="/server/app.js?v=5"></script>
+<script type="module" src="/server/app.js?v=6"></script>
 </body>
 </html>
