@@ -307,9 +307,9 @@ function drawGrid() {
   for (let z = Math.floor(z0 / step) * step; z <= z1; z += step) { const sy = Math.round(toScreen(0, z)[1]) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
   ctx.stroke();
   if (step === 512 && S.bpp <= 6) {
-    ctx.fillStyle = '#ffffffa0'; ctx.font = '600 10px ui-monospace,monospace';
+    ctx.fillStyle = '#ffffffa0'; ctx.font = `${S.bpp <= 3 ? 16 : 8}px "NEO Pixel 8",monospace`;
     for (let x = Math.floor(x0 / step) * step; x <= x1; x += step)
-      for (let z = Math.floor(z0 / step) * step; z <= z1; z += step) { const [sx, sy] = toScreen(x, z); ctx.fillText(`${x}, ${z}`, sx + 4, sy + 12); }
+      for (let z = Math.floor(z0 / step) * step; z <= z1; z += step) { const [sx, sy] = toScreen(x, z); ctx.fillText(`${x}, ${z}`, sx + 4, sy + (S.bpp <= 3 ? 18 : 11)); }
   }
 }
 

@@ -5,7 +5,17 @@ import {
 
 const cv = document.getElementById('screen');
 const ctx = cv.getContext('2d');
-const FF = "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FF = "'NEO Pixel 8', system-ui, sans-serif";
+document.fonts?.load(`16px ${FF}`);
+// The pixel font is only sharp when one of its pixels covers whole screen pixels, so text
+// sizes snap to the nearest size that does, and shrink further when they must fit `max`.
+function pixelFont(str, size, max = Infinity) {
+  const scale = ctx.getTransform().a || 1;
+  let k = Math.max(1, Math.round(size * scale / 8));
+  const set = () => { ctx.font = `${k * 8 / scale}px ${FF}`; };
+  set();
+  while (k > 1 && ctx.measureText(str).width > max) { k--; set(); }
+}
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -54,14 +64,12 @@ function glow(x, y, r, color, alpha = 1) {
   ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
   ctx.globalAlpha = 1;
 }
-function text(str, x, y, size, fill, { align = 'center', weight = 800, base = 'middle', stroke = null, lw = 0, alpha = 1, spacing = 0 } = {}) {
-  ctx.font = `${weight} ${size}px ${FF}`;
+function text(str, x, y, size, fill, { align = 'center', max = W - 80, base = 'middle', stroke = null, lw = 0, alpha = 1 } = {}) {
+  pixelFont(str, size, max);
   ctx.textAlign = align; ctx.textBaseline = base; ctx.globalAlpha = alpha;
-  if ('letterSpacing' in ctx) ctx.letterSpacing = spacing + 'px';
-  if (stroke) { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(str, x, y); }
+  if (stroke) { ctx.lineJoin = 'miter'; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(str, x, y); }
   ctx.fillStyle = fill; ctx.fillText(str, x, y);
   ctx.globalAlpha = 1;
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 }
 
 // ------------------------------------------------------------------ sound (all synthesised)
@@ -751,17 +759,17 @@ function button(x, y, w, h, label, fn, { primary = false, size = 30, enabled = t
     ctx.fillStyle = g; ctx.fill();
     ctx.globalCompositeOperation = 'lighter'; glow(x + w / 2, y + h / 2, w * 0.55, '#ff7a2e', 0.18 + Math.sin(lobbyT * 0.06) * 0.06); ctx.globalCompositeOperation = 'source-over';
     rr(x + 3, y + 3, w - 6, h * 0.42, h / 2); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fill();
-    text(label, x + w / 2, y + h / 2 + 1, size, '#3a0d06', { weight: 900, spacing: 2 });
+    text(label, x + w / 2, y + h / 2 + 1, size, '#3a0d06', { max: w - 30 });
   } else {
     ctx.fillStyle = enabled ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.04)'; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.stroke();
-    text(label, x + w / 2, y + h / 2 + 1, size, enabled ? '#fff' : 'rgba(255,255,255,.35)', { weight: 800 });
+    text(label, x + w / 2, y + h / 2 + 1, size, enabled ? '#fff' : 'rgba(255,255,255,.35)', { max: w - 20 });
   }
   if (enabled) hits.push({ x, y, w, h, fn });
 }
 
 function drawHud() {
-  const ids = match.ids, cw = 204, gap = 14, tw = ids.length * cw + (ids.length - 1) * gap;
+  const ids = match.ids, cw = 220, gap = 12, tw = ids.length * cw + (ids.length - 1) * gap;
   let x = W / 2 - tw / 2;
   for (const id of ids) {
     const p = world.players.find(q => q.id === id), pal = PAL[id];
@@ -771,9 +779,9 @@ function drawHud() {
     ctx.beginPath(); ctx.arc(x + 26, 42, 15, 0, 6.29); ctx.fillStyle = pal.base; ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.ellipse(x + 21, 40, 3, 4, 0, 0, 6.29); ctx.ellipse(x + 31, 40, 3, 4, 0, 0, 6.29); ctx.fill();
-    text(slotName(id), x + 50, 43, 22, '#fff', { align: 'left', weight: 800 });
+    text(slotName(id), x + 50, 43, 22, '#fff', { align: 'left', max: 78 });
     for (let k = 0; k < WIN_ROUNDS; k++) {
-      ctx.beginPath(); ctx.arc(x + 136 + k * 20, 42, 7, 0, 6.29);
+      ctx.beginPath(); ctx.arc(x + 154 + k * 20, 42, 7, 0, 6.29);
       if (k < match.wins[id]) { ctx.fillStyle = '#ffd34d'; ctx.fill(); }
       else { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.stroke(); }
     }
@@ -782,21 +790,19 @@ function drawHud() {
     if (world.bomb.holder === p) { ctx.globalCompositeOperation = 'lighter'; glow(x + cw - 6, 22, 14, '#ffb02e', 0.9); ctx.globalCompositeOperation = 'source-over'; }
     x += cw + gap;
   }
-  text(`ROUND ${match.round}`, 30, 42, 22, 'rgba(255,255,255,.75)', { align: 'left', weight: 800, spacing: 2 });
+  text(`ROUND ${match.round}`, 30, 42, 22, 'rgba(255,255,255,.75)', { align: 'left' });
   if (world.t > 40 * 60 - 180 && world.t < 40 * 60 + 120 && world.phase === 'live') {
     const a = Math.sin(world.t * 0.15) * 0.3 + 0.7;
-    text('THE LAVA IS RISING', W / 2, 108, 30, '#ffb347', { weight: 900, alpha: a, spacing: 3, stroke: 'rgba(40,5,5,.7)', lw: 6 });
+    text('THE LAVA IS RISING', W / 2, 108, 30, '#ffb347', { alpha: a, stroke: 'rgba(40,5,5,.7)', lw: 6 });
   }
 }
 
 function bigText(str, y, size, colTop, colBot, scale = 1, alpha = 1) {
   ctx.save(); ctx.translate(W / 2, y); ctx.scale(scale, scale);
-  ctx.font = `900 ${size}px ${FF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = alpha;
-  if ('letterSpacing' in ctx) ctx.letterSpacing = size * 0.04 + 'px';
-  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.09; ctx.strokeStyle = 'rgba(30,4,8,.75)'; ctx.strokeText(str, 0, 0);
+  pixelFont(str, size, W - 80); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = alpha;
+  ctx.lineJoin = 'miter'; ctx.lineWidth = size * 0.09; ctx.strokeStyle = 'rgba(30,4,8,.75)'; ctx.strokeText(str, 0, 0);
   const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, colTop); g.addColorStop(1, colBot);
   ctx.fillStyle = g; ctx.fillText(str, 0, 0);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.restore();
 }
 function drawCountdown() {
@@ -804,12 +810,12 @@ function drawCountdown() {
     const n = 3 - Math.floor(world.phaseT / 60), k = (world.phaseT % 60) / 60;
     const sc = 1 + Math.pow(1 - k, 4) * 0.8;
     bigText(String(n), 430, 220, '#fff6c8', '#ff8a2e', sc, k < 0.8 ? 1 : 1 - (k - 0.8) * 3);
-    text(`ROUND ${match.round}  ·  ${world.arena.toUpperCase()}`, W / 2, 102, 28, '#fff', { weight: 800, spacing: 4, stroke: 'rgba(30,4,8,.6)', lw: 6 });
-    if (match.round === 1) text('Touch someone to pass the bomb. Stay off the lava.', W / 2, 138, 22, 'rgba(255,235,220,.85)', { weight: 600, stroke: 'rgba(30,4,8,.6)', lw: 5 });
+    text(`ROUND ${match.round}  ·  ${world.arena.toUpperCase()}`, W / 2, 102, 28, '#fff', { stroke: 'rgba(30,4,8,.6)', lw: 6 });
+    if (match.round === 1) text('Touch someone to pass the bomb. Stay off the lava.', W / 2, 138, 22, 'rgba(255,235,220,.85)', { stroke: 'rgba(30,4,8,.6)', lw: 5 });
     // name tags
     for (const p of world.players) {
       const hp = headPos(p);
-      text(slotName(p.id), hp.x, hp.y - 4, 22, PAL[p.id].light, { weight: 900, stroke: 'rgba(20,6,14,.8)', lw: 5 });
+      text(slotName(p.id), hp.x, hp.y - 4, 22, PAL[p.id].light, { stroke: 'rgba(20,6,14,.8)', lw: 5 });
     }
   } else if (world.phase === 'live' && world.phaseT < 45) {
     const k = world.phaseT / 45;
@@ -836,7 +842,7 @@ function drawPause() {
   button(W / 2 - 180, 400, 360, 64, 'Resume', () => { mode = 'play'; }, { primary: true, size: 28 });
   button(W / 2 - 180, 480, 360, 56, 'Restart match', () => startMatch(), { size: 24 });
   button(W / 2 - 180, 552, 360, 56, 'Back to lobby', () => toLobby(), { size: 24 });
-  if (!isTouch) text('Esc resume  ·  R restart  ·  Q lobby  ·  M sound', W / 2, 690, 20, 'rgba(255,255,255,.55)', { weight: 600 });
+  if (!isTouch) text('Esc resume  ·  R restart  ·  Q lobby  ·  M sound', W / 2, 690, 20, 'rgba(255,255,255,.55)');
 }
 function drawEnd() {
   const id = champion, pal = PAL[id];
@@ -849,10 +855,10 @@ function drawEnd() {
   ctx.restore();
   bigText(`${slotName(id)} WINS!`, 520, 96, '#ffffff', pal.base);
   const ids = match.ids;
-  text(ids.map(i => `${slotName(i)} ${match.wins[i]}`).join('     '), W / 2, 596, 26, 'rgba(255,255,255,.8)', { weight: 700 });
+  text(ids.map(i => `${slotName(i)} ${match.wins[i]}`).join('     '), W / 2, 596, 26, 'rgba(255,255,255,.8)');
   button(W / 2 - 290, 650, 280, 70, 'Rematch', () => startMatch(), { primary: true });
   button(W / 2 + 10, 650, 280, 70, 'Lobby', () => toLobby());
-  if (!isTouch) text('Enter rematch  ·  Esc lobby', W / 2, 760, 20, 'rgba(255,255,255,.55)', { weight: 600 });
+  if (!isTouch) text('Enter rematch  ·  Esc lobby', W / 2, 760, 20, 'rgba(255,255,255,.55)');
 }
 
 // ------------------------------------------------------------------ lobby
@@ -870,7 +876,7 @@ function drawLobby(t) {
   const ty = 128 + Math.sin(t * 0.03) * 4;
   ctx.globalCompositeOperation = 'lighter'; glow(W / 2, ty, 420, '#ff6a1f', 0.22); ctx.globalCompositeOperation = 'source-over';
   bigText('MELTDOWN', ty, 132, '#fff3b0', '#ff5a1f');
-  text('Pass the bomb. Don’t touch the lava.', W / 2, 222, 28, 'rgba(255,236,222,.85)', { weight: 600 });
+  text('Pass the bomb. Don’t touch the lava.', W / 2, 222, 28, 'rgba(255,236,222,.85)');
   // player cards
   const cw = 300, ch = 270, gap = 26, sx = W / 2 - (4 * cw + 3 * gap) / 2, cy = 268;
   slots.forEach((s, i) => {
@@ -887,14 +893,14 @@ function drawLobby(t) {
       ctx.save(); ctx.translate(x + cw / 2, cy + 168); ctx.scale(2.3, 2.3);
       drawBlob({ id: i, face: i % 2 ? -1 : 1, vx: 0 }, 0, 0, an, { ground: true });
       ctx.restore();
-      text(s.type === 'bot' ? `CPU ${i + 1}` : `PLAYER ${i + 1}`, x + cw / 2, cy + 206, 28, '#fff', { weight: 900, spacing: 2 });
-      text(s.type === 'bot' ? 'Computer player' : slotCtrlName(s), x + cw / 2, cy + 236, 22, pal.light, { weight: 700 });
+      text(s.type === 'bot' ? `CPU ${i + 1}` : `PLAYER ${i + 1}`, x + cw / 2, cy + 206, 28, '#fff', { max: cw - 30 });
+      text(s.type === 'bot' ? 'Computer player' : slotCtrlName(s), x + cw / 2, cy + 236, 22, pal.light, { max: cw - 30 });
     } else {
       rr(x + 20, cy + 20, cw - 40, ch - 40, 20);
       ctx.setLineDash([10, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke(); ctx.setLineDash([]);
-      text('+', x + cw / 2, cy + 100, 64, 'rgba(255,255,255,.4)', { weight: 300 });
-      text(isTouch ? 'Tap to add a CPU' : 'Press your jump key', x + cw / 2, cy + 168, 22, 'rgba(255,255,255,.7)', { weight: 700 });
-      text(isTouch ? '' : 'or click to add a CPU', x + cw / 2, cy + 198, 20, 'rgba(255,255,255,.45)', { weight: 600 });
+      text('+', x + cw / 2, cy + 100, 64, 'rgba(255,255,255,.4)');
+      text(isTouch ? 'Tap to add a CPU' : 'Press your jump key', x + cw / 2, cy + 168, 22, 'rgba(255,255,255,.7)', { max: cw - 56 });
+      text(isTouch ? '' : 'or click to add a CPU', x + cw / 2, cy + 198, 20, 'rgba(255,255,255,.45)', { max: cw - 56 });
     }
     hits.push({ x, y: cy, w: cw, h: ch, fn: () => cycleSlot(i) });
   });
@@ -904,8 +910,8 @@ function drawLobby(t) {
   button(ax + 12, ay + 14, 64, 64, '‹', () => cycleArena(-1), { size: 44 });
   button(ax + aw - 76, ay + 14, 64, 64, '›', () => cycleArena(1), { size: 44 });
   const an = ARENA_CHOICES[arenaIdx];
-  text('ARENA', ax + 110, ay + 30, 16, 'rgba(255,255,255,.5)', { align: 'left', weight: 800, spacing: 3 });
-  text(an, ax + 110, ay + 62, 32, '#fff', { align: 'left', weight: 900 });
+  text('ARENA', ax + 110, ay + 30, 16, 'rgba(255,255,255,.5)', { align: 'left' });
+  text(an, ax + 110, ay + 62, 32, '#fff', { align: 'left', max: 178 });
   // mini preview
   const px = ax + 300, py = ay + 18, pw = 130, ph = 56;
   rr(px, py, pw, ph, 10); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
@@ -914,14 +920,14 @@ function drawLobby(t) {
     ctx.fillStyle = '#c8b9d8';
     rows.forEach((row, r) => [...row].forEach((ch2, c) => { if (ch2 !== '.') ctx.fillRect(px + c * cs, py + r * (ph / 18) - 2, cs - 0.6, 2.2); }));
     ctx.fillStyle = '#ff7a2e'; ctx.fillRect(px, py + ph - 5, pw, 5);
-  } else text('?', px + pw / 2, py + ph / 2 + 2, 36, 'rgba(255,255,255,.6)', { weight: 900 });
+  } else text('?', px + pw / 2, py + ph / 2 + 2, 36, 'rgba(255,255,255,.6)');
   // start
   const ok = playerCount() >= 2;
   button(W / 2 - 170, 690, 340, 84, 'START', () => startMatch(), { primary: true, size: 38, enabled: ok });
   const help = isTouch
     ? 'Tap a card to add or remove a CPU  ·  first to 3 rounds wins'
     : 'Join with W · ↑ · I · Num 8 · gamepad A    B add CPU    X remove CPU    Tab arena    Enter start    M sound';
-  text(ok ? help : 'Add at least one more player or CPU to start', W / 2, 800, 20, ok ? 'rgba(255,255,255,.6)' : '#ffb347', { weight: 600 });
+  text(ok ? help : 'Add at least one more player or CPU to start', W / 2, 800, 20, ok ? 'rgba(255,255,255,.6)' : '#ffb347');
   // sound toggle
   button(W - 96, 22, 70, 56, muted ? '🔇' : '🔊', () => setMuted(!muted), { size: 26 });
 }
