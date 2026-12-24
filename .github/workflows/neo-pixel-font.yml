@@ -1,0 +1,62 @@
+# Builds the NEO Pixel 8 font.
+# On main it then replaces the files in the "neo-pixel-font" release.
+name: NEO Pixel 8
+
+on:
+  pull_request:
+    paths: ['neo-pixel-font/**', '.github/workflows/neo-pixel-font.yml']
+  push:
+    branches: [main]
+    paths: ['neo-pixel-font/**', '.github/workflows/neo-pixel-font.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-pixel-font-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pip install fonttools==4.69.1 brotli==1.2.1 pillow==12.0.0
+      - run: python3 neo-pixel-font/build.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-pixel-font
+          path: neo-pixel-font/build/
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-pixel-font
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-pixel-font
+          path: files
+      - name: Put the files in the release
+        run: |
+          version=$(sed -n "s/^VERSION = '\(.*\)'/\1/p" neo-pixel-font/build.py)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" files/* --clobber
+            gh release edit "$TAG" --title "NEO Pixel 8 $version" --notes-file neo-pixel-font/RELEASE.md
+          else
+            gh release create "$TAG" files/* --target "$GITHUB_SHA" --latest=false --title "NEO Pixel 8 $version" --notes-file neo-pixel-font/RELEASE.md
+          fi
