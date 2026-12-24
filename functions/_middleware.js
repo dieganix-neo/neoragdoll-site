@@ -7,7 +7,7 @@ export async function onRequest({ request, env, next }) {
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();
-  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) return next();
+  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/' || url.pathname === '/index.html') {
     const page = await env.ASSETS.fetch(new Request(new URL('/passwords/', url), request));
     const res = new Response(page.body, page);
@@ -23,7 +23,7 @@ export async function onRequest({ request, env, next }) {
 
 async function tagSite(url, request, env, next) {
   if (url.pathname.startsWith('/meltdown/') && url.pathname !== '/meltdown/') return next();
-  if (url.pathname === '/favicon.ico') return next();
+  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/' || url.pathname === '/index.html') {
     const page = await env.ASSETS.fetch(new Request(new URL('/meltdown/', url), request));
     const res = new Response(page.body, page);

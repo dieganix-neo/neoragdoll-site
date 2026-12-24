@@ -363,7 +363,7 @@
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, w, h);
     if (pts.length < 2) return;
-    const pad = { l: 44, r: 12, t: 12, b: 24 };
+    const pad = { l: 56, r: 12, t: 14, b: 28 };
     let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
     const span = Math.max(40, hi - lo);
     lo -= span * .15; hi += span * .15;
@@ -371,7 +371,7 @@
     // Spread points evenly by match, not by time, so long breaks don't squash the line.
     const X = i => pad.l + (w - pad.l - pad.r) * (pts.length === 1 ? .5 : i / (pts.length - 1));
     const Y = v => pad.t + (h - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
-    c.font = '11px system-ui, sans-serif';
+    c.font = '16px "NEO Pixel 8", sans-serif';
     // Rank divisions as faint bands, tiers labelled.
     if (key in FLOORS && typeof floors !== 'undefined') {
       const table = floors[FLOORS[key]];
@@ -384,7 +384,7 @@
         if (tierStart) {
           c.fillStyle = 'rgba(255,255,255,.55)';
           c.textAlign = 'right';
-          c.fillText(nameOf(i / 4), w - pad.r - 4, y - 4);
+          c.fillText(nameOf(i / 4), w - pad.r - 4, Math.round(y) - 6);
         }
       });
       c.setLineDash([]);
@@ -394,12 +394,12 @@
     c.textAlign = 'right';
     for (let k = 0; k <= 3; k++) {
       const v = Math.round(lo + (hi - lo) * k / 3);
-      c.fillText(v, pad.l - 8, Y(v) + 4);
+      c.fillText(v, pad.l - 8, Math.round(Y(v)) + 6);
     }
     c.textAlign = 'left';
-    c.fillText(new Date(t0).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), pad.l, h - 6);
+    c.fillText(new Date(t0).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), pad.l, h - 7);
     c.textAlign = 'right';
-    c.fillText(new Date(t1).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), w - pad.r, h - 6);
+    c.fillText(new Date(t1).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), w - pad.r, h - 7);
     // The line, with a soft fill under it.
     const path = new Path2D();
     pts.forEach((p, i) => (i ? path.lineTo(X(i), Y(p.v)) : path.moveTo(X(i), Y(p.v))));
