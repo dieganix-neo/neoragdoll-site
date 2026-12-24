@@ -2,7 +2,7 @@
 // rating. Solve one and your rating and streak go up, so the next one is a
 // little harder; miss one and they ease off.
 
-import { Chess } from '/vendor/chessjs.js?v=20261224021845';
+import { Chess } from '/vendor/chessjs.js?v=20261224021948';
 
 const BANDS = [400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800];
 const bandCache = new Map();
