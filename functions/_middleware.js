@@ -3,6 +3,8 @@
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
   if (url.hostname.startsWith('tag.')) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+  // Cloudflare can keep serving a deleted page from its cache, so the old game path is refused here.
+  if (/^\/meltdown(\/|$)/.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
