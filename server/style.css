@@ -101,7 +101,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @keyframes shake{20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 
 /* ---------- layout ---------- */
-#app{display:grid;grid-template-columns:232px 1fr;min-height:100svh;animation:rise .5s var(--ease) both}
+#app{display:grid;grid-template-columns:232px 1fr;min-height:100svh;animation:rise .5s var(--ease) backwards}
 .side{position:sticky;top:0;height:100svh;border-radius:0;border-width:0 1px 0 0;display:flex;flex-direction:column;gap:4px;padding:20px 14px calc(16px + env(safe-area-inset-bottom))}
 .brand{display:flex;align-items:center;gap:12px;padding:4px 8px 18px}
 .brand img{width:40px;height:40px;border-radius:11px;image-rendering:pixelated;background:#1d261d;border:1px solid var(--line2)}
@@ -353,3 +353,41 @@ h2,.t-label,.sub,.dim,.t-foot,.legend,.fine,.conn,.tab,.btn.small,.seg.small but
 .save:first-of-type{border-top:0}
 .save b{font-weight:400;font-size:18px;font-variant-numeric:tabular-nums}
 .save small{display:block;color:var(--dim);font-size:14px}
+
+/* ---------- live chat, drawn like Minecraft's own ---------- */
+.mcline{font:16px/18px "NEO Pixel",monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.mcline span span{text-shadow:2px 2px 0 var(--shadow)}
+.mcline .b{text-shadow:2px 0 0 currentColor,2px 2px 0 var(--shadow),4px 2px 0 var(--shadow)}
+.mcline .i{font-style:italic}
+.mcline time{color:#8b9096;margin-right:10px}
+.chat{position:relative;display:flex;flex-direction:column;height:calc(100svh - 170px);min-height:360px;overflow:hidden}
+#chatLog{flex:1;min-height:0;overflow:auto;padding:12px 14px;background:#0008;overscroll-behavior:contain}
+#chatLog .mcline{padding:2px 0;display:flex}
+#chatLog .mcline time{flex:none}
+.chat-new{position:absolute;left:50%;translate:-50% 0;bottom:136px}
+.chat-as{display:flex;align-items:center;gap:10px;padding:10px 14px 0;border-top:1px solid var(--line);min-height:52px}
+.chat-as>.dim{flex:none}
+.chat-names{display:flex;gap:8px;overflow-x:auto;color:var(--dim);scrollbar-width:none}
+.chat-names .chip{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;flex:none}
+.chat-names .chip.on{border-color:var(--blue);color:var(--blue);background:#a8c7fa1f}
+.chat-names img{width:20px;height:20px;border-radius:3px;image-rendering:pixelated}
+.chat-form{display:flex;gap:10px;padding:10px 14px 14px}
+#chatName{flex:0 1 190px}
+#chatText{flex:1}
+#chatPop{position:fixed;left:calc(232px + 16px);bottom:calc(20px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 280px));z-index:40;pointer-events:none}
+#chatPop .mcline{background:#000a;padding:0 8px;animation:rise .2s var(--ease);transition:opacity 1s}
+#chatPop .mcline:first-child{padding-top:3px}
+#chatPop .mcline:last-child{padding-bottom:3px}
+#chatPop .mcline.out{opacity:0}
+.banner.ask{color:var(--blue);border-color:#a8c7fa44;background:linear-gradient(90deg,#a8c7fa14,transparent),var(--card)}
+.ask-btns{display:flex;gap:8px;margin-left:auto;flex:none}
+@media (max-width:980px){
+  .chat{height:calc(100svh - 200px - env(safe-area-inset-bottom))}
+  #chatPop{left:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 32px))}
+}
+@media (max-width:760px){
+  .banner.ask{flex-wrap:wrap}
+  .chat-form{flex-wrap:wrap}
+  #chatName{flex:1 0 100%}
+  .chat-new{bottom:190px}
+}

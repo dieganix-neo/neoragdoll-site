@@ -26,6 +26,8 @@ export async function onRequest({ request, env, next }) {
 // server.neoragdoll.co.uk serves only the Minecraft server dashboard (files in /server/).
 async function serverSite(url, request, env, next) {
   if (url.pathname.startsWith('/api/mc/')) return next();
+  // At the top of the site, so the notification worker covers the whole dashboard.
+  if (url.pathname === '/sw.js') return env.ASSETS.fetch(new Request(new URL('/server/sw.js', url), request));
   if (url.pathname.startsWith('/server/') && url.pathname !== '/server/') return next();
   if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) return next();
   if (url.pathname === '/' || url.pathname === '/index.html') {
