@@ -1,8 +1,8 @@
 // passwords.neoragdoll.co.uk serves only the password manager and its API.
-// tag.neoragdoll.co.uk serves only the Meltdown game (files live in /meltdown/).
+// tag.neoragdoll.co.uk is retired: without this answer it would show the homepage while the domain is still attached.
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
-  if (url.hostname.startsWith('tag.')) return tagSite(url, request, env, next);
+  if (url.hostname.startsWith('tag.')) return new Response('This site has been removed.\n', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
@@ -18,19 +18,6 @@ export async function onRequest({ request, env, next }) {
     return res;
   }
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
-  return Response.redirect(url.origin + '/', 302);
-}
-
-async function tagSite(url, request, env, next) {
-  if (url.pathname.startsWith('/meltdown/') && url.pathname !== '/meltdown/') return next();
-  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/font/')) return next();
-  if (url.pathname === '/' || url.pathname === '/index.html') {
-    const page = await env.ASSETS.fetch(new Request(new URL('/meltdown/', url), request));
-    const res = new Response(page.body, page);
-    res.headers.set('cache-control', 'no-cache');
-    return res;
-  }
-  if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
   return Response.redirect(url.origin + '/', 302);
 }
 
