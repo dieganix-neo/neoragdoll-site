@@ -13,6 +13,7 @@
     { slug: 'unit-converter', button: 'units-open', dialog: '#units-dialog' },
     { slug: 'chess', button: 'chess-open', dialog: '#chess-dialog' },
     { slug: 'seed-map', button: 'seedmap-open', dialog: '#seedmap-dialog' },
+    { slug: 'xray-pack', button: 'xray-open', dialog: '#xray-dialog' },
   ];
   // Apps for your computer have no page of their own: the button downloads them.
   for (const b of document.querySelectorAll('[data-download]')) b.addEventListener('click', () => { location.href = b.dataset.download; });
@@ -30,6 +31,7 @@
     if (t.slug === 'chess' && window.neoChess?.mode() === 'puzzles') url.searchParams.set('mode', 'puzzles');
     if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
     if (t.slug === 'seed-map' && location.pathname.startsWith('/tools/seed-map')) url.search = location.search;
+    if (t.slug === 'xray-pack' && window.neoXray?.query()) url.search = `blocks=${window.neoXray.query()}`;
     return url.href;
   }
 
