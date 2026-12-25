@@ -17,7 +17,7 @@ if (-not (Test-Path "$sdk\build")) {
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $vs) { throw 'Visual Studio with C++ was not found.' }
 $lib = "$sdk\build\native"
-$libs = 'user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib version.lib winmm.lib dwmapi.lib'
+$libs = 'user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib version.lib winmm.lib dwmapi.lib crypt32.lib'
 $script = @"
 @echo off
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1

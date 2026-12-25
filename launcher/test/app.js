@@ -22,6 +22,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   });
   const until = async (what, expression) => { for (let i = 0; i < 60; i++) { const v = await run(expression).catch(() => null); if (v) { console.log('ok', what, v === true ? '' : v); return; } await wait(250); } throw new Error(`failed: ${what}`); };
   await until('play page', `document.querySelector('.hero h1')?.textContent`);
+  await until('pixel font', `document.fonts.load('16px "NEO Pixel 8"').then(f => f.length === 1 && f[0].status === 'loaded')`);
   await run(`document.querySelector('#account').click(); document.querySelector('dialog input').value = 'NeoTest'; [...document.querySelectorAll('dialog button')].find(b => b.textContent === 'Add').click()`);
   await until('offline name', `document.querySelector('#account b').textContent === 'NeoTest'`);
   await run(`document.querySelector('[data-view=versions]').click()`);

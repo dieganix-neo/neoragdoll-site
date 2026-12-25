@@ -21,44 +21,60 @@
     } catch { resolve({ error: 'disconnected' }); }
   });
   const ICON = chrome.runtime.getURL('icons/icon-32.png');
+  const FONT = 'NEO Passwords Pixel';   // its own name, so a page that has NEO Pixel 8 can't clash with it
 
   // ---------- one shadow root for everything we draw ----------
   const hostEl = document.createElement('neo-passwords');
   hostEl.style.cssText = 'all:initial;position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647';
   const root = hostEl.attachShadow({ mode: 'closed' });
   root.innerHTML = `<style>
-    *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    *{box-sizing:border-box;font:var(--f16,16px)/1.25 "${FONT}",system-ui,sans-serif;font-synthesis:none}
     .badge{position:absolute;width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;background:#000 url(${ICON}) center/cover;box-shadow:0 0 0 1.5px #ff3346,0 2px 8px #0006;opacity:.92;transition:transform .15s,opacity .15s}
     .badge:hover{transform:scale(1.12);opacity:1}
-    .menu{position:absolute;min-width:280px;max-width:340px;background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:14px;box-shadow:0 18px 50px #000a,0 0 0 1px #0006;padding:6px;font-size:13px;backdrop-filter:blur(16px);animation:pop .16s cubic-bezier(.2,.8,.2,1)}
+    .menu{position:absolute;width:max-content;min-width:320px;max-width:min(440px,calc(100vw - 16px));background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:14px;box-shadow:0 18px 50px #000a,0 0 0 1px #0006;padding:6px;backdrop-filter:blur(16px);animation:pop .16s cubic-bezier(.2,.8,.2,1)}
     @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-    .head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;color:#9aa0a6;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+    .head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;color:#9aa0a6;text-transform:uppercase}
     .head img{width:16px;height:16px;border-radius:50%}
-    .row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:13px}
+    .row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer}
     .row:hover,.row:focus-visible{background:#ffffff12;outline:none}
-    .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#a8c7fa;color:#062e6f;font-weight:600;flex:none}
+    .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#a8c7fa;color:#062e6f;flex:none}
     .av.gen{background:linear-gradient(135deg,#ff3346,#a073ff);color:#fff}
-    .who{display:grid;min-width:0}.who b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who span{color:#9aa0a6;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em}
-    .note{padding:8px 10px 10px;color:#9aa0a6;line-height:1.45}
+    .who{display:grid;min-width:0}.who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who span{color:#9aa0a6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .note{padding:8px 10px 10px;color:#9aa0a6}
     .sep{height:1px;background:#ffffff14;margin:4px 6px}
-    .bar{position:fixed;top:16px;right:16px;width:340px;max-width:calc(100vw - 32px);background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:16px;box-shadow:0 20px 60px #000b;padding:14px;font-size:13px;backdrop-filter:blur(16px);animation:slide .35s cubic-bezier(.2,.9,.25,1)}
+    .bar{position:fixed;top:16px;right:16px;width:420px;max-width:calc(100vw - 32px);background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:16px;box-shadow:0 20px 60px #000b;padding:14px;backdrop-filter:blur(16px);animation:slide .35s cubic-bezier(.2,.9,.25,1)}
     @keyframes slide{from{opacity:0;transform:translateY(-14px)}}
     .bar.out{transition:opacity .2s,transform .2s;opacity:0;transform:translateY(-10px)}
     .bar-top{display:flex;gap:10px;align-items:center;margin-bottom:10px}
     .bar-top img{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1.5px #ff3346}
-    .bar-top b{font-size:14px;font-weight:600;display:block}
-    .bar-top span{color:#9aa0a6;font-size:12px}
+    .bar-top b{display:block}
+    .bar-top span{color:#9aa0a6}
     .cred{background:#ffffff0d;border:1px solid #ffffff14;border-radius:10px;padding:8px 10px;display:grid;gap:2px;margin-bottom:12px}
-    .cred span{color:#9aa0a6;font-size:12px}
+    .cred span{color:#9aa0a6}
     .acts{display:flex;gap:8px;justify-content:flex-end}
-    .btn{border-radius:100px;padding:7px 16px;border:1px solid #0b57d0;background:none;color:#a8c7fa;font-size:13px;font-weight:500;cursor:pointer}
+    .btn{border-radius:100px;padding:7px 16px;border:1px solid #0b57d0;background:none;color:#a8c7fa;cursor:pointer}
     .btn.fill{background:#a8c7fa;color:#062e6f;border-color:#a8c7fa}
     .btn:hover{filter:brightness(1.12)}
-    .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:100px;padding:10px 16px 10px 12px;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:0 12px 40px #000a;animation:slide .3s cubic-bezier(.2,.9,.25,1)}
+    .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(22,22,26,.97);color:#e8e8ea;border:1px solid #ffffff1f;border-radius:100px;padding:10px 16px 10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 12px 40px #000a;animation:slide .3s cubic-bezier(.2,.9,.25,1)}
     .toast img{width:18px;height:18px;border-radius:50%}
   </style>`;
-  const mount = () => { if (!hostEl.isConnected) document.documentElement.append(hostEl); };
+  // A font can't be declared inside a shadow root, so it is added to the page, once there is something to show.
+  let fontAdded = false;
+  function addFont() {
+    if (fontAdded) return;
+    fontAdded = true;
+    const font = new FontFace(FONT, `url(${chrome.runtime.getURL('neo-pixel-8.woff2')})`);
+    document.fonts.add(font);
+    font.load().catch(() => {});   // the system font is used instead
+    sharpText();
+    addEventListener('resize', sharpText);
+  }
+  // A size where every pixel of the font covers whole screen pixels, also on scaled screens and zoomed pages.
+  function sharpText() {
+    const r = devicePixelRatio, fit = r < 1 ? Math.round : Math.floor;
+    hostEl.style.setProperty('--f16', `${8 * Math.max(1, fit(2 * r)) / r}px`);
+  }
+  const mount = () => { addFont(); if (!hostEl.isConnected) document.documentElement.append(hostEl); };
 
   // ---------- finding login fields ----------
   const visible = el => {
@@ -182,7 +198,7 @@
   function positionMenu() {
     if (!menu || !menuFor) return;
     const r = menuFor.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - 350))}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - menu.offsetWidth - 10))}px`;
     menu.style.top = `${r.bottom + scrollY + 6}px`;
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -210,7 +226,7 @@
         if (res.accounts.length) html += '<div class="sep"></div>';
       }
       for (const a of res.accounts) {
-        html += `<button class="row" data-id="${esc(a.id)}"><span class="av">${esc((a.username || a.site)[0] || '?').toUpperCase()}</span><span class="who"><b>${esc(a.username || 'No username')}</b><span class="mono">••••••••••  ${esc(a.site)}</span></span></button>`;
+        html += `<button class="row" data-id="${esc(a.id)}"><span class="av">${esc((a.username || a.site)[0] || '?').toUpperCase()}</span><span class="who"><b>${esc(a.username || 'No username')}</b><span>••••••••••  ${esc(a.site)}</span></span></button>`;
       }
       if (!res.accounts.length && !wantsNew) html += `<div class="note">No saved logins for this site yet. Sign in and NEO will offer to save it.</div>`;
     }
@@ -267,7 +283,7 @@
     const title = locked ? 'Save this login to NEO?' : res.action === 'update' ? 'Update password?' : 'Save password?';
     bar.innerHTML = `<div class="bar-top"><img src="${ICON}" alt=""><div><b>${title}</b><span>${esc(res.host || location.hostname)}</span></div></div>
       ${locked ? '<div class="note" style="padding:0 0 12px">NEO is locked. Click the NEO icon in your toolbar to unlock it, then come back to this tab.</div>'
-        : `<div class="cred"><b>${esc(res.username || 'No username')}</b><span class="mono">••••••••••••</span></div>`}
+        : `<div class="cred"><b>${esc(res.username || 'No username')}</b><span>••••••••••••</span></div>`}
       <div class="acts"><button class="btn" data-no>Not now</button>${locked ? '<button class="btn fill" data-unlock>Unlock NEO</button>' : `<button class="btn fill" data-yes>${res.action === 'update' ? 'Update' : 'Save'}</button>`}</div>`;
     root.append(bar);
     const hide = () => { bar.classList.add('out'); const b = bar; bar = null; setTimeout(() => b.remove(), 220); };

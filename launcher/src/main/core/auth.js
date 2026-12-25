@@ -1,4 +1,6 @@
 // Accounts: Microsoft sign-in in the person's own browser, or a plain offline name.
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { request, postJson, getJson, HttpError } = require('./http');
@@ -24,7 +26,8 @@ const form = async (data, signal) => (await request(`${LIVE}token`, {
   method: 'POST', body: new URLSearchParams(data).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal,
 })).json();
 
-const donePage = ok => `<!doctype html><meta charset="utf-8"><title>NEO Launcher</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px "Segoe UI",system-ui,sans-serif;color:#e6e7ea;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645,#0b0f1d 45%,transparent 75%),#000}</style><p>${ok ? 'You’re signed in. You can close this tab and go back to NEO Launcher.' : 'Sign-in was cancelled. You can close this tab.'}</p>`;
+const font = () => fs.readFileSync(path.join(__dirname, '../../ui/neo-pixel-8.woff2')).toString('base64');
+const donePage = ok => `<!doctype html><meta charset="utf-8"><title>NEO Launcher</title><style>@font-face{font-family:"NEO Pixel 8";src:url(data:font/woff2;base64,${font()})}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.25 "NEO Pixel 8",system-ui,sans-serif;color:#e6e7ea;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645,#0b0f1d 45%,transparent 75%),#000}</style><p>${ok ? 'You’re signed in. You can close this tab and go back to NEO Launcher.' : 'Sign-in was cancelled. You can close this tab.'}</p>`;
 
 /** Opens Microsoft's own page in the browser and waits for it to come back to this computer. */
 async function microsoftLogin({ clientId, openUrl, signal }) {

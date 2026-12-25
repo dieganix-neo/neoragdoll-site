@@ -41,6 +41,14 @@ async function copy(text, what) {
   toast(`${what} copied`);
 }
 
+// Text sizes where every pixel of the font covers whole screen pixels, also when Windows scales the screen.
+function sharpText() {
+  const r = devicePixelRatio, fit = r < 1 ? Math.round : Math.floor;
+  for (const n of [2, 3]) document.documentElement.style.setProperty(`--f${n * 8}`, `${8 * Math.max(1, fit(n * r)) / r}px`);
+}
+sharpText();
+addEventListener('resize', sharpText);
+
 let tab = null, pageHost = '', entries = [];
 
 async function start() {
