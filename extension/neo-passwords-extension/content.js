@@ -222,7 +222,7 @@
       html += `<div class="note">NEO is locked. Click the NEO icon in your toolbar and enter your master password.</div>`;
     } else {
       if (wantsNew) {
-        html += `<button class="row" data-gen><span class="av gen">✦</span><span class="who"><b>Use a strong password</b><span>20 random characters, saved to NEO when you submit</span></span></button>`;
+        html += `<button class="row" data-gen><span class="av gen">✦</span><span class="who"><b>Use a strong password</b><span>Saved to NEO when you submit</span></span></button>`;
         if (res.accounts.length) html += '<div class="sep"></div>';
       }
       for (const a of res.accounts) {
