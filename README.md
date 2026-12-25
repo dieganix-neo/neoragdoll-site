@@ -9,6 +9,12 @@ Static site plus Cloudflare Pages Functions, hosted on Cloudflare Pages.
 
 Cloudflare Pages settings: no build command, output directory `/`.
 
+## 2FA codes
+
+`2fa/` is the authenticator at 2fa.neoragdoll.co.uk (`/2fa/` on preview deployments). `functions/api/2fa.js` stores it encrypted in the same KV namespace (key `2fa:data`, plus the replaced copies as `2fa:backup:<version>` for 30 days). It has its own password; the password vault's password is only asked for once, to prove who may set it up. Previews share the live data.
+
+Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 test vectors.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
