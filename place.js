@@ -2,7 +2,7 @@
 // their connection is usually right to the city. If that isn't available, or it
 // disagrees with the device's clock (a VPN), the device's time zone is used instead.
 
-import { zonePlace } from '/tz-places.js?v=20261225013107';
+import { zonePlace } from '/tz-places.js?v=20261225014258';
 
 const KEY = 'neo-place';
 const deviceZone = () => {
