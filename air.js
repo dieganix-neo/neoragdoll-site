@@ -37,32 +37,71 @@ export function createAir(before, sheet, still) {
   f.fillStyle = soft;
   f.fillRect(0, 0, 32, 32);
 
-  function drawRain(k, wind, dt, tone, light) {
-    const count = rain.length * Math.min(1, area / 1.5) * (.1 + .9 * k ** 1.15) * Math.min(1, k * 14);
-    // Drizzle is fine and slow; a downpour is long, fast and slanted.
-    const speed = 620 + 950 * k, slant = wind * (.35 + .35 * k);
-    const layers = [0, 1, 2, 3];
-    for (const layer of layers) {
-      ctx.beginPath();
-      for (let i = 0; i < count; i++) {
-        const d = rain[i];
-        if (Math.min(3, d.z * 4 | 0) !== layer) continue;
-        const v = speed * d.v * (.4 + .8 * d.z);
-        d.y += v * dt / h;
-        d.x += v * slant * dt / w;
-        if (d.y > 1.08) { d.y = -.08 - Math.random() * .1; d.x = Math.random(); }
-        if (d.x > 1.05) d.x -= 1.1;
-        if (d.x < -.05) d.x += 1.1;
-        const len = v * (.014 + .017 * k), x = d.x * w, y = d.y * h;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - len * slant, y - len);
-      }
-      const near = layer / 3;
-      ctx.lineCap = 'round';
-      ctx.lineWidth = .5 + near * (.35 + .65 * k);
-      ctx.strokeStyle = `rgba(${tone},${(.18 + .12 * near + .1 * k) * (.45 + .55 * light)})`;
-      ctx.stroke();
+  // Falling drops are drawn from soft streak pictures: faint at both ends and across, as a
+  // camera's shutter smears them. Sharp and fine far off, wide and blurred close to the lens.
+  function streak(width, soft) {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 128;
+    const g = c.getContext('2d'), img = g.createImageData(16, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 16; x++) {
+      const v = y / 127, across = Math.abs(x - 7.5) / 7.5;
+      const along = Math.min(1, v / .7) ** 1.4 * Math.min(1, (1 - v) / .1);
+      const body = Math.max(0, 1 - (across / width) ** 2) ** soft;
+      const i = (y * 16 + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = 255 * along * body;
     }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+  const fine = streak(.8, 1), blurred = streak(1, 2.2);
+  // Beyond the drops you can pick out, rain is a moving texture: tiles of hundreds of tiny ones.
+  const TILE = 512;
+  const curtain = document.createElement('canvas');
+  curtain.width = curtain.height = TILE;
+  const cg = curtain.getContext('2d');
+  for (let i = 0; i < 620; i++) {
+    const x = Math.random() * TILE, y = Math.random() * TILE, len = rand(14, 40);
+    cg.globalAlpha = rand(.12, .6) * Math.random() ** .5;
+    for (const oy of [0, -TILE]) cg.drawImage(fine, x, y + oy, rand(.8, 1.5), len);
+  }
+  cg.globalAlpha = 1;
+  let fall = 0;
+  function drawRain(k, wind, dt, time, light) {
+    // Gusts: the rain thickens, thins and leans over a few seconds.
+    const gust = .5 + .3 * Math.sin(time * .43) + .2 * Math.sin(time * 1.07 + 2), press = 1 + (gust - .5) * .5 * k;
+    const speed = 560 + 900 * k, slant = wind * (.3 + .35 * k) * (.8 + .4 * gust) + .015;
+    const angle = Math.atan(slant), dim = .42 + .58 * light;
+    fall += speed * dt;
+    ctx.save();
+    ctx.rotate(angle);
+    const reach = Math.abs(slant) * h + 40;
+    for (const [size, pace, a] of [[.55, .42, .75], [.95, .75, .7]]) {
+      const t = TILE * size, off = (fall * pace) % t;
+      ctx.globalAlpha = Math.min(1, a * k ** .8 * press * dim);
+      for (let x = -reach; x < w + reach; x += t) for (let y = off - t - reach; y < h + reach; y += t) ctx.drawImage(curtain, x, y, t, t);
+    }
+    ctx.restore();
+
+    const count = Math.min(rain.length, rain.length * Math.min(1, area / 1.5) * (.07 + .93 * k ** 1.2) * Math.min(1, k * 14) * press);
+    const ratio = Math.min(devicePixelRatio, 2), cos = Math.cos(angle) * ratio, sin = Math.sin(angle) * ratio;
+    for (let i = 0; i < count; i++) {
+      const d = rain[i], z = d.z, v = speed * d.v * (.55 + 1.5 * z);
+      d.y += v * dt / h;
+      d.x -= v * slant * dt / w;
+      if (d.y > 1.25) { d.y = -.05 - Math.random() * .12; d.x = Math.random() * 1.3 - .15; }
+      if (d.x > 1.15) d.x -= 1.3;
+      if (d.x < -.15) d.x += 1.3;
+      // Only the closest few are out of focus: big, fast and barely there.
+      const close = Math.max(0, z - .72) / .28;
+      const len = v * (.017 + .012 * k), wide = 1.2 + z * (.9 + 1 * k) + close * (3 + 5 * k);
+      ctx.setTransform(cos, sin, -sin, cos, d.x * w * ratio, d.y * h * ratio);
+      ctx.globalAlpha = (close ? .42 - .22 * close : .34 + .4 * z) * (.6 + .4 * k) * dim * d.v;
+      ctx.drawImage(close ? blurred : fine, -wide / 2, -len, wide, len);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.globalAlpha = 1;
   }
   function drawHail(k, dt, light) {
     ctx.fillStyle = `rgba(240,246,255,${.35 + .5 * light})`;
@@ -170,7 +209,7 @@ export function createAir(before, sheet, still) {
       const veil = Math.min(1, fog + .22 * r * r + .3 * s * s);
       if (veil > .01) drawFog(veil, fogColour, dt, wind);
       if (still.matches) return;   // no falling motion for people who asked for less
-      if (r > .01) drawRain(r, wind, dt, light > .5 ? '236,243,250' : '190,206,230', light);
+      if (r > .01) drawRain(r, -wind, dt, time, light);
       if (hail > .05) drawHail(hail, dt, light);
       if (s > .01) drawSnow(s, wind, dt, time, light);
     },
