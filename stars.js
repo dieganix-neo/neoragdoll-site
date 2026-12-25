@@ -1,9 +1,10 @@
-import { createSkyEvents } from '/sky-events.js?v=20261224113544';
-import { createFx, sprite } from '/fx.js?v=20261224113544';
-import { createAuroras } from '/aurora.js?v=20261224113544';
-import { createLandscape } from '/landscape.js?v=20261224113544';
-import { createGlassLayer } from '/glass-layer.js?v=20261224113544';
-import { liquidGlass } from '/liquid-glass.js?v=20261224113544';
+import { createSkyEvents } from '/sky-events.js?v=20261225003453';
+import { createFx, sprite } from '/fx.js?v=20261225003453';
+import { createAuroras } from '/aurora.js?v=20261225003453';
+import { createDaylight } from '/daylight.js?v=20261225003453';
+import { createLandscape } from '/landscape.js?v=20261225003453';
+import { createGlassLayer } from '/glass-layer.js?v=20261225003453';
+import { liquidGlass } from '/liquid-glass.js?v=20261225003453';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -24,6 +25,9 @@ sky.setAttribute('aria-hidden','true');
 document.body.prepend(sky);
 const landscape=createLandscape(sky);
 const ctx=sky.getContext('2d');
+const daylight=createDaylight(sky,landscape);
+// How strongly the throwable stars show: 1 at night, 0 while the sun is up.
+let starLight=daylight.brightStars;
 const tools=[...document.querySelectorAll('.orbit canvas')];
 let speed=1;
 try {
@@ -77,6 +81,7 @@ function draw(c,s,t,hidden=false){
   const id=type.id, color=tones[id];
   const clock=t+phase;
   c.save();
+  c.globalAlpha=starLight;
   c.translate(x,y);
   if(hidden){
     ellipse(c,0,0,15,15,'#090a12');
@@ -109,11 +114,11 @@ function draw(c,s,t,hidden=false){
       const age=(i*.618+t*.16)%1;
       const a=i*2.4+clock*.24;
       const d=reach*age;
-      c.globalAlpha=(1-age)*.68;
+      c.globalAlpha=(1-age)*.68*starLight;
       ellipse(c,d*Math.cos(a),d*Math.sin(a),.68,.68,color);
     }
   }
-  c.globalAlpha=1;
+  c.globalAlpha=starLight;
   ellipse(c,0,0,r*pulse,r*pulse,'#fff');
   c.rotate(phase-.55);
   const distance=s.canvas?141:r*7+5;
@@ -147,6 +152,7 @@ let grab=null;
 // Any visible star can be grabbed: the big ones with planets, Last Light,
 // and the small background stars too. The nearest one to the pointer wins.
 function pickStar(x,y,touch,lift=false){
+  if(starLight<.25)return null;
   const reach=touch?40:28;
   let best=null,bestD=Infinity;
   for(const s of systems){
@@ -155,7 +161,7 @@ function pickStar(x,y,touch,lift=false){
     if(d<Math.max(reach,s.r*6)&&d<bestD){best=s;bestD=d;}
   }
   if(best)return best;
-  if(eventStar)return null;
+  if(eventStar||daylight.faintStars<.25)return null;
   let dot=null,dotD=Infinity;
   for(const d of dots){
     if(d.y>skyBottom())continue;
@@ -181,9 +187,14 @@ try{
     paintBackground(c,w,h){
       if(skyFillH!==h){skyFill=c.createLinearGradient(0,0,0,h);for(const [f,col] of skyStops)skyFill.addColorStop(f,col);skyFillH=h;}
       c.fillStyle=skyFill;c.fillRect(0,0,w,h);
+      c.globalAlpha=daylight.reveal;
+      c.drawImage(daylight.canvas,0,0,w,h);
+      c.globalAlpha=1;
       c.drawImage(sky,0,0,w,h);
+      c.globalAlpha=daylight.reveal;
       const r=landscape.canvas.getBoundingClientRect();
       c.drawImage(landscape.canvas,r.left,r.top,r.width,r.height);
+      c.globalAlpha=1;
     },
   });
 }catch(err){console.warn(err);glass=null;}
@@ -194,7 +205,7 @@ liquidGlass(hint,{bezel:14,press:false});
 let hintSeen=false;
 try{hintSeen=localStorage.getItem('neo-thrown')==='1';}catch{}
 if(!hintSeen){
-  setTimeout(()=>{if(!hintSeen)hint.classList.add('show');},4500);
+  setTimeout(()=>{if(!hintSeen&&starLight>.6)hint.classList.add('show');},4500);
   setTimeout(()=>hint.classList.remove('show'),14000);
 }
 function dismissHint(){
@@ -347,7 +358,7 @@ function drawTrail(s){
   ctx.strokeStyle=tones[s.type.id];
   for(let i=1;i<t.length;i++){
     const k=i/t.length;
-    ctx.globalAlpha=k*.55;
+    ctx.globalAlpha=k*.55*starLight;
     ctx.lineWidth=(s.r*1.6+1)*k;
     ctx.beginPath();ctx.moveTo(t[i-1].x,t[i-1].y);ctx.lineTo(t[i].x,t[i].y);ctx.stroke();
   }
@@ -357,6 +368,7 @@ function drawPlain(s,t){
   const size=s.r*(9+Math.sin(t*2+s.phase));
   ctx.save();
   ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=starLight;
   ctx.drawImage(sprite(tones[s.type.id]),s.x-size/2,s.y-size/2,size,size);
   ctx.restore();
 }
@@ -490,11 +502,14 @@ function frame(now){
   const scroll=paused||eventStar?0:dt*speed*(reduced.matches ? .25 : 1);
   travel+=scroll;
   const motion=reduced.matches?0:time;
+  daylight.update(time,dt);
+  starLight=daylight.brightStars;
+  const faint=daylight.faintStars;
   ctx.clearRect(0,0,innerWidth,innerHeight);
   const pdt=paused?0:dt;
   if(!reduced.matches){
-    auroras.update(time,!!eventStar);
-    auroras.draw(ctx,time,innerWidth,innerHeight);
+    auroras.update(time,!!eventStar||!daylight.dark);
+    auroras.draw(ctx,time,innerWidth,innerHeight,daylight.auroras);
   }
   physics(pdt);
   fx.update(pdt);
@@ -508,13 +523,13 @@ function frame(now){
   if(!eventStar && !paused){
     // Keep the sky full: new stars rise in at the edge; after Last Light
     // has emptied the sky they twinkle back in anywhere.
-    if(big<density()*.5){spawn(true);const n=systems.at(-1);fx.flash({x:n.x,y:n.y,r:n.r*8,life:.8,color:tones[n.type.id]});}
+    if(big<density()*.5){spawn(true);const n=systems.at(-1);if(starLight>.5)fx.flash({x:n.x,y:n.y,r:n.r*8,life:.8,color:tones[n.type.id]});}
     else if(big<density()&&time>=nextSpawn){spawn();nextSpawn=time+.4;}
   }
   for(const s of systems){
     if(!s.grabbed&&s.doom==null&&spin)turn(s,spin,P);
     if(s.y>=0 && s.y<=innerHeight && s.x>=0 && s.x<=innerWidth && !paused && !eventStar && !s.grabbed){
-      if(s.type.id===6&&!s.spent){
+      if(s.type.id===6&&!s.spent&&starLight>.9){
         s.y=Math.max(s.y,s.r*12);eventStar=s;resumeAt=0;nextShot=time+.4;
       }
     }
@@ -529,18 +544,19 @@ function frame(now){
     }
     // Stars fade and dim towards the horizon, where there's more air to look through.
     const haze=Math.max(.2,Math.min(1,(low-dot.y)/(innerHeight*.45)));
-    ctx.globalAlpha=eventStar ? .065 : (.25+dot.r*.35+.12*Math.sin(motion*1.3+dot.tw))*haze;
+    if(!faint)continue;
+    ctx.globalAlpha=(eventStar ? .065 : (.25+dot.r*.35+.12*Math.sin(motion*1.3+dot.tw))*haze)*faint;
     ctx.beginPath();ctx.arc(dot.x,dot.y,dot.r,0,tau);ctx.fill();
   }
   ctx.globalAlpha=1;
   if(!reduced.matches){
-    skyEvents.update(time,!!eventStar,pdt);
+    skyEvents.update(time,!!eventStar,pdt,daylight.dark);
     skyEvents.draw(ctx,time);
   }
   systems=systems.filter(s=>!s.dead&&(s.grabbed||s===eventStar||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+500)));
-  for(const s of systems)if(!s.dim && s!==eventStar)drawTrail(s);
+  for(const s of systems)if(starLight && !s.dim && s!==eventStar)drawTrail(s);
   for(const s of systems){
-    if(s.dim || s===eventStar)continue;
+    if(!starLight || s.dim || s===eventStar)continue;
     if(s.doom!=null){drawDoom(s);continue;}
     if(s.plain)drawPlain(s,motion);
     else draw(ctx,s,motion);
@@ -566,6 +582,7 @@ function frame(now){
       ctx.restore();
     }
   }
+  daylight.clouds.draw(ctx,daylight.sun.altitude,reduced.matches?0:pdt);
   fx.draw(ctx);
   ctx.restore();
   fx.drawTint(ctx,innerWidth,innerHeight);
@@ -573,4 +590,4 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if(location.search.includes('skydebug'))window.__neoSky={get systems(){return systems;},get dots(){return dots;},skyEvents,fx,auroras,get time(){return time;}};
+if(location.search.includes('skydebug'))window.__neoSky={daylight,get systems(){return systems;},get dots(){return dots;},skyEvents,fx,auroras,get time(){return time;}};

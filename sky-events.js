@@ -4,7 +4,7 @@
 // Events are deliberately rare: on average one every 40 seconds or so, at most
 // three at once, and nothing during the eclipse event in stars.js.
 
-import { sprite } from '/fx.js?v=20261224113544';
+import { sprite } from '/fx.js?v=20261225003453';
 
 const tau = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -545,6 +545,8 @@ function saucer(now) {
   };
 }
 
+// The true ones only show against a dark sky; the rest turn up by day too.
+const nightOnly = new Set([shootingStar, satellite, comet, shower]);
 const kinds = [
   [shootingStar, 46],
   [fighter, 12],
@@ -554,15 +556,15 @@ const kinds = [
   [comet, 7],
   [shower, 3],
 ];
-const totalWeight = kinds.reduce((sum, [, weight]) => sum + weight, 0);
 
-function chooseKind() {
-  let n = Math.random() * totalWeight;
-  for (const [make, weight] of kinds) {
+function chooseKind(dark) {
+  const list = dark ? kinds : kinds.filter(([make]) => !nightOnly.has(make));
+  let n = Math.random() * list.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [make, weight] of list) {
     n -= weight;
     if (n < 0) return make;
   }
-  return shootingStar;
+  return list[0][0];
 }
 
 // The sky clock `now` is the stars' own clock, so events pause with the tab and during the eclipse.
@@ -572,13 +574,13 @@ export function createSkyEvents(effects) {
   let nextAt = null;
   let spawned = 0;
   return {
-    update(now, blocked, dt = 0) {
+    update(now, blocked, dt = 0, dark = true) {
       if (nextAt === null) nextAt = now + rand(6, 14);
       if (now >= nextAt) {
         if (blocked || active.length >= 3) {
           nextAt = now + 3;
         } else {
-          const made = chooseKind()(now);
+          const made = chooseKind(dark)(now);
           active.push(...(Array.isArray(made) ? made : [made]));
           spawned++;
           nextAt = now + rand(25, 60);

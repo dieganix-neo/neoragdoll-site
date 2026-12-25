@@ -1,4 +1,4 @@
-// A near-black landscape along the bottom of the homepage: rolling hills,
+// The landscape along the bottom of the homepage: rolling hills,
 // a forest of spruce and pine silhouettes in random sizes, spacing and lean,
 // and now and then a big mountain behind. A new landscape is generated on
 // every visit; resizing redraws the same one.
@@ -38,9 +38,9 @@ function spruce(ctx, r, x, y, h, w, lean) {
 }
 
 // A dead snag: a bare leaning trunk with a few short broken branches.
-function snag(ctx, r, x, y, h, lean) {
+function snag(ctx, r, x, y, h, lean, color) {
   const top = [x + lean * h, y - h];
-  ctx.strokeStyle = '#000';
+  ctx.strokeStyle = color;
   ctx.lineCap = 'round';
   ctx.lineWidth = Math.max(1.2, h * .035);
   ctx.beginPath();
@@ -91,9 +91,14 @@ export function createLandscape(after) {
   const seed = Math.floor(Math.random() * 2 ** 31);
   const hasMountain = location.search.includes('mountain') || (seed % 100) < 22;   // roughly one visit in five
 
+  // Mountain, far hills, middle hills and near forest: night colours until told otherwise.
+  let colors = ['#070c1e', '#050a19', '#02050e', '#000'];
+  const scaleNow = () => Math.min(1.15, Math.max(.6, Math.min(innerWidth, innerHeight) / 800));
+
   function draw() {
+    const [mountain, farHills, midHills, forest] = colors;
     const w = innerWidth, H = innerHeight;
-    const scale = Math.min(1.15, Math.max(.6, Math.min(w, H) / 800));
+    const scale = scaleNow();
     const h = Math.round(H * .62);
     const ratio = Math.min(devicePixelRatio, 2);
     canvas.width = w * ratio;
@@ -118,29 +123,30 @@ export function createLandscape(after) {
       }));
       fill(ctx, w, h, x => {
         const u = x / w, e = env(u);
-        return horizon - 18 * scale - peakH * (e * (1 + .3 * sample(broad, u * 3 % 1)) + .07 * Math.sqrt(e) * sample(detail, u));
-      }, '#070c1e');
+        const fold = Math.abs((u * 3 + 1) % 2 - 1);   // back and forth, so the ridge has no steps
+        return horizon - 18 * scale - peakH * (e * (1 + .3 * sample(broad, fold)) + .07 * Math.sqrt(e) * sample(detail, u));
+      }, mountain);
     }
 
     // Two layers of distant hills, each darker as they come closer.
     const far = fractal(r, 8, .55), mid = fractal(r, 8, .58);
     const farTop = x => horizon - 14 * scale - 16 * scale * sample(far, x / w);
     const midTop = x => horizon + 4 * scale - 12 * scale * sample(mid, x / w);
-    fill(ctx, w, h, farTop, '#050a19');
+    fill(ctx, w, h, farTop, farHills);
     for (let x = r() * 4; x < w; x += 2 + r() * 6) {
       const th = (4 + r() * 9) * scale;
-      ctx.fillStyle = '#050a19';
+      ctx.fillStyle = farHills;
       spruce(ctx, r, x, farTop(x) + 2, th, th * .32, (r() - .5) * .06);
     }
-    fill(ctx, w, h, midTop, '#02050e');
+    fill(ctx, w, h, midTop, midHills);
     for (let x = r() * 6; x < w; x += 3 + r() * 9) {
       if (r() < .05) { x += 40 * scale * r(); continue; }
       const th = (9 + r() * 20) * scale;
-      ctx.fillStyle = '#02050e';
+      ctx.fillStyle = midHills;
       spruce(ctx, r, x, midTop(x) + 2, th, th * .3, (r() - .5) * .08);
     }
 
-    // The near forest, pure black. We're standing in a clearing, so the trees
+    // The near forest, pure black at night. We're standing in a clearing, so the trees
     // near the sides of the view rise much taller than the ones straight ahead.
     const ground = fractal(r, 7, .5);
     const groundTop = x => h - 26 * scale - 8 * scale * sample(ground, x / w);
@@ -157,12 +163,11 @@ export function createLandscape(after) {
       x += Math.max(6, th * (.1 + r() * .22));
     }
     trees.sort((a, b) => a.th - b.th);
-    ctx.fillStyle = '#000';
-    fill(ctx, w, h, groundTop, '#000');
+    fill(ctx, w, h, groundTop, forest);
     for (const t of trees) {
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = forest;
       const y = groundTop(t.x) + 3;
-      if (t.kind === 'snag') snag(ctx, r, t.x, y, t.th * .9, t.lean);
+      if (t.kind === 'snag') snag(ctx, r, t.x, y, t.th * .9, t.lean, forest);
       else spruce(ctx, r, t.x, y, t.th, t.w, t.lean);
     }
   }
@@ -173,5 +178,14 @@ export function createLandscape(after) {
     clearTimeout(pending);
     pending = setTimeout(draw, 120);
   });
-  return { canvas, hasMountain };
+  return {
+    canvas,
+    hasMountain,
+    colour(next) {
+      colors = next;
+      draw();
+    },
+    // Where the sky meets the farthest hills, in page pixels.
+    horizon: () => innerHeight - 86 * scaleNow(),
+  };
 }

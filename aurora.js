@@ -180,8 +180,8 @@ export function createAuroras() {
       }
       list = list.filter(a => now < a.end);
     },
-    draw(ctx, now, w, h) {
-      if (!list.length) return;
+    draw(ctx, now, w, h, strength = 1) {
+      if (!list.length || strength <= 0) return;
       const S = Math.max(SCALE, w / 1100);   // cap the strip count on very wide screens
       const bw = Math.ceil(w / S), bh = Math.ceil(h / S);
       if (buffer.width !== bw || buffer.height !== bh) {
@@ -256,9 +256,9 @@ export function createAuroras() {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.imageSmoothingEnabled = true;
-      ctx.globalAlpha = .5;
+      ctx.globalAlpha = .5 * strength;
       ctx.drawImage(haze, 0, 0, w, h);
-      ctx.globalAlpha = .9;
+      ctx.globalAlpha = .9 * strength;
       ctx.drawImage(buffer, 0, 0, bw * S, bh * S);
       // The aurora's light spills onto the sky near the horizon, behind the trees.
       for (const a of list) {
@@ -267,7 +267,7 @@ export function createAuroras() {
         const g = ctx.createLinearGradient(0, h * .45, 0, h);
         g.addColorStop(0, 'rgba(0,0,0,0)');
         g.addColorStop(1, a.low);
-        ctx.globalAlpha = .16 * life * a.brightness;
+        ctx.globalAlpha = .16 * strength * life * a.brightness;
         ctx.fillStyle = g;
         ctx.fillRect(0, h * .45, w, h * .55);
       }
