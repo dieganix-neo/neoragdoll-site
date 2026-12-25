@@ -9,6 +9,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <timeapi.h>
+#include <wincrypt.h>
 #include <algorithm>
 #include <atomic>
 #include <string>
@@ -22,7 +23,7 @@ using std::wstring;
 namespace {
 
 constexpr wchar_t kClass[] = L"NeoAutoClicker", kTipClass[] = L"NeoAutoClickerTip", kTitle[] = L"Neo Auto Clicker";
-constexpr int kWidth = 560, kHeight = 642;   // at 100% scaling
+constexpr int kWidth = 680, kHeight = 654;   // at 100% scaling
 constexpr UINT WM_APP_FINISHED = WM_APP + 1, WM_APP_PICKED = WM_APP + 2, WM_APP_SHOW = WM_APP + 3;
 enum { TIMER_COUNT = 1, TIMER_REVEAL = 2, TIMER_TIP = 3 };
 enum { HOTKEY_START, HOTKEY_STOP, HOTKEY_TOGGLE, HOTKEY_CANCEL_PICK };
@@ -157,17 +158,20 @@ LRESULT CALLBACK MouseHook(int code, WPARAM message, LPARAM data) {
   return CallNextHookEx(nullptr, code, message, data);
 }
 
-HFONT TipFont(int size, int weight, UINT dpi) {
-  return CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+// NEO Pixel 8 at 16px, rounded down so each of its pixels covers whole screen pixels. It has no Arabic.
+HFONT TipFont(UINT dpi) {
+  const bool arabic = std::any_of(g_tipHint.begin(), g_tipHint.end(), [](wchar_t c) { return c >= 0x0600 && c < 0x0700; });
+  if (arabic) return CreateFontW(-MulDiv(13, dpi, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+  return CreateFontW(-8 * static_cast<int>(dpi * 2 / 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, NONANTIALIASED_QUALITY, 0, L"NEO Pixel 8");
 }
 
 void MoveTip() {
   POINT p; if (!GetCursorPos(&p)) return;
   const UINT dpi = GetDpiForWindow(g_tip);
-  HDC dc = GetDC(g_tip); HFONT font = TipFont(12, FW_NORMAL, dpi); HGDIOBJ old = SelectObject(dc, font);
+  HDC dc = GetDC(g_tip); HFONT font = TipFont(dpi); HGDIOBJ old = SelectObject(dc, font);
   SIZE hint{}; GetTextExtentPoint32W(dc, g_tipHint.c_str(), static_cast<int>(g_tipHint.size()), &hint);
   SelectObject(dc, old); DeleteObject(font); ReleaseDC(g_tip, dc);
-  const int w = std::max<int>(hint.cx, MulDiv(120, dpi, 96)) + MulDiv(28, dpi, 96), h = MulDiv(58, dpi, 96), gap = MulDiv(18, dpi, 96);
+  const int w = std::max<int>(hint.cx, MulDiv(150, dpi, 96)) + MulDiv(28, dpi, 96), h = MulDiv(58, dpi, 96), gap = MulDiv(18, dpi, 96);
   MONITORINFO monitor{}; monitor.cbSize = sizeof(monitor); GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &monitor);
   const int x = p.x + gap + w > monitor.rcMonitor.right ? p.x - gap - w : p.x + gap;
   const int y = p.y + gap + h > monitor.rcMonitor.bottom ? p.y - gap - h : p.y + gap;
@@ -184,13 +188,13 @@ void PaintTip(HWND tip) {
   const UINT dpi = GetDpiForWindow(tip); const int pad = MulDiv(14, dpi, 96);
   POINT p{}; GetCursorPos(&p);
   const wstring where = L"X " + std::to_wstring(p.x) + L"    Y " + std::to_wstring(p.y);
-  HFONT big = TipFont(16, FW_SEMIBOLD, dpi), normal = TipFont(12, FW_NORMAL, dpi);
-  HGDIOBJ oldFont = SelectObject(dc, big); SetTextColor(dc, RGB(168, 199, 250));
+  HFONT font = TipFont(dpi);
+  HGDIOBJ oldFont = SelectObject(dc, font); SetTextColor(dc, RGB(168, 199, 250));
   TextOutW(dc, pad, MulDiv(8, dpi, 96), where.c_str(), static_cast<int>(where.size()));
-  SelectObject(dc, normal); SetTextColor(dc, RGB(170, 176, 184));
+  SetTextColor(dc, RGB(170, 176, 184));
   TextOutW(dc, pad, MulDiv(32, dpi, 96), g_tipHint.c_str(), static_cast<int>(g_tipHint.size()));
   BitBlt(screen, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
-  SelectObject(dc, oldFont); DeleteObject(big); DeleteObject(normal);
+  SelectObject(dc, oldFont); DeleteObject(font);
   SelectObject(dc, oldBitmap); DeleteObject(bitmap); DeleteDC(dc);
   EndPaint(tip, &ps);
 }
@@ -331,10 +335,28 @@ struct Callback final : Interface {
   Function run;
 };
 
-wstring Resource(int id) {
+struct Bytes { const BYTE* data = nullptr; DWORD size = 0; };
+
+Bytes ResourceBytes(int id) {
   HRSRC found = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10) /*RT_RCDATA*/);
-  if (!found) return L"";
-  return FromUtf8(static_cast<const char*>(LockResource(LoadResource(nullptr, found))), static_cast<int>(SizeofResource(nullptr, found)));
+  if (!found) return {};
+  return {static_cast<const BYTE*>(LockResource(LoadResource(nullptr, found))), SizeofResource(nullptr, found)};
+}
+
+wstring Resource(int id) {
+  const Bytes b = ResourceBytes(id);
+  return FromUtf8(reinterpret_cast<const char*>(b.data), static_cast<int>(b.size));
+}
+
+wstring ResourceBase64(int id) {
+  const Bytes b = ResourceBytes(id);
+  constexpr DWORD format = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
+  DWORD length = 0;
+  if (!b.size || !CryptBinaryToStringW(b.data, b.size, format, nullptr, &length)) return L"";
+  wstring out(length, L'\0');
+  if (!CryptBinaryToStringW(b.data, b.size, format, &out[0], &length)) return L"";
+  out.resize(length);   // the first call counted the ending zero
+  return out;
 }
 
 wstring Page() {
@@ -342,6 +364,7 @@ wstring Page() {
   const auto put = [&](const wstring& mark, const wstring& text) { const size_t at = page.find(mark); if (at != wstring::npos) page.replace(at, mark.size(), text); };
   put(L"/*STRINGS*/", Resource(IDR_STRINGS));
   put(L"/*APP*/", Resource(IDR_APP));
+  put(L"/*FONT*/", ResourceBase64(IDR_FONT));
   return page;
 }
 
@@ -482,6 +505,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   RegisterClassExW(&c);
   c.lpfnWndProc = TipProc; c.lpszClassName = kTipClass;
   RegisterClassExW(&c);
+
+  // For the hint while picking a spot. The page gets its own copy.
+  const Bytes font = ResourceBytes(IDR_FONT); DWORD fonts = 0;
+  AddFontMemResourceEx(const_cast<BYTE*>(font.data), font.size, nullptr, &fonts);
 
   // Middle of the screen the mouse is on.
   POINT mouse{}; GetCursorPos(&mouse);

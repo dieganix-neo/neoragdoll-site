@@ -2,6 +2,13 @@
 // The launcher's window. All text from the internet goes in with textContent.
 const $ = s => document.querySelector(s);
 const main = $('#main'), dlg = $('#dialog');
+// Text sizes where every pixel of the font covers whole screen pixels, also when Windows scales the screen.
+function sharpText() {
+  const r = devicePixelRatio, fit = r < 1 ? Math.round : Math.floor;
+  for (const n of [2, 3, 6]) document.documentElement.style.setProperty(`--f${n * 8}`, `${8 * Math.max(1, fit(n * r)) / r}px`);
+}
+sharpText();
+addEventListener('resize', sharpText);
 let S = null, manifest = null, view = 'play', packId = null;
 const progress = new Map(), support = {};
 const LOADERS = { vanilla: 'Vanilla', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' };

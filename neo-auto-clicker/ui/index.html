@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <title>Neo Auto Clicker</title>
 <style>
+/* NEO Pixel 8 (source in /neo-pixel-font) is only sharp when each of its pixels covers whole screen pixels:
+   app.js adjusts these sizes for screens scaled to 125% and the like. It has one weight, so no bold. */
+@font-face{font-family:"NEO Pixel 8";src:url(data:font/ttf;base64,/*FONT*/);font-display:block}
 *{box-sizing:border-box}
 :root{
+  --f16:16px;--f24:24px;
   --card:rgba(24,25,30,.62);--card2:rgba(255,255,255,.045);--field:rgba(255,255,255,.07);--line:rgba(255,255,255,.085);--line2:rgba(255,255,255,.14);
   --text:#e6e7ea;--dim:#9aa0a6;--blue:#a8c7fa;--blue-line:#0b57d0;--red:#f2b8b5;--ok:#6dd58c;--warn:#ffd36a;
   --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)
 }
 html{background:#000}
-html,body{margin:0;height:100%;overflow:hidden;color:var(--text);color-scheme:dark;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--text);color-scheme:dark;font:var(--f16)/1.25 "NEO Pixel 8","Segoe UI",system-ui,sans-serif;font-synthesis:none;user-select:none;cursor:default}
 button,input{font:inherit;color:inherit}
+h2,small{font-size:inherit;font-weight:inherit}
 button{background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 [hidden]{display:none!important}
@@ -32,8 +37,8 @@ svg{display:block;flex:none}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 
 /* Title bar */
-#bar{display:flex;align-items:center;gap:10px;height:44px;padding-inline-start:16px;color:#d7d9dd;font-size:13px}
-#bar b{font-weight:500;flex:1}
+#bar{display:flex;align-items:center;gap:10px;height:44px;padding-inline-start:16px;color:#d7d9dd}
+#bar b{flex:1}
 #bar button{width:46px;height:44px;display:grid;place-items:center;color:var(--dim);transition:background .2s,color .2s}
 #bar button:hover{background:#ffffff14;color:#fff}
 #bar button:active{background:#ffffff24}
@@ -47,7 +52,7 @@ main,#bar{transition:opacity .16s,transform .16s var(--ease)}
 .closing main,.closing #bar,.closing #sky{opacity:0;transform:scale(.98);transition:opacity .16s,transform .16s}
 
 .top{display:flex;align-items:center;gap:12px;height:38px}
-.status{display:flex;align-items:center;gap:9px;min-width:0;flex:1;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.status{display:flex;align-items:center;gap:9px;min-width:0;flex:1;color:var(--dim);font-variant-numeric:tabular-nums}
 .status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#777;flex:none;transition:background .3s}
 .running .dot{background:var(--ok);animation:beat 1.6s infinite}
@@ -60,7 +65,7 @@ main,#bar{transition:opacity .16s,transform .16s var(--ease)}
   background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.035)),var(--card);
   backdrop-filter:blur(18px) saturate(130%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 40px rgba(0,0,0,.35);transition:border-color .3s}
 .card:hover{border-color:var(--line2)}
-.card h2{margin:0 0 10px;font-size:13px;font-weight:500;color:#c4c7cc}
+.card h2{margin:0 0 10px;color:#c4c7cc}
 fieldset{all:unset;display:block}
 .card>*{transition:opacity .3s}
 fieldset:disabled .card>*{opacity:.42}   /* not the card itself: that would switch off its blur */
@@ -69,11 +74,11 @@ fieldset:disabled *{pointer-events:none}
 
 .interval{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .unit{display:grid;gap:5px}
-.unit small{color:var(--dim);font-size:12px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unit small{color:var(--dim);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .input{width:100%;min-width:0;height:36px;padding:0 12px;background:var(--field);border:0;border-bottom:1px solid #8e918f;border-radius:8px 8px 0 0;outline:none;text-align:right;font-variant-numeric:tabular-nums;user-select:text;cursor:text;transition:background .2s,border-color .2s,box-shadow .25s}
 .input:hover{background:rgba(255,255,255,.1)}
 .input:focus{border-bottom-color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue);background:rgba(255,255,255,.1)}
-.unit .input{text-align:center;font-size:16px;height:40px}
+.unit .input{text-align:center;height:40px}
 
 .row{display:flex;align-items:center;gap:10px;min-height:36px}
 .row+.row{margin-top:8px}
@@ -103,7 +108,7 @@ fieldset:disabled *{pointer-events:none}
 
 /* Buttons */
 .buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.btn{position:relative;overflow:hidden;isolation:isolate;height:42px;padding:0 14px;border-radius:100px;border:1px solid var(--blue-line);color:var(--blue);font-weight:500;white-space:nowrap;text-overflow:ellipsis;transition:transform .18s var(--ease),background-color .25s,border-color .25s,color .25s,box-shadow .25s,opacity .25s}
+.btn{position:relative;overflow:hidden;isolation:isolate;height:42px;padding:0 14px;border-radius:100px;border:1px solid var(--blue-line);color:var(--blue);white-space:nowrap;text-overflow:ellipsis;transition:transform .18s var(--ease),background-color .25s,border-color .25s,color .25s,box-shadow .25s,opacity .25s}
 .btn:hover:not(:disabled){background-color:#a8c7fa14;border-color:var(--blue)}
 .btn:active:not(:disabled){transform:scale(.96)}
 .btn.fill{background-color:var(--blue);color:#062e6f;border-color:var(--blue)}
@@ -127,15 +132,15 @@ dialog.out::backdrop{opacity:0;transition:opacity .16s}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.95)}}
 @keyframes popOut{to{opacity:0;transform:translateY(6px) scale(.97)}}
 @keyframes fade{from{opacity:0}}
-dialog h2{margin:0 0 4px;font-size:18px;font-weight:400}
-dialog p{margin:0 0 14px;color:var(--dim);font-size:13px;min-height:36px}
+dialog h2{margin:0 0 4px;font-size:var(--f24)}
+dialog p{margin:0 0 14px;color:var(--dim);min-height:36px}
 dialog p.bad{color:var(--warn)}
 .key{display:flex;align-items:center;gap:8px}
 .key+.key{margin-top:8px}
 .key span{flex:1}
 .key button{height:36px;border-radius:10px;border:1px solid var(--line2);background:var(--card2);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
 .key button:hover{background:#ffffff14;border-color:#ffffff30}
-.key .set{width:168px;font-weight:500}
+.key .set{width:168px}
 .key .clear{width:36px;display:grid;place-items:center;color:var(--dim)}
 .key .set.listening{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 4px #a8c7fa1f}
 .foot{display:flex;justify-content:flex-end;margin-top:18px}

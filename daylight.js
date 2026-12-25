@@ -2,8 +2,8 @@
 // height of the sun where the visitor is. At full night it is exactly the sky the
 // stars were designed on; everything else is blended from the keyframes below.
 
-import { sunPosition, apparent } from '/sun.js?v=20261225003453';
-import { watchPlace, skyNow } from '/place.js?v=20261225003453';
+import { sunPosition, apparent } from '/sun.js?v=20261225013107';
+import { watchPlace, skyNow } from '/place.js?v=20261225013107';
 
 const tau = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
