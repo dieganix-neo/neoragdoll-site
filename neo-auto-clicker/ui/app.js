@@ -16,6 +16,14 @@ let saved = {};            // what is in the settings file
 let running = false, blocked = false, clicks = 0, rate = 0, samples = [], warning = '';
 const t = key => LANGUAGES[language][key] ?? LANGUAGES.en[key];
 
+// Text sizes where every pixel of the font covers whole screen pixels, also when Windows scales the screen.
+function sharpText() {
+  const r = devicePixelRatio, fit = r < 1 ? Math.round : Math.floor;
+  for (const n of [2, 3]) document.documentElement.style.setProperty(`--f${n * 8}`, `${8 * Math.max(1, fit(n * r)) / r}px`);
+}
+sharpText();
+addEventListener('resize', sharpText);
+
 // ---------- settings ----------
 function clean(raw) {
   const out = { ...DEFAULTS };

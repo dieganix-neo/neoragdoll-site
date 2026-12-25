@@ -15,5 +15,6 @@ esbuild.buildSync({
   bundle: true, platform: 'node', target: 'node18', legalComments: 'eof',
 });
 for (const f of ['manifest.json', 'icon.png']) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
+fs.copyFileSync(path.join(__dirname, 'src/neo-pixel-8.ttf'), path.join(out, 'server/neo-pixel-8.ttf')); // for the Allow window
 const cli = path.join(__dirname, 'node_modules/@anthropic-ai/mcpb/dist/cli/cli.js');
 execFileSync(process.execPath, [cli, 'pack', out, path.join(__dirname, 'dist/NEO-PC-Control.mcpb')], { stdio: 'inherit' });

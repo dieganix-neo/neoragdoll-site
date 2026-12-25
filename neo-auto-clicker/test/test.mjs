@@ -53,6 +53,7 @@ const overTarget = () => run('mouse', TARGET.x + 150, TARGET.y + 150);
 try {
   await open();
   check('window opens', run('state') !== 'none', run('state'));
+  check('the pixel font is in use', await page.evaluate(() => document.fonts.load('16px "NEO Pixel 8"').then(f => f.length === 1 && f[0].status === 'loaded')));
   screenshot('1-ready');
 
   // Same settings as in the GT screenshot: right button, 1 ms, until stopped

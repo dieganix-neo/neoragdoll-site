@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "neo-pc-control",
   "display_name": "NEO PC Control",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lets Claude read, write and delete files, run commands and change settings on this PC.",
   "long_description": "Gives Claude tools for this Windows PC: files, PowerShell and Command Prompt, apps, processes, services, the registry and Windows settings.\n\nRisky actions show a window on this PC and only go ahead when you press Allow. Everything Claude does is written to log.txt in the \"NEO PC Control\" folder in your user folder, along with a copy of every file it changes. Turn it off at any time with \"Turn off.bat\" in that folder.\n\nOnly turn this on for chats you trust: with commands allowed, Claude can do almost anything you can do on this PC.",
   "author": { "name": "NEO", "url": "https://neoragdoll.co.uk" },
