@@ -8,3 +8,9 @@ Static site plus Cloudflare Pages Functions, hosted on Cloudflare Pages.
 - Videos are stored in Workers KV (binding name `VIDEOS`) and are deleted automatically 7 days after upload. Max 200 MB each.
 
 Cloudflare Pages settings: no build command, output directory `/`.
+
+## The homepage sky
+
+The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
+
+Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.13&weather=downpour`. Weather can be `clear`, `cloudy`, `overcast`, `drizzle`, `rain`, `downpour`, `storm`, `hail`, `flurries`, `snow`, `blizzard`, `mist` or `fog`.

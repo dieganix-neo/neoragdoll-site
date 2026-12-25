@@ -1,9 +1,13 @@
-import { createSkyEvents } from '/sky-events.js?v=20261225003417';
-import { createFx, sprite } from '/fx.js?v=20261225003417';
-import { createAuroras } from '/aurora.js?v=20261225003417';
-import { createLandscape } from '/landscape.js?v=20261225003417';
-import { createGlassLayer } from '/glass-layer.js?v=20261225003417';
-import { liquidGlass } from '/liquid-glass.js?v=20261225003417';
+import { createSkyEvents } from '/sky-events.js?v=20261225014258';
+import { createFx, sprite } from '/fx.js?v=20261225014258';
+import { createAuroras } from '/aurora.js?v=20261225014258';
+import { createDaylight } from '/daylight.js?v=20261225014258';
+import { createWeather } from '/weather.js?v=20261225014258';
+import { createAir } from '/air.js?v=20261225014258';
+import { createLens } from '/lens.js?v=20261225014258';
+import { createLandscape } from '/landscape.js?v=20261225014258';
+import { createGlassLayer } from '/glass-layer.js?v=20261225014258';
+import { liquidGlass } from '/liquid-glass.js?v=20261225014258';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -11,8 +15,7 @@ const types = [
   ['Peach Puff','Uncommon',10,27,'#ff9770','Its tiny moons smell of marmalade.'],
   ['Mint Nova','Rare',4,43,'#68ffd0','Scatters minty sparks across the sky.'],
   ['Jelly Giant','Epic',.8,62,'#da91ff','Wobbles every time a planet goes round.'],
-  ['Crownflare','Legendary',.18,82,'#ffb438','Wears a crown made from its own sunbeams.'],
-  ['Last Light','Mythic',.02,103,'#ff466e','Zaps every other star and takes the sky for itself.']
+  ['Crownflare','Legendary',.18,82,'#ffb438','Wears a crown made from its own sunbeams.']
 ].map(([name,tier,chance,size,color,description],id)=>({name,tier,chance,size,color,description,id}));
 const tau=Math.PI*2;
 const tones=['#fff2d9','#c5ddff','#ffbf99','#b6fff7','#e3ceff','#ffdb94','#ff7392'];
@@ -24,7 +27,11 @@ sky.setAttribute('aria-hidden','true');
 document.body.prepend(sky);
 const landscape=createLandscape(sky);
 const ctx=sky.getContext('2d');
-const tools=[...document.querySelectorAll('.orbit canvas')];
+const weather=createWeather();
+const daylight=createDaylight(sky,landscape,weather);
+const air=createAir(landscape.canvas,daylight.clouds,reduced);
+// How strongly the throwable stars show: 1 at night, 0 while the sun is up.
+let starLight=daylight.brightStars;
 let speed=1;
 try {
   speed=Math.max(.25,Math.min(16,Number(localStorage.getItem('neo-speed'))||1));
@@ -72,17 +79,13 @@ function satellite(c,angle,distance,r,design){
   c.restore();
 }
 
-function draw(c,s,t,hidden=false){
+function draw(c,s,t){
   const {type,x,y,r,phase}=s;
   const id=type.id, color=tones[id];
   const clock=t+phase;
   c.save();
+  c.globalAlpha=starLight;
   c.translate(x,y);
-  if(hidden){
-    ellipse(c,0,0,15,15,'#090a12');
-    c.restore();
-    return;
-  }
   const pulse=1+.075*Math.sin(clock*(2+id*.36));
   const reach=r*pulse*(id>=3?12:6);
   const glow=c.createRadialGradient(0,0,0,0,0,reach);
@@ -92,7 +95,7 @@ function draw(c,s,t,hidden=false){
   glow.addColorStop(.52,color+'14');
   glow.addColorStop(1,color+'00');
   ellipse(c,0,0,reach,reach,glow);
-  if(id>=3 || s.canvas){
+  if(id>=3){
     c.save();
     c.rotate(.2+phase*.15);
     for(let i=0;i<4;i++){
@@ -105,29 +108,24 @@ function draw(c,s,t,hidden=false){
       c.rotate(Math.PI/2);
     }
     c.restore();
-    if(id>=3)for(let i=0;i<15;i++){
+    for(let i=0;i<15;i++){
       const age=(i*.618+t*.16)%1;
       const a=i*2.4+clock*.24;
       const d=reach*age;
-      c.globalAlpha=(1-age)*.68;
+      c.globalAlpha=(1-age)*.68*starLight;
       ellipse(c,d*Math.cos(a),d*Math.sin(a),.68,.68,color);
     }
   }
-  c.globalAlpha=1;
+  c.globalAlpha=starLight;
   ellipse(c,0,0,r*pulse,r*pulse,'#fff');
   c.rotate(phase-.55);
-  const distance=s.canvas?141:r*7+5;
-  if(s.canvas){
-    c.strokeStyle=color+'38';
-    c.lineWidth=1.4;
-    c.beginPath();c.ellipse(0,0,distance,distance*.58,0,0,tau);c.stroke();
-  }
-  satellite(c,clock*.69,distance,s.canvas?10:Math.max(.78,r*.48),s.design);
+  const distance=r*7+5;
+  satellite(c,clock*.69,distance,Math.max(.78,r*.48),s.design);
   if(s.second) satellite(c,phase-clock*.41,distance*1.45,r*.36,(s.design+1)%4);
   c.restore();
 }
 
-let dots=[], systems=[], eventStar=null, beam=null, nextShot=0, resumeAt=0;
+let dots=[], systems=[];
 let time=0, travel=0, last=performance.now(), nextSpawn=0;
 const fx=createFx();
 fx.reduced=reduced.matches;
@@ -139,23 +137,23 @@ const auroras=createAuroras();
 // A star thrown hard enough into another one blows the other one up.
 const FRICTION=1.1, BREAK=520, MAX_SPEED=4200;
 const root=document.documentElement;
-const heading=document.querySelector('h1');
+const heading=document.querySelector('h1:not(.quiet)');   // the glass lettering, if the page shows any
 const toolsLink=document.querySelector('body>a');
 const hitR=s=>7+s.r*2.5;
 const speedOf=s=>Math.hypot(s.vx,s.vy);
 let grab=null;
-// Any visible star can be grabbed: the big ones with planets, Last Light,
-// and the small background stars too. The nearest one to the pointer wins.
+// Any visible star can be grabbed: the big ones with planets and the small background stars too. The nearest one to the pointer wins.
 function pickStar(x,y,touch,lift=false){
+  if(starLight<.25)return null;
   const reach=touch?40:28;
   let best=null,bestD=Infinity;
   for(const s of systems){
-    if(s.dim||s.doom!=null||s.dead)continue;
+    if(s.doom!=null||s.dead)continue;
     const d=Math.hypot(s.x-x,s.y-y)-s.r*2;
     if(d<Math.max(reach,s.r*6)&&d<bestD){best=s;bestD=d;}
   }
   if(best)return best;
-  if(eventStar)return null;
+  if(daylight.faintStars<.25)return null;
   let dot=null,dotD=Infinity;
   for(const d of dots){
     if(d.y>skyBottom())continue;
@@ -170,31 +168,35 @@ hint.className='hint';
 hint.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v1.5m0 0a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.4 15a1.6 1.6 0 0 1 2.6-1.9L8 14"/></svg>Grab a star and throw it';
 document.body.append(hint);
 
+// The view without the water on the lens, for the glass and the droplets to bend.
+function paintScene(c,w,h){
+  c.fillStyle='#01020a';c.fillRect(0,0,w,h);
+  c.globalAlpha=daylight.reveal;
+  c.drawImage(daylight.canvas,0,0,w,h);
+  c.globalAlpha=1;
+  c.drawImage(sky,0,0,w,h);
+  c.globalAlpha=daylight.reveal;
+  const land=landscape.canvas.getBoundingClientRect();
+  c.drawImage(landscape.canvas,land.left,land.top,land.width,land.height);
+  c.globalAlpha=1;
+  c.drawImage(air.canvas,0,0,w,h);
+}
+const lens=createLens(air.canvas,paintScene,reduced);
+
 // Liquid glass: the heading is drawn as real refracting glass in WebGL over
 // the sky. If WebGL isn't available the heading stays red.
-const skyStops=[[0,'#000000'],[.35,'#01020a'],[.62,'#050b1f'],[.8,'#0d1838'],[.92,'#1a2a56'],[1,'#22335f']];
-let skyFill=null,skyFillH=0;
 let glass=null;
 try{
-  glass=createGlassLayer({
-    text:heading,
-    paintBackground(c,w,h){
-      if(skyFillH!==h){skyFill=c.createLinearGradient(0,0,0,h);for(const [f,col] of skyStops)skyFill.addColorStop(f,col);skyFillH=h;}
-      c.fillStyle=skyFill;c.fillRect(0,0,w,h);
-      c.drawImage(sky,0,0,w,h);
-      const r=landscape.canvas.getBoundingClientRect();
-      c.drawImage(landscape.canvas,r.left,r.top,r.width,r.height);
-    },
-  });
+  if(heading)glass=createGlassLayer({text:heading,paintBackground:paintScene});
 }catch(err){console.warn(err);glass=null;}
-if(glass)landscape.canvas.after(glass.canvas);
+if(glass)air.canvas.after(glass.canvas);
 // Buttons use the clear CSS glass (thin bright rim, pointer glare, springy press).
 if(toolsLink)liquidGlass(toolsLink,{bezel:20});
 liquidGlass(hint,{bezel:14,press:false});
 let hintSeen=false;
 try{hintSeen=localStorage.getItem('neo-thrown')==='1';}catch{}
 if(!hintSeen){
-  setTimeout(()=>{if(!hintSeen)hint.classList.add('show');},4500);
+  setTimeout(()=>{if(!hintSeen&&starLight>.6)hint.classList.add('show');},4500);
   setTimeout(()=>hint.classList.remove('show'),14000);
 }
 function dismissHint(){
@@ -265,7 +267,7 @@ function boom(s){
   // The shockwave shoves nearby stars outwards.
   const R=150+s.r*30;
   for(const o of systems){
-    if(o===s||o.grabbed||o===eventStar||o.dim||o.doom!=null)continue;
+    if(o===s||o.grabbed||o.doom!=null)continue;
     const dx=o.x-s.x,dy=o.y-s.y,d=Math.hypot(dx,dy);
     if(d>R||d<1)continue;
     const k=Math.min(700,(1-d/R)**1.5*(260+s.r*60)*Math.min(1.6,.6+s.power));
@@ -275,7 +277,7 @@ function boom(s){
   s.dead=true;
 }
 function collide(){
-  const list=systems.filter(s=>!s.dim&&s.doom==null&&!s.dead);
+  const list=systems.filter(s=>s.doom==null&&!s.dead);
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
     const a=list[i],b=list[j];
     if(a.doom!=null||b.doom!=null)continue;
@@ -284,8 +286,8 @@ function collide(){
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,min=hitR(a)+hitR(b);
     if(d>=min)continue;
     const nx=dx/d,ny=dy/d;
-    // Last Light and held stars are immovable; everything else is weighted by size.
-    const fixedA=a.grabbed||a===eventStar,fixedB=b.grabbed||b===eventStar;
+    // Held stars are immovable; everything else is weighted by size.
+    const fixedA=a.grabbed,fixedB=b.grabbed;
     const ma=fixedA?1e9:a.r*a.r+2,mb=fixedB?1e9:b.r*b.r+2;
     const overlap=min-d,share=mb/(ma+mb);
     if(!fixedA){a.x-=nx*overlap*share;a.y-=ny*overlap*share;}
@@ -293,10 +295,8 @@ function collide(){
     const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
     if(rv>=0)continue;
     const impact=-rv;
-    let hitter=va>=vb?a:b,target=hitter===a?b:a;
-    // Last Light can't be destroyed: whatever hits it goes up instead.
-    if(target===eventStar)[hitter,target]=[target,hitter];
-    if(impact>BREAK&&!target.grabbed&&target!==eventStar){doom(target,hitter,impact);continue;}
+    const hitter=va>=vb?a:b,target=hitter===a?b:a;
+    if(impact>BREAK&&!target.grabbed){doom(target,hitter,impact);continue;}
     const e=.82,jimp=-(1+e)*rv/(1/ma+1/mb);
     a.vx-=jimp*nx/ma;a.vy-=jimp*ny/ma;
     b.vx+=jimp*nx/mb;b.vy+=jimp*ny/mb;
@@ -304,7 +304,7 @@ function collide(){
   }
 }
 function physics(dt){
-  if(grab&&(grab.s.dim||grab.s.dead))release();
+  if(grab&&grab.s.dead)release();
   // Fast stars move in small sub-steps so they can't skip past a target between frames.
   let fastest=0;
   for(const s of systems)fastest=Math.max(fastest,speedOf(s));
@@ -347,7 +347,7 @@ function drawTrail(s){
   ctx.strokeStyle=tones[s.type.id];
   for(let i=1;i<t.length;i++){
     const k=i/t.length;
-    ctx.globalAlpha=k*.55;
+    ctx.globalAlpha=k*.55*starLight;
     ctx.lineWidth=(s.r*1.6+1)*k;
     ctx.beginPath();ctx.moveTo(t[i-1].x,t[i-1].y);ctx.lineTo(t[i].x,t[i].y);ctx.stroke();
   }
@@ -357,6 +357,7 @@ function drawPlain(s,t){
   const size=s.r*(9+Math.sin(t*2+s.phase));
   ctx.save();
   ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=starLight;
   ctx.drawImage(sprite(tones[s.type.id]),s.x-size/2,s.y-size/2,size,size);
   ctx.restore();
 }
@@ -453,73 +454,56 @@ resize();
 addEventListener('resize',resize);
 const density=()=>Math.max(10,Math.min(42,innerWidth*innerHeight/35000));
 for(let i=0;i<density();i++)spawn(true);
-const toolStars=tools.map((canvas,i)=>({
-  canvas,x:240,y:240,r:15,phase:i*1.74,design:i,type:types[[2,0,1,2][i]],
-  second:false
-}));
-
-function centre(s){
-  if(!s.canvas)return s;
-  const rect=s.canvas.getBoundingClientRect();
-  return {x:rect.left+rect.width*s.x/480,y:rect.top+rect.height*s.y/480};
-}
-function eclipse(){
-  if(time<nextShot)return;
-  const target=[...systems,...toolStars].find(s=>s!==eventStar&&!s.dim);
-  if(target){
-    const {x,y}=centre(target);
-    target.dim=true;
-    beam={x,y,start:time};
-    nextShot=time+.15;
-  }else if(!resumeAt){
-    resumeAt=time+3;
-  }else if(time>=resumeAt){
-    systems=[eventStar];
-    eventStar.spent=true;
-    eventStar=null;
-    for(const s of toolStars)s.dim=false;
-    beam=null;
-    nextSpawn=travel;
-  }
+// The Tools button is part of a passing cloud. As that cloud leaves the view the button
+// melts out of it and into the next one coming in.
+let ridden=null,shown=1;
+function rideCloud(dt){
+  const seat=daylight.clouds.seat;
+  if(!seat)return;
+  if(ridden===null){ridden=seat.cloud;toolsLink.classList.add('on-cloud');}
+  if(seat.cloud!==ridden){
+    shown=Math.max(0,shown-dt/.35);
+    if(shown===0)ridden=seat.cloud;
+  }else if(shown<1)shown=Math.min(1,shown+dt/.45);
+  if(seat.cloud===ridden){toolsLink.style.left=seat.x+'px';toolsLink.style.top=seat.y+'px';}
+  toolsLink.classList.toggle('light-ink',daylight.clouds.ink==='light');
+  toolsLink.style.opacity=shown===1?'':shown;
 }
 function frame(now){
   const dt=Math.min(.25,(now-last)/1000);
   last=now;
   const paused=document.hidden;
   if(!paused)time+=dt;
-  const scroll=paused||eventStar?0:dt*speed*(reduced.matches ? .25 : 1);
+  const scroll=paused?0:dt*speed*(reduced.matches ? .25 : 1);
   travel+=scroll;
   const motion=reduced.matches?0:time;
-  ctx.clearRect(0,0,innerWidth,innerHeight);
   const pdt=paused?0:dt;
+  weather.update(pdt);
+  daylight.update(time,dt);
+  starLight=daylight.brightStars;
+  const faint=daylight.faintStars;
+  ctx.clearRect(0,0,innerWidth,innerHeight);
   if(!reduced.matches){
-    auroras.update(time,!!eventStar);
-    auroras.draw(ctx,time,innerWidth,innerHeight);
+    auroras.update(time,!daylight.dark);
+    auroras.draw(ctx,time,innerWidth,innerHeight,daylight.auroras);
   }
   physics(pdt);
   fx.update(pdt);
   const [shakeX,shakeY]=fx.offset();
   ctx.save();
   ctx.translate(shakeX,shakeY);
-  heading.style.transform=shakeX||shakeY?`translate(${shakeX*.45}px,${shakeY*.45}px)`:'';
+  if(heading)heading.style.transform=shakeX||shakeY?`translate(${shakeX*.45}px,${shakeY*.45}px)`:'';
   const P=pole();
   const spin=scroll*9/innerHeight;
   const big=systems.filter(s=>!s.plain&&!s.dead).length;
-  if(!eventStar && !paused){
-    // Keep the sky full: new stars rise in at the edge; after Last Light
-    // has emptied the sky they twinkle back in anywhere.
-    if(big<density()*.5){spawn(true);const n=systems.at(-1);fx.flash({x:n.x,y:n.y,r:n.r*8,life:.8,color:tones[n.type.id]});}
+  if(!paused){
+    // Keep the sky full: new stars rise in at the edge, or twinkle in anywhere if it's nearly empty.
+    if(big<density()*.5){spawn(true);const n=systems.at(-1);if(starLight>.5)fx.flash({x:n.x,y:n.y,r:n.r*8,life:.8,color:tones[n.type.id]});}
     else if(big<density()&&time>=nextSpawn){spawn();nextSpawn=time+.4;}
   }
   for(const s of systems){
     if(!s.grabbed&&s.doom==null&&spin)turn(s,spin,P);
-    if(s.y>=0 && s.y<=innerHeight && s.x>=0 && s.x<=innerWidth && !paused && !eventStar && !s.grabbed){
-      if(s.type.id===6&&!s.spent){
-        s.y=Math.max(s.y,s.r*12);eventStar=s;resumeAt=0;nextShot=time+.4;
-      }
-    }
   }
-  if(eventStar && !paused)eclipse();
   ctx.fillStyle='white';
   const low=innerHeight*.92;
   for(const dot of dots){
@@ -529,48 +513,36 @@ function frame(now){
     }
     // Stars fade and dim towards the horizon, where there's more air to look through.
     const haze=Math.max(.2,Math.min(1,(low-dot.y)/(innerHeight*.45)));
-    ctx.globalAlpha=eventStar ? .065 : (.25+dot.r*.35+.12*Math.sin(motion*1.3+dot.tw))*haze;
+    if(!faint)continue;
+    ctx.globalAlpha=(.25+dot.r*.35+.12*Math.sin(motion*1.3+dot.tw))*haze*faint;
     ctx.beginPath();ctx.arc(dot.x,dot.y,dot.r,0,tau);ctx.fill();
   }
   ctx.globalAlpha=1;
   if(!reduced.matches){
-    skyEvents.update(time,!!eventStar,pdt);
+    skyEvents.update(time,!daylight.dark,pdt);
     skyEvents.draw(ctx,time);
   }
-  systems=systems.filter(s=>!s.dead&&(s.grabbed||s===eventStar||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+500)));
-  for(const s of systems)if(!s.dim && s!==eventStar)drawTrail(s);
+  systems=systems.filter(s=>!s.dead&&(s.grabbed||(s.y<innerHeight+12*s.r&&s.y>-500&&s.x>-400&&s.x<innerWidth+500)));
+  for(const s of systems)if(starLight)drawTrail(s);
   for(const s of systems){
-    if(s.dim || s===eventStar)continue;
+    if(!starLight)continue;
     if(s.doom!=null){drawDoom(s);continue;}
     if(s.plain)drawPlain(s,motion);
     else draw(ctx,s,motion);
     if(s.grabbed)drawHeld(s);
   }
-  for(const s of toolStars){
-    const c=s.canvas.getContext('2d');
-    c.clearRect(0,0,480,480);
-    s.x=240+Math.sin(motion*.46+s.phase)*26;
-    s.y=240+Math.sin(motion*.62+s.phase)*32;
-    draw(c,s,motion);
-    s.canvas.style.filter=s.dim?'grayscale(1) brightness(.25)':'';
-  }
-  if(eventStar){
-    draw(ctx,eventStar,motion);
-    if(beam && time-beam.start<.15){
-      ctx.save();
-      ctx.globalAlpha=1-(time-beam.start)/.15;
-      ctx.strokeStyle='#ff4976';ctx.lineWidth=5;
-      ctx.beginPath();ctx.moveTo(eventStar.x,eventStar.y);ctx.lineTo(beam.x,beam.y);ctx.stroke();
-      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
-      ellipse(ctx,beam.x,beam.y,9,9,'#ff9dae');
-      ctx.restore();
-    }
-  }
+  daylight.clouds.draw(ctx,reduced.matches?0:pdt);
+  air.lightning(ctx,time,weather.state.thunder,landscape.horizon());
+  if(toolsLink)rideCloud(dt);
   fx.draw(ctx);
   ctx.restore();
   fx.drawTint(ctx,innerWidth,innerHeight);
   if(glass&&!paused)glass.render(time,pdt);
+  if(!paused){
+    air.draw(weather.state,time,pdt,daylight.light,daylight.fogColour);
+    lens.draw(weather.state,pdt,daylight.light);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if(location.search.includes('skydebug'))window.__neoSky={get systems(){return systems;},get dots(){return dots;},skyEvents,fx,auroras,get time(){return time;}};
+if(location.search.includes('skydebug'))window.__neoSky={daylight,weather,lens,get systems(){return systems;},get dots(){return dots;},skyEvents,fx,auroras,get time(){return time;}};
