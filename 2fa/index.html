@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>2FA codes</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261225212133" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261225212133">
+<link rel="stylesheet" href="/2fa/style.css?v=20261225212133">
+</head>
+<body>
+
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas></div>
+<!-- Lock screen -->
+<section id="lock" hidden>
+  <form class="lock-box" id="unlock-form" autocomplete="off">
+    <div class="lock-icon" id="lock-icon">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#a8c7fa" stroke-width="2" stroke-linecap="round"><rect x="7" y="14" width="18" height="13" rx="3.5"/><path class="shackle" d="M11 14v-3a5 5 0 0 1 10 0v3"/><circle cx="16" cy="20.5" r="1.4" fill="#a8c7fa" stroke="none"/></svg>
+    </div>
+    <h1>2FA codes</h1>
+    <p>Enter your 2FA password to continue</p>
+    <div class="pw-wrap" id="master-wrap">
+      <input class="input" id="master" type="password" placeholder="2FA password" autocomplete="current-password" autofocus required>
+      <button type="button" class="eye rip" data-toggle="master" aria-label="Show password"></button>
+    </div>
+    <p class="error" id="unlock-error" role="alert"></p>
+    <button class="btn fill rip" id="unlock-btn">Unlock</button>
+  </form>
+</section>
+
+<!-- First visit -->
+<section id="setup" hidden>
+  <form class="form" id="setup-form" autocomplete="off">
+    <h2>Set up your 2FA codes</h2>
+    <p class="hint" style="margin:0">This app has its own password, separate from your password vault. If you forget it, the codes can't be recovered.</p>
+    <div><div class="label">Your password vault password (just once, to prove it is you)</div><div class="pw-wrap"><input class="input" id="s-vault" type="password" autocomplete="off" aria-label="Your password vault password (just once, to prove it is you)" required ><button type="button" class="eye rip" data-toggle="s-vault" aria-label="Show password"></button></div></div>
+    <div><div class="label">New password for this app</div><div class="pw-wrap"><input class="input" id="s-new" type="password" autocomplete="new-password" aria-label="New password for this app" required minlength="10"><button type="button" class="eye rip" data-toggle="s-new" aria-label="Show password"></button></div></div>
+    <div><div class="label">New password again</div><div class="pw-wrap"><input class="input" id="s-new2" type="password" autocomplete="new-password" aria-label="New password again" required minlength="10"><button type="button" class="eye rip" data-toggle="s-new2" aria-label="Show password"></button></div></div>
+    <p class="error" id="s-error" role="alert"></p>
+    <div class="form-foot"><button class="btn fill rip" id="s-save">Set up</button></div>
+  </form>
+</section>
+
+<main id="app" hidden><div class="wrap">
+  <div class="top">
+    <h1>2FA codes</h1>
+    <div class="top-actions">
+      <button class="icon-btn rip" id="change" data-tip="Change password" aria-label="Change password"></button>
+      <button class="icon-btn rip" id="lock-btn" data-tip="Lock" aria-label="Lock"></button>
+      <button class="btn rip" id="add"></button>
+    </div>
+  </div>
+  <p class="sub">Tap a code to copy it.</p>
+  <div class="search" id="search"><input id="q" type="search" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off"></div>
+  <div id="list"></div>
+</div></main>
+
+<!-- Add / edit -->
+<dialog id="editor">
+  <form class="form" id="edit-form" autocomplete="off">
+    <h2 id="edit-title"></h2>
+    <div id="key-part">
+      <p class="hint" style="margin:0 0 14px">On the site, turn on 2FA with an authenticator app. It shows a QR code and a setup key: use either one here.</p>
+      <div class="camera" id="camera" hidden><video id="video" muted playsinline></video></div>
+      <div class="pick" id="pick">
+        <button type="button" class="btn rip" id="scan"></button>
+        <label class="btn rip" id="picture"><span id="picture-text"></span><input type="file" id="file" accept="image/*"></label>
+      </div>
+      <div class="label" style="margin-top:16px">Setup key</div>
+      <input class="input plain" id="f-key" placeholder="Paste the key, or a screenshot of the QR code" aria-label="Setup key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="error" id="key-error" role="alert"></p>
+      <div class="result live" id="live" hidden><span>Save, then type this code on the site:</span><b class="code" id="live-code"></b></div>
+    </div>
+    <div><div class="label">Name</div><input class="input plain" id="f-name" placeholder="GitHub" aria-label="Name" maxlength="80" required></div>
+    <div><div class="label">Account</div><input class="input plain" id="f-account" placeholder="Your username or email (optional)" aria-label="Account" maxlength="200" autocapitalize="off" spellcheck="false"></div>
+    <p class="warn" id="keep">Keep the site's backup codes somewhere safe too, in case you ever can't open this app.</p>
+    <div class="form-foot">
+      <button type="button" class="btn danger rip" id="delete" style="margin-right:auto">Delete</button>
+      <button type="button" class="btn rip" data-close>Cancel</button>
+      <button class="btn fill rip" id="edit-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm">
+  <form class="form" id="confirm-form">
+    <h2>Delete this code?</h2>
+    <p class="hint" id="confirm-text" style="margin:0"></p>
+    <div class="form-foot">
+      <button type="button" class="btn rip" data-close>Cancel</button>
+      <button class="btn danger rip" id="confirm-yes">Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="password">
+  <form class="form" id="password-form" autocomplete="off">
+    <h2>Change 2FA password</h2>
+    <p class="hint" style="margin:0">If you forget the new one, the codes can't be recovered.</p>
+    <div><div class="label">Current password</div><div class="pw-wrap"><input class="input" id="p-old" type="password" autocomplete="current-password" aria-label="Current password" required ><button type="button" class="eye rip" data-toggle="p-old" aria-label="Show password"></button></div></div>
+    <div><div class="label">New password</div><div class="pw-wrap"><input class="input" id="p-new" type="password" autocomplete="new-password" aria-label="New password" required minlength="10"><button type="button" class="eye rip" data-toggle="p-new" aria-label="Show password"></button></div></div>
+    <div><div class="label">New password again</div><div class="pw-wrap"><input class="input" id="p-new2" type="password" autocomplete="new-password" aria-label="New password again" required minlength="10"><button type="button" class="eye rip" data-toggle="p-new2" aria-label="Show password"></button></div></div>
+    <p class="error" id="p-error" role="alert"></p>
+    <div class="form-foot">
+      <button type="button" class="btn rip" data-close>Cancel</button>
+      <button class="btn fill rip" id="p-save">Change</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script type="module" src="/2fa/app.js?v=20261225212133"></script>
+</body>
+</html>
