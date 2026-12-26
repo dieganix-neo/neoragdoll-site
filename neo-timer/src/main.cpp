@@ -24,7 +24,7 @@ using std::wstring;
 namespace {
 
 constexpr wchar_t kClass[] = L"NeoTimer", kTitle[] = L"NEO Timer";
-constexpr int kWidth = 320, kHeight = 248;   // at 100% scaling. The page asks for other sizes with "size"
+constexpr int kWidth = 320, kHeight = 274;   // at 100% scaling. The page asks for other sizes with "size"
 constexpr long long kLongest = 359999000;    // 99:59:59
 constexpr UINT WM_APP_SHOW = WM_APP + 1;
 enum { TIMER_TICK = 1, TIMER_REVEAL = 2 };

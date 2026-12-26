@@ -102,7 +102,7 @@ try {
   spawnSync('taskkill', ['/im', 'NeoTimer.exe']); check('it closes when Windows asks', await Promise.race([app.gone.then(() => true), sleep(6000).then(() => false)]));
   check('settings are stored', existsSync(settingsFile)); await sleep(1500);
   await open(); check('size and place come back after a restart', place().slice(0, 4).join() === dropped.slice(0, 4).join(), run('state'));
-  await page.click('#grow', { force: true }); await sleep(500); check('back to full size', size() === `${px(320)}x${px(268)}`, size());
+  await page.click('#grow', { force: true }); await sleep(500); check('back to full size', size() === `${px(320)}x${px(274)}`, size());
   await page.click('#tab1'); await sleep(200); check('the countdown comes back too', await time() === '00:03', await time());
 
   // Ends while minimised: comes up by itself, but leaves the keyboard alone
@@ -118,8 +118,12 @@ try {
   await page.click('#key0'); await page.keyboard.press('F8'); await sleep(200); check('a new hotkey is shown', await page.textContent('#key0') === 'F8');
   run('key', F8); await sleep(300); check('the new hotkey works', await has('running')); run('key', F8); run('key', F10); await sleep(200);
   run('key', F9); await sleep(200); check('the old one no longer does', !(await has('running')));
-  await page.click('#top'); await sleep(200); run('mouse', 5, 700, 'click'); await sleep(400);
-  const spot = place(); check('Always on top can be switched off', run('at', spot[0] + px(100), spot[1] + px(100)) === 'other');
+  // With the real mouse, so the timer is the active window until the other one is clicked
+  const spot = place(), knob = await page.locator('#top').boundingBox();
+  run('mouse', spot[0] + px(knob.x + knob.width / 2), spot[1] + px(knob.y + knob.height / 2), 'click'); await sleep(400);
+  check('the switch turns off', await page.getAttribute('#top', 'aria-checked') === 'false' && run('front') === 'app');
+  run('mouse', 5, 700, 'click'); await sleep(400);
+  check('Always on top can be switched off', run('at', spot[0] + px(100), spot[1] + px(100)) === 'other');
   await page.evaluate(() => { document.querySelector('#top').click(); document.querySelector('#sound').click(); }); await sleep(300);
   check('and on again', run('at', spot[0] + px(100), spot[1] + px(100)) === 'app');
   check('both switches are stored', (s => s.top === true && s.sound === false)(JSON.parse(readFileSync(settingsFile, 'utf8'))));

@@ -6,7 +6,7 @@ const host = window.chrome?.webview;
 const send = (...parts) => host?.postMessage(parts.join('|'));
 
 const STOPWATCH = 0, COUNTDOWN = 1, LONGEST = 359999;       // 99:59:59 in seconds
-const FULL = [320, 268], MINI = [208, 64];
+const FULL = [320, 274], MINI = [208, 64];
 const PRESETS = [['1m', 60], ['5m', 300], ['10m', 600], ['30m', 1800], ['1h', 3600]];
 const DEFAULTS = {
   mode: STOPWATCH, duration: 300, sound: true, top: true, mini: false, place: null,
