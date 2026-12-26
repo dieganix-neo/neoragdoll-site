@@ -445,7 +445,6 @@ addEventListener('pointerdown', e => {
 
 // ---------- messages from the app ----------
 const HANDLERS = {
-  debug(t) { window.debugText = t; },
   keyboard(delay, every, ...symbols) {
     repeat = { repeatDelay: +delay || 500, repeatEvery: +every || 33 };
     for (const s of symbols) { const [vk, c] = s.split(','); layoutKeys[vk] = String.fromCharCode(c).toUpperCase(); }

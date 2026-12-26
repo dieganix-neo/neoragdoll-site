@@ -101,6 +101,8 @@ int wmain(int argc, wchar_t** argv) {
     HWND app = nullptr; for (int n = 0; n < 5000 && !(app = FindWindowW(L"NeoMacroRecorder", nullptr)); n++) Sleep(2);
     if (!app) return 1;
     puts(IsWindowVisible(app) ? "already" : "early"); ShowWindow(app, SW_SHOWNOACTIVATE);
+  } else if (!wcscmp(command, L"front")) {    // front, for a picture: above the other windows, without using it
+    if (HWND app = FindWindowW(L"NeoMacroRecorder", nullptr)) for (HWND place : {HWND_TOPMOST, HWND_NOTOPMOST}) SetWindowPos(app, place, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   } else if (!wcscmp(command, L"close")) {    // close, like Alt+F4
     if (HWND app = FindWindowW(L"NeoMacroRecorder", nullptr)) PostMessageW(app, WM_CLOSE, 0, 0);
   } else if (!wcscmp(command, L"state")) {    // prints left top right bottom minimized
