@@ -92,6 +92,9 @@ try {
   await set('speed', 2); await set('times', 3); await set('gap', 150);
   const fast = solid(await playOnce(12000)), third = fast.length / 3;
   check('3 repeats', third === did.length && [0, 1, 2].every(n => words(fast.slice(n * third, (n + 1) * third)) === words(did)), fast.length);
+  const offs = (a, b, k = 1) => a.map((e, i) => ((b[i].t - b[0].t) - (e.t - a[0].t) / k).toFixed(1)).join(' ');
+  console.log('offsets, once:', offs(did, again)); for (const n of [0, 1, 2]) console.log(`offsets, fast ${n + 1}:`, offs(did, fast.slice(n * third, (n + 1) * third), 2));
+  console.log('loop starts:', fast[third].t - fast[0].t, fast[2 * third].t - fast[third].t);
   check('twice as fast', drift(did, fast.slice(0, did.length), 2) < 15, drift(did, fast.slice(0, did.length), 2).toFixed(1) + ' ms off');
   const length = await page.evaluate(() => duration(current.steps)), loop = fast[third].t - fast[0].t;
   check('pause between repeats', Math.abs(loop - (length / 2 + 150)) < 10, `${loop.toFixed(1)} ms, expected ${length / 2 + 150}`);
