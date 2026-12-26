@@ -2,8 +2,8 @@
 // and classifying each move (Brilliant, Great, Best, Excellent, Good, Book,
 // Inaccuracy, Mistake, Miss, Blunder) with Lichess's open accuracy formula.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226030443';
-import { winPct } from '/chess-engine.js?v=20261226030443';
+import { Chess } from '/vendor/chessjs.js?v=20261226030720';
+import { winPct } from '/chess-engine.js?v=20261226030720';
 
 export const CLASSES = [
   ['brilliant', 'Brilliant'], ['great', 'Great'], ['best', 'Best'], ['excellent', 'Excellent'], ['good', 'Good'],
