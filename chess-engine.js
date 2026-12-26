@@ -58,7 +58,8 @@ export class Engine {
         onInfo?.(entry);
       };
       this.send('position fen ' + fen);
-      const go = movetime ? `go movetime ${movetime}` : `go depth ${depth}`;
+      // With both, it stops at whichever comes first.
+      const go = `go depth ${depth}${movetime ? ` movetime ${movetime}` : ''}`;
       const best = await this.waitFor('bestmove', () => this.send(go), parse);
       const bm = best.split(' ')[1];
       const out = lines.filter(Boolean);
@@ -66,9 +67,26 @@ export class Engine {
       if (!out.length || bm === '(none)') return [];
       return out;
     };
+    return this.enqueue(job);
+  }
+  enqueue(job) {
     const p = this.queue.then(job, job);
     this.queue = p.catch(() => {});
     return p;
+  }
+  // The move Stockfish itself would play when held back to an Elo (1320 to 3190).
+  bestMove(fen, { elo, movetime = 500 }) {
+    return this.enqueue(async () => {
+      await this.start();
+      if (this.multipv !== 1) { this.send('setoption name MultiPV value 1'); this.multipv = 1; }
+      this.send('setoption name UCI_LimitStrength value true');
+      this.send(`setoption name UCI_Elo value ${elo}`);
+      await this.isReady();
+      this.send('position fen ' + fen);
+      const best = await this.waitFor('bestmove', () => this.send(`go movetime ${movetime}`));
+      this.send('setoption name UCI_LimitStrength value false');
+      return best.split(' ')[1];
+    });
   }
 }
 

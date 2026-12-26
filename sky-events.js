@@ -2,7 +2,7 @@
 // ending in a fireball, and satellites passing over. They're rare, one every 40 seconds
 // or so, and only come out when the sky is dark and clear.
 
-import { sprite } from '/fx.js?v=20261226013156';
+import { sprite } from '/fx.js?v=20261226020031';
 
 const tau = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);

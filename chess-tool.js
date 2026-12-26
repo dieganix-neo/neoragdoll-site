@@ -1,12 +1,15 @@
-// Chess tool: engine Game Review (imports games from Chess.com, Lichess or a
-// PGN) and an infinite Puzzles mode that gets harder as you solve.
+// Chess tool: a home screen leading to Game Review (imports games from
+// Chess.com, Lichess or a PGN), a Trainer (play Stockfish with a coach) and
+// infinite Puzzles that get harder as you solve.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226013156';
-import { Board } from '/chess-board.js?v=20261226013156';
-import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226013156';
-import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226013156';
-import { createPuzzles } from '/chess-puzzles.js?v=20261226013156';
-import { sound } from '/chess-sound.js?v=20261226013156';
+import { Chess } from '/vendor/chessjs.js?v=20261226020031';
+import { Board } from '/chess-board.js?v=20261226020031';
+import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226020031';
+import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226020031';
+import { explain, acceptance } from '/chess-explain.js?v=20261226020031';
+import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20261226020031';
+import { createPuzzles } from '/chess-puzzles.js?v=20261226020031';
+import { sound } from '/chess-sound.js?v=20261226020031';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');
@@ -26,7 +29,8 @@ app.innerHTML = `
   </div>
   <div class="ch-player" data-side="bottom"></div>
 </div>
-<aside class="ch-panel"></aside>`;
+<aside class="ch-panel"></aside>
+<nav class="ch-home" aria-label="Chess"></nav>`;
 
 const stage = app.querySelector('.ch-stage');
 const boardEl = app.querySelector('.ch-board');
@@ -39,17 +43,23 @@ const head = dlg.querySelector('.dialog-head');
 const tabs = document.createElement('div');
 tabs.className = 'ch-tabs';
 tabs.setAttribute('role', 'tablist');
-tabs.innerHTML = `<button type="button" role="tab" data-mode="review"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>Game Review</button><button type="button" role="tab" data-mode="puzzles"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></svg>Puzzles</button>`;
+const TAB_ICON = {
+  review: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>',
+  trainer: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V17c3.5 2.6 8.5 2.6 12 0v-5.5M22 9v6"/></svg>',
+  puzzles: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></svg>',
+};
+const MODES = [['review', 'Game Review', 'Review'], ['trainer', 'Trainer', 'Trainer'], ['puzzles', 'Puzzles', 'Puzzles']];
+tabs.innerHTML = MODES.map(([k, name, short]) => `<button type="button" role="tab" data-mode="${k}" aria-label="${name}">${TAB_ICON[k]}<span class="long">${name}</span><span class="short">${short}</span></button>`).join('');
 head.querySelector('h2').after(tabs);
 
 let mode = null;
 const engine = new EnginePool();
 
 const board = new Board(boardEl, {
-  canMove: () => mode === 'puzzles' ? puzzles.canMove() : !!R.game,
+  canMove: () => mode === 'puzzles' ? puzzles.canMove() : mode === 'trainer' ? trainer.canMove() : !!R.game,
   turnColor: () => new Chess(board.fen).turn(),
   legalMoves: sq => new Chess(board.fen).moves({ square: sq, verbose: true }),
-  onMove: (from, to, promotion) => mode === 'puzzles' ? puzzles.onMove(from, to, promotion) : exploreMove(from, to, promotion),
+  onMove: (from, to, promotion) => mode === 'puzzles' ? puzzles.onMove(from, to, promotion) : mode === 'trainer' ? trainer.onMove(from, to, promotion) : exploreMove(from, to, promotion),
 });
 board.setPosition(new Chess().fen(), { animate: false });
 
@@ -62,9 +72,8 @@ function layout() {
   const bars = app.dataset.mode === 'puzzles' ? 0 : 2 * 46;
   let size;
   if (wide) {
-    const panelW = Math.max(330, Math.min(420, W * 0.32));
-    app.style.setProperty('--panel', panelW + 'px');
-    size = Math.min(H - bars - (bars ? 12 : 0) - 36, W - panelW - 40 - pad * 3);
+    size = Math.floor(Math.min(H - bars - (bars ? 12 : 0) - 36, W - 380 - 40 - pad * 3) / 8) * 8;
+    app.style.setProperty('--panel', Math.min(500, W - size - 40 - pad * 3) + 'px');
   } else {
     size = Math.min(W - 40 - pad * 2, Math.max(300, H * 0.66 - bars));
   }
@@ -101,7 +110,7 @@ function renderPlayers(info, fen, clocks = {}) {
   for (const [side, color] of [['top', topColor], ['bottom', topColor === 'w' ? 'b' : 'w']]) {
     const p = info?.[color] || { name: color === 'w' ? 'White' : 'Black' };
     const clock = clocks[color];
-    players[side].innerHTML = `<span class="ch-avatar ${color}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : ''}</span><span class="ch-name">${esc(p.name)}${p.rating ? ` <small>(${esc(p.rating)})</small>` : ''}</span>${fen ? capturedHtml(fen, color) : ''}${clock ? `<span class="ch-clock ${color}">${esc(clock)}</span>` : ''}`;
+    players[side].innerHTML = `<span class="ch-avatar ${color}${p.avatar === STOCKFISH_FACE ? ' fish' : ''}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : ''}</span><span class="ch-name">${esc(p.name)}${p.rating ? ` <small>(${esc(p.rating)})</small>` : ''}</span>${fen ? capturedHtml(fen, color) : ''}${clock ? `<span class="ch-clock ${color}">${esc(clock)}</span>` : ''}`;
   }
 }
 
@@ -258,10 +267,11 @@ async function startReview(pgn, orientation) {
   catch (e) { return status(e.message?.includes('no moves') ? e.message : "That doesn't look like a valid game.", true); }
   R.abort?.abort();
   const abort = R.abort = new AbortController();
+  R.you = orientation || null;
   R.game = game; R.evals = null; R.report = null; R.ply = 0; R.explore = null;
   const h = game.headers;
   R.info = { w: { name: h.White || 'White', rating: h.WhiteElo && h.WhiteElo !== '?' ? h.WhiteElo : '' }, b: { name: h.Black || 'Black', rating: h.BlackElo && h.BlackElo !== '?' ? h.BlackElo : '' } };
-  if (!orientation && R.query) orientation = R.info.b.name.toLowerCase() === R.query ? 'black' : 'white';
+  for (const side of Object.values(R.info)) if (/^stockfish\b/i.test(side.name)) side.avatar = STOCKFISH_FACE;
   board.setOrientation(orientation || 'white');
   board.setArrows([]); board.setBadge(null);
   board.setPosition(game.startFen, { animate: false });
@@ -294,6 +304,12 @@ async function startReview(pgn, orientation) {
     if (abort.signal.aborted) return;
     R.evals = evals;
     R.report = await classify(game, evals);
+    // Ask the engine what happens when each sacrifice is accepted, so the coach can say why it works.
+    await Promise.all(R.report.moves.filter(m => m.cls === 'brilliant').map(async m => {
+      const a = acceptance(m);
+      if (a) m.accept = { ...a, line: (await engine.analyse(a.fen, { depth: R.depth, multipv: 1 }))[0] };
+    }));
+    if (abort.signal.aborted) return;
     R.view = 'summary';
     R.ply = 0;
     sound.play('notify');
@@ -395,25 +411,14 @@ function movesView() {
   } else if (!m) {
     coach = `<div class="ch-coach"><div class="ch-coach-row">${ICON('book')}<b>Starting position</b></div><p>Step through the game with the arrows or your keyboard. Drag a piece to try your own ideas.</p></div>`;
   } else {
-    const showBestLine = !['best', 'book', 'brilliant', 'great'].includes(m.cls) && m.bestSan && m.bestUci !== m.uci;
-    coach = `<div class="ch-coach c-${m.cls}"><div class="ch-coach-row">${ICON(m.cls)}<b>${esc(describe(m))}</b><span class="ch-evalpill ${winPct(m.evalAfter) < 50 ? 'b' : 'w'}">${evalText(m.evalAfter)}</span></div>${showBestLine ? `<p class="ch-best">${ICON('best')} <b>${esc(m.bestSan)}</b> was best · <span class="ch-pv">${pvToSan(m.before, m.evalBefore.pv || [], 6).map(esc).join(' ')}</span></p>` : ''}</div>`;
-  }
-  let list = '';
-  for (let i = 0; i < moves.length; i += 2) {
-    const cell = j => {
-      const x = moves[j];
-      if (!x) return '<span></span>';
-      const mark = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder', 'best', 'book', 'excellent', 'good'].includes(x.cls) ? ICON(x.cls) : '';
-      return `<button type="button" class="ch-mv c-${x.cls}${j + 1 === R.ply && !ex ? ' on' : ''}" data-ply="${j + 1}">${mark}${esc(x.san)}</button>`;
-    };
-    list += `<span class="ch-num">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}`;
+    coach = coachCard(m, m.x ||= explain(m, { you: R.you && R.you[0] }));
   }
   panel.innerHTML = `
   <div class="ch-card ch-moves-card">
     <h3 class="ch-title"><span class="ch-title-icon">${ICON('best')}</span>Game Review<button type="button" class="ch-link" id="ch-sum">Report</button><button type="button" class="ch-link" id="ch-new">New game</button></h3>
     ${graphSvg(64)}
     ${coach}
-    <div class="ch-movelist">${list}</div>
+    <div class="ch-movelist">${moveList(moves, ex ? 0 : R.ply)}</div>
     <div class="ch-controls">
       <button type="button" data-nav="first" aria-label="First move"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h2v14H6zM19 5v14l-9-7z" fill="currentColor"/></svg></button>
       <button type="button" data-nav="prev" aria-label="Previous move"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 5v14l-9-7z" fill="currentColor"/></svg></button>
@@ -422,19 +427,53 @@ function movesView() {
       <button type="button" data-nav="flip" aria-label="Flip board"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M7 4 4 7m3-3 3 3M17 20V4m0 16-3-3m3 3 3-3"/></svg></button>
       <button type="button" data-nav="best" aria-label="Show best move arrows" class="${R.showBest ? 'on' : ''}">${ICON('best')}</button>
     </div>
+    <div class="ch-jump"><button type="button" class="ch-btn" data-jump="-1" ${jumpTo(-1) ? '' : 'disabled'}>Prev mistake</button><button type="button" class="ch-btn" data-jump="1" ${jumpTo(1) ? '' : 'disabled'}>Next mistake</button></div>
   </div>`;
   panel.querySelectorAll('.ch-mv').forEach(b => b.onclick = () => { R.ply = +b.dataset.ply; R.explore = null; renderReview(); });
   panel.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => nav(b.dataset.nav));
+  panel.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { R.ply = jumpTo(+b.dataset.jump); R.explore = null; renderReview(false); });
   panel.querySelector('#ch-sum').onclick = () => { R.view = 'summary'; R.explore = null; renderReview(); };
   panel.querySelector('#ch-new').onclick = newGame;
   panel.querySelector('#ch-back-game')?.addEventListener('click', () => { R.explore = null; renderReview(); });
   bindGraph();
-  const on = panel.querySelector('.ch-mv.on');
-  if (on) {
-    const list = panel.querySelector('.ch-movelist');
-    const top = on.offsetTop - list.offsetTop;
-    if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - 40) list.scrollTop = top - list.clientHeight / 2;
+  scrollList();
+}
+// The nearest move that was a mistake of some kind, in either direction: yours
+// when we know which side you played.
+function jumpTo(dir) {
+  const mine = R.you && R.you[0];
+  for (let i = R.ply + dir; i >= 1 && i <= R.report.moves.length; i += dir) {
+    const m = R.report.moves[i - 1];
+    if (['inaccuracy', 'mistake', 'miss', 'blunder'].includes(m.cls) && (!mine || m.color === mine)) return i;
   }
+  return 0;
+}
+
+// ---- Shared by Game Review and the Trainer ---------------------------------
+// What the coach says about a move, with the stronger move below it.
+function coachCard(m, x) {
+  const b = x.better, slight = ['excellent', 'good'].includes(m.cls);
+  return `<div class="ch-coach c-${m.cls}"><div class="ch-coach-row">${ICON(m.cls)}<b>${esc(describe(m))}</b><span class="ch-evalpill ${winPct(m.evalAfter) < 50 ? 'b' : 'w'}">${evalText(m.evalAfter)}</span></div>
+    <p>${x.why.map(esc).join(' ')}</p>
+    ${b ? `<div class="ch-better">${ICON('best')}<div><b>${slight ? 'Slightly stronger' : 'Better'}: ${esc(b.san)}</b><p>${esc(b.text)}</p>${b.line ? `<p class="ch-pv">${esc(b.line)}</p>` : ''}</div></div>` : ''}</div>`;
+}
+function moveList(moves, ply) {
+  let list = '';
+  for (let i = 0; i < moves.length; i += 2) {
+    const cell = j => {
+      const x = moves[j];
+      return x ? `<button type="button" class="ch-mv c-${x.cls}${j + 1 === ply ? ' on' : ''}" data-ply="${j + 1}">${x.cls ? ICON(x.cls) : ''}${esc(x.san)}</button>` : '<span></span>';
+    };
+    list += `<span class="ch-num">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}`;
+  }
+  return list;
+}
+function scrollList() {
+  const on = panel.querySelector('.ch-mv.on');
+  if (!on) return;
+  const list = panel.querySelector('.ch-movelist');
+  const top = on.offsetTop;
+  if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - 40) list.scrollTop = top - list.clientHeight / 2;
 }
 
 function nav(what) {
@@ -481,6 +520,7 @@ async function exploreMove(from, to, promotion) {
 }
 
 addEventListener('keydown', e => {
+  if (dlg.open && mode === 'trainer' && trainer.playing() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return trainer.step(e.key === 'ArrowLeft' ? -1 : 1); }
   if (!dlg.open || mode !== 'review' || R.view === 'import' || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
   const k = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last', Home: 'first', End: 'last' }[e.key];
   if (k) { e.preventDefault(); nav(k); }
@@ -491,32 +531,74 @@ addEventListener('keydown', e => {
 // ============================================================================
 const puzzles = createPuzzles({ board, panel, sound, store, esc, setEval, renderPlayers, ICON });
 
+const trainer = createTrainer({
+  board, panel, engine, sound, store, esc, setEval, renderPlayers, ICON, coachCard, moveList, scrollList,
+  openReview: (pgn, side) => { setMode('review'); startReview(pgn, side); },
+});
+
+// ============================================================================
+// Getting around: home screen, tabs and the back arrow
+// ============================================================================
+const home = app.querySelector('.ch-home');
+function renderHome() {
+  const game = store.get('trainer-game', null), solved = store.get('puzzle-solved', 0);
+  const going = game?.moves?.length && !game.over;
+  const cards = [
+    ['trainer', `<img src="${STOCKFISH_FACE}" alt="" width="64" height="64">`, 'Trainer', 'Play Stockfish at any level. The coach explains every move you make.', going ? `Game in progress, Stockfish ${game.elo}` : `Stockfish at ${store.get('trainer-elo', 800)} Elo`],
+    ['review', '<i class="ch-home-art review"></i>', 'Game Review', 'Bring in a game you played and see what went right, what went wrong and why.', R.report ? `Open: ${R.info.w.name} vs ${R.info.b.name}` : 'From Chess.com, Lichess or a PGN'],
+    ['puzzles', '<i class="ch-home-art puzzles"></i>', 'Puzzles', 'Endless puzzles that get harder as you solve them.', solved ? `Rating ${Math.round(store.get('puzzle-rating', 600))}, ${solved} solved` : 'Starts easy'],
+  ];
+  home.innerHTML = cards.map(([k, art, name, text, note]) => `<button type="button" data-go="${k}">${art}<span class="t"><b>${name}</b><span>${text}</span><small>${esc(note)}</small></span></button>`).join('');
+}
+home.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+
 function setMode(m) {
   if (m === mode) return;
+  if (mode === 'puzzles') puzzles.leave();
+  if (mode === 'trainer') trainer.leave();
+  if (mode === 'review') { R.abort?.abort(); if (R.view === 'analysing') { R.game = null; R.view = 'import'; } }
   mode = m;
-  store.set('mode', m);
   tabs.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
   app.dataset.mode = m;
+  dlg.scrollTop = 0;
+  head.querySelector('.tool-back')?.setAttribute('aria-label', m === 'home' ? 'Back to Tools' : 'Back');
   board.setArrows([]); board.setBadge(null); board.setHighlights([]);
-  if (m === 'puzzles') { R.abort?.abort(); if (R.view === 'analysing') { R.game = null; R.view = 'import'; } puzzles.enter(); }
+  if (m === 'home') renderHome();
+  else if (m === 'puzzles') puzzles.enter();
+  else if (m === 'trainer') trainer.enter();
   else {
-    puzzles.leave();
     // Load Stockfish in the background so a review can start straight away.
     setTimeout(() => engine.warm().catch(() => {}), 400);
-    if (R.game && R.report) renderReview(false);
+    if (R.game && R.report) { board.setOrientation(R.you || 'white'); renderReview(false); }
     else { board.setOrientation('white'); board.setPosition(new Chess().fen(), { animate: false }); renderPlayers(null); setEval(null); reviewPanel(); }
   }
   layout();
 }
-tabs.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); history.replaceState(history.state, '', location.pathname.startsWith('/tools/chess') ? (b.dataset.mode === 'puzzles' ? '/tools/chess?mode=puzzles' : '/tools/chess') : location.href); } });
+// Changes mode and keeps the address in step, so the link opens the same place.
+function go(m) {
+  setMode(m);
+  if (location.pathname.startsWith('/tools/chess')) history.replaceState(history.state, '', '/tools/chess' + (m === 'home' ? '' : '?mode=' + m));
+}
+// One step up. False on the home screen, where back leaves the chess tool.
+function goBack() {
+  if (mode === 'home') return false;
+  if (mode === 'trainer' && trainer.back()) return true;
+  if (mode === 'review' && R.view === 'moves') { R.view = 'summary'; R.explore = null; renderReview(); return true; }
+  if (mode === 'review' && R.view !== 'import') { newGame(); return true; }
+  go('home');
+  return true;
+}
+tabs.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) go(b.dataset.mode); });
+head.querySelector('form').addEventListener('submit', e => { if (goBack()) e.preventDefault(); });
+dlg.addEventListener('cancel', e => { if (e.target === dlg && goBack()) e.preventDefault(); });
 
 openBtn.addEventListener('click', () => {
   if (!dlg.open) dlg.showModal();
-  const want = new URLSearchParams(location.search).get('mode') === 'puzzles' ? 'puzzles' : (mode || store.get('mode', 'review'));
+  const want = new URLSearchParams(location.search).get('mode');
   mode = null;
-  setMode(want);
+  setMode(MODES.some(([k]) => k === want) ? want : 'home');
   requestAnimationFrame(layout);
 });
-dlg.addEventListener('close', () => { R.abort?.abort(); if (R.view === 'analysing') { R.game = null; R.view = 'import'; } engine.stop(); });
+dlg.addEventListener('close', () => { setMode('home'); engine.stop(); trainer.stop(); });
 
 window.neoChess = { mode: () => mode };

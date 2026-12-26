@@ -246,7 +246,7 @@
     'compress-open': { art: 'compress', note: 'Make files smaller' },
     'background-open': { art: 'background', note: 'Cut out any photo' },
     'video-open': { art: 'video', note: 'A link for 7 days' },
-    'chess-open': { art: 'chess', note: 'Review and puzzles', live() {
+    'chess-open': { art: 'chess', note: 'Coach, review, puzzles', live() {
       const streak = read('neo-chess-puzzle-streak', 0);
       if (streak >= 5) return { text: `${streak} puzzles in a row`, glow: 'gold' };
       if (read('neo-chess-puzzle-solved', 0)) return { text: `Puzzle rating ${Math.round(read('neo-chess-puzzle-rating', 600))}` };
