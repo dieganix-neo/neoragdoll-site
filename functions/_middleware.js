@@ -10,8 +10,11 @@ export async function onRequest({ request, env, next }) {
   if (/^\/2fa\/?$/.test(url.pathname)) return codesPage(url, request, env);   // preview deployments have no 2fa. address
   if (url.hostname.startsWith('typetest.')) return typingSite(url, request, env, next);
   if (/^\/typetest\/?$/.test(url.pathname)) return typingPage(url, request, env);   // the Tools page links here, and previews have no typetest. address
-  if (url.hostname.startsWith('kriilion.')) return divingSite(url, request, env, next);
-  if (/^\/kriilion\/?$/.test(url.pathname)) return divingPage(url, request, env);   // the Tools page links here, and previews have no kriilion. address
+  // The game was first spelt with two i's
+  if (url.hostname.startsWith('kriilion.')) return Response.redirect('https://neoragdoll.co.uk/krillion/', 302);
+  if (/^\/kriilion\/?$/.test(url.pathname)) return Response.redirect(url.origin + '/krillion/', 302);
+  if (url.hostname.startsWith('krillion.')) return divingSite(url, request, env, next);
+  if (/^\/krillion\/?$/.test(url.pathname)) return divingPage(url, request, env);   // the Tools page links here, and previews have no krillion. address
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();
@@ -67,17 +70,17 @@ async function typingPage(url, request, env) {
   return res;
 }
 
-// kriilion.neoragdoll.co.uk serves only the rarest-answer game (files in /kriilion/) and its API.
+// krillion.neoragdoll.co.uk serves only the rarest-answer game (files in /krillion/) and its API.
 async function divingSite(url, request, env, next) {
   if (url.pathname === '/' || url.pathname === '/index.html') return divingPage(url, request, env);
-  if (url.pathname === '/api/kriilion') return next();
-  if (/^\/kriilion\/[a-z]+\.(js|css)$/.test(url.pathname)) return next();
+  if (url.pathname === '/api/krillion') return next();
+  if (/^\/krillion\/[a-z]+\.(js|css)$/.test(url.pathname)) return next();
   if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
   return Response.redirect(url.origin + '/', 302);
 }
 async function divingPage(url, request, env) {
-  const page = await env.ASSETS.fetch(new Request(new URL('/kriilion/', url), request));
+  const page = await env.ASSETS.fetch(new Request(new URL('/krillion/', url), request));
   const res = new Response(page.body, page);
   res.headers.set('cache-control', 'no-cache');
   res.headers.set('x-frame-options', 'DENY');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIST_IDS, RULE_IDS, POINTS, adjust, apart, check, choose, key, reveal, text } from '../functions/_lib/kriilion.js';
+import { LIST_IDS, RULE_IDS, POINTS, adjust, apart, check, choose, key, reveal, text } from '../functions/_lib/krillion.js';
 
 const named = t => [...LIST_IDS, ...RULE_IDS].find(id => text(id) === t);
 const says = (t, answer) => { const r = check(named(t), answer); return r.ok ? r.name.toLowerCase() : null; };
