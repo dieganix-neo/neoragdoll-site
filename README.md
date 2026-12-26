@@ -21,6 +21,8 @@ Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 tes
 
 Tests: `node --test typetest/engine.test.mjs`.
 
+`kriilion/` is the rarest-answer game at kriilion.neoragdoll.co.uk (also `/kriilion/`). Prompts and answers are in `kriilion-src/lists.txt`; `kriilion-src/build.py` measures how common each answer is and writes `functions/_lib/kriilion-bank.js`. Finished dives are counted in KV under `kriilion:`; previews only read. Tests: `node --test kriilion/rules.test.mjs`.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
