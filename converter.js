@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s),dialog=$('dialog'),file=$('#file'),format=$('#format'),button=$('#download'),status=$('#status'),result=$('#result'),detected=$('#detected');let item=null,url=null,generation=0,busy=false;
 const labels={png:'PNG',jpeg:'JPG',webp:'WebP',gif:'GIF (still image)',bmp:'BMP',tiff:'TIFF',ico:'ICO · 256 × 256',pdf:'PDF',json:'JSON',yaml:'YAML',csv:'CSV',tsv:'TSV',xml:'XML',txt:'Plain text',html:'HTML',md:'Markdown',wav:'WAV · PCM audio'};
 const scripts=new Map();function script(path){if(!scripts.has(path))scripts.set(path,new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=path;el.onload=resolve;el.onerror=()=>{scripts.delete(path);reject(Error('Converter component could not load. Try again.'));};document.head.append(el);}));return scripts.get(path);}
-const libs={yaml:()=>script('vendor/yaml.js'),csv:()=>script('vendor/papaparse.js'),tiff:async()=>{await script('vendor/pako.js');await script('vendor/utif.js');},pdf:()=>script('vendor/pdf-lib.js')};
+const libs={yaml:()=>script('/vendor/yaml.js'),csv:()=>script('/vendor/papaparse.js'),tiff:async()=>{await script('/vendor/pako.js');await script('/vendor/utif.js');},pdf:()=>script('/vendor/pdf-lib.js')};
 function clear(){if(url)URL.revokeObjectURL(url);url=null;result.hidden=true;status.textContent='';}
 $('#convert').onclick=()=>dialog.showModal();$('#close').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));

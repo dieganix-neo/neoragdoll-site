@@ -122,10 +122,11 @@
   try { input.value = localStorage.getItem('neo-letters') || DEFAULT; } catch { input.value = DEFAULT; }
   let group = 'All';
 
+  const COLOURS = ['purple', 'cyan', 'gold', 'green', 'pink', 'orange', 'blue', 'red'];
   const groups = ['All', ...new Set(styles.map(s => s.group))];
-  chips.innerHTML = groups.map(g => `<button type="button" class="chip${g === 'All' ? ' on' : ''}" data-group="${g}">${g}</button>`).join('');
+  chips.innerHTML = groups.map(g => `<button type="button" class="${g === 'All' ? 'on' : ''}" data-group="${g}">${g}</button>`).join('');
   chips.addEventListener('click', e => {
-    const b = e.target.closest('.chip');
+    const b = e.target.closest('button');
     if (!b) return;
     group = b.dataset.group;
     for (const c of chips.children) c.classList.toggle('on', c === b);
@@ -134,7 +135,7 @@
 
   // One row per style: its name, the converted text, and a copy button.
   list.innerHTML = styles.map((s, i) => `
-    <li data-group="${s.group}">
+    <li data-group="${s.group}" data-c="${COLOURS[groups.indexOf(s.group) % COLOURS.length]}">
       <span class="letters-name">${s.name}</span>
       <output class="letters-out" id="letters-out-${i}"></output>
       <button type="button" class="letters-copy" data-i="${i}" aria-label="Copy ${s.name}">Copy</button>

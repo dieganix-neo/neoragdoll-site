@@ -34,3 +34,7 @@ Tests: `node --test speed-rules.test.mjs`.
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
 
 Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.13&weather=downpour`. Weather can be `clear`, `cloudy`, `overcast`, `drizzle`, `rain`, `downpour`, `storm`, `hail`, `flurries`, `snow`, `blizzard`, `mist` or `fog`.
+
+## How the tools look
+
+`tool-look.css` holds what the tools on `/tools` share: glass panels with a coloured top edge (`.panel`), fields, buttons and the pixel trims. A panel's colour is `data-c="green"` (or red, blue, purple, gold, orange, pink, cyan). Each tool has a theme of its own on top of that; the moving pixel pictures between two panels are drawn in `tool-marks.js`.

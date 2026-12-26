@@ -415,10 +415,10 @@ const svgIcon = (path, color) => {
 
 function buildUI() {
   const seedIn = h('input', { id: 'sm-seed', type: 'text', inputmode: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'Seed, e.g. 1234 or a word' });
-  const dice = h('button', { type: 'button', class: 'sm-iconbtn', 'aria-label': 'Random seed', title: 'Random seed' });
+  const dice = h('button', { type: 'button', class: 'sm-iconbtn quiet', 'aria-label': 'Random seed', title: 'Random seed' });
   dice.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>';
   const ver = h('select', { id: 'sm-version' }, VERSIONS.map(([id, label]) => h('option', { value: id }, 'Java ' + label)));
-  const dims = h('div', { class: 'sm-seg', role: 'radiogroup', 'aria-label': 'Dimension' },
+  const dims = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Dimension' },
     DIMS.map(([id, label]) => h('button', { type: 'button', role: 'radio', 'data-dim': id }, label)));
   const yIn = h('input', { id: 'sm-y', type: 'range', min: -64, max: 320, step: 4 });
   const yOut = h('output', { for: 'sm-y' });
@@ -430,26 +430,26 @@ function buildUI() {
   const gx = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'X', 'aria-label': 'X coordinate' });
   const gz = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Z', 'aria-label': 'Z coordinate' });
   const goForm = h('form', { class: 'sm-go', onsubmit: ev => { ev.preventDefault(); const x = +gx.value, z = +gz.value; if (Number.isFinite(x) && Number.isFinite(z)) { S.cx = x; S.cz = z; if (S.bpp > 4) S.bpp = 1; selected = { x, z }; saveState(); draw(); closePanelOnPhone(); } } },
-    gx, gz, h('button', { type: 'submit' }, 'Go'));
+    gx, gz, h('button', { type: 'submit', class: 'go' }, 'Go'));
   const cb = h('a', { class: 'sm-cb', target: '_blank', rel: 'noopener' }, 'Open this seed on Chunkbase ↗');
 
+  const group = (c, title, ...inside) => h('section', { class: 'panel', 'data-c': c }, h('h3', {}, title), ...inside);
   const panel = h('aside', { class: 'sm-panel', id: 'sm-panel' },
-    h('label', { class: 'sm-label', for: 'sm-seed' }, 'Seed'),
-    h('div', { class: 'sm-row' }, seedIn, dice),
-    h('label', { class: 'sm-label', for: 'sm-version' }, 'Edition and version'),
-    ver,
-    h('label', { class: 'sm-check' }, large, 'Large biomes'),
-    h('span', { class: 'sm-label' }, 'Dimension'), dims,
-    h('div', { class: 'sm-ywrap', id: 'sm-ywrap' }, h('label', { class: 'sm-label', for: 'sm-y' }, 'Height (Y) ', yOut), yIn),
-    h('span', { class: 'sm-label' }, 'Map'),
-    h('label', { class: 'sm-check' }, terrain, 'Terrain shading'),
-    h('label', { class: 'sm-check' }, grid, 'Grid and coordinates'),
-    h('label', { class: 'sm-label', for: 'sm-highlight' }, 'Highlight a biome'), hl,
-    h('div', { class: 'sm-label sm-structhead' }, h('span', {}, 'Structures'),
-      h('span', {}, h('button', { type: 'button', class: 'sm-link', onclick: () => setAll(true) }, 'All'), ' · ', h('button', { type: 'button', class: 'sm-link', onclick: () => setAll(false) }, 'None'))),
-    structList,
-    h('span', { class: 'sm-label' }, 'Go to coordinates'), goForm,
-    cb,
+    h('section', { class: 'panel trim turf' }, h('h3', {}, 'World'),
+      h('label', { class: 'sm-label', for: 'sm-seed' }, 'Seed'),
+      h('div', { class: 'sm-row' }, seedIn, dice),
+      h('label', { class: 'sm-label', for: 'sm-version' }, 'Edition and version'), ver,
+      dims,
+      h('label', { class: 'sm-check' }, large, 'Large biomes')),
+    group('blue', 'Map',
+      h('div', { class: 'sm-ywrap', id: 'sm-ywrap' }, h('label', { class: 'sm-label', for: 'sm-y' }, 'Height (Y) ', yOut), yIn),
+      h('label', { class: 'sm-check' }, terrain, 'Terrain shading'),
+      h('label', { class: 'sm-check' }, grid, 'Grid and coordinates'),
+      h('label', { class: 'sm-label', for: 'sm-highlight' }, 'Highlight a biome'), hl),
+    group('gold', 'Structures',
+      h('div', { class: 'sm-row' }, h('button', { type: 'button', class: 'quiet', onclick: () => setAll(true) }, 'All'), h('button', { type: 'button', class: 'quiet', onclick: () => setAll(false) }, 'None')),
+      structList),
+    group('cyan', 'Go to', goForm, cb),
     h('p', { class: 'sm-credit' }, 'Java Edition world generation from cubiomes (MIT), with 26.4 biomes and structure rules taken from the official 26.4 game files. Structure spots are where the game tries to place them; a few may not generate because of terrain.'),
   );
 
@@ -504,6 +504,7 @@ function applyTilesOnly() { gen++; tiles.clear(); for (const [k, q] of queue) if
 function setAll(v) { for (const t of TYPES) S.on[t.key] = v; buildPanelLists(); saveState(); draw(); }
 
 function syncControls() {
+  root.dataset.dim = S.dim;   // the colours follow the dimension
   ui.seedIn.value = S.seedText;
   ui.ver.value = S.mc;
   for (const b of ui.dims.children) b.setAttribute('aria-checked', String(+b.dataset.dim === S.dim));
