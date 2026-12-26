@@ -39,7 +39,9 @@ import net.minecraft.world.level.storage.LevelResource;
 final class WorldTiles {
     private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d{1,6})\\.(-?\\d{1,6})\\.mca");
     private static final int MAX_WAITING = 400;
-    private static final long REBUILD = 3_000, REBUILD_MAX = 15_000, REGION_REBUILD = 30_000;
+    private static final long REBUILD = LiveState.EVERY == 1 ? 1_000 : 3_000, REBUILD_MAX = LiveState.EVERY == 1 ? 8_000 : 15_000, REGION_REBUILD = LiveState.EVERY == 1 ? 10_000 : 30_000;
+    /** Light needs a moment to spread after a block changed. */
+    private static final long SETTLE = 250;
 
     /** One dimension. */
     static final class Dim {
@@ -50,7 +52,8 @@ final class WorldTiles {
         final PalettedContainerFactory factory;
         private final Path regionFiles, cache;
         private final Map<Long, Piece> tiles = new ConcurrentHashMap<>(), regions = new ConcurrentHashMap<>();
-        private final Set<Long> changedTiles = ConcurrentHashMap.newKeySet();
+        /** And since when. */
+        private final Map<Long, Long> changedTiles = new ConcurrentHashMap<>();
         private final Map<Long, Set<Integer>> changedChunks = new ConcurrentHashMap<>();
         private final Map<Long, Header> headers = new ConcurrentHashMap<>();
         private volatile long[] regionList = {};
@@ -72,6 +75,7 @@ final class WorldTiles {
         long crc;                // of what was sent last, 0 for nothing there
         boolean checked;         // compared with the world since the server started
         long builtAt, wait = REBUILD;
+        volatile long asOf;      // the world as it was at this time is in it
         CompletableFuture<Void> job;
     }
 
@@ -123,12 +127,21 @@ final class WorldTiles {
         if (d == null) return;
         chunkChanged(d, x >> 4, z >> 4);
         int tx = x >> 6, tz = z >> 6;
-        d.changedTiles.add(ChunkPos.pack(tx, tz));
+        touch(d, ChunkPos.pack(tx, tz));
         // The piece next door shows the side of its own blocks here.
-        if ((x & 63) == 0) d.changedTiles.add(ChunkPos.pack(tx - 1, tz));
-        else if ((x & 63) == 63) d.changedTiles.add(ChunkPos.pack(tx + 1, tz));
-        if ((z & 63) == 0) d.changedTiles.add(ChunkPos.pack(tx, tz - 1));
-        else if ((z & 63) == 63) d.changedTiles.add(ChunkPos.pack(tx, tz + 1));
+        if ((x & 63) == 0) touch(d, ChunkPos.pack(tx - 1, tz));
+        else if ((x & 63) == 63) touch(d, ChunkPos.pack(tx + 1, tz));
+        if ((z & 63) == 0) touch(d, ChunkPos.pack(tx, tz - 1));
+        else if ((z & 63) == 63) touch(d, ChunkPos.pack(tx, tz + 1));
+    }
+
+    private static void touch(Dim d, long key) {
+        d.changedTiles.putIfAbsent(key, System.currentTimeMillis());
+    }
+
+    private static boolean due(Dim d, long key, Piece p, long now) {
+        Long since = d.changedTiles.get(key);
+        return since != null && now > since + SETTLE && now > p.builtAt + p.wait;
     }
 
     void chunkLoaded(ServerLevel level, int cx, int cz, boolean isNew) {
@@ -136,7 +149,7 @@ final class WorldTiles {
         if (d == null || !isNew) return;
         chunkChanged(d, cx, cz);
         for (int x = (cx - 1) >> 2; x <= (cx + 1) >> 2; x++)
-            for (int z = (cz - 1) >> 2; z <= (cz + 1) >> 2; z++) d.changedTiles.add(ChunkPos.pack(x, z));
+            for (int z = (cz - 1) >> 2; z <= (cz + 1) >> 2; z++) touch(d, ChunkPos.pack(x, z));
     }
 
     private static void chunkChanged(Dim d, int cx, int cz) {
@@ -167,7 +180,7 @@ final class WorldTiles {
     // ---------- what visitors ask for ----------
 
     /** A finished piece as gzip, or null if there is nothing there. */
-    record Sent(long crc, byte[] gzip) {}
+    record Sent(long crc, long asOf, byte[] gzip) {}
 
     Sent tile(Dim d, int x, int z) throws Exception {
         long key = ChunkPos.pack(x, z);
@@ -175,19 +188,20 @@ final class WorldTiles {
         Piece p = d.tiles.computeIfAbsent(key, k -> new Piece());
         CompletableFuture<Void> job = null;
         synchronized (p) {
-            boolean old = !p.checked || d.changedTiles.contains(key) && System.currentTimeMillis() > p.builtAt + p.wait;
+            boolean old = !p.checked || due(d, key, p, System.currentTimeMillis());
             if (old) job = tileJob(d, key, p, 0);
         }
         if (job != null) job.get(40, TimeUnit.SECONDS);
-        return p.crc == 0 ? null : send(tileFile(d, key));
+        long asOf = p.asOf;   // first: a piece made again meanwhile is only newer
+        return p.crc == 0 ? null : send(tileFile(d, key), asOf);
     }
 
     Sent region(Dim d, int x, int z) throws IOException {
         Path file = regionFile(d, ChunkPos.pack(x, z));
-        return Files.exists(file) ? send(file) : null;
+        return Files.exists(file) ? send(file, 0) : null;
     }
 
-    private static Sent send(Path file) throws IOException {
+    private static Sent send(Path file, long asOf) throws IOException {
         ByteBuffer b;
         try {
             b = ByteBuffer.wrap(Files.readAllBytes(file));
@@ -198,18 +212,18 @@ final class WorldTiles {
         long crc = b.getLong();
         byte[] gzip = new byte[b.remaining()];
         b.get(gzip);
-        return new Sent(crc, gzip);
+        return new Sent(crc, asOf, gzip);
     }
 
     /** Someone is looking here: bring what they see up to date, the nearest first. */
     void watch(Dim d, int x, int z, int radius) {
         long now = System.currentTimeMillis();
-        for (long key : d.changedTiles) {
+        for (long key : d.changedTiles.keySet()) {
             int dx = ChunkPos.getX(key) * 64 + 32 - x, dz = ChunkPos.getZ(key) * 64 + 32 - z;
             Piece p = d.tiles.get(key);
             if (p == null || Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
             synchronized (p) {
-                if (now > p.builtAt + p.wait && queue.size() < MAX_WAITING) tileJob(d, key, p, 1);
+                if (due(d, key, p, now) && queue.size() < MAX_WAITING) tileJob(d, key, p, 1);
             }
         }
         synchronized (d) {
@@ -293,12 +307,14 @@ final class WorldTiles {
     private void makeTile(Dim d, long key, Piece p) throws Exception {
         int tx = ChunkPos.getX(key), tz = ChunkPos.getZ(key);
         Path file = tileFile(d, key);
-        boolean changed = d.changedTiles.remove(key);
+        boolean changed = d.changedTiles.remove(key) != null;
+        long asOf = System.currentTimeMillis();   // before the blocks are copied
         long saved = savedAt(d, tx, tz);
         if (!changed && !p.checked && Files.exists(file)) {   // made in an earlier run, and the world is still the same
             ByteBuffer head = head(file);
             if (head.getLong() == saved) {
                 p.crc = head.getLong();
+                p.asOf = asOf;
                 p.checked = true;
                 return;
             }
@@ -322,6 +338,7 @@ final class WorldTiles {
         // Something that never stops changing, such as a redstone clock, is looked at less and less often.
         p.wait = now - p.builtAt < p.wait * 3 ? Math.min(REBUILD_MAX, p.wait * 3 / 2) : REBUILD;
         p.builtAt = now;
+        p.asOf = asOf;
         p.checked = true;
         if (crc != p.crc) {
             p.crc = crc;
@@ -334,7 +351,7 @@ final class WorldTiles {
             RegionData r = new RegionData();
             Path file = regionFile(d, key);
             if (Files.exists(file)) {
-                try (var in = new GZIPInputStream(new ByteArrayInputStream(send(file).gzip))) {
+                try (var in = new GZIPInputStream(new ByteArrayInputStream(send(file, 0).gzip))) {
                     r = RegionData.read(in.readAllBytes());
                     p.crc = head(file).getLong(8);
                 } catch (Exception e) {

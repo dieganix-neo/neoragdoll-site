@@ -5,7 +5,7 @@ Usage: python3 build.py CLIENT_ASSETS BIOMES MODELS
   BIOMES         data/minecraft/worldgen/biome from the server jar
   MODELS         the file DumpModels.java wrote (see README.md)
 Needs Pillow."""
-import json, pathlib, re, struct, sys
+import json, math, pathlib, re, struct, sys
 from PIL import Image
 
 ASSETS, BIOMES, DUMP = map(pathlib.Path, sys.argv[1:4])
@@ -67,7 +67,7 @@ def model(name):
     except FileNotFoundError:
         d = {}
     base = model(d['parent']) if 'parent' in d and not d['parent'].startswith('builtin') else {'textures': {}, 'elements': None}
-    raw_models[name] = {'textures': {**base['textures'], **d.get('textures', {})}, 'elements': d.get('elements', base['elements'])}
+    raw_models[name] = {'textures': {**base['textures'], **d.get('textures', {})}, 'elements': d.get('elements', base['elements']), 'display': {**base.get('display', {}), **d.get('display', {})}}
     return raw_models[name]
 
 
@@ -211,8 +211,94 @@ special['banner_flag'] = solid('standing_banner#flag', 'entity/banner/banner_bas
 special['wall_banner_pole'] = solid('wall_banner#main', 'entity/banner/banner_base', flag)
 special['wall_banner_flag'] = solid('wall_banner#flag', 'entity/banner/banner_base', flag)
 
+plain = lambda p: (p[0], -p[1], -p[2])   # items the game draws with code turn up the other way round
+special['shield'] = solid('shield#main', 'entity/shield/shield_base_nopattern', plain)
+special['trident'] = solid('trident#main', 'entity/trident/trident', plain)
+
+for i in range(10):
+    layer(f'block/destroy_stage_{i}')
 for name in ('block/water_still', 'block/lava_still', 'block/terracotta', 'entity/end_portal/end_portal', 'block/snow', 'block/dirt'):
     layer(name)
+
+# ---------- items, to hold and to drop ----------
+sprites, sprite_ids, displays, items = [], {}, [], {}
+
+
+def sprite(name):
+    if name not in sprite_ids:
+        img = image(name)
+        img = img.crop((0, 0, img.width, min(img.width, img.height)))
+        sprite_ids[name] = len(sprites)
+        sprites.append(img if img.size == (16, 16) else img.resize((16, 16), Image.NEAREST))
+    return sprite_ids[name]
+
+
+def display(m):
+    """Which of the ways to hold something: [right hand, left hand or 0, head, ground], each [turn x y z, move x y z, size x y z] or 0."""
+    out = []
+    for where in ('thirdperson_righthand', 'thirdperson_lefthand', 'head', 'ground'):
+        d = m['display'].get(where)
+        out.append(d and [*d.get('rotation', (0, 0, 0)), *d.get('translation', (0, 0, 0)), *d.get('scale', (1, 1, 1))] or 0)
+    if out not in displays:
+        displays.append(out)
+    return displays.index(out)
+
+
+def tint(t):
+    kind = short(t['type'])
+    if kind == 'grass':
+        return 0x7CBD6B
+    n = t.get('value', t.get('default', -1))
+    n = ((n[0] * 255).__round__() << 16 | round(n[1] * 255) << 8 | round(n[2] * 255)) if isinstance(n, list) else n & 0xFFFFFF
+    return [n] if kind == 'dye' else n   # a list: the item's own dye goes first
+
+
+def look(m, using=False):
+    """How an item looks in the hand. { l: sprites } or { m: block model } or { s: special shape }, with d: display, t: colours."""
+    kind = short(m['type'])
+    if kind == 'model':
+        name = short(m['model'])
+        full = model(name)
+        out = {'d': display(full)}
+        if full['elements']:
+            out['m'] = compact(name)
+        else:
+            found = [short(v) if isinstance(v, str) else short(v['sprite']) for k, v in sorted(full['textures'].items()) if re.fullmatch(r'layer\d', k)]
+            out['l'] = [sprite(f) for f in found]
+        if m.get('tints'):
+            out['t'] = [tint(t) for t in m['tints']]
+        return out
+    if kind == 'special':
+        return {'s': short(m['model']['type']), 'd': display(model(m['base']))}
+    if kind == 'condition':
+        return look(m['on_true' if using and m['property'].endswith('using_item') else 'on_false'], using)
+    if kind == 'select':
+        return look(m['fallback'] if 'fallback' in m else m['cases'][0]['model'], using)
+    if kind == 'range_dispatch':
+        return look(m['entries'][-1]['model'] if using else m.get('fallback') or m['entries'][0]['model'], using)
+    if kind == 'composite':
+        return look(m['models'][0], using)
+    return None
+
+
+for path in sorted((ASSETS / 'items').glob('*.json')):
+    top = json.loads(path.read_text())['model']
+    out, using = look(top), look(top, True)
+    if not out or out.get('l') == []:
+        print('no item', path.stem)
+        continue
+    if 's' in out:
+        out['s'] = path.stem if path.stem in special else re.sub('^waxed_', '', path.stem)
+        if using:
+            using['s'] = out['s']
+        if path.stem.endswith('_banner'):
+            out['s'] = 'banner_pole'
+        if out['s'] not in special:
+            print('no shape for', path.stem)
+            continue
+    if using and using != out:
+        out['u'] = using
+    items[path.stem] = out
 
 # ---------- biome colours ----------
 maps = {k: image(f'colormap/{k}').convert('RGB') for k in ('grass', 'foliage', 'dry_foliage')}
@@ -246,15 +332,47 @@ sheet = Image.new('RGBA', (ACROSS * 16, -(-len(layers) // ACROSS) * 16))
 for i, img in enumerate(layers):
     sheet.paste(img, (i % ACROSS * 16, i // ACROSS * 16))
 sheet.save(OUT / 'blocks.png', optimize=True)
+rows = -(-len(sprites) // ACROSS)
+sheet = Image.new('RGBA', (ACROSS * 16, rows * 16))
+for i, img in enumerate(sprites):
+    sheet.paste(img, (i % ACROSS * 16, i // ACROSS * 16))
+sheet.save(OUT / 'items.png', optimize=True)
+(OUT / 'items.json').write_text(json.dumps({'layers': len(sprites), 'across': ACROSS, 'displays': displays, 'items': items}, separators=(',', ':')))
 (OUT / 'blocks.json').write_text(json.dumps({'layers': len(layers), 'across': ACROSS, 'named': {k.split('/')[-1]: v for k, v in layer_ids.items()},
     'states': states, 'models': models, 'special': special, 'biomes': biomes}, separators=(',', ':')))
 
 # ---------- mobs ----------
-SKIP = re.compile(r'#(boots|chestplate|helmet|leggings|saddle|armor|decor|harness|wind|eyes|ears|cape|collar|water_patch)|_armor|_saddle|sign|skull|_head|banner|chest|shulker_box|bell|conduit|shield|elytra|book'
+SKIP = re.compile(r'#(armor|wind|eyes|ears|cape|collar|water_patch)|sign|skull|_head|banner|chest#|double_chest|shulker_box|bell|conduit|shield|book'
                   r'|^(chest_boat|giant|warden#[^m]|breeze#[^m]|creaking#[^m]|copper_golem_|leash|spin|llama_spit|happy_ghast.*ropes|wither_skull|wind_charge|trident|(command_block|furnace|hopper|spawner|tnt)_mine|end_crystal|evoker_fangs)')
 HIDE = {'evoker#main': ('left_arm', 'right_arm'), 'vindicator#main': ('left_arm', 'right_arm'), 'illusioner#main': ('left_arm', 'right_arm'), 'pillager#main': ('/arms',),
         'horse#main': (), 'donkey#main': (), 'snow_golem#main': ()}
 out, index = bytearray(), {}
+
+
+def turned(z, y, x):
+    """The game's way to turn a part: x first, then y, then z."""
+    (a, b), (c, d), (e, f) = ((math.cos(t), math.sin(t)) for t in (x, y, z))
+    return [[e * c, e * d * b - f * a, e * d * a + f * b], [f * c, f * d * b + e * a, f * d * a - e * b], [-d, c * b, c * a]]
+
+
+# Wings sit on the back, and spread when gliding
+for name in ('elytra', 'elytra_baby'):
+    still = shapes[f'{name}#main']
+    spread = []
+    for part, at, quads in still:
+        side = 1 if 'left' in part else -1
+        old, new = turned(-0.2617994 * side, 0, 0.2617994), turned(-1.25 * side, 0, 0.35)
+        moved = []
+        for q in quads:
+            points = []
+            for p in q:
+                v = [p[i] - at[i] for i in range(3)]
+                v = [sum(old[k][i] * v[k] for k in range(3)) for i in range(3)]   # back to straight
+                points.append([sum(new[i][k] * v[k] for k in range(3)) + at[i] for i in range(3)] + p[3:])
+            moved.append(points)
+        spread.append((part, at, moved))
+    for key, parts in ((f'{name}#main', still), (f'{name}#spread', spread)):
+        shapes[key] = [(part, at, [[[p[0], p[1], p[2] + 2, *p[3:]] for p in q] for q in quads]) for part, at, quads in parts]
 for name, parts in sorted(shapes.items()):
     if SKIP.search(name):
         continue
@@ -273,6 +391,8 @@ for name, parts in sorted(shapes.items()):
             elif re.search(r'(^|_)(leg|foot|arm)$', s) and 'body' not in steps[:i]:
                 left, back = 'left' in s, 'hind' in s or 'back' in s or 'arm' in s
                 kind = 2 if left != back else 3
+                if s in ('right_arm', 'left_arm'):
+                    kind = 5 if left else 4   # these can also hold, hit and aim
             if kind:
                 pivot = next(p[1] for p in parts if p[0] == '/'.join(steps[:i + 1]))
                 break
@@ -284,6 +404,9 @@ for name, parts in sorted(shapes.items()):
         out += struct.pack('<8h', *(max(-32767, min(32767, round(a * 1024))) for a in (x, y, z, px, py, pz)), round(u * 8192), round(v * 8192))
         out += struct.pack('<4f', kind, 0, 0, 0)[:0] + struct.pack('<h', kind) + bytes(14)
     index[name.removesuffix('#main')] = [start, len(vertices), round(max(v[1] for v in vertices), 2), round(max(max(abs(v[0]), abs(v[2])) for v in vertices), 2)] if vertices else None
+    joints = [next((p[1] for p in parts if p[0].split('/')[-1] == j), None) for j in ('right_arm', 'left_arm', 'head')]
+    if vertices and joints[0] and name.endswith('#main'):
+        index[name.removesuffix('#main')].append([j and [round(a, 2) for a in j] for j in joints])
 # 32 bytes each was easy to write, 18 is what is needed: x y z px py pz u v kind
 packed = b''.join(bytes(out[i:i + 18]) for i in range(0, len(out), 32))
 (OUT / 'mobs.bin').write_bytes(packed)
@@ -298,10 +421,13 @@ for d in ('allay armadillo armorstand axolotl bat bear bee blaze boat breeze cam
         if not re.search(r'_eyes|collar|_armor|crackiness|exploding|fireball|dragon_eyes|stinger|breeze_wind|invulnerable|bioluminescent|heart|pulsating|ropes|markings|beam|_pattern_|undercoat|_sleep|charging|shooting|spark|coral|angry|spit|fangs|trident|tipped|spectral|/wind_charge', n):
             names.append(n)
 names.append('player/wide/steve')
+for d in ('equipment', 'trims'):   # what they wear
+    names += [str(p.relative_to(TEX / ('entity' if d == 'equipment' else ''))).removesuffix('.png') for p in sorted((TEX / ('entity/equipment' if d == 'equipment' else 'trims/entity')).rglob('*.png'))]
+where = lambda n: n if n.startswith('trims/') else 'entity/' + n
 W = 2048
 atlas, rects, x, y, row = Image.new('RGBA', (W, W)), {}, 0, 0, 0
-for n in sorted(names, key=lambda n: (-image('entity/' + n).height, n)):
-    img = image('entity/' + n)
+for n in sorted(names, key=lambda n: (-image(where(n)).height, n)):
+    img = image(where(n))
     if x + img.width > W:
         x, y, row = 0, y + row, 0
     rects[n] = [x, y, img.width, img.height]
@@ -311,7 +437,15 @@ for n in sorted(names, key=lambda n: (-image('entity/' + n).height, n)):
 assert y + row <= W, 'the mob textures do not fit'
 atlas = atlas.crop((0, 0, W, -(-(y + row) // 64) * 64))
 atlas.save(OUT / 'mobs.png', optimize=True)
-(OUT / 'mobs.json').write_text(json.dumps({'size': atlas.size, 'textures': rects, 'shapes': index}, separators=(',', ':')))
+equipment = {}
+for path in sorted((ASSETS / 'equipment').glob('*.json')):
+    # which pictures each kind of body gets: [picture, dye or 0, colour without a dye or -1 for not shown]
+    equipment[path.stem] = {body: [[short(l['texture'])] + ([1, l['dyeable'].get('color_when_undyed', -1) & 0xFFFFFF if 'color_when_undyed' in l['dyeable'] else -1] if 'dyeable' in l else []) for l in ls]
+                            for body, ls in json.loads(path.read_text())['layers'].items()}
+base = [p[0] for p in Image.open(TEX / 'palettes/trim_base.png').convert('RGBA').crop((0, 0, 8, 1)).getdata()]
+materials = {p.stem: ['%02x%02x%02x' % c[:3] for c in Image.open(p).convert('RGBA').crop((0, 0, 8, 1)).getdata()] for p in sorted((TEX / 'palettes/trim').glob('*.png'))}
+print('trim base', base)
+(OUT / 'mobs.json').write_text(json.dumps({'equipment': equipment, 'trims': materials, 'size': atlas.size, 'textures': rects, 'shapes': index}, separators=(',', ':')))
 print(len(layers), 'block textures,', len(models), 'block models,', len(index), 'mob shapes,', len(rects), 'mob textures')
 for p in sorted(OUT.iterdir()):
     print(p.name, p.stat().st_size)

@@ -234,7 +234,9 @@ async function get(url) {
   const r = await fetch(url);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`the server said ${r.status}`);
-  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const buffer = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  buffer.asOf = +r.headers.get('X-As-Of') || 0;   // the server's time when it looked at these blocks
+  return buffer;
 }
 
 // ---------- a close-up piece ----------
@@ -269,7 +271,8 @@ class Mesh {
 /** The two directions along a face, to look for neighbours that shade its corners. */
 const ALONG = [[0, 2], [0, 2], [0, 1], [0, 1], [2, 1], [2, 1]];
 
-function near(buffer) {
+/** changes: blocks that changed since, cell -> { lines: [[name, open sides, own light, light of each open side ...] ...] } */
+function near(buffer, changes) {
   const r = new Reader(buffer);
   r.i = 1;
   const names = r.texts(), biomeNames = r.texts(), biomes = r.take(4096);
@@ -287,22 +290,36 @@ function near(buffer) {
   }
   for (let i = 0; i < total; i++) ids[i] = r.varint();
   const masks = r.take(total), lights = r.b.subarray(r.i);
+  const key = (c, y) => (y + 512) * 4096 + c, fresh = [];
+  if (changes) for (const [k, { lines }] of changes) for (const line of lines) {
+    const y = Math.floor(k / 4096) - 512, n = line[0];
+    fresh.push([k % 4096, y, n[0] === '~' ? { fluid: n.slice(0, 6) === '~water' ? 1 : 2, level: +n.at(-1) } : bake(n), line]);
+    low = Math.min(low, y); high = Math.max(high, y);
+  }
   // Which cells hold a full block, with an empty edge all around
   const W = 66, H = high - low + 3, solid = new Uint8Array(W * W * H), at = (x, y, z) => ((y - low + 1) * W + z + 1) * W + x + 1;
-  for (let c = 0, i = 0; c < 4096; c++) for (let n = counts[c]; n > 0; n--, i++) if (blocks[ids[i]].solid) solid[at(c & 63, ys[i], c >> 6)] = 1;
+  for (let c = 0, i = 0; c < 4096; c++) for (let n = counts[c]; n > 0; n--, i++) if (blocks[ids[i]].solid && !changes?.has(key(c, ys[i]))) solid[at(c & 63, ys[i], c >> 6)] = 1;
+  for (const [c, y, b] of fresh) if (b.solid) solid[at(c & 63, y, c >> 6)] = 1;
 
   const opaque = new Mesh(Math.max(256, total * 2)), clear = new Mesh(256);
   const flatShade = [1, 1, 1, 1], shades = [1, 1, 1, 1], light = new Uint8Array(6);
   const water = data.named.water_still, lava = data.named.lava_still;
   const step = [1, W * W, W];
   for (let c = 0, i = 0, l = 0; c < 4096; c++) for (let n = counts[c]; n > 0; n--, i++) {
-    const x = c & 63, z = c >> 6, y = ys[i], b = blocks[ids[i]], mask = masks[i];
-    let self = mask & 64 ? lights[l++] : -1, best = 0;
-    for (let d = 0; d < 6; d++) if (mask & 1 << d) {
-      const v = light[d] = lights[l++];
-      if ((v >> 4) + (v & 15) > (best >> 4) + (best & 15)) best = v;
+    const mask = masks[i], own = mask & 64 ? lights[l++] : -1;
+    for (let d = 0; d < 6; d++) if (mask & 1 << d) light[d] = lights[l++];
+    if (!changes?.has(key(c, ys[i]))) cell(c, ys[i], blocks[ids[i]], mask, own);
+  }
+  for (const [c, y, b, [, mask, own, ...rest]] of fresh) {
+    for (let d = 0, l = 0; d < 6; d++) if (mask & 1 << d) light[d] = rest[l++];
+    cell(c, y, b, mask, own);
+  }
+  function cell(c, y, b, mask, self) {
+    const x = c & 63, z = c >> 6;
+    if (self < 0) {
+      self = 0;
+      for (let d = 0; d < 6; d++) if (mask & 1 << d && (light[d] >> 4) + (light[d] & 15) > (self >> 4) + (self & 15)) self = light[d];
     }
-    if (self < 0) self = best;
     const biome = biomeNames[biomes[c]];
     if (b.fluid) {
       const top = b.level === 9 ? 16 : b.level * 16 / 9, tint = b.fluid === 1 ? biomeOf(biome)[3] : WHITE;
@@ -311,9 +328,9 @@ function near(buffer) {
         flatShade.fill(shadeOf(SIDES[d]));
         (b.fluid === 1 ? clear : opaque).quad(x, y, z, q, b.fluid === 1 ? light[d] : 255, flatShade, tint, b.fluid === 1 ? 2 : 0);
       }
-      continue;
+      return;
     }
-    const cell = at(x, y, z), tint = tintOf(b, biome);
+    const here = at(x, y, z), tint = tintOf(b, biome);
     for (const q of b.quads) {
       if (q.cull >= 0 && !(mask & 1 << q.cull)) continue;
       const colour = Array.isArray(q.tint) ? q.tint : q.tint >= 0 ? tint : WHITE;
@@ -321,7 +338,7 @@ function near(buffer) {
       if (q.glow) lit = lit & 240 | Math.max(lit & 15, q.glow);
       let s = flatShade;
       if (b.solid && q.cull >= 0 && q.side === q.cull) {
-        const d = q.side, n = SIDES[d], out = cell + n[0] + n[1] * step[1] + n[2] * W, [u, v] = ALONG[d];
+        const d = q.side, n = SIDES[d], out = here + n[0] + n[1] * step[1] + n[2] * W, [u, v] = ALONG[d];
         s = shades;
         for (let k = 0; k < 4; k++) {
           const a = q.p[k][u] > 8 ? step[u] : -step[u], e = q.p[k][v] > 8 ? step[v] : -step[v];
@@ -383,16 +400,72 @@ function region(buffer) {
   return [{ pixels: pixels.buffer, points: points.buffer, triangles: triangles.buffer, heights: heights.buffer, low, high }, [pixels.buffer, points.buffer, triangles.buffer, heights.buffer]];
 }
 
+// ---------- pieces that change while someone looks ----------
+const kept = new Map();   // name of a piece -> what came from the server, and the blocks that changed since
+
+function piece(name) {
+  let p = kept.get(name);
+  if (!p) kept.set(name, p = { buffer: null, changes: new Map(), took: 0, next: 0, timer: 0 });
+  return p;
+}
+
+/** Draws a piece again with its changed blocks. A machine that never stops gets its turn, not every moment. */
+function redraw(name, p) {
+  if (p.timer || !p.buffer) return;
+  p.timer = setTimeout(() => {
+    p.timer = 0;
+    if (kept.get(name) !== p) return;
+    const began = performance.now(), [out, move] = near(p.buffer, p.changes);
+    p.took = performance.now() - began;
+    p.next = began + p.took * 4;
+    postMessage({ piece: name, ...out }, move);
+  }, Math.max(0, p.next - performance.now()));
+}
+
+/** An item to hold: its block model in three dimensions. Each corner: x y z, u v layer, colour number. */
+function item({ name, look }) {
+  const quads = [];
+  if (look.m !== undefined) addModel(quads, [look.m, 0, 0, 0, 0]);
+  else if (look.s === 'shield' || look.s === 'trident') addSpecial(quads, look.s, 0);
+  else quads.push(...special(name, { rotation: 8 }));
+  const out = [];
+  for (const q of quads) for (let i = 0; i < 4; i++)
+    out.push(...q.p[i], q.uv[i][0] / 16, q.uv[i][1] / 16, q.layer, Array.isArray(q.tint) ? 1 : Math.min(3, q.tint + 1));
+  const dyed = quads.find(q => Array.isArray(q.tint));
+  const a = new Float32Array(out);
+  return [{ mesh: a.buffer, dye: dyed?.tint }, [a.buffer]];
+}
+
 onmessage = async ({ data: m }) => {
   if (m.kind === 'setup') {
     ({ data, average, seeThrough, soft } = m);
     return;
   }
+  if (m.kind === 'forget') {
+    if (m.piece) kept.delete(m.piece); else kept.clear();
+    return;
+  }
+  if (m.kind === 'change') {   // [[cell, lines], ...] at the server's time m.at
+    const p = piece(m.piece);
+    for (const [cell, lines] of m.cells) p.changes.set(cell, { at: m.at, lines });
+    redraw(m.piece, p);
+    return;
+  }
   try {
+    if (m.kind === 'item') {
+      const [out, move] = item(m);
+      return postMessage({ id: m.id, ...out }, move);
+    }
     const buffer = await get(m.url);
     if (!buffer) return postMessage({ id: m.id, nothing: true });
-    const [out, move] = m.kind === 'near' ? near(buffer) : region(buffer);
-    postMessage({ id: m.id, ...out }, move);
+    let result;
+    if (m.kind === 'near') {
+      const p = piece(m.piece);
+      p.buffer = buffer;
+      for (const [cell, c] of p.changes) if (c.at <= buffer.asOf) p.changes.delete(cell);
+      result = near(buffer, p.changes);
+    } else result = region(buffer);
+    postMessage({ id: m.id, ...result[0] }, result[1]);
   } catch (e) {
     postMessage({ id: m.id, error: String(e?.message || e) });
   }

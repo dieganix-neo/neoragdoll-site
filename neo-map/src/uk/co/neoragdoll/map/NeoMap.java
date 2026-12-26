@@ -3,6 +3,7 @@ package uk.co.neoragdoll.map;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
@@ -19,14 +20,14 @@ public final class NeoMap implements ModInitializer {
 
     private static volatile WorldTiles tiles;
     private MapServer web;
-    private LiveState live;
+    private static volatile LiveState live;
 
     @Override
     public void onInitialize() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             // Next to the world, not in it: the PC and the Pi each keep their own, and backups skip it.
             tiles = new WorldTiles(server, FabricLoader.getInstance().getGameDir().resolve("neo-map-cache"));
-            live = new LiveState(server);
+            live = new LiveState(server, tiles);
             try {
                 web = new MapServer(PORT, tiles, live);
                 LOG.info("The live map answers on 127.0.0.1:{}.", PORT);
@@ -39,6 +40,11 @@ public final class NeoMap implements ModInitializer {
             if (live != null) live.stop();
             if (tiles != null) tiles.stop();
             tiles = null;
+            live = null;
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            LiveState l = live;
+            if (l != null) l.ticked();
         });
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, isNew) -> {
             WorldTiles t = tiles;
@@ -46,8 +52,15 @@ public final class NeoMap implements ModInitializer {
         });
     }
 
-    public static void blockChanged(ServerLevel level, int x, int z) {
+    public static void blockChanged(ServerLevel level, int x, int y, int z) {
         WorldTiles t = tiles;
         if (t != null) t.blockChanged(level, x, z);
+        LiveState l = live;
+        if (l != null) l.blockChanged(level, x, y, z);
+    }
+
+    public static void cracks(ServerLevel level, int breaker, int x, int y, int z, int stage) {
+        LiveState l = live;
+        if (l != null) l.cracks(level, breaker, x, y, z, stage);
     }
 }

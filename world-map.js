@@ -6,8 +6,8 @@ const root = document.getElementById('worldmap-root');
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const API = (LOCAL && new URLSearchParams(location.search).get('api')) || 'https://mcbridge.neoragdoll.co.uk/map';
-const FILES = { 'items.webp': '/server/items.webp', 'items.json': '/server/items.json', worker: dialog?.dataset.worker };
-const files = name => FILES[name] || `/world-map/${name}?v=26.4-1`;   // change the number when the files change
+const FILES = { 'items.webp': '/server/items.webp', 'items.json': '/server/items.json', 'held.json': '/world-map/items.json?v=26.4-2', 'held.png': '/world-map/items.png?v=26.4-2', worker: dialog?.dataset.worker };
+const files = name => FILES[name] || `/world-map/${name}?v=26.4-2`;   // change the number when the files change
 const DIMS = [['overworld', 'Overworld'], ['the_nether', 'Nether'], ['the_end', 'End']];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
@@ -51,7 +51,7 @@ const HTML = `
 let view, code, $, running = false, opening = 0;
 let live = { boot: '', since: 0, tiles: 0 }, info = null, players = [], clock = 0, clockAt = 0, asleep = false, online = false;
 let picked = null, following = false, show = { names: true, day: false }, glide = null, pollTimer, pollStop, lastInput = 0, listAt = 0, labels = new Map();
-let dim = 'overworld', nextOf = {};
+let dim = 'overworld', nextOf = {}, line = null;
 
 // ---------- opening and closing ----------
 async function open() {
@@ -62,7 +62,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226154421'), import('/world-map-mobs.js?v=20261226154421')]);
+    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226161445'), import('/world-map-mobs.js?v=20261226161445')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -87,6 +87,7 @@ function shut() {
   running = false;
   clearTimeout(pollTimer);
   pollStop?.abort();
+  hangUp();
   removeEventListener('keydown', onKey, true);
   removeEventListener('keyup', onKeyUp, true);
   view?.close();
@@ -134,6 +135,7 @@ async function enter(place) {
   const mine = opening, wanted = dim;
   clearTimeout(pollTimer);
   pollStop?.abort();
+  hangUp();
   for (const b of root.querySelectorAll('[data-dim]')) b.setAttribute('aria-checked', b.dataset.dim === dim);
   pick(null);
   live = { boot: '', since: 0, tiles: 0 };
@@ -163,7 +165,84 @@ async function enter(place) {
   glide = place?.zoom ? null : { distance: 190, k: 2.2 };
   if (!info.regions.length) message('Nobody has been here yet, so there is nothing to show.', false);
   else message('');
-  await poll(!place && first);
+  if (info.stream) listen(!place && first); else await poll(!place && first);
+}
+
+// ---------- the open line: the server tells everything the moment it happens ----------
+function hangUp() {
+  if (!line) return;
+  line.source.close();
+  clearInterval(line.timer);
+  line = null;
+}
+
+function listen(jump) {
+  hangUp();
+  clearTimeout(pollTimer);
+  const f = view.focus || view.camera, wide = view.small ? 160 : 224, began = performance.now();
+  const l = line = { id: 0, every: 50, x: Math.round(f.x), z: Math.round(f.z), heard: began, asked: began, quick: Infinity, late: 0, hidden: 0 };
+  l.source = new EventSource(`${API}/stream?dim=${dim}&x=${l.x}&z=${l.z}&r=${wide}`);
+  const again = after => {
+    if (line !== l) return;
+    hangUp();
+    pollTimer = setTimeout(() => listen(), after);
+  };
+  const lost = () => {   // one lost line can be the network: only the second in a row means the server is off
+    if (line !== l) return;
+    if (++losses > 1) offline();
+    again(losses > 1 ? 5000 : 1000);
+  };
+  l.source.onerror = lost;
+  l.source.onmessage = e => {
+    if (line !== l) return;
+    const m = JSON.parse(e.data), now = performance.now();
+    l.heard = now;
+    if (m.all) {
+      l.id = m.id;
+      l.every = m.every;
+      if (m.boot !== live.boot) {   // the server started again, maybe on the other computer: look at everything afresh
+        hangUp();
+        info = info || {};
+        pollTimer = setTimeout(() => enter({ x: view.camera.x, z: view.camera.z }), 0);
+        return;
+      }
+      online = true; misses = losses = 0;
+      if (live.tiles && live.tiles !== m.tiles) for (const p of [...view.near.values(), ...view.far.values()]) p.wanted = true;   // missed something meanwhile
+    }
+    // A connection that can't keep up falls behind more and more: start over from now.
+    const trip = Date.now() - m.t;
+    l.quick = Math.min(l.quick, trip);
+    l.late = trip > l.quick + 1500 ? l.late + 1 : 0;
+    if (l.late > 20) return again(200);
+    if (m.tiles !== undefined) live.tiles = m.tiles;
+    if (m.clock !== undefined) { clock = m.clock; clockAt = now; asleep = m.asleep; status(); }
+    if (m.players) players = m.players;
+    else for (const [id, x, y, z] of m.moves || []) {
+      const p = players.find(p => p.id === id);
+      if (p) { p.x = x; p.y = y; p.z = z; }
+    }
+    view.told(m, l.every * 1.3 + 25, Math.max(l.every, 100) * 1.3 + 25);
+    if (m.near?.length || m.far?.length) view.changed(m.near || [], m.far || []);
+    if (m.all && jump === true && players.length) {
+      const p = players.find(p => p.dim === dim);
+      if (p) { view.camera.x = p.x; view.camera.z = p.z; pick(p.id, true); }
+    }
+  };
+  l.timer = setInterval(() => {
+    const now = performance.now(), f = view.focus || view.camera, x = Math.round(f.x), z = Math.round(f.z);
+    l.hidden = document.hidden ? l.hidden + 1 : 0;
+    if (l.hidden > 40) {   // nobody looks: let the server rest
+      hangUp();
+      const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); if (view && !line) listen(); };
+      document.addEventListener('visibilitychange', back);
+      return;
+    }
+    if (now - l.heard > 6000) return lost();
+    if (l.id && now > l.asked + 200 && Math.hypot(x - l.x, z - l.z) > 12) {
+      l.x = x; l.z = z; l.asked = now;
+      fetch(`${API}/look?id=${l.id}&x=${x}&z=${z}&r=${wide}`, { cache: 'no-store' }).catch(() => {});
+    }
+  }, 250);
 }
 
 function middle(regions) {
@@ -173,7 +252,7 @@ function middle(regions) {
   return { x: x * 512 + 256, z: z * 512 + 256 };
 }
 
-let misses = 0;
+let misses = 0, losses = 0;
 function offline() {
   online = false;
   if (++misses === 2 && view) { players = []; pick(null); view.setMobs([], [], [...view.mobs.keys()], []); listAt = 0; }
@@ -355,7 +434,7 @@ function card() {
     box.replaceChildren(portrait(m, 40), text, b, x);
   }
   const words = v => String(v).replace(/_/g, ' ');
-  const facts = p ? `${p.hp / 2} hearts · food ${p.food / 2} · level ${p.level}`
+  const facts = p ? `${p.hp / 2} hearts · food ${p.food / 2} · level ${p.level}${p.gear?.main ? ` · holding ${words(p.gear.main.i)}` : ''}`
     : [more.name && code.nameOf(m.type), more.baby && 'Baby', m.type === 'item' ? (more.n > 1 ? `${more.n} of them` : '') : more.kind && words(more.kind.split('/').reverse().filter(k => k !== 'none').join(', ')), more.fire && 'On fire'].filter(Boolean).join(' · ');
   box.querySelector('.wm-facts').textContent = facts;
   box.querySelector('.wm-at').textContent = `${Math.round(m.x)}, ${Math.round(m.y)}, ${Math.round(m.z)}`;
@@ -484,7 +563,7 @@ function move(dt) {
   }
   const m = following && view.mobs.get(picked);
   if (m) {
-    const w = view.where(m, performance.now()), k = 1 - Math.exp(-6 * dt);
+    const w = view.where(m, performance.now()), k = 1 - Math.exp(-12 * dt);
     c.x += (w.x - c.x) * k; c.z += (w.z - c.z) * k; c.y += (w.y + 1 - c.y) * k;
   } else {
     const h = view.height(c.x, c.z);
@@ -697,7 +776,7 @@ function frame(now) {
   if (!running || !view) return;
   requestAnimationFrame(frame);
   // Nothing moving: a few pictures a second are enough, and the battery lasts
-  const busy = now - lastInput < 1500 || view.loading || keys.size || stick.x || stick.y || lift || following || view.onScreen?.some(m => m.now?.moving);
+  const busy = now - lastInput < 1500 || view.loading || keys.size || stick.x || stick.y || lift || following || view.onScreen?.some(m => m.now?.moving || m.flags) || view.redrawnAt > now - 300;
   if (!busy && now - last < 180) return;
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
   adapt(now, busy);

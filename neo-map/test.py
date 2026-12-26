@@ -215,6 +215,157 @@ class Viewer:
         return None
 
 
+class Line:
+    """The open line the website uses: remembers everything it hears, and when."""
+    def __init__(self, dim='overworld', x=0, z=0):
+        self.heard = []
+        self.r = urllib.request.urlopen(f'{MAP}/stream?dim={dim}&x={x}&z={z}&r=200', timeout=20)
+        threading.Thread(target=self.run, daemon=True).start()
+        if not self.until(lambda m: m.get('all')):
+            raise SystemExit('the open line stays silent')
+
+    def run(self):
+        try:
+            for line in self.r:
+                if line.startswith(b'data: '):
+                    self.heard.append((time.time(), json.loads(line[6:])))
+        except (OSError, ValueError, AttributeError):   # closed
+            pass
+
+    def until(self, found, since=0, seconds=10):
+        end, i = time.time() + seconds, 0
+        while time.time() < end:
+            while i < len(self.heard):
+                at, m = self.heard[i]
+                i += 1
+                if at >= since and found(m):
+                    return at, m
+            time.sleep(.005)
+        return None
+
+
+def cells(piece):
+    """Every block of a close-up piece the way BlockPatches writes them: (x, y, z) -> [[name, open sides, own light, lights ...], ...]"""
+    i = 1
+
+    def number():
+        nonlocal i
+        n = shift = 0
+        while True:
+            b = piece[i]
+            i += 1
+            n |= (b & 127) << shift
+            shift += 7
+            if b < 128:
+                return n
+
+    def texts():
+        nonlocal i
+        out = []
+        for _ in range(number()):
+            n = number()
+            out.append(piece[i:i + n].decode())
+            i += n
+        return out
+    names = texts()
+    texts()
+    i += 4096
+    counts = [number() for _ in range(4096)]
+    places = []
+    for c, n in enumerate(counts):
+        y = 1000
+        for _ in range(n):
+            y -= number()
+            places.append((c & 63, y, c >> 6))
+    ids = [number() for _ in places]
+    masks = piece[i:i + len(places)]
+    i += len(places)
+    out = {}
+    for place, block, mask in zip(places, ids, masks):
+        line = [names[block], mask & 63, -1]
+        if mask & 64:
+            line[2] = piece[i]
+            i += 1
+        n = (mask & 63).bit_count()
+        line += piece[i:i + n]
+        i += n
+        out.setdefault(place, []).append(line)
+    return out
+
+
+def watch(rc, ann):
+    line, start = Line(), time.time()
+    rc('item replace entity Ann armor.head with diamond_helmet[trim={material:gold,pattern:sentry}]')
+    rc('item replace entity Ann weapon.mainhand with diamond_sword[enchantments={sharpness:1}]')
+    m = line.until(lambda m: any(p.get('gear', {}).get('main') for p in m.get('players', [])), start)
+    gear = next(p['gear'] for p in m[1]['players'] if p['name'] == 'Ann')
+    check(gear == {'main': {'i': 'diamond_sword', 'g': 1}, 'head': {'i': 'diamond_helmet', 'a': 'diamond', 't': 'sentry/gold'}}, f'armour and what is held {gear}')
+    rc('summon zombie 20 -60 24 {NoAI:1b,equipment:{mainhand:{id:"iron_shovel"},feet:{id:"leather_boots",components:{dyed_color:255}}}}')
+    m = line.until(lambda m: any(row[1] == 'zombie' for row in m.get('mobs', [])), start)
+    zombie = next(row for row in m[1]['mobs'] if row[1] == 'zombie')
+    check(zombie[7]['gear'] == {'main': {'i': 'iron_shovel'}, 'feet': {'i': 'leather_boots', 'd': 255, 'a': 'leather'}}, f'and of mobs {zombie}')
+
+    late = []
+    for x in range(9, 17):
+        start = time.time()
+        rc(f'tp Ann {x} -60 8')
+        m = line.until(lambda m: any(row[1] == x + .5 for row in m.get('moves', [])), start)
+        late.append(round((m[0] - start) * 1000) if m else 9999)
+        time.sleep(.13)
+    check(sorted(late)[4] < 120, f'a move is told at once, ms: {late}')
+
+    ann.send(43, b'\x20')
+    check(line.until(lambda m: any(row[7] & 1 for row in m.get('moves', []))), 'crouching')
+    ann.send(43, b'\0')
+    ann.send(46, b'')
+    check(line.until(lambda m: any(row[7] & 2 for row in m.get('moves', []))), 'hitting')
+
+    rc('setblock 14 -60 9 obsidian')
+    time.sleep(.3)
+    place = struct.pack('>Q', 14 << 38 | 9 << 12 | (-60 & 0xfff))
+    ann.send(41, b'\0' + place + b'\1\1')
+    m = line.until(lambda m: m.get('cracks'))
+    check(m and m[1]['cracks'][0][1:] == [14, -60, 9, 0], f'cracks {m and m[1]["cracks"]}')
+    second = Line()
+    check(any(m.get('cracks') for _, m in second.heard), 'someone who comes later sees them too')
+    second.r.close()
+    ann.send(41, b'\2' + place + b'\1\2')
+    check(line.until(lambda m: any(c[4] == -1 for c in m.get('cracks', []))), 'and they go')
+
+    # What is told at once has to be what the piece says later
+    told, late = {}, []
+    for n, (x, y, z, block) in enumerate(((30, -58, 30, 'diamond_block'), (31, -58, 30, 'oak_leaves[persistent=true]'), (30, -61, 40, 'air'), (30, -62, 40, 'air'), (33, -60, 33, 'water'),
+                                          (40, -60, 40, 'torch'), (41, -60, 40, 'glass'), (30, -58, 30, 'air'), (45, -61, 45, 'glowstone'), (31, -59, 30, 'oak_stairs'))):
+        start = time.time()
+        rc(f'setblock {x} {y} {z} {block}')
+        m = line.until(lambda m: any(b[:3] == [x, y, z] for b in m.get('blocks', [])), start)
+        late.append(round((m[0] - start) * 1000) if m else 9999)
+    check(sorted(late)[5] < 120, f'a changed block is told at once, ms: {late}')
+    time.sleep(3)   # the water comes to rest
+    now = time.time() * 1000
+    for _ in range(40):
+        status, headers, piece = ask('/near/overworld/0.0.bin')
+        if int(headers['X-As-Of']) > now - 1000:
+            break
+        time.sleep(.3)
+    for _, m in line.heard:
+        for x, y, z, *lines in m.get('blocks', []):
+            told[x, y, z] = lines
+    real, wrong = cells(piece), []
+    for place, lines in told.items():
+        if lines != real.get(place, []) and all(0 <= place[i] < 64 for i in (0, 2)):
+            wrong.append((place, lines, real.get(place, [])))
+    # Light may have spread further since: names and sides must agree exactly
+    serious = [w for w in wrong if [(a[0], a[1]) for a in w[1]] != [(a[0], a[1]) for a in w[2]]]
+    check(len(told) > 30 and not serious, f'{len(told)} changed blocks match the piece made later, {len(wrong)} differ only in light {(serious or wrong)[:3]}')
+    status = ask(f'/look?id={line.heard[0][1]["id"]}&x=900&z=900&r=100')[0]
+    start = time.time()
+    rc('setblock 30 -58 31 gold_block')
+    check(status == 204 and not line.until(lambda m: m.get('blocks'), start, 1), 'the line follows the camera and leaves out what is far away')
+    check(ask('/stream?dim=nope')[0] == 404 and ask('/look?id=1')[0] == 404, 'no line to nowhere')
+    line.r.close()
+
+
 def run(rc):
     status, headers, data = ask('/info?dim=overworld')
     info = json.loads(data)
@@ -254,6 +405,7 @@ def run(rc):
         status = ask(bad)[0]
         check(status in (400, 404), f'{status} for {bad}')
     check(ask('/near/overworld/5000.5000.bin')[0] == 404, 'nothing where nobody has been')
+    watch(rc, ann)
     ann.leave()
     check(view.until(lambda m: not m['players']), 'a player who leaves is gone')
     return view

@@ -1,6 +1,7 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226154421';
+import { looksOf } from '/world-map-mobs.js?v=20261226161445';
+import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261226161445';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -63,14 +64,26 @@ void main(){
 const MOB_VERTEX = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in ivec3 aPos; layout(location=1) in ivec3 aPivot; layout(location=2) in ivec2 aUv; layout(location=3) in int aKind;
-layout(location=4) in vec4 iPos; layout(location=5) in vec4 iPose; layout(location=6) in vec4 iTint;
+layout(location=4) in vec4 iPos; layout(location=5) in vec4 iPose; layout(location=6) in vec4 iTint; layout(location=7) in vec4 iArms; layout(location=8) in vec4 iBody;
 uniform mat4 uView; uniform vec4 uRect; uniform vec2 uAtlas;
 out vec2 vUv; out vec3 vAt; out vec4 vTint;
 vec2 turn(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
 void main(){
   vec3 p = vec3(aPos) / 1024.0, o = vec3(aPivot) / 1024.0;
   if (aKind == 1) { p -= o; p.yz = turn(p.yz, iPose.w); p.xz = turn(p.xz, iPose.y); p += o; }
-  else if (aKind > 1) { p -= o; p.yz = turn(p.yz, (aKind == 2 ? 1.0 : -1.0) * iPose.z); p += o; }
+  else if (aKind == 2 || aKind == 3) {
+    p -= o;
+    p.yz = turn(p.yz, iTint.w > 0.5 ? -1.41 : (aKind == 2 ? 1.0 : -1.0) * iPose.z);
+    if (iTint.w > 0.5) p.xz = turn(p.xz, o.x < 0.0 ? 0.31 : -0.31);
+    p += o;
+  } else if (aKind > 3) { p -= o; p.yz = turn(p.yz, aKind == 4 ? iArms.x : iArms.y); p.xz = turn(p.xz, aKind == 4 ? iArms.z : iArms.w); p += o; }
+  if (iBody.x > 0.5) {   // crouching
+    if (aKind == 1) p.y -= 0.2625;
+    else if (aKind == 0) { p.y -= 1.501; p.yz = turn(p.yz, 0.5); p.y += 1.301; }
+    else if (aKind > 3) p.y -= 0.2;
+    else { p.y -= 0.0125; p.z -= 0.25; }
+  }
+  if (iBody.y != 0.0) { p.yz = turn(p.yz, iBody.y); p.y += iBody.z; p.z += iBody.w; }   // lying down
   p.xz = turn(p.xz, iPose.x);
   p = p * iPos.w + iPos.xyz;
   gl_Position = uView * vec4(p, 1.0);
@@ -79,15 +92,51 @@ void main(){
 const MOB_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vAt; in vec4 vTint;
-uniform sampler2D uTex; uniform float uClear;
+uniform sampler2D uTex; uniform float uClear, uShine; uniform vec2 uAtlas;
 out vec4 colour;
+/** The moving shine of an enchantment. */
+vec3 shine(vec2 at, float now){
+  float a = sin(at.x * 0.55 + at.y * 0.3 + now * 1.7), b = sin(at.x * 0.23 - at.y * 0.41 - now * 1.1);
+  return vec3(0.5, 0.25, 0.8) * (smoothstep(0.35, 1.0, a) + smoothstep(0.5, 1.0, b)) * 0.55;
+}
 void main(){
   vec4 t = texture(uTex, vUv);
   if (t.a < 0.1) discard;
   vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt)));
   float shade = n.y > 0.0 ? mix(0.0, 1.0, n.y * n.y) : 0.5 * n.y * n.y;
   shade += n.x * n.x * 0.7 + n.z * n.z * 0.85;
+  if (uShine > 0.0) t.rgb += shine(floor(vUv * uAtlas), uShine);
   colour = vec4(t.rgb * vTint.rgb * shade, uClear > 0.0 ? uClear : 1.0);
+}`;
+const HELD_VERTEX = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aTex; layout(location=2) in float aTint;
+uniform mat4 uView, uPlace; uniform vec3 uTints[4];
+out vec3 vTex, vAt, vTint;
+void main(){
+  vec4 p = uPlace * vec4(aPos, 1.0);
+  gl_Position = uView * vec4(p.xyz, 1.0);
+  vTex = aTex; vAt = p.xyz; vTint = uTints[int(aTint + 0.5)];
+}`;
+const HELD_FRAGMENT = `#version 300 es
+precision highp float; precision mediump sampler2DArray;
+in vec3 vTex, vAt, vTint;
+uniform sampler2DArray uTex; uniform vec3 uLight; uniform float uShine; uniform bool uCracks;
+out vec4 colour;
+/** The moving shine of an enchantment. */
+vec3 shine(vec2 at, float now){
+  float a = sin(at.x * 0.55 + at.y * 0.3 + now * 1.7), b = sin(at.x * 0.23 - at.y * 0.41 - now * 1.1);
+  return vec3(0.5, 0.25, 0.8) * (smoothstep(0.35, 1.0, a) + smoothstep(0.5, 1.0, b)) * 0.55;
+}
+void main(){
+  vec4 t = textureLod(uTex, vTex, 0.0);
+  if (t.a < 0.1) discard;
+  if (uCracks) { colour = vec4(t.rgb, 1.0); return; }
+  vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt)));
+  float shade = n.y > 0.0 ? n.y * n.y : 0.5 * n.y * n.y;
+  shade += n.x * n.x * 0.7 + n.z * n.z * 0.85;
+  if (uShine > 0.0) t.rgb += shine(floor(vTex.xy * 16.0), uShine);
+  colour = vec4(t.rgb * vTint * uLight * shade, 1.0);
 }`;
 const ICON_VERTEX = `#version 300 es
 precision highp float;
@@ -153,6 +202,9 @@ export class WorldView {
     this.show = { mobs: true, items: true, others: true };
     this.iconFor = new Map();
     this.skins = new Map();
+    this.trims = new Map();
+    this.held = new Map();       // item -> its shape, once made
+    this.cracks = new Map();     // who breaks it -> { x, y, z, stage }
     this.moved = true;
     this.sizes = new ResizeObserver(([e]) => {
       const d = e.devicePixelContentBoxSize?.[0];
@@ -171,7 +223,7 @@ export class WorldView {
     this.mobSheet = mobSheet;
     this.programs = {
       terrain: this.program(TERRAIN_VERTEX, TERRAIN_FRAGMENT), far: this.program(FAR_VERTEX, FAR_FRAGMENT),
-      mob: this.program(MOB_VERTEX, MOB_FRAGMENT), icon: this.program(ICON_VERTEX, ICON_FRAGMENT), sky: this.program(SKY_VERTEX, SKY_FRAGMENT),
+      mob: this.program(MOB_VERTEX, MOB_FRAGMENT), held: this.program(HELD_VERTEX, HELD_FRAGMENT), icon: this.program(ICON_VERTEX, ICON_FRAGMENT), sky: this.program(SKY_VERTEX, SKY_FRAGMENT),
     };
     this.blockLayers(data, blocks);
     this.mobTexture = this.texture(mobSheet, false);
@@ -193,6 +245,7 @@ export class WorldView {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.empty = gl.createVertexArray();
     this.iconSheet();
+    this.itemPictures().catch(() => {});   // without them hands stay empty
   }
 
   program(vertex, fragment) {
@@ -232,6 +285,7 @@ export class WorldView {
     x.drawImage(sheet, 0, 0);
     const all = x.getImageData(0, 0, sheet.width, sheet.height).data;
     const average = [], seeThrough = [], soft = [];
+    this.crackLayers = Array.from({ length: 10 }, (_, i) => data.named[`destroy_stage_${i}`]);
     this.blockTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.blockTexture);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 5, gl.RGBA8, 16, 16, n);
@@ -267,6 +321,7 @@ export class WorldView {
       const w = new Worker(this.files('worker'));
       w.postMessage({ kind: 'setup', data, average, seeThrough, soft });
       w.onmessage = ({ data: m }) => {
+        if (m.piece) return this.redrawn(m);
         const done = this.jobs.get(m.id);
         this.jobs.delete(m.id);
         this.busy--;
@@ -293,6 +348,8 @@ export class WorldView {
     this.near.clear();
     this.far.clear();
     this.mobs.clear();
+    this.cracks.clear();
+    for (const w of this.workers) w.postMessage({ kind: 'forget' });
     this.moved = true;
   }
 
@@ -315,6 +372,36 @@ export class WorldView {
     this.moved = true;
   }
 
+  pieceName(p) {
+    return `${this.generation}|${p.x},${p.z}`;
+  }
+  workerFor(p) {
+    return this.workers[Math.abs(p.x * 7 + p.z * 3) % this.workers.length];
+  }
+
+  /** Blocks that changed just now: [[x, y, z, line ...], ...], see BlockPatches.java. at: the server's time */
+  blocks(list, at) {
+    const pieces = new Map();
+    for (const [x, y, z, ...lines] of list) {
+      const p = this.near.get(`${Math.floor(x / NEAR)},${Math.floor(z / NEAR)}`);
+      if (!p || !(p.ready || p.waiting)) continue;
+      if (!pieces.has(p)) pieces.set(p, []);
+      pieces.get(p).push([(y + 512) * 4096 + (z & 63) * 64 + (x & 63), lines]);
+      if (!lines.length) for (const [id, c] of this.cracks) if (c.x === x && c.y === y && c.z === z) this.cracks.delete(id);
+    }
+    for (const [p, cells] of pieces) this.workerFor(p).postMessage({ kind: 'change', piece: this.pieceName(p), at, cells });
+  }
+
+  redrawn(m) {
+    const [generation, at] = m.piece.split('|'), p = this.near.get(at);
+    if (this.closed || +generation !== this.generation || !p?.ready) return;
+    this.drop(p);
+    this.nearReady(p, m);
+    p.ready = true;
+    this.moved = true;
+    this.redrawnAt = performance.now();
+  }
+
   drop(p) {
     const gl = this.gl;
     for (const b of p.buffers || []) gl.deleteBuffer(b);
@@ -329,7 +416,7 @@ export class WorldView {
     p.wanted = false;
     p.waiting = true;
     this.busy++;
-    this.workers[id % this.workers.length].postMessage({ id, kind, url: `${this.api}/${kind}/${this.dim}/${p.x}.${p.z}.bin` });
+    this.workerFor(p).postMessage({ id, kind, piece: kind === 'near' ? this.pieceName(p) : undefined, url: `${this.api}/${kind}/${this.dim}/${p.x}.${p.z}.bin` });
     this.jobs.set(id, m => {
       if (this.closed || generation !== this.generation) return;
       p.waiting = false;
@@ -449,6 +536,7 @@ export class WorldView {
     for (const [key, p] of this.near) if (!p.waiting && Math.hypot(p.x + 0.5 - c.x / NEAR, p.z + 0.5 - c.z / NEAR) > keep) {
       this.drop(p);
       this.near.delete(key);
+      this.workerFor(p).postMessage({ kind: 'forget', piece: this.pieceName(p) });
     }
   }
 
@@ -523,43 +611,75 @@ export class WorldView {
   }
 
   // ---------- mobs and players ----------
-  /** list: from the server, see LiveState.java. */
-  setMobs(all, list, gone, players) {
-    const now = performance.now(), seen = new Set();
-    for (const id of gone) this.mobs.delete(id);
-    const put = (id, type, x, y, z, body, head, more, player) => {
-      seen.add(id);
-      let m = this.mobs.get(id);
-      if (!m || Math.hypot(m.x - x, m.z - z) > 40) {
-        const old = m;
-        this.mobs.set(id, m = { id, type, fx: x, fy: y, fz: z, x, y, z, body, head, fbody: body, fhead: head, walk: 0, at: now, speed: 0 });
-        if (old?.type !== type) m.fresh = true;
-      } else {
-        const shown = this.where(m, now);
-        m.fx = shown.x; m.fy = shown.y; m.fz = shown.z; m.fbody = shown.body; m.fhead = shown.head;
-        m.speed = Math.hypot(x - shown.x, z - shown.z);
-        m.walk = shown.walk;
-        Object.assign(m, { x, y, z, body, head, at: now });
-      }
-      m.more = more || {};
-      m.player = player || null;
-      m.looks = null;
-    };
-    for (const [id, type, x, y, z, body, head, more] of list) put(id, type, x, y, z, body, head, more);
-    const online = new Set();
-    for (const p of players) {
-      online.add(p.id);
-      if (p.dim === this.dim) put(p.id, 'player', p.x, p.y, p.z, p.body, p.head, null, p);
-      else this.mobs.delete(p.id);
+  /** One look of the server at one of them. It glides there in the time until the next look, so nothing jumps and little is late. */
+  put(id, type, x, y, z, body, head, glide, now) {
+    let m = this.mobs.get(id);
+    if (!m || Math.hypot(m.x - x, m.z - z) > 40) {
+      const old = m;
+      this.mobs.set(id, m = { id, type, fx: x, fy: y, fz: z, x, y, z, body, head, look: 0, flags: 0, fbody: body, fhead: head, flook: 0, walk: 0, at: now, glide, far: 0 });
+      if (old?.type === type) { m.more = old.more; m.player = old.player; m.flags = old.flags; }
+      if (type !== 'item' && this.mobData) m.arms = this.mobData.shapes[type === 'mannequin' ? 'player' : type]?.[4];
+      return m;
     }
-    for (const [id, m] of this.mobs) if ((all && !seen.has(id)) || (m.player && !online.has(id))) this.mobs.delete(id);
+    const shown = this.where(m, now);
+    m.fx = shown.x; m.fy = shown.y; m.fz = shown.z; m.fbody = shown.body; m.fhead = shown.head; m.flook = shown.look;
+    m.far = Math.hypot(x - shown.x, z - shown.z);
+    m.walk = shown.walk;
+    return Object.assign(m, { x, y, z, body, head, at: now, glide });
+  }
+
+  dress(m, more, player) {
+    const same = m.wears === (m.wears = JSON.stringify([more, player?.gear, player?.skin]));
+    m.more = more || {};
+    m.player = player || null;
+    if (!same) m.looks = null;
+  }
+
+  /** What an older server told when asked, see LiveState.answer. */
+  setMobs(all, list, gone, players) {
+    this.told({ all, mobs: list, gone, players }, 1150, 1150);
+  }
+
+  /** News from the server, see LiveState.next. glide: how long until the next, for players and for mobs, in milliseconds */
+  told(news, glide, mobGlide) {
+    const now = performance.now(), seen = new Set();
+    for (const id of news.gone || []) this.mobs.delete(id);
+    for (const [id, type, x, y, z, body, head, more] of news.mobs || []) {
+      seen.add(id);
+      this.dress(this.put(id, type, x, y, z, body, head, mobGlide, now), more);
+    }
+    if (news.players) {
+      const online = new Set();
+      for (const p of news.players) {
+        if (p.dim !== this.dim) continue;
+        online.add(p.id);
+        const m = this.put(p.id, 'player', p.x, p.y, p.z, p.body, p.head, glide, now);
+        m.look = p.look || 0;
+        m.flags = p.flags ?? ((p.sneak ? DOES.sneak : 0) | (p.sleep ? DOES.sleep : 0));
+        this.dress(m, { fire: p.fire }, p);
+      }
+      for (const [id, m] of this.mobs) if (m.player && !online.has(id)) this.mobs.delete(id);
+    }
+    if (news.all) for (const [id, m] of this.mobs) if (!m.player && !seen.has(id)) this.mobs.delete(id);
+    for (const [rows, slow] of [[news.moves, false], [news.slow, true]]) for (const [id, x, y, z, body, head, look, flags] of rows || []) {
+      let m = this.mobs.get(id);
+      if (!m) continue;
+      const time = slow ? 1100 : m.player ? glide : mobGlide;
+      if (seen.has(id)) m.glide = time; else m = this.put(id, m.type, x, y, z, body, head, time, now);
+      if ((m.flags ^ flags) & DOES.glide) m.looks = null;
+      m.look = look;
+      m.flags = flags;
+    }
+    for (const [id, x, y, z, stage] of news.cracks || []) if (stage < 0) this.cracks.delete(id); else this.cracks.set(id, { x, y, z, stage, at: now });
+    if (news.blocks) this.blocks(news.blocks, news.t);
   }
 
   /** Between two looks of the server a mob glides on. */
   where(m, now) {
-    const k = clamp((now - m.at) / 1150, 0, 1), turn = (a, b) => a + (((b - a) % 360 + 540) % 360 - 180) * Math.min(1, k * 2);
-    return { x: mix(m.fx, m.x, k), y: mix(m.fy, m.y, k), z: mix(m.fz, m.z, k), body: turn(m.fbody, m.body), head: turn(m.fhead, m.head),
-      walk: m.walk + m.speed * k * 2.2, moving: k < 1 ? clamp(m.speed * 0.7, 0, 1) : 0 };
+    const past = now - m.at, k = clamp(past / m.glide, 0, 1), turn = (a, b) => a + (((b - a) % 360 + 540) % 360 - 180) * Math.min(1, m.glide > 500 ? k * 2 : k);
+    const speed = m.far / m.glide * 1000;
+    return { x: mix(m.fx, m.x, k), y: mix(m.fy, m.y, k), z: mix(m.fz, m.z, k), body: turn(m.fbody, m.body), head: turn(m.fhead, m.head), look: mix(m.flook, m.look, k),
+      walk: m.walk + m.far * k * 2.2, moving: clamp(speed * 0.7, 0, 1) * clamp(1 - (past - m.glide) / 150, 0, 1) };
   }
 
   hidden(m) {
@@ -577,7 +697,7 @@ export class WorldView {
       picture(`${this.api}/skin/${id}.png`).then(img => {
         // Very old skins are half as tall: the left arm and leg use the right ones.
         if (img.height === 32) {
-          const c = new OffscreenCanvas(64, 64), x = c.getContext('2d');
+          const c = new OffscreenCanvas(64, 64), x = c.getContext('2d', { willReadFrequently: true });
           x.drawImage(img, 0, 0);
           x.drawImage(img, 0, 16, 16, 16, 16, 48, 16, 16);
           x.drawImage(img, 40, 16, 16, 16, 32, 48, 16, 16);
@@ -590,13 +710,128 @@ export class WorldView {
     return s;
   }
 
+  /** A trim in the colours of its metal, made once. */
+  trim(part) {
+    const name = part.picture + part.trim;
+    let t = this.trims.get(name);
+    if (!t) {
+      const image = trimPicture(this.mobSheet, this.mobData.textures[part.picture], part.trim);
+      this.trims.set(name, t = { texture: this.texture(image, false), size: [image.width, image.height] });
+    }
+    return t;
+  }
+
+  // ---------- things in hands ----------
+  async itemPictures() {
+    const [list, sheet] = await Promise.all([fetch(this.files('held.json')).then(r => r.json()), picture(this.files('held.png'))]);
+    const c = new OffscreenCanvas(sheet.width, sheet.height), pen = c.getContext('2d', { willReadFrequently: true }), n = list.layers, gl = this.gl;
+    pen.drawImage(sheet, 0, 0);
+    const pixels = new Uint8Array(n * 1024);
+    for (let i = 0; i < n; i++) pixels.set(pen.getImageData(i % list.across * 16, Math.floor(i / list.across) * 16, 16, 16).data, i * 1024);
+    this.heldTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heldTexture);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 16, 16, n);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 16, 16, n, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST);
+    this.heldList = list;
+    this.heldPixels = pixels;
+  }
+
+  heldArray(data) {
+    return { count: data.length / 28 * 6, array: this.array({}, data, gl => {
+      for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 28, at); }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads);
+    }) };
+  }
+
+  /** The shape of an item, or null while it is being made or if there is none. */
+  item(name, using) {
+    let look = this.heldList?.items[name];
+    if (!look) return null;
+    if (using && look.u) look = look.u;
+    const key = `${name}|${using && this.heldList.items[name].u ? 1 : 0}`;
+    let h = this.held.get(key);
+    if (!h) {
+      this.held.set(key, h = { display: this.heldList.displays[look.d], tints: look.t, skull: /_(head|skull)$/.test(name) });
+      if (look.l) Object.assign(h, this.heldArray(thick(look.l, this.heldPixels)), { flat: true });
+      else {
+        const id = this.nextJob++;
+        this.busy++;
+        this.jobs.set(id, m => {
+          if (this.closed || !m.mesh?.byteLength) return;
+          if (m.dye) h.tints = [m.dye[0] << 16 | m.dye[1] << 8 | m.dye[2]];
+          Object.assign(h, this.heldArray(new Float32Array(m.mesh)));
+        });
+        this.workers[0].postMessage({ kind: 'item', id, name, look });
+      }
+    }
+    return h.array ? h : null;
+  }
+
+  drawHeld(list, now) {
+    if (!list.length && !this.cracks.size) return;
+    const gl = this.gl, { p, u } = this.programs.held;
+    gl.useProgram(p);
+    gl.uniformMatrix4fv(u.uView, false, this.matrix);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.disable(gl.CULL_FACE);
+    gl.uniform1i(u.uCracks, 0);
+    for (const [h, place, light, dye, shine] of list) {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, h.flat ? this.heldTexture : this.blockTexture);
+      gl.uniformMatrix4fv(u.uPlace, false, place);
+      const tints = [1, 1, 1];
+      for (let i = 0; i < 3; i++) { const t = h.tints?.[i]; tints.push(...t === undefined ? [1, 1, 1] : rgb(Array.isArray(t) ? dye ?? t[0] : t)); }
+      gl.uniform3fv(u['uTints[0]'], tints);
+      gl.uniform3f(u.uLight, ...light);
+      gl.uniform1f(u.uShine, shine ? now / 1000 % 1000 + 1 : 0);
+      gl.bindVertexArray(h.array);
+      gl.drawElements(gl.TRIANGLES, h.count, gl.UNSIGNED_INT, 0);
+    }
+    if (this.cracks.size) {   // darkens and lightens what is under it, like in the game
+      gl.uniform1i(u.uCracks, 1);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.blockTexture);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-1, -10);
+      gl.depthMask(false);
+      gl.enable(gl.CULL_FACE);
+      const e = this.eye;
+      for (const [id, c] of this.cracks) {
+        if (now - c.at > 20000) { this.cracks.delete(id); continue; }
+        const h = this.crackShape(c.stage);
+        gl.uniformMatrix4fv(u.uPlace, false, asBlock([c.x + 0.5 - e.x, c.y - e.y, c.z + 0.5 - e.z]));
+        gl.bindVertexArray(h.array);
+        gl.drawElements(gl.TRIANGLES, h.count, gl.UNSIGNED_INT, 0);
+      }
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.BLEND);
+    }
+  }
+
+  crackShape(stage) {
+    const name = `cracks ${stage}`;
+    if (!this.held.has(name)) {
+      const layer = this.crackLayers[stage], out = [], a = -0.02, b = 16.02;
+      for (const side of [[[a, b, b], [a, a, b], [b, a, b], [b, b, b]], [[b, b, a], [b, a, a], [a, a, a], [a, b, a]], [[a, b, a], [a, a, a], [a, a, b], [a, b, b]],
+        [[b, b, b], [b, a, b], [b, a, a], [b, b, a]], [[a, b, a], [a, b, b], [b, b, b], [b, b, a]], [[a, a, b], [a, a, a], [b, a, a], [b, a, b]]])
+        side.forEach((c, i) => out.push(...c, i > 1 ? 1 : 0, i === 1 || i === 2 ? 1 : 0, layer, 0));
+      this.held.set(name, this.heldArray(new Float32Array(out)));
+    }
+    return this.held.get(name);
+  }
+
   light() {
     const d = this.sky ? this.day : 0.75;
     return [mix(0.42, 1, d), mix(0.46, 1, d), mix(0.62, 1, d)];
   }
 
   drawMobs(now) {
-    const gl = this.gl, groups = new Map(), icons = [], e = this.eye, light = this.light();
+    const gl = this.gl, groups = new Map(), icons = [], held = [], e = this.eye, light = this.light();
     this.onScreen = [];
     for (const m of this.mobs.values()) {
       if (this.hidden(m)) { m.screen = null; continue; }
@@ -606,11 +841,30 @@ export class WorldView {
       if (!s || s.x < -80 || s.y < -80 || s.x > this.size.w + 80 || s.y > this.size.h + 80) { m.screen = null; continue; }
       this.onScreen.push(m);
       const big = s.scale > 9 && s.away < 420;
-      if (!m.looks) m.looks = looksOf(m);
+      if (!m.looks) m.looks = looksOf(m, this.mobData);
+      const hot = m.flags & DOES.hurt || m.flags & DOES.dead ? [1.35, 0.5, 0.5] : m.more.fire ? [1.2, 0.8, 0.6] : [1, 1, 1], lit = light.map((l, i) => l * hot[i]), at = [w.x - e.x, w.y - e.y, w.z - e.z];
+      if (s.scale > 12 && (m.type === 'item' || m.type === 'falling_block' || m.type === 'tnt')) {
+        const h = this.item(m.type === 'tnt' ? 'tnt' : m.more.kind);
+        if (h) {
+          held.push([h, m.type === 'item' ? onGround(at, h.display, now / 1000 + m.id, Math.sin(now / 500 + m.id) * 0.1 + 0.1) : asBlock(at, 0.98), lit, undefined, m.more.g]);
+          continue;
+        }
+      }
       if ((!big || !m.looks.parts.length) && !m.player) {
         const icon = this.icon(m);
         if (icon) icons.push(w.x - e.x, w.y + (m.type === 'item' ? 0.35 : 0.9) - e.y, w.z - e.z, m.type === 'item' ? clamp(s.scale * 0.35, 6, 40) * this.ratio : clamp(s.scale * 0.9, 9, 17) * this.ratio, ...icon);
         if (!big || !m.looks.parts.length) continue;
+      }
+      const body = w.body * RAD, turned = clamp((((w.head - w.body) % 360 + 540) % 360) - 180, -75, 75), pose = poseOf(m, { ...w, head: turned }, now), size = m.looks.scale;
+      const gear = big || m.player ? gearOf(m) : null;
+      if (gear && m.arms && s.scale > 9) {
+        const lefty = !!(m.player || m.more).left;
+        for (const [slot, isLeft, bit] of [['main', lefty, DOES.use], ['off', !lefty, DOES.useOff]]) {
+          const g = gear[slot], h = g && this.item(g.i, !!(m.flags & bit)), place = h && inHand(at, size, body, pose, m.arms, isLeft, h.display, m.player?.slim);
+          if (place) held.push([h, place, lit, g.d, g.g]);
+        }
+        const g = gear.head, h = g && !g.a && this.item(g.i), place = h && onHead(at, size, body, pose, m.arms, turned * RAD, h.display, h.skull);
+        if (place) held.push([h, place, lit, g.d, g.g]);
       }
       for (let part of m.looks.parts) {
         const shape = this.mobData.shapes[part.shape];
@@ -620,13 +874,15 @@ export class WorldView {
           part = { ...part, skin: null, picture: 'player/wide/steve' };
           skin = null;
         }
-        const key = `${part.shape}|${part.skin || part.picture}|${part.clear || 0}`;
+        if (part.trim) skin = this.trim(part);
+        const key = `${part.shape}|${part.skin || part.picture}|${part.clear || 0}|${part.trim || ''}|${part.shine ? 1 : 0}`;
         let g = groups.get(key);
-        if (!g) groups.set(key, g = { shape, part, texture: skin?.texture, list: [] });
-        const tint = part.tint || [1, 1, 1], hot = m.more.fire ? [1.2, 0.8, 0.6] : [1, 1, 1];
-        g.list.push(w.x - e.x, w.y - e.y + (part.lift || 0), w.z - e.z, m.looks.scale * (part.scale || 1),
-          (w.body + (part.turn || 0)) * RAD, clamp((((w.head - w.body) % 360 + 540) % 360) - 180, -75, 75) * RAD, Math.sin(w.walk * 1.6) * 0.75 * w.moving, (m.player?.look || 0) * RAD,
-          tint[0] * light[0] * hot[0], tint[1] * light[1] * hot[1], tint[2] * light[2] * hot[2], 1);
+        if (!g) groups.set(key, g = { shape, part, texture: skin?.texture, size: skin?.size, list: [] });
+        const tint = part.tint || [1, 1, 1];
+        g.list.push(at[0], at[1] + (part.lift || 0), at[2], size * (part.scale || 1),
+          body + (part.turn || 0) * RAD + (pose.spin || 0), turned * RAD, pose.legs, pose.look,
+          tint[0] * lit[0], tint[1] * lit[1], tint[2] * lit[2], pose.ride || 0,
+          pose.right, pose.left, pose.rightTurn, pose.leftTurn, pose.sneak, pose.lean, pose.up, pose.ahead);
       }
     }
     const { p, u } = this.programs.mob;
@@ -634,7 +890,8 @@ export class WorldView {
     gl.uniformMatrix4fv(u.uView, false, this.matrix);
     gl.disable(gl.CULL_FACE);
     const sorted = [...groups.values()].sort((a, b) => (a.part.clear || 0) - (b.part.clear || 0));
-    for (const g of sorted) this.mobGroup(g, u);
+    for (const g of sorted) this.mobGroup(g, u, now);
+    this.drawHeld(held, now);
     if (icons.length) {
       const { p, u } = this.programs.icon;
       gl.useProgram(p);
@@ -655,13 +912,14 @@ export class WorldView {
     gl.bindVertexArray(null);
   }
 
-  mobGroup({ shape, part, texture, list }, u) {
-    const gl = this.gl, [start, count] = shape, rect = texture ? [0, 0, 64, 64] : this.mobData.textures[part.picture];
+  mobGroup({ shape, part, texture, size = [64, 64], list }, u, now = 0) {
+    const gl = this.gl, [start, count] = shape, rect = texture ? [0, 0, ...size] : this.mobData.textures[part.picture];
     if (!rect) return;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture || this.mobTexture);
     gl.uniform4f(u.uRect, ...rect);
-    gl.uniform2f(u.uAtlas, ...(texture ? [64, 64] : this.mobData.size));
+    gl.uniform2f(u.uAtlas, ...(texture ? size : this.mobData.size));
+    gl.uniform1f(u.uShine, part.shine ? now / 1000 % 1000 + 1 : 0);
     gl.uniform1f(u.uClear, part.clear || 0);
     if (part.clear) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
     gl.bindVertexArray(this.mobArray);
@@ -673,9 +931,9 @@ export class WorldView {
     gl.enableVertexAttribArray(3); gl.vertexAttribIPointer(3, 1, gl.SHORT, 18, from + 16);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STREAM_DRAW);
-    for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(4 + i, 1); }
+    for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 80, i * 16); gl.vertexAttribDivisor(4 + i, 1); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads);
-    gl.drawElementsInstanced(gl.TRIANGLES, count / 4 * 6, gl.UNSIGNED_INT, 0, list.length / 12);
+    gl.drawElementsInstanced(gl.TRIANGLES, count / 4 * 6, gl.UNSIGNED_INT, 0, list.length / 20);
     gl.disable(gl.BLEND);
   }
 
@@ -683,7 +941,7 @@ export class WorldView {
   iconSheet() {
     this.iconSize = 64;
     this.iconCanvas = new OffscreenCanvas(1024, 1024);
-    this.iconPen = this.iconCanvas.getContext('2d');
+    this.iconPen = this.iconCanvas.getContext('2d', { willReadFrequently: true });   // drawn without the graphics card: some Safari versions mix it up with the textures here
     this.iconCount = 0;
     this.iconTexture = this.texture(this.iconCanvas, true);
     const gl = this.gl;
@@ -764,7 +1022,7 @@ export class WorldView {
     gl.disable(gl.CULL_FACE);
     for (const part of looks.parts) {
       const shape = this.mobData.shapes[part.shape], t = part.tint || [1, 1, 1];
-      if (shape) this.mobGroup({ shape, part, list: [0, part.lift || 0, 0, part.scale || 1, (-32 + (part.turn || 0)) * RAD, 0, 0.25, 0, t[0] * 1.1, t[1] * 1.1, t[2] * 1.1, 1] }, u);
+      if (shape) this.mobGroup({ shape, part, list: [0, part.lift || 0, 0, part.scale || 1, (-32 + (part.turn || 0)) * RAD, 0, 0.25, 0, t[0] * 1.1, t[1] * 1.1, t[2] * 1.1, 0, 0.1, -0.1, 0, 0, 0, 0, 0, 0] }, u);
     }
     const pixels = new Uint8ClampedArray(S * S * 4);
     gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -783,7 +1041,7 @@ export class WorldView {
     }
     if (x2 <= x1) return null;
     const image = new OffscreenCanvas(S, S);
-    image.getContext('2d').putImageData(flipped, 0, 0);
+    image.getContext('2d', { willReadFrequently: true }).putImageData(flipped, 0, 0);
     const size = Math.max(x2 - x1, y2 - y1);
     return { image, x: (x1 + x2 - size) / 2, y: (y1 + y2 - size) / 2, size };
   }
