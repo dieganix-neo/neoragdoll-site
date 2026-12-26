@@ -7,7 +7,7 @@
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238', e: '#a81c38' };
 
   // ---------- icons, 12 by 12 ----------
   const ICONS = {
@@ -29,6 +29,8 @@
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
+    pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
     macro: `............ ...cccccc.c. ..c......cc. .c......ccc. .c...rr..... c...rrrr...c c...rrrr...c c....rr....c .c........c. .c........c. ..c......c.. ...cccccc...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
@@ -291,6 +293,28 @@
       picture(c, POINTER, x + press, y + press, 3);
       text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
     },
+    timer(c, t, w, h) {
+      // A countdown floating over a game, which goes gold when the time is up.
+      const p = t % 9, left = Math.max(0, 7 - Math.floor(p)), up = p >= 7, x = Math.round(w / 2 - 38), y = 15;
+      const game = once('game', w, h, r => {
+        box(r, 0, 0, w, h, '#1c2f6b'); for (let i = 0; i < 26; i++) box(r, hash(i, 2) * w, hash(i, 3) * 46, 1, 1, '#8fa6e8');
+        for (let i = 0; i < w; i += 8) { const b = 14 + Math.round(hash(i, 9) * 4) * 4; box(r, i, h - b, 8, b, '#23894a'); box(r, i, h - b, 8, 3, '#4fd46b'); }
+      });
+      c.drawImage(game, 0, 0);
+      box(c, x - 1, y - 1, 78, 42, '#5a6796'); box(c, x, y, 76, 40, '#0b0f1d'); box(c, x + 44, y, 32, 14, '#141a33');
+      if (!up || Math.floor(t * 2) % 2) text(c, `00:0${left}`, x + 38, y + 24, up || left <= 3 ? '#ffd84d' : '#f4f6ff', 16, 'center');
+      text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
+      box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
+    },
+    pin(c, t, w, h) {
+      // A window gets pinned, then the other one slides behind it instead of over it.
+      const p = still.matches ? 3 : t % 5, x = Math.round(w / 2 - 34), put = p > 1.2, side = clamp(p < 1.2 ? 1 - p * 2 : p < 4.3 ? (p - 1.8) * .8 : 1 - (p - 4.3) * 2);
+      const app = (ax, ay, colour, bar) => { box(c, ax, ay, 44, 30, '#05060d'); box(c, ax + 1, ay + 1, 42, 28, colour); box(c, ax + 1, ay + 1, 42, 6, bar); box(c, ax + 38, ay + 3, 2, 2, '#f4f6ff'); for (let i = 0; i < 3; i++) box(c, ax + 5, ay + 11 + i * 5, 30 - i * 8, 2, '#ffffff50'); };
+      const pinned = () => app(x, 24, '#27407c', put ? '#a8c7fa' : '#4f6fb4'), other = () => app(x + 60 - side * 36, 34, '#5a3350', '#a05c86');
+      if (put) { other(); pinned(); } else { pinned(); other(); }
+      const drop = put ? 0 : Math.round((1 - clamp(p / 1.2)) ** 2 * 26 + 3);
+      picture(c, rows(ICONS.pin), x + 17, 16 - drop);
+    },
     macro(c, t, w, h) {
       // Recorded once with a red dot, then played again and again.
       const every = 3.2, turn = Math.floor(t / every) % 4, p = t % every, left = w / 2 - 68, rec = turn === 0;
@@ -378,6 +402,8 @@
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
+    'timer-open': { art: 'timer', note: 'Windows app' },
+    'pin-open': { art: 'pin', note: 'Windows app' },
     'macro-open': { art: 'macro', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };

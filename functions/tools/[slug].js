@@ -20,6 +20,8 @@ export const TOOLS = {
 // is replaced by GitHub Actions whenever the app changes.
 export const DOWNLOADS = {
   'neo-auto-clicker': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-auto-clicker/NeoAutoClicker.exe',
+  'neo-timer': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-timer/NeoTimer.exe',
+  'neo-pin': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-pin/NeoPin.exe',
   'neo-macro-recorder': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-macro-recorder/NeoMacroRecorder.exe',
   'neo-launcher': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/NEO-Launcher-Setup.exe',
 };
