@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="b" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4a86"/><stop offset=".5" stop-color="#141a33"/><stop offset="1" stop-color="#05070f"/></linearGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#b)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="url(#r)" stroke-width="1.5"/>
+  <defs><linearGradient id="clips-ring" gradientUnits="userSpaceOnUse" x1="0" y1="11.2" x2="0" y2="51.8"><stop stop-color="#d9e6ff"/><stop offset="1" stop-color="#7ea6f2"/></linearGradient><linearGradient id="clips-dot" gradientUnits="userSpaceOnUse" x1="0" y1="25.6" x2="0" y2="39.6"><stop stop-color="#ff5a68"/><stop offset="1" stop-color="#ee1c34"/></linearGradient></defs><path d="M15.17 34.97A17 17 0 1 0 22.25 18.67" fill="none" stroke="url(#clips-ring)" stroke-width="4.4" stroke-linecap="round"/><path d="M19.81 13.09L26.17 23.27 15.35 26.9z" fill="url(#clips-ring)" stroke="url(#clips-ring)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="32" cy="32.6" r="7" fill="url(#clips-dot)"/>
+</svg>

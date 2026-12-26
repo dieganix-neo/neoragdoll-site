@@ -12,6 +12,8 @@ export const TOOLS = {
   'seed-map': ['Seed Map', 'Minecraft Java seed map for 26.4 and older: biomes, villages, temples, strongholds, ancient cities, trial chambers, abandoned camps, slime chunks and more. Overworld, Nether and End.'],
   'world-map': ['Live World Map', 'Fly over the NEO Minecraft world from above, live in your browser: every player, every mob and every block as it is right now.'],
   'xray-pack': ['Xray Pack Maker', 'Pick any Minecraft blocks, from diamond ore to chests, and get a free resource pack that shows just those blocks through walls. For Java 26.4, with or without Sodium.'],
+  'reaction-test': ['Reaction Time Test', 'How fast are your reflexes? Tap when the screen turns green, get your average over five rounds in milliseconds, and take on the leaderboard.'],
+  'cps-test': ['CPS Test', 'Count your clicks per second over 1, 5, 10, 30 or 60 seconds, with a graph of your speed and a leaderboard. Works with a mouse or with several fingers on a touch screen.'],
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
 
@@ -19,6 +21,10 @@ export const TOOLS = {
 // is replaced by GitHub Actions whenever the app changes.
 export const DOWNLOADS = {
   'neo-auto-clicker': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-auto-clicker/NeoAutoClicker.exe',
+  'neo-timer': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-timer/NeoTimer.exe',
+  'neo-pin': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-pin/NeoPin.exe',
+  'neo-macro-recorder': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-macro-recorder/NeoMacroRecorder.exe',
+  'neo-clips': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-clips/NEOClips.exe',
   'neo-launcher': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/NEO-Launcher-Setup.exe',
 };
 

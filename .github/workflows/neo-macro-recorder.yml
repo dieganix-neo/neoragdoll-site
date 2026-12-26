@@ -1,0 +1,78 @@
+# Builds NeoMacroRecorder.exe and tries it out on a real Windows desktop.
+# On main it then replaces the exe in the "neo-macro-recorder" release, which is
+# what the Tools page downloads.
+name: NEO Macro Recorder
+
+on:
+  pull_request:
+    paths: ['neo-macro-recorder/**', '.github/workflows/neo-macro-recorder.yml']
+  push:
+    branches: [main]
+    paths: ['neo-macro-recorder/**', '.github/workflows/neo-macro-recorder.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-macro-recorder-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: pwsh
+        run: neo-macro-recorder/build.ps1
+      - name: Try it out
+        working-directory: neo-macro-recorder
+        run: |
+          # Lets the test look inside the window. Actions runs as administrator, where WebView2 only takes this from the registry.
+          reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments /v NeoMacroRecorder.exe /d "--remote-debugging-port=9333" /f
+          npm install --no-save --no-package-lock playwright-core@1
+          node --test test/macro.test.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          node test/test.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NeoMacroRecorder
+          path: neo-macro-recorder/build/NeoMacroRecorder.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: neo-macro-recorder/build/screenshots
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-macro-recorder
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: NeoMacroRecorder
+      - name: Put the exe in the release
+        run: |
+          version=$(sed -n 's/#define APP_VERSION "\(.*\)"/\1/p' neo-macro-recorder/src/resource.h)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" NeoMacroRecorder.exe --clobber
+            gh release edit "$TAG" --title "NEO Macro Recorder $version" --notes-file neo-macro-recorder/RELEASE.md
+          else
+            gh release create "$TAG" NeoMacroRecorder.exe --target "$GITHUB_SHA" --latest=false --title "NEO Macro Recorder $version" --notes-file neo-macro-recorder/RELEASE.md
+          fi

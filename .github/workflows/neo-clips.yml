@@ -1,0 +1,124 @@
+# Builds NEOClips.exe and tries it out on a real Windows desktop.
+# On main it then replaces the exe in the "neo-clips" release, which is
+# what the Tools page downloads.
+name: NEO Clips
+
+on:
+  pull_request:
+    paths: ['neo-clips/**', '.github/workflows/neo-clips.yml']
+  push:
+    branches: [main]
+    paths: ['neo-clips/**', '.github/workflows/neo-clips.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-clips-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: pwsh
+        run: neo-clips/build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NEOClips
+          path: neo-clips/build/NEOClips.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-helper
+          path: neo-clips/build/test-helper.exe
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [picture, sound]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: neo-clips/build
+          merge-multiple: true
+      - name: Add a sound card
+        if: matrix.part == 'sound'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          # Runners have none. Scream is a driver that acts like one.
+          Invoke-WebRequest https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip -OutFile scream.zip
+          if ((Get-FileHash scream.zip -Algorithm SHA256).Hash -ne 'FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520') { throw 'The download does not match its expected hash.' }
+          Expand-Archive scream.zip scream
+          $driver = "$pwd\scream\Install\driver\x64"
+          # Trusted beforehand, or Windows asks in a window nobody can click
+          foreach ($file in 'Scream.sys', 'scream.cat') {
+            $certificate = (Get-AuthenticodeSignature "$driver\$file").SignerCertificate
+            Write-Host $file $certificate.Subject $certificate.NotAfter
+            foreach ($name in 'TrustedPublisher', 'Root') { $store = New-Object System.Security.Cryptography.X509Certificates.X509Store $name, 'LocalMachine'; $store.Open('ReadWrite'); $store.Add($certificate); $store.Close() }
+          }
+          $install = Start-Process "$pwd\scream\Install\helpers\devcon-x64.exe" -ArgumentList 'install', "`"$driver\Scream.inf`"", '*Scream' -PassThru -NoNewWindow
+          # Windows still asks whether to trust the driver: say yes
+          $shell = New-Object -ComObject WScript.Shell
+          for ($i = 0; $i -lt 12 -and -not $install.HasExited; $i++) { Start-Sleep 3; if ($shell.AppActivate('Windows Security')) { Start-Sleep -Milliseconds 500; $shell.SendKeys('%i') } }
+          if (-not $install.HasExited) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height
+            [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            Write-Host "JPG error-driver $([Convert]::ToBase64String($m.ToArray()))"; Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle | Out-Host; throw 'The driver did not install.'
+          }
+          Set-Service audiosrv -StartupType Manual; Start-Service audiosrv
+          Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
+      - name: Try it out
+        working-directory: neo-clips
+        run: |
+          # Lets the test look inside the window. Actions runs as administrator, where WebView2 only takes this from the registry.
+          reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments /v NEOClips.exe /d "--remote-debugging-port=9333" /f
+          npm install --no-save --no-package-lock playwright-core@1 ffmpeg-static@5
+          node test/test.mjs ${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.part }}
+          path: neo-clips/build/screenshots
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-clips
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: NEOClips
+      - name: Put the exe in the release
+        run: |
+          version=$(sed -n 's/#define APP_VERSION "\(.*\)"/\1/p' neo-clips/src/resource.h)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" NEOClips.exe --clobber
+            gh release edit "$TAG" --title "NEO Clips $version" --notes-file neo-clips/RELEASE.md
+          else
+            gh release create "$TAG" NEOClips.exe --target "$GITHUB_SHA" --latest=false --title "NEO Clips $version" --notes-file neo-clips/RELEASE.md
+          fi

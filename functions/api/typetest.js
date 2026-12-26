@@ -8,13 +8,13 @@ import { TIMES, wpm, accuracy } from '../../typetest/engine.js';
 
 const SHOWN = 50, KEPT = 200, PER_HOUR = 15, MAX_WPM = 250, MIN_ACCURACY = 75;
 const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+export const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 const round = n => Math.round(n * 100) / 100;
 const prefix = secs => `typetest:score:${secs}:`;
 
 let secret;
-async function sign(env, text) {
+export async function sign(env, text) {
   if (!secret) {
     secret = await env.VIDEOS.get('typetest:secret');
     if (!secret) await env.VIDEOS.put('typetest:secret', secret = hex(crypto.getRandomValues(new Uint8Array(32))));
@@ -52,12 +52,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
 }
 
 const SWEARS = /fuck|shit|cunt|nigg|fagg|bitch|whore|slut|rapist|wank|penis|hitler/;
-function cleanName(raw) {
+export function cleanName(raw) {
   if (typeof raw !== 'string') return null;
   const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
   return /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,15}$/u.test(name) ? name : null;
 }
-const rude = name => SWEARS.test(name.toLowerCase().replace(/[013457]/g, d => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[d]).replace(/[^\p{L}]/gu, ''));
+export const rude = name => SWEARS.test(name.toLowerCase().replace(/[013457]/g, d => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[d]).replace(/[^\p{L}]/gu, ''));
 
 export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.VIDEOS) return json({ error: 'Storage is not set up.' }, 500);

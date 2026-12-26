@@ -1,0 +1,93 @@
+/* Reaction time test and CPS test. The stage fills everything under the top bar. */
+body dialog.sp{--pad:0px;--ink:#f4f6ff;--accent:#5fd8ff;padding:0;overflow:hidden;color:var(--ink);background:#070b18cc;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body dialog.sp[open]{display:flex;flex-direction:column}
+body dialog.sp .dialog-head{flex:none;margin:0;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));-webkit-backdrop-filter:none;backdrop-filter:none;color:#fafafa}
+.sp-app{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;touch-action:manipulation}
+.sp-app button{width:auto;touch-action:manipulation}
+.sp-app button:hover:enabled{transform:none}
+.sp p{margin:0}
+.sp-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.sp-best{color:inherit;opacity:.85}
+.sp-trophy{margin-left:auto}
+.sp-chips{display:flex;flex-wrap:wrap;gap:8px}
+.sp .sp-chip,.sp .sp-btn{min-height:44px;padding:9px 18px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff38;color:inherit}
+.sp .sp-chip:hover,.sp .sp-btn:hover:enabled{background:#ffffff26;border-color:#ffffff70}
+.sp .sp-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#04121c}
+.sp .sp-btn.fill,.sp .sp-btn.fill:hover:enabled{background:#cf2329;border-color:#ff6b74;color:#fff}
+
+/* Stage */
+.sp-stage{position:relative;flex:1;min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 24px calc(48px + env(safe-area-inset-bottom));text-align:center;cursor:pointer;overflow:hidden;touch-action:none;outline-offset:-10px}
+.sp-stage{outline:none}
+.sp[data-keys] .sp-stage:focus-visible{outline:2px solid currentColor}
+.sp-stage>*{pointer-events:none}
+.sp-huge{font-size:96px;line-height:1.1}
+.sp-say{font-size:24px;max-width:26em}
+.sp:not([data-view=play]) :is(.sp-stage,.sp-bar),.sp:not([data-view=results]) .sp-results,.sp:not([data-view=board]) .sp-board{display:none}
+/* Mid-test the buttons above stay out of the way of a wild tap */
+.sp:is([data-state=wait],[data-state=go],[data-state=run],[data-state=done]) .sp-bar{pointer-events:none;opacity:.35}
+.sp:is([data-state=wait],[data-state=go],[data-state=run],[data-state=done]) .sp-bar button{transition:none}
+
+/* Reaction: the colour has to jump at once, so nothing here may fade */
+#reaction-dialog[data-view=play]{transition:none}
+#reaction-dialog[data-view=play][data-state=wait]{background:#b81226}
+#reaction-dialog[data-view=play][data-state=go]{background:#4fd46b;--ink:#04210f}
+#reaction-dialog[data-view=play]:is([data-state=early],[data-state=slow]){background:#5a3208}
+#reaction-dialog[data-view=play]:is([data-state=shown],[data-state=done]){background:#0d2a52}
+.sp-dots{display:flex;gap:12px}
+.sp-dots i{width:16px;height:16px;border:2px solid currentColor;opacity:.5}
+.sp-dots i.now{opacity:1}
+.sp-dots i.on{background:currentColor;opacity:1}
+
+/* Nothing moves behind the colour, so the screen can change on time */
+body:has(#reaction-dialog[data-view=play]:is([data-state=wait],[data-state=go])) #sky{visibility:hidden}
+
+/* CPS */
+#cps-dialog .sp-stage{margin:14px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));padding-bottom:24px;border-radius:20px;border:2px solid #5fd8ff70;background:#0c1c36}
+#cps-dialog[data-state=run] .sp-stage{border-color:var(--accent);background:#0e2748}
+#cps-dialog[data-state=done] .sp-stage{border-color:#ffd84d}
+.sp-time{position:absolute;inset:0 0 auto;height:12px;background:var(--accent);transform-origin:0 0}
+.sp-live{display:flex;gap:16px 56px}
+.sp-live div{display:grid;gap:6px;min-width:9em}
+.sp-live b{font-size:32px;font-weight:400}
+.sp-live span{color:#aab3cf}
+#cps-dialog[data-state=ready] .sp-live{visibility:hidden}
+.sp-pop{position:absolute;width:6px;height:6px;margin:-3px;opacity:0;color:#ffd84d;box-shadow:0 -18px,0 18px,18px 0,-18px 0,13px -13px,13px 13px,-13px 13px,-13px -13px}
+
+/* Results and leaderboard */
+.sp-results,.sp-board{width:min(100%,760px);margin:0 auto;padding:28px 20px calc(48px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.sp-results{animation:sp-settle .5s}
+@keyframes sp-settle{from,to{pointer-events:none}}
+.sp-hero{display:grid;justify-items:center;gap:10px;text-align:center}
+.sp-big{font-size:96px;line-height:1.1}
+.sp-big small{font-size:24px;margin-left:16px}
+.sp-line{font-size:24px;color:#aab3cf}
+.sp-new{padding:6px 14px;background:#ffd84d;color:#241a00}
+.sp-chart{margin:0;padding:18px;border-radius:16px;background:#0a0f1f;border:1px solid #ffffff24}
+.sp-chart figcaption{margin-bottom:14px}
+.sp-plot{position:relative;height:208px}
+.sp-chart svg{display:block;font:16px var(--font);touch-action:manipulation}
+.sp-chart text{fill:#aab3cf}
+.sp-chart .value{fill:#04121c}
+.sp-chart .grid{fill:#ffffff1c}
+.sp-chart .bar{fill:var(--accent)}
+.sp-chart .bar.on{fill:#c4f1ff}
+.sp-chart .mean{stroke:#ffd84d;stroke-width:2;stroke-dasharray:6 6;pointer-events:none}
+.sp-tip{position:absolute;top:0;padding:6px 10px;background:#f4f6ff;color:#0a0f1f;white-space:nowrap;pointer-events:none}
+.sp-key{margin-top:12px!important;color:#aab3cf}
+.sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
+.sp-stats div{padding:14px 16px;border-radius:14px;background:#0f1529;border:1px solid #ffffff24}
+.sp-stats dt{color:#aab3cf}
+.sp-stats dd{margin:6px 0 0;font-size:24px}
+.sp-save{display:grid;gap:10px}
+.sp-row{display:flex;gap:10px}
+.sp-row input{flex:1;font-size:16px;background:#0a0f1f;border-color:#ffffff38;-webkit-user-select:text;user-select:text}
+.sp-note{color:#aab3cf}
+.sp-note:empty{display:none}
+.sp .sp-again{min-height:56px;font-size:24px}
+.sp-board h3{margin:0;font-size:24px;font-weight:400}
+.sp-board table{width:100%;border-collapse:collapse}
+.sp-board th{font-weight:400;color:#aab3cf;text-align:left}
+.sp-board :is(th,td){padding:10px 8px;border-bottom:1px solid #ffffff1c}
+.sp-board .me td{color:#ffd84d}
+.sp-board td:nth-child(2){overflow-wrap:anywhere}
+@media(max-width:560px){.sp-huge,.sp-big{font-size:64px}.sp-say{font-size:16px}.sp-live{gap:16px 24px}.sp-live div{min-width:7em}.sp-stats{grid-template-columns:1fr 1fr}}

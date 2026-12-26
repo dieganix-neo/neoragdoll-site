@@ -1,0 +1,22 @@
+k 200812
+h ffecec
+b ff7a82
+m e84052
+d 961c38
+s dfe6f5
+g 8c96b4
+
+..kkkkkkk..
+.khbbbbmdk.
+.khbbbbmdk.
+..khbbmdk..
+..khbbmdk..
+..khbbmdk..
+.khbbbbmdk.
+khbbbbbbmdk
+kmmmmmmmddk
+.kkkkskkkk.
+....ksk....
+....ksk....
+....kgk....
+.....k.....

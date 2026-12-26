@@ -4,10 +4,10 @@
 //
 // Everything but the fancy letters is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
 // To keep it light, screens draw 10 times a second, only while they can be seen, and stop while a tool is open.
-// A button without an entry in CARDS still becomes a card, with its own svg as the icon.
+// A button without an entry in ICONS keeps its own svg as the icon (NEO Clips does, to show its smooth logo).
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238', e: '#a81c38' };
 
   // ---------- icons, 12 by 12 ----------
   const ICONS = {
@@ -18,15 +18,20 @@
     background: `wswswsnswsws swswswnggwsw wswswsngwsws swrrrwnrrrsw wrrrrrrrrrrs srwwrrrrrrrw wrwrrrrrrrrs srrrrrrrrrrw wrrrrrrrrrrs swrrrrrrrrsw wsrrrrrrrrws swswrrsrrwsw`,
     video: `............ .rrrrrrrrrr. rrrrrrrrrrrr rrrrwrrrrrrr rrrrwwwrrrrr rrrrwwwwwrrr rrrrwwwwwrrr rrrrwwwrrrrr rrrrwrrrrrrr rrrrrrrrrrrr .rrrrrrrrrr. ............`,
     chess: `.....ww..... ....wwww.... ...wwkwww... ..wwwwwwww.. .wwwwwwwww.. .www.wwwww.. ....wwwww... ...wwwww.... ...wwwwww... ............ ..wwwwwwww.. .ssssssssss.`,
-    rocket: `....bbbb.... ..bbwwwwbb.. .bwwwkkwwwb. .bwwkkkkwwb. bwwwkkkkwwwb bkwwwkkwwwkb okkwwwwwwkko okwwwwwwwwko .owwwkkwwwo. .owwkkkkwwo. ..oowwwwoo.. ....oooo....`,
+    rank: `.oooooooooo. .oyyyyyyyyo. .oyyynnyyyo. .oyynyynyyo. .oynyyyynyo. .oyyynnyyyo. .oyynyynyyo. .oynyyyynyo. ..oyyyyyyo.. ...oyyyyo... ....oyyo.... .....oo.....`,
     seed: `............ .ddggddggdd. .dggggggggd. .ggbbbbgggg. .gbbbbbbgrg. .gbbbbbrrrg. .ggbbbgyrgg. .gggggyyggg. .ggyyyyyggg. .dgyyygggnd. .ddgggggnnd. ............`,
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    reaction: `.......yyy.. ......yyy... .....yyy.... ....yyy..... ...yyy...... ..yyyyyyyy.. .yyyyyyyy... .....yyy.... ....yyy..... ...yyy...... ...yy....... ..yy........`,
+    cps: `...yy....... y..yy..y.... .y.....y.... ...ww....... ...ww....... yy.wwww..... yy.wwwwww... ...wwwwwww.. .wwwwwwwww.. .wwwwwwwww.. ..wwwwwww... ...sssss....`,
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
+    pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
+    macro: `............ ...cccccc.c. ..c......cc. .c......ccc. .c...rr..... c...rrrr...c c...rrrr...c c....rr....c .c........c. .c........c. ..c......c.. ...cccccc...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -147,16 +152,24 @@
       const good = clamp(.5 + n * .013);
       box(c, left - 8, 0, 4, h, '#1a2033'); box(c, left - 8, h * (1 - good), 4, h, '#f4f6ff');
     },
-    rocket(c, t, w, h) {
-      const p = t % 4, floor = h - 14, goal = w - 18;
-      const pitch = once('pitch', w, h, r => { box(r, 0, 0, w, h, '#0c1634'); for (let i = 0; i < 40; i++) box(r, hash(i, 2) * w, hash(i, 3) * 40, 1, 1, '#5f78b8'); box(r, 0, floor, w, 14, '#1f6f43'); for (let x = 0; x < w; x += 24) box(r, x, floor, 12, 14, '#26834f'); box(r, goal, floor - 32, 18, 2, '#ff9a3d'); box(r, goal, floor - 32, 2, 32, '#ff9a3d'); for (let y = -28; y < 0; y += 5) for (let x = 4; x < 18; x += 5) box(r, goal + x, floor + y, 1, 1, '#ff9a3d90'); });
-      c.drawImage(pitch, 0, 0);
-      const hit = w * .46, car = p < 1.3 ? -22 + (hit + 4) * (p / 1.3) : hit - 18 + Math.min(14, (p - 1.3) * 20);
-      const q = clamp((p - 1.3) / 1.1), ball = p < 1.3 ? hit + 2 : hit + 2 + (goal - hit) * q, up = p < 1.3 ? 0 : Math.sin(q * Math.PI) * 30;
-      if (p < 1.5) for (let i = 0; i < 4; i++) box(c, car - 4 - i * 4, floor - 7 + (i + Math.floor(t * 10)) % 2, 3, 3, i < 2 ? '#ffd84d' : '#ff9a3d');
-      box(c, car, floor - 8, 20, 5, '#4f86ff'); box(c, car + 5, floor - 12, 9, 4, '#a9c6ff'); box(c, car + 2, floor - 4, 5, 4, '#05060d'); box(c, car + 13, floor - 4, 5, 4, '#05060d');
-      box(c, ball + 2, floor - 12 - up, 8, 12, '#e8ecf8'); box(c, ball, floor - 10 - up, 12, 8, '#e8ecf8'); box(c, ball + 4, floor - 8 - up, 4, 4, '#6d7894');
-      if (p > 2.4 && Math.floor(p * 5) % 2) text(c, 'GOAL!', w / 2, 27, '#ff9a3d', 16, 'center');
+    rank(c, t, w, h) {
+      // A rating climbs game by game, and the badge changes each time it passes the next line.
+      const games = [0, 7, 4, 12, 20, 16, 27, 35, 31, 41, 49], tiers = [['#c47a45', '#7d4526'], ['#c3cbe0', '#6f7a99'], ['#ffd84d', '#b67c16'], ['#5fd8ff', '#2467a8']];
+      const p = still.matches ? 10 : Math.min(games.length - 1, t % 7.5 * 2), n = Math.floor(p), value = games[n] + ((games[n + 1] ?? games[n]) - games[n]) * (p - n);
+      const tier = [14, 28, 42].filter(line => value >= line).length, [light, dark] = tiers[tier];
+      const left = 64, right = w - 12, base = h - 13, wide = right - left, at = i => left + wide * i / (games.length - 1);
+      [14, 28, 42].forEach((line, i) => { for (let x = left; x < right; x += 6) box(c, x, base - line * 1.15, 3, 1, value >= line ? tiers[i + 1][0] : '#2b3147'); });
+      box(c, left, base + 3, wide, 1, '#2b3147');
+      for (let x = 0; x <= wide * p / (games.length - 1); x += 1) {
+        const g = x / wide * (games.length - 1), i = Math.floor(g), v = games[i] + ((games[i + 1] ?? games[i]) - games[i]) * (g - i), y = Math.round(base - v * 1.15);
+        box(c, left + x, y, 1, base + 3 - y, light + '26'); box(c, left + x, y - 1, 1, 2, light);
+      }
+      for (let i = 0; i <= n; i++) box(c, at(i) - 1, base - games[i] * 1.15 - 2, 3, 3, '#f4f6ff');
+      // the shield, with one more chevron for each rank
+      const up = [14, 28, 42].some(line => value >= line && value < line + 4) && Math.floor(t * 8) % 2;
+      const edge = up ? '#ffffff' : light, X = 14, Y = 17 - (up ? 1 : 0);
+      for (let j = 0; j < 44; j++) { const cut = j < 2 ? 2 - j : j < 26 ? 0 : Math.round((j - 26) * .95); box(c, X + cut, Y + j, 36 - cut * 2, 1, edge); if (j > 1 && j < 41) box(c, X + cut + 2, Y + j, 32 - cut * 2, 1, j < 20 ? dark : dark + 'c0'); }
+      for (let k = 0; k <= tier; k++) for (let i = 0; i < 9; i++) { const y = Y + 17 + tier * 3 - k * 6 + i; box(c, X + 17 - i, y - 4, 2, 3, '#f4f6ff'); box(c, X + 17 + i, y - 4, 2, 3, '#f4f6ff'); }
     },
     seed(c, t, w, h) {
       const N = 128;
@@ -228,6 +241,21 @@
       picture(c, rows(ICONS.krillion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
       if (f === 1) text(c, `+${deep / 10}`, w / 2, y + 17, '#ffd84d', 8, 'center');
     },
+    reaction(c, t, w, h) {
+      // Red, green, a tap, and the time it took.
+      const p = t % 4, ms = pick([214, 187, 243, 198], t, 4), go = p >= 1.8, hit = p >= 1.8 + ms / 1000 * 1.6;
+      box(c, 0, 0, w, h, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226');
+      text(c, hit ? `${ms} ms` : go ? 'TAP!' : 'WAIT', w / 2, 40, go && !hit ? '#04210f' : '#f4f6ff', 16, 'center');
+      for (let i = 0; i < 5; i++) { const on = i < Math.floor(t / 4) % 4 + (hit ? 1 : 0); box(c, w / 2 - 28 + i * 12, 54, 8, 8, go && !hit ? '#04210f' : '#f4f6ff'); if (!on) box(c, w / 2 - 27 + i * 12, 55, 6, 6, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226'); }
+    },
+    cps(c, t, w, h) {
+      // Taps pile up into the graph of the test
+      const n = 14, p = t % 7, at = Math.min(n, p * 2.6), wide = Math.floor((w - 24) / n);
+      for (let y = 34; y < h - 8; y += 13) box(c, 12, y, w - 24, 1, '#ffffff1c');
+      for (let i = 0; i < at; i++) { const v = (22 + hash(i, Math.floor(t / 7) % 5) * 22) * clamp(at - i); box(c, 12 + i * wide, h - 8 - v, wide - 2, v, '#5fd8ff'); }
+      text(c, (at < n ? 7 + hash(Math.floor(t * 4), 3) * 4 : 9.4).toFixed(1), 12, 24, at < n ? '#f4f6ff' : '#ffd84d', 16);
+      text(c, 'CPS', w - 12, 22, '#8b93ad', 8, 'right');
+    },
     server(c, t, w, h) {
       // A small rack with working lights, and one square for every place on the server, filled by a face for each player.
       const { up, count } = online, light = up ? '#4fd46b' : up === false ? '#ff3346' : '#ffd84d', left = Math.round(w / 2 - 65);
@@ -266,12 +294,86 @@
       text(c, code, x + 28, 48, colour, 16);
       for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
     },
+    // A knight leaps over the lava and grabs a gem, the picture rewinds, and the clip is saved.
+    clips(c, t, w, h) {
+      const p = still.matches ? 1.9 : t % 7, back = p > 3.4 && p < 4.6, at = p < 3.4 ? p / 3.4 : back ? 1 - (p - 3.4) / 1.2 : 0, floor = h - 26;
+      const gap = Math.round(w * .44), wide = 36, saved = p >= 4.6;
+      c.drawImage(once('leap', w, h, r => {
+        ['#15224f', '#1d3569', '#2a5285', '#3d779f', '#63a3b5'].forEach((k, i) => box(r, 0, i * 11, w, 11, k));
+        for (let i = 0; i < 18; i++) box(r, hash(i, 6) * w, hash(i, 7) * 24, 1, 1, '#cfe0ff');
+        for (const [x, y, a, b] of [[4, 0, 8, 16], [2, 1, 12, 14], [1, 2, 14, 12], [0, 4, 16, 8]]) box(r, w - 34 + x, 6 + y, a, b, '#f7f0d8'); box(r, w - 30, 10, 3, 3, '#d9cfae'); box(r, w - 25, 15, 4, 3, '#d9cfae');
+        for (let x = 0; x < w; x += 2) { const y = 34 - Math.round(7 * Math.abs(Math.sin(x * .035 + 1)) + 4 * Math.abs(Math.sin(x * .09))); box(r, x, y, 2, floor - y, '#24486f'); }
+        for (let x = -4; x < w; x += 11) { const tall = 14 + Math.floor(hash(x, 4) * 9); for (let j = 0; j < tall; j++) { const half = 1 + Math.floor(j % 6 * .5 + j * .16); box(r, x + 6 - half, floor - tall + j, half * 2, 1, '#143148'); } }
+        for (let x = 0; x < w; x += 4) { if (x >= gap && x < gap + wide) continue; box(r, x, floor, 4, 14, '#3a2b45'); box(r, x, floor, 4, 3, x % 8 ? '#4fd46b' : '#3fbf5b'); box(r, x + 1, floor + 3, 2, 1 + x / 4 % 3, '#23894a'); if (hash(x, 9) > .6) box(r, x + 1, floor + 8, 2, 2, '#544063'); }
+        box(r, gap, floor, wide, 14, '#1d1730');
+      }), 0, 0);
+      box(c, gap, floor + 5, wide, 9, '#ff6a2b');
+      for (let x = 0; x < wide; x += 4) box(c, gap + x, floor + 4 + (Math.floor(t * 4) + x / 4) % 2, 4, 2, '#ffd84d');
+      // where the knight is: a run, a leap from edge to edge, and a run out
+      const from = gap - 8, to = gap + wide + 2, run = clamp(at / .36), leap = clamp((at - .36) / .36), on = clamp((at - .72) / .28);
+      const x = Math.round(6 + (from - 6) * run + (to - from) * leap + (w - 26 - to) * on), y = Math.round(floor - 12 - Math.sin(leap * Math.PI) * 20), air = leap > 0 && leap < 1;
+      const gemX = gap + wide / 2 - 3, gemY = floor - 34 + Math.round(Math.sin(t * 4)), got = leap > .5;
+      if (!got) picture(c, ['..ww...', '.wccc..', 'wcccccb', '.cccbb.', '..cbb..', '...b...'], gemX, gemY);
+      else if (leap < 1) for (let i = 0; i < 8; i++) { const r = 3 + (leap - .5) * 26, k = i * Math.PI / 4; box(c, gemX + 3 + Math.cos(k) * r, gemY + 3 + Math.sin(k) * r, 2, 2, i % 2 ? '#5fd8ff' : '#ffffff'); }
+      const step = !air && !saved && Math.floor(at * 26) % 2, flap = Math.floor(t * 8) % 2;
+      box(c, x - 4, y + 5 + (air ? -1 : flap), 5, 4, '#ff3346'); box(c, x - 2, y + 4, 3, 3, '#ff3346');
+      picture(c, ['..rr....', '.wwwww..', 'wwwwwww.', 'wwskkkk.', 'wwwwwww.', '.sssss..', '.wwwwwww', '.wwwww.s', '.sssss..'], x, y);
+      box(c, x + (air ? 0 : step ? 1 : 2), y + 9, 2, air ? 2 : 3, '#8b93ad'); box(c, x + (air ? 5 : step ? 5 : 4), y + 9, 2, air ? 2 : 3, '#8b93ad');
+      // the timeline, with the kept part between two handles
+      const a = 7, b = w - 7, tall = 10, top = h - 11;
+      box(c, 0, h - 13, w, 13, '#0a0d18');
+      for (let i = 0; a + i * 8 < b; i++) box(c, a + i * 8, top, Math.min(7, b - a - i * 8), tall - 1, saved ? '#37548f' : i % 2 ? '#222b47' : '#2b3657');
+      if (saved || back) { box(c, a, top - 1, b - a, 1, '#ffd84d'); box(c, a, h - 2, b - a, 1, '#ffd84d'); box(c, a - 2, top - 1, 3, tall, '#ffd84d'); box(c, b - 1, top - 1, 3, tall, '#ffd84d'); }
+      if (!saved) box(c, a + (b - a - 2) * at, top - 1, 2, tall, back ? '#a8c7fa' : '#ff3346');
+      if (back) { for (let i = 0; i < 5; i++) box(c, 0, (i * 15 + Math.floor(t * 40)) % (h - 13), w, 1, '#ffffff2e'); box(c, 6, 6, 45, 13, '#0a0d18c0'); text(c, '<< 30s', 10, 15, '#a8c7fa'); }
+      else if (saved) { const y = 20 - Math.round((1 - clamp((p - 4.6) * 5)) * 6); box(c, w / 2 - 36, y, 72, 19, '#05060d'); box(c, w / 2 - 35, y + 1, 70, 17, '#4fd46b'); box(c, w / 2 - 35, y + 16, 70, 2, '#23894a'); text(c, 'CLIP SAVED', w / 2, y + 12, '#05210f', 8, 'center'); }
+      else { box(c, 6, 6, 33, 13, '#0a0d18c0'); if (Math.floor(t * 2) % 2) box(c, 10, 9, 6, 6, '#ff3346'); text(c, 'REC', 20, 15, '#f4f6ff'); }
+    },
     clicker(c, t, w, h) {
       const x = w / 2 - 26, y = 34, press = Math.floor(t * 10) % 2;
       for (let i = 0; i < 3; i++) { const p = (t * 1.5 + i / 3) % 1, r = Math.round(4 + p * 22); c.globalAlpha = 1 - p; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0], [.7, -.7], [.7, .7], [-.7, .7], [-.7, -.7]]) box(c, x + a * r - 1, y + b * r - 1, 3, 3, '#ffd84d'); }
       c.globalAlpha = 1;
       picture(c, POINTER, x + press, y + press, 3);
       text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
+    },
+    timer(c, t, w, h) {
+      // A countdown floating over a game, which goes gold when the time is up.
+      const p = t % 9, left = Math.max(0, 7 - Math.floor(p)), up = p >= 7, x = Math.round(w / 2 - 38), y = 15;
+      const game = once('game', w, h, r => {
+        box(r, 0, 0, w, h, '#1c2f6b'); for (let i = 0; i < 26; i++) box(r, hash(i, 2) * w, hash(i, 3) * 46, 1, 1, '#8fa6e8');
+        for (let i = 0; i < w; i += 8) { const b = 14 + Math.round(hash(i, 9) * 4) * 4; box(r, i, h - b, 8, b, '#23894a'); box(r, i, h - b, 8, 3, '#4fd46b'); }
+      });
+      c.drawImage(game, 0, 0);
+      box(c, x - 1, y - 1, 78, 42, '#5a6796'); box(c, x, y, 76, 40, '#0b0f1d'); box(c, x + 44, y, 32, 14, '#141a33');
+      if (!up || Math.floor(t * 2) % 2) text(c, `00:0${left}`, x + 38, y + 24, up || left <= 3 ? '#ffd84d' : '#f4f6ff', 16, 'center');
+      text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
+      box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
+    },
+    pin(c, t, w, h) {
+      // A window gets pinned, then the other one slides behind it instead of over it.
+      const p = still.matches ? 3 : t % 5, x = Math.round(w / 2 - 34), put = p > 1.2, side = clamp(p < 1.2 ? 1 - p * 2 : p < 4.3 ? (p - 1.8) * .8 : 1 - (p - 4.3) * 2);
+      const app = (ax, ay, colour, bar) => { box(c, ax, ay, 44, 30, '#05060d'); box(c, ax + 1, ay + 1, 42, 28, colour); box(c, ax + 1, ay + 1, 42, 6, bar); box(c, ax + 38, ay + 3, 2, 2, '#f4f6ff'); for (let i = 0; i < 3; i++) box(c, ax + 5, ay + 11 + i * 5, 30 - i * 8, 2, '#ffffff50'); };
+      const pinned = () => app(x, 24, '#27407c', put ? '#a8c7fa' : '#4f6fb4'), other = () => app(x + 60 - side * 36, 34, '#5a3350', '#a05c86');
+      if (put) { other(); pinned(); } else { pinned(); other(); }
+      const drop = put ? 0 : Math.round((1 - clamp(p / 1.2)) ** 2 * 26 + 3);
+      picture(c, rows(ICONS.pin), x + 17, 16 - drop);
+    },
+    macro(c, t, w, h) {
+      // Recorded once with a red dot, then played again and again.
+      const every = 3.2, turn = Math.floor(t / every) % 4, p = t % every, left = w / 2 - 68, rec = turn === 0;
+      const keys = ['H', 'E', 'Y'], spots = [[78, 58], [96, 30], [122, 50], [128, 24]], at = clamp((p - 1.2) / 1.5) * 3;
+      if (rec ? Math.floor(t * 3) % 2 : true) picture(c, rec ? ['.rr.', 'rrrr', 'rrrr', '.rr.'] : ['g...', 'ggg.', 'gggg', 'ggg.', 'g...'], left, rec ? 8 : 7, 2);
+      text(c, rec ? 'REC' : `PLAY ${turn}`, left + 13, 16, rec ? '#ff6a5c' : '#4fd46b');
+      keys.forEach((k, i) => {
+        const x = left + i * 20, down = p > .25 + i * .3 && p < .43 + i * .3, y = 32 + (down ? 2 : 0);
+        box(c, x, 34, 17, 17, '#05060d'); box(c, x, y, 17, 16, down ? '#a8c7fa' : '#39415c'); box(c, x + 1, y + 1, 15, 13, down ? '#cfe0ff' : '#1a2033');
+        text(c, k, x + 9, y + 11, down ? '#101b33' : '#f4f6ff', 8, 'center');
+      });
+      const spot = u => { const i = Math.min(2, Math.floor(u)), f = u - i; return [0, 1].map(n => spots[i][n] + (spots[i + 1][n] - spots[i][n]) * f); };
+      for (let u = 0; u <= 3; u += .12) { const [x, y] = spot(u); box(c, left + x, y, 1, 1, u <= at ? (rec ? '#ff6a5c' : '#4fd46b') : rec ? '#0a0d18' : '#39415c'); }
+      const [x, y] = spot(at);
+      if (p > 2.75 && p < 3.05) for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) box(c, left + x + a * 7, y + b * 7, 2, 2, '#ffd84d');
+      picture(c, POINTER, left + x, y, 1);
     },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;
@@ -303,7 +405,7 @@
       if (streak >= 5) return { text: `${streak} puzzles in a row`, glow: 'gold' };
       if (read('neo-chess-puzzle-solved', 0)) return { text: `Puzzle rating ${Math.round(read('neo-chess-puzzle-rating', 600))}` };
     } },
-    'rank-open': { art: 'rocket', note: 'Matches and MMR', live() {
+    'rank-open': { art: 'rank', note: 'Matches and MMR', live() {
       const dot = document.querySelector('.rl-dot');
       if (dot?.classList.contains('match')) return { text: 'Match in progress', glow: 'red' };
       const mmr = read('neo-rl-v1')?.mmr || {};
@@ -319,6 +421,18 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
     } },
+    'reaction-open': { art: 'reaction', note: 'Tap when it turns green', live() {
+      const s = read('neo-reaction');
+      if (!s?.best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best} ms`, glow: 'gold' };
+      return { text: `Your best: ${s.best} ms` };
+    } },
+    'cps-open': { art: 'cps', note: 'Clicks per second', live() {
+      const s = read('neo-cps'), best = Math.max(0, ...Object.values(s?.best || {}));
+      if (!best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.bestCps} CPS`, glow: 'gold' };
+      return { text: `Your best: ${best} CPS` };
+    } },
     'krillion-open': { art: 'krillion', note: 'Say the rarest answer', live() {
       const s = read('neo-krillion') || read('neo-kriilion');
       if (!s?.best) return;
@@ -330,7 +444,11 @@
       if (online.up === false) return { text: 'Offline right now' };
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
+    'clips-open': { art: 'clips', note: 'Save the last 30 sec' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
+    'timer-open': { art: 'timer', note: 'Windows app' },
+    'pin-open': { art: 'pin', note: 'Windows app' },
+    'macro-open': { art: 'macro', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
