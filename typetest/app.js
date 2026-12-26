@@ -1,6 +1,6 @@
-import { wordMaker } from "/typetest/words.js?v=20261226011329";
-import { Typing, TIMES, wpm, accuracy, consistency } from "/typetest/engine.js?v=20261226011329";
-import { drawChart } from "/typetest/chart.js?v=20261226011329";
+import { wordMaker } from "/typetest/words.js?v=20261226012254";
+import { Typing, TIMES, wpm, accuracy, consistency } from "/typetest/engine.js?v=20261226012254";
+import { drawChart } from "/typetest/chart.js?v=20261226012254";
 
 const $ = id => document.getElementById(id);
 const body = document.body;
@@ -232,7 +232,7 @@ function finish(time) {
   const key = Object.values(was).join(' '), old = saved.best[key] || 0;
   const real = result.acc >= 75 && result.wpm >= 1;
   $('r-best').hidden = !(real && result.wpm > old);
-  if (real && result.wpm > old) { saved.best[key] = result.wpm; remember(); }
+  if (real && result.wpm > old) { saved.best[key] = saved.bestWpm = result.wpm; saved.bestAt = Date.now(); remember(); }   // the Tools page card shows these
   $('save').hidden = was.mode !== 'time' || !real;
   $('save-btn').disabled = false;
   $('name').value = saved.name;

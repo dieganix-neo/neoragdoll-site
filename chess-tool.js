@@ -1,12 +1,12 @@
 // Chess tool: engine Game Review (imports games from Chess.com, Lichess or a
 // PGN) and an infinite Puzzles mode that gets harder as you solve.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226011329';
-import { Board } from '/chess-board.js?v=20261226011329';
-import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226011329';
-import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226011329';
-import { createPuzzles } from '/chess-puzzles.js?v=20261226011329';
-import { sound } from '/chess-sound.js?v=20261226011329';
+import { Chess } from '/vendor/chessjs.js?v=20261226012254';
+import { Board } from '/chess-board.js?v=20261226012254';
+import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226012254';
+import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226012254';
+import { createPuzzles } from '/chess-puzzles.js?v=20261226012254';
+import { sound } from '/chess-sound.js?v=20261226012254';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');

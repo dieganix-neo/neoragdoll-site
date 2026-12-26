@@ -45,7 +45,10 @@ function svgRoot() {
 
 // A displacement map for a rounded rectangle: zero in the flat middle, and a
 // smooth inward pull across a bezel near the edge, strongest right at the rim.
+const maps = new Map();   // the Tools cards are all the same size, so they share one map
 function displacementMap(w, h, radius, bezel) {
+  const key = [w, h, radius, bezel].join();
+  if (maps.has(key)) return maps.get(key);
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -79,7 +82,10 @@ function displacementMap(w, h, radius, bezel) {
     }
   }
   g.putImageData(img, 0, 0);
-  return c.toDataURL();
+  const url = c.toDataURL();
+  if (maps.size > 20) maps.clear();   // sizes left over from resizing the window
+  maps.set(key, url);
+  return url;
 }
 
 function buildFilter(id, w, h, radius, opts) {
