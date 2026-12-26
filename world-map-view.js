@@ -1,6 +1,6 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226153432';
+import { looksOf } from '/world-map-mobs.js?v=20261226154247';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -27,7 +27,10 @@ in vec3 vUv; in vec3 vColour; in float vFog; flat in int vFlags;
 uniform sampler2DArray uTex; uniform vec3 uFog; uniform bool uClear; uniform float uAppear;
 out vec4 colour;
 void main(){
-  vec4 t = texture(uTex, vUv);
+  // Picked by hand: left to itself the graphics card takes a smaller, blurrier copy as soon as the land is seen at an angle.
+  vec2 dx = dFdx(vUv.xy) * 16.0, dy = dFdy(vUv.xy) * 16.0;
+  float across = length(dx), along = length(dy), few = min(across, along), many = max(across, along);
+  vec4 t = textureLod(uTex, vUv, max(0.0, log2(max(few, many * 0.3)) - 0.6));
   float a = t.a;
   if (vFlags == 1) { t.rgb = mix(vec3(0.2), t.rgb, smoothstep(0.1, 0.6, a)); a = 1.0; }
   else if (vFlags == 2) { a = 0.78; t.rgb *= 0.95; }
@@ -54,7 +57,7 @@ void main(){
   ivec2 t = clamp(ivec2(vAt / 64.0), 0, 7);
   uint bit = 1u << uint((t.y & 3) * 8 + t.x);
   if (((t.y < 4 ? uHidden.x : uHidden.y) & bit) != 0u) discard;
-  vec3 c = texture(uTex, vAt / 512.0).rgb * mix(vec3(0.3, 0.35, 0.5), vec3(1.0), uDay);
+  vec3 c = texture(uTex, vAt / 512.0, -0.7).rgb * mix(vec3(0.3, 0.35, 0.5), vec3(1.0), uDay);
   colour = vec4(mix(c, uFog, vFog), uAppear);
 }`;
 const MOB_VERTEX = `#version 300 es
@@ -151,6 +154,11 @@ export class WorldView {
     this.iconFor = new Map();
     this.skins = new Map();
     this.moved = true;
+    this.sizes = new ResizeObserver(([e]) => {
+      const d = e.devicePixelContentBoxSize?.[0];
+      this.dots = d && { w: d.inlineSize, h: d.blockSize, ratio: devicePixelRatio };
+    });
+    try { this.sizes.observe(canvas, { box: 'device-pixel-content-box' }); } catch { /* Safari: worked out from the size on the page */ }
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.onlost?.(); });
   }
 
@@ -255,8 +263,6 @@ export class WorldView {
     levels.forEach((pixels, l) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, 16 >> l, 16 >> l, n, gl.RGBA, gl.UNSIGNED_BYTE, pixels));
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
-    const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (sharp) gl.texParameterf(gl.TEXTURE_2D_ARRAY, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     this.workers = Array.from({ length: clamp((navigator.hardwareConcurrency || 4) - 1, 1, 3) }, () => {
       const w = new Worker(this.files('worker'));
       w.postMessage({ kind: 'setup', data, average, seeThrough, soft });
@@ -273,6 +279,7 @@ export class WorldView {
   /** Lets go of everything, for when the map is closed. */
   close() {
     this.closed = true;
+    this.sizes.disconnect();
     for (const w of this.workers || []) w.terminate();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
@@ -783,9 +790,10 @@ export class WorldView {
 
   // ---------- drawing ----------
   resize() {
-    const box = this.canvas.getBoundingClientRect();
-    this.ratio = Math.min(devicePixelRatio || 1, 2) * this.quality;
-    const w = Math.max(1, Math.round(box.width * this.ratio)), h = Math.max(1, Math.round(box.height * this.ratio));
+    // One dot of the picture for each dot of the screen, or the browser would stretch it and blur it.
+    const box = this.canvas.getBoundingClientRect(), dots = this.dots?.ratio === devicePixelRatio ? this.dots : { w: box.width * devicePixelRatio, h: box.height * devicePixelRatio };
+    this.ratio = devicePixelRatio * this.quality;
+    const w = Math.max(1, Math.round(dots.w * this.quality)), h = Math.max(1, Math.round(dots.h * this.quality));
     this.size = { w: Math.max(1, box.width), h: Math.max(1, box.height) };
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
   }
