@@ -4,7 +4,8 @@
 // The tool cards are glass, but a real backdrop blur on every card has to be worked out again each
 // time the sky moves, which made the page lag. So this draws what the glass shows: behind the cards the
 // canvas holds a small copy of the sky in deeper colours, with the motes blurred (or, in Chromium, whose
-// glass is clear, bent at the rim).
+// glass is clear, bent at the rim). Everything moves on every frame. A canvas inside each card would be
+// simpler, but turns every card into a pile of layers, which is slow in Safari.
 (() => {
   const canvas = document.getElementById('motes'), ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,28 +21,36 @@
 
   // ---------- the beam ----------
   // The same picture and movement as #sky:before, which is only there until this has drawn. Moving it on
-  // the page made the browser put the whole screen together again for every frame, so it is drawn on
-  // a half size canvas behind the motes, ten times a second: it is soft, and moves a pixel at a time.
+  // the page, mask and all, was slow, so it is painted once and then turned on a half size canvas.
   const sky = canvas.parentElement, beam = document.createElement('canvas');
   const shown = document.createElement('canvas'), bctx = shown.getContext('2d');
   shown.id = 'beam'; sky.prepend(shown);
-  let ready = false, beamAt = -1e9;
-  function paintBeam() {
-    const c = beam.getContext('2d');
-    if (!c.createConicGradient) return;   // older browsers keep the CSS one
-    const W = beam.width = Math.round(w * 1.2), H = beam.height = Math.round(h * 1.2);
+  let ready = false;
+  // The glass deepens colours. That is the same as painting with deeper colours to begin with, so there
+  // are two beams: the real one and, for the glass, a deeper one. A colour too strong to show gets more alpha.
+  function deepen(colour) {
+    const [r, g, b, a = 255] = colour.match(/[0-9a-f]{2}/g).map(v => parseInt(v, 16)), k = saturation(), grey = (.213 * r + .715 * g + .072 * b) * (1 - k);
+    const deep = [r, g, b].map(v => Math.max(0, grey + v * k)), over = Math.max(1, Math.max(...deep) / 255);
+    return `rgba(${deep.map(v => v / over).join()},${a / 255 * over})`;
+  }
+  function paintBeam(on, scale, tint) {
+    const c = on.getContext('2d'), W = on.width = Math.round(w * 1.2 * scale), H = on.height = Math.round(h * 1.2 * scale);
     const glow = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    glow.addColorStop(0, '#e6ecff55'); glow.addColorStop(.7, '#e6ecff00');
+    glow.addColorStop(0, tint('#e6ecff55')); glow.addColorStop(.7, tint('#e6ecff00'));
     c.setTransform(W * .26, 0, 0, H * .34, W * .84, 0); c.fillStyle = glow; c.fillRect(-1, -1, 2, 2);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over';
     const rays = c.createConicGradient((198 - 90) * Math.PI / 180, W * .84, H * -.03);
-    for (const [deg, colour] of [[0, '#9fb5ff00'], [10, '#9fb5ff1c'], [19, '#c4b5ff40'], [27, '#f1ecff38'], [35, '#b7c8ff30'], [45, '#8fb8ff1a'], [60, '#8fb8ff00'], [360, '#8fb8ff00']]) rays.addColorStop(deg / 360, colour);
+    for (const [deg, colour] of [[0, '#9fb5ff00'], [10, '#9fb5ff1c'], [19, '#c4b5ff40'], [27, '#f1ecff38'], [35, '#b7c8ff30'], [45, '#8fb8ff1a'], [60, '#8fb8ff00'], [360, '#8fb8ff00']]) rays.addColorStop(deg / 360, tint(colour));
     c.fillStyle = rays; c.fillRect(0, 0, W, H);
     const fade = c.createLinearGradient(0, 0, 0, H);
     fade.addColorStop(.05, '#000'); fade.addColorStop(.85, '#0000');
     c.globalCompositeOperation = 'destination-in'; c.fillStyle = fade; c.fillRect(0, 0, W, H);
+  }
+  function paintSky() {
+    if (!ctx.createConicGradient) return;   // older browsers keep the CSS beam, and plain cards
+    paintBeam(beam, 1, colour => colour); paintBeam(deepBeam, .5, deepen); paintBase();
     shown.width = Math.ceil(w / 2); shown.height = Math.ceil(h / 2);
-    ready = true; beamAt = -1e9;
+    ready = true;
   }
   const ease = x => {   // CSS ease-in-out, cubic-bezier(.42, 0, .58, 1)
     let a = 0, b = 1, u = x;
@@ -49,42 +58,29 @@
     return 3 * u * u * (1 - u) + u ** 3;
   };
   // Draws the beam on a context where the page is `wide` by `tall`, as it is at this moment.
-  function drawBeam(c, now, wide, tall) {
+  function drawBeam(c, now, wide, tall, picture = beam) {
     const turn = now / 18000 % 2, p = ease(turn > 1 ? 2 - turn : turn), ox = w * .86, oy = h * -.1;   // it turns around 80% of its own width, at its top edge
     c.save(); c.scale(wide / w, tall / h);
     if (!still.matches) { c.globalAlpha = .75 + .25 * p; c.translate(ox, oy); c.rotate((-3 + 7 * p) * Math.PI / 180); c.scale(1 + .06 * p, 1 + .06 * p); c.translate(-ox, -oy); }
-    c.drawImage(beam, w * -.1, h * -.1, w * 1.2, h * 1.2);
+    c.drawImage(picture, w * -.1, h * -.1, w * 1.2, h * 1.2);
     c.restore();
   }
 
   // ---------- the sky seen through the glass, small because everything in it is soft ----------
-  const SMALL = 4, small = document.createElement('canvas'), base = document.createElement('canvas'), deep = document.createElement('canvas');
-  const sc = small.getContext('2d'), bc = base.getContext('2d'), dc = deep.getContext('2d', { willReadFrequently: true });
-  let deepAt = -1e9;
+  const SMALL = 4, small = document.createElement('canvas'), sc = small.getContext('2d');
+  const base = document.createElement('canvas'), deepBeam = document.createElement('canvas');
   const saturation = () => lens ? 1.5 : 1.35;   // as in the glass's backdrop filters
   function paintBase() {   // the background of #sky
-    const W = Math.ceil(w / SMALL), H = Math.ceil(h / SMALL);
-    small.width = W; small.height = H; base.width = deep.width = W >> 1; base.height = deep.height = H >> 1;
-    bc.fillStyle = '#000'; bc.fillRect(0, 0, base.width, base.height);
-    for (const [rx, ry, x, y, stops] of [[.6, .45, .08, 1, [[0, '#141a33'], [.7, '#141a3300']]], [.75, .65, .84, 0, [[0, '#1e2645'], [.45, '#0b0f1d'], [.75, '#0b0f1d00']]]]) {
-      const g = bc.createRadialGradient(0, 0, 0, 0, 0, 1);
+    const W = small.width = base.width = Math.ceil(w / SMALL), H = small.height = base.height = Math.ceil(h / SMALL);
+    const spot = (c, rx, ry, x, y, stops) => {
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
       for (const [at, colour] of stops) g.addColorStop(at, colour);
-      bc.setTransform(base.width * rx, 0, 0, base.height * ry, base.width * x, base.height * y);
-      bc.fillStyle = g; bc.fillRect(-9, -9, 18, 18); bc.setTransform(1, 0, 0, 1, 0, 0);
-    }
-    deepAt = -1e9;
-  }
-  function paintDeep(now) {   // the beam moves slowly, so five times a second is enough
-    if (now - deepAt < 200) return;
-    deepAt = now;
-    const W = deep.width, H = deep.height;
-    dc.drawImage(base, 0, 0); drawBeam(dc, now, W, H);
-    const img = dc.getImageData(0, 0, W, H), d = img.data, k = saturation();
-    for (let i = 0; i < d.length; i += 4) {
-      const grey = (.213 * d[i] + .715 * d[i + 1] + .072 * d[i + 2]) * (1 - k);
-      d[i] = grey + d[i] * k; d[i + 1] = grey + d[i + 1] * k; d[i + 2] = grey + d[i + 2] * k;
-    }
-    dc.putImageData(img, 0, 0);
+      c.setTransform(W * rx, 0, 0, H * ry, W * x, H * y); c.fillStyle = g; c.fillRect(-9, -9, 18, 18); c.setTransform(1, 0, 0, 1, 0, 0);
+    };
+    const c = base.getContext('2d');
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    spot(c, .6, .45, .08, 1, [[0, deepen('#141a33')], [.7, deepen('#141a3300')]]);
+    spot(c, .75, .65, .84, 0, [[0, deepen('#1e2645')], [.45, deepen('#0b0f1d')], [.75, deepen('#0b0f1d00')]]);
   }
 
   // ---------- motes seen through the glass ----------
@@ -99,7 +95,8 @@
       return { x, y, w: card.offsetWidth, h: card.offsetHeight, round: parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0,
         sx, sy, sr: sx + screen.offsetWidth, sb: sy + screen.offsetHeight };
     });
-    lens = !!document.querySelector('.lg-lens');
+    const clear = !!document.querySelector('.lg-lens');
+    if (clear !== lens) { lens = clear; if (ready) paintSky(); }
   }
   const BLUR = 13;   // the frosted glass. Chromium's clear glass (lens) only softens by .7 and bends instead
   const gap = () => lens ? 2 : BLUR * 2.5;   // how far a blurred mote spreads past its edge
@@ -161,31 +158,29 @@
     canvas.width = w * r; canvas.height = h * r; ctx.setTransform(r, 0, 0, r, 0, 0);
     const n = Math.round(Math.min(300, Math.max(90, w * h / 6000)));
     while (motes.length < n) motes.push(make()); motes.length = n;
-    paintBeam(); paintBase(); measure();
+    paintSky(); measure();
   }
   const outline = (x, y, wide, tall, round) => ctx.roundRect ? ctx.roundRect(x, y, wide, tall, round) : ctx.rect(x, y, wide, tall);
   function draw(now) {
-    // 30 frames a second is plenty for a slow drift, and every frame makes the glass cards above blur again.
-    if (last && now - last < 30) { frame = requestAnimationFrame(draw); return; }
     const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, w, h);
-    if (ready && now - beamAt > 95) {
-      beamAt = now; bctx.clearRect(0, 0, shown.width, shown.height); drawBeam(bctx, now, shown.width, shown.height);
+    if (ready) {
+      bctx.clearRect(0, 0, shown.width, shown.height); drawBeam(bctx, now, shown.width, shown.height);
       sky.classList.add('painted');
     }
     const t = now / 1000, scroll = scrollY, spread = gap();
     const seen = document.querySelector('dialog[open]') ? [] : cards.filter(k => k.y - scroll < h && k.y + k.h > scroll);
     const glass = seen.length > 0 && ready;
     if (glass) {
-      paintDeep(now);
-      sc.globalCompositeOperation = 'copy'; sc.globalAlpha = 1; sc.drawImage(deep, 0, 0, small.width, small.height);
+      sc.globalCompositeOperation = 'source-over'; sc.globalAlpha = 1;
+      sc.drawImage(base, 0, 0); drawBeam(sc, now, small.width, small.height, deepBeam);
       sc.globalCompositeOperation = 'lighter';
     }
     ctx.globalCompositeOperation = 'lighter';
     const bent = [];
     for (const m of motes) {
       m.y -= m.speed * dt * (1 + .3 * Math.sin(t * .3 + m.sway));
-      m.x += Math.sin(t * .25 + m.sway) * .00012 + .00004;
+      m.x += Math.sin(t * .25 + m.sway) * .0036 * dt + .0012 * dt;
       if (m.y < -.05) Object.assign(m, make(1.05));
       if (m.x > 1.05) m.x = -.05;
       const px = m.x * w, py = m.y * h;
@@ -196,15 +191,14 @@
       const half = s / 2, reach = half + spread, Y = py + scroll;
       const over = seen.filter(k => px + reach > k.x && px - reach < k.x + k.w && Y + reach > k.y && Y - reach < k.y + k.h);
       if (over.some(k => px - reach > k.sx && px + reach < k.sr && Y - reach > k.sy && Y + reach < k.sb)) continue;   // hidden by a card's screen
-      const inside = over.some(k => px - half > k.x + k.round && px + half < k.x + k.w - k.round && Y - half > k.y && Y + half < k.y + k.h);
-      if (!inside) ctx.drawImage(sprites[m.tone][m.blur], px - half, py - half, s, s);   // the glass goes over any part behind a card
+      ctx.drawImage(sprites[m.tone][m.blur], px - half, py - half, s, s);   // the glass goes over any part behind a card
       if (!over.length || !glass) continue;
       if (lens) bent.push([m, px, py, ctx.globalAlpha, over]);
       else { const { s: haze, size } = softSprite(m); sc.globalAlpha = ctx.globalAlpha; sc.drawImage(haze, (px - size / 2) / SMALL, (py - size / 2) / SMALL, size / SMALL, size / SMALL); }
     }
     if (glass) {
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.save(); ctx.beginPath();
+      ctx.save(); ctx.beginPath();   // the cards, without their screens
       for (const k of seen) { outline(k.x, k.y - scroll, k.w, k.h, k.round); outline(k.sx, k.sy - scroll, k.sr - k.sx, k.sb - k.sy, 12); }
       ctx.clip('evenodd'); ctx.drawImage(small, 0, 0, w, h); ctx.restore();
       ctx.globalCompositeOperation = 'lighter';
@@ -217,7 +211,14 @@
     if (!still.matches) frame = requestAnimationFrame(draw);
   }
   function restart() { cancelAnimationFrame(frame); last = 0; if (!document.hidden) frame = requestAnimationFrame(draw); }
-  addEventListener('resize', () => { resize(); restart(); }); document.addEventListener('visibilitychange', restart); still.addEventListener('change', restart);
+  let settle;
+  addEventListener('resize', () => {
+    clearTimeout(settle);
+    // On a phone the address bar slides away while scrolling: wait for that to end instead of painting it all again mid-scroll.
+    const again = () => { resize(); restart(); };
+    if (innerWidth === w && Math.abs(innerHeight - h) < 160) settle = setTimeout(again, 250); else again();
+  });
+  document.addEventListener('visibilitychange', restart); still.addEventListener('change', restart);
   resize(); restart();
   addEventListener('DOMContentLoaded', () => new ResizeObserver(() => { measure(); if (still.matches) restart(); }).observe(document.body));
 })();

@@ -2,7 +2,7 @@
 // use the clear CSS glass material (thin bright rim, pointer glare, springy
 // press, and real edge refraction in Chromium browsers).
 
-import { liquidGlass } from '/liquid-glass.js?v=20261226224418';
+import { liquidGlass } from '/liquid-glass.js?v=20261226231242';
 
 // The cards' see-through part is drawn by motes.js: 24 live backdrop filters made the page lag.
 for (const b of document.querySelectorAll('.tools-actions button')) liquidGlass(b, { painted: true });

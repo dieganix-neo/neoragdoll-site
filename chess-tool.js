@@ -2,14 +2,14 @@
 // Chess.com, Lichess or a PGN), a Trainer (play Stockfish with a coach) and
 // infinite Puzzles that get harder as you solve.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226224418';
-import { Board } from '/chess-board.js?v=20261226224418';
-import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226224418';
-import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226224418';
-import { explain, acceptance } from '/chess-explain.js?v=20261226224418';
-import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20261226224418';
-import { createPuzzles } from '/chess-puzzles.js?v=20261226224418';
-import { sound } from '/chess-sound.js?v=20261226224418';
+import { Chess } from '/vendor/chessjs.js?v=20261226231242';
+import { Board } from '/chess-board.js?v=20261226231242';
+import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261226231242';
+import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261226231242';
+import { explain, acceptance } from '/chess-explain.js?v=20261226231242';
+import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20261226231242';
+import { createPuzzles } from '/chess-puzzles.js?v=20261226231242';
+import { sound } from '/chess-sound.js?v=20261226231242';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');
