@@ -14,7 +14,7 @@ const exe = join(build, 'NEOClips.exe'), helper = join(build, 'test-helper.exe')
 const soundOnly = process.argv[2] === 'sound';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const run = (...args) => spawnSync(helper, args.map(String), { encoding: 'utf8' }).stdout.trim();
-const F8 = 0x77, F9 = 0x78, SHIFT = 0x10, CTRL = 0x11;
+const ALT = 0x12, HALF = 0x31, MINUTE = 0x32, RECORD = 0x39;      // Alt+1, Alt+2 and Alt+9
 const SCENE = { x: 780, y: 540, w: 200, h: 150 };
 let failed = 0;
 function check(name, ok, detail = '') { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  (${detail})`}`); if (!ok) { failed++; console.log(`::error::${name} (${detail})`); } }
@@ -74,7 +74,7 @@ try {
 
   if (soundOnly) {
     await until('9 seconds', () => status.buffered > 9, 30000);
-    const before = await names(); run('key', F8); const clip = await newClip(before), file = join(await folder(), clip.name), f = facts(file);
+    const before = await names(); run('key', HALF, ALT); const clip = await newClip(before), file = join(await folder(), clip.name), f = facts(file);
     check('the clip has sound', f.audio, f.errors);
     const seen = flashes(colours(file, SCENE), 30), heard = beeps(file); console.log('flashes', seen.map(v => v.toFixed(2)).join(' ')); console.log('beeps  ', heard.map(v => v.toFixed(2)).join(' '));
     check('every beep is there', heard.length >= 7, heard.length);
@@ -83,14 +83,14 @@ try {
     check('and stay together', apart.at(-2) - apart[1] < .06, `${((apart.at(-2) - apart[1]) * 1000).toFixed(0)} ms spread`);
     check('the sound meter moves', await until('meter', () => status.systemPeak > .05, 4000));
     await page.click('#gear'); await sleep(300); await page.click('#system'); await page.click('#settings-close'); await sleep(6000);
-    const quiet = await names(); run('key', F8); const silent = join(await folder(), (await newClip(quiet)).name);
+    const quiet = await names(); run('key', HALF, ALT); const silent = join(await folder(), (await newClip(quiet)).name);
     const last = beeps(silent), end = facts(silent).seconds; check('switching PC sound off works', !last.some(b => b > end - 4), last.map(b => b.toFixed(1)).join(' '));
   } else {
     // A short clip, saved with the hotkey
     await until('6 seconds', () => status.buffered > 6, 30000);
-    let before = await names(); run('key', F8); let clip = await newClip(before); const dir = await folder(); let file = join(dir, clip.name), f = facts(file);
+    let before = await names(); run('key', HALF, ALT); let clip = await newClip(before); const dir = await folder(); let file = join(dir, clip.name), f = facts(file);
     console.log('encoder', JSON.stringify(await status())); console.log('first clip', JSON.stringify(f), clip.name);
-    check('F8 saves a clip that decodes without errors', f.frames > 150 && !f.errors, f.errors); check('the size of the screen', f.width === 1024 && f.height === 768, `${f.width}x${f.height}`);
+    check('Alt+1 saves a clip that decodes without errors', f.frames > 150 && !f.errors, f.errors); check('the size of the screen', f.width === 1024 && f.height === 768, `${f.width}x${f.height}`);
     near('the list shows its real length', clip.ms / 1000, f.seconds, .05); near('every picture is there', f.frames, f.seconds * 30, 2);
     let list = colours(file, SCENE), seen = flashes(list, 30); const steps = seen.slice(1).map((v, i) => v - seen[i]);
     check('flashes are one second apart', steps.length >= 4 && steps.every(s => Math.abs(s - 1) < .1), steps.map(s => s.toFixed(2)).join(' '));
@@ -98,14 +98,14 @@ try {
     await until('little picture', () => [...pictures.values()].every(c => c.drawn)); check('the clip gets a little picture', await page.evaluate(() => [...pictures.values()].every(c => c.drawn))); await sleep(2500); screenshot('1-main');
 
     // Recording, with a clip saved in the middle of it
-    before = await names(); run('key', F9); await sleep(1500); check('F9 starts recording', !!(await status()).recording); screenshot('3-recording'); await sleep(1500);
-    run('key', F8, SHIFT); const during = await newClip(before); check('a clip can be saved while recording', facts(join(dir, during.name)).seconds > 9, during.name);
-    before = await names(); await sleep(2000); const shown = (await status()).recorded; run('key', F9); clip = await newClip(before); f = facts(join(dir, clip.name)); console.log('recording', JSON.stringify(f));
-    check('F9 stops and saves it', !f.errors && f.seconds > 5 && Math.abs(f.seconds - shown) < 1.5, `${f.seconds} s, window said ${shown}`); near('no pictures missing', f.frames, f.seconds * 30, 2);
+    before = await names(); run('key', RECORD, ALT); await sleep(1500); check('Alt+9 starts recording', !!(await status()).recording); screenshot('3-recording'); await sleep(1500);
+    run('key', MINUTE, ALT); const during = await newClip(before); check('a clip can be saved while recording', facts(join(dir, during.name)).seconds > 9, during.name);
+    before = await names(); await sleep(2000); const shown = (await status()).recorded; run('key', RECORD, ALT); clip = await newClip(before); f = facts(join(dir, clip.name)); console.log('recording', JSON.stringify(f));
+    check('Alt+9 stops and saves it', !f.errors && f.seconds > 5 && Math.abs(f.seconds - shown) < 1.5, `${f.seconds} s, window said ${shown}`); near('no pictures missing', f.frames, f.seconds * 30, 2);
     const corner = colours(join(dir, clip.name), { x: 860, y: 20, w: 150, h: 40 }); check('the corner message is not in the video', corner.every(c => c.every((v, i) => Math.abs(v - corner.at(-1)[i]) < 12)), `${corner[20]} and ${corner.at(-1)}`);
 
     // Exactly the length asked for once there is enough
-    await until('34 seconds', () => status.buffered > 34, 45000); before = await names(); run('key', F8); clip = await newClip(before); f = facts(join(dir, clip.name));
+    await until('34 seconds', () => status.buffered > 34, 45000); before = await names(); run('key', HALF, ALT); clip = await newClip(before); f = facts(join(dir, clip.name));
     near('"last 30 seconds" is 30 seconds', f.seconds, 30, .12); console.log('kept', JSON.stringify(await status()));
     before = await names(); await page.click('[data-seconds="60"]'); f = facts(join(dir, (await newClip(before)).name)); check('asking for more than there is gives what there is', f.seconds > 33 && f.seconds < 50, f.seconds);
 
@@ -122,7 +122,7 @@ try {
 
     // One window only, which then goes away and comes back
     await page.evaluate(() => send('sources')); await sleep(400); await choose('source', 'Flash scene'); check('switches to the window', await until('window', () => status.state === 'running' && status.width < 400), JSON.stringify(await status())); await until('3 seconds', () => status.buffered > 3);
-    before = await names(); run('key', F8); clip = await newClip(before); f = facts(join(dir, clip.name)); check('only the window is recorded', f.width === SCENE.w && f.height === SCENE.h, `${f.width}x${f.height}`);
+    before = await names(); run('key', HALF, ALT); clip = await newClip(before); f = facts(join(dir, clip.name)); check('only the window is recorded', f.width === SCENE.w && f.height === SCENE.h, `${f.width}x${f.height}`);
     list = colours(join(dir, clip.name), { x: 0, y: 0, w: SCENE.w, h: SCENE.h }); check('its picture is right', flashes(list, 30).length >= 2 && list.every(c => c[0] > 150), list[40]?.join(', '));
     run('closescene'); check('waits when the window closes', await until('waiting', () => status.state === 'waiting', 8000)); startScene(); check('goes on when it opens again', await until('running again', () => status.state === 'running', 12000));
     await choose('source', 'Main screen'); await until('screen', () => status.state === 'running' && status.width === 1024);
@@ -141,7 +141,7 @@ try {
     check('settings come back', await page.evaluate(() => settings.fps === 30 && settings.replay));
     await page.evaluate(() => send('quit')); check('Quit ends it', await Promise.race([app.gone.then(() => true), sleep(8000).then(() => false)])); await sleep(1500);
     app = spawn(exe, ['--tray'], { stdio: 'ignore' }); app.gone = new Promise(r => app.on('exit', r)); await connect(); check('starting with Windows stays hidden', run('state') === 'hidden', run('state')); check('and remembers from the start', await until('hidden replay', () => { send('replay', 1); return true; }));
-    await sleep(6000); const count = readdirSync(dir).length; run('key', F8); await sleep(2500); check('F8 works while hidden', readdirSync(dir).length === count + 1);
+    await sleep(6000); const count = readdirSync(dir).length; run('key', HALF, ALT); await sleep(2500); check('Alt+1 works while hidden', readdirSync(dir).length === count + 1);
   }
 } catch (e) { failed++; console.log('::error::' + String(e?.stack || e).replaceAll('\n', '%0A')); console.log('window:', run('state'), 'exit code:', app?.exitCode); try { console.log(JSON.stringify(await status())); } catch {} try { screenshot('error'); } catch {} }
 finally { scene?.kill(); app?.kill(); }

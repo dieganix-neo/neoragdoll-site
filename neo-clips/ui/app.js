@@ -12,7 +12,8 @@ const DEFAULTS = {
   system: true, systemVolume: 100, mic: false, micVolume: 100, micId: '', micName: '',
   replay: true, buffer: 120, folder: '', autostart: false, tray: true, toast: true, chime: true,
 };
-const DEFAULT_KEYS = { 30: { mods: 0, vk: 119, label: 'F8' }, 60: { mods: 4, vk: 119, label: 'Shift+F8' }, 120: { mods: 2, vk: 119, label: 'Ctrl+F8' }, 300: null, 600: null, record: { mods: 0, vk: 120, label: 'F9' } };
+// F6 to F10 belong to the other NEO apps, Alt+F9 and Alt+F10 to NVIDIA's.
+const DEFAULT_KEYS = { 30: { mods: 1, vk: 49, label: 'Alt+1' }, 60: { mods: 1, vk: 50, label: 'Alt+2' }, 120: { mods: 1, vk: 51, label: 'Alt+3' }, 300: null, 600: null, record: { mods: 1, vk: 57, label: 'Alt+9' } };
 
 let settings = { ...DEFAULTS }, keys = { ...DEFAULT_KEYS }, defaultFolder = '', started = false;
 let status = { state: 'off' }, clips = [], sources = [['screen:', 'Main screen']], mics = [], fresh = '';
@@ -336,7 +337,7 @@ function drawKeys() {
     row.append(name, button, clear); return row;
   }));
 }
-// While waiting for a key the old hotkeys are switched off, so pressing F8 sets it instead of saving a clip.
+// While waiting for a key the old hotkeys are switched off, so pressing Alt+1 sets it instead of saving a clip.
 function listen(a) { listening = a; note = ''; if (a) clearKeys(); else sendKeys(); drawKeys(); }
 function keysChanged() { sendKeys(); drawKeys(); drawSaves(); store(); }
 function keyLabel(e) {
