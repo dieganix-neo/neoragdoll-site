@@ -31,12 +31,13 @@ import net.minecraft.world.level.ChunkPos;
  *   /map/info?dim=            which parts of the world exist, and where spawn is
  *   /map/live?dim=&x=&z=&r=&boot=&since=&tiles=   players, mobs and changed pieces
  *   /map/stream?dim=&x=&z=&r=   the same, told the moment it happens (server-sent events)
+ *                               &watch= a player's id adds what their eyes see and what they carry
  *   /map/look?id=&x=&z=&r=      where the camera of such an open line is now
  *   /map/near/DIM/X.Z.bin, /map/far/DIM/X.Z.bin   pieces of the world
  *   /map/skin/ID.png          the skin of someone who is online
  */
 final class MapServer {
-    private static final Pattern PIECE = Pattern.compile("/map/(near|far)/([a-z0-9_]{1,40})/(-?\\d{1,6})\\.(-?\\d{1,6})\\.bin");
+    private static final Pattern PIECE = Pattern.compile("/map/(near|deep|far)/([a-z0-9_]{1,40})/(-?\\d{1,6})\\.(-?\\d{1,6})\\.bin");
     private static final Pattern SKIN = Pattern.compile("/map/skin/([0-9a-f]{20,80})\\.png");
     /** Cloudflare keeps a copy and asks "still the same?" every few seconds, so ten visitors cost no more than one. */
     private static final String KEEP = "public, max-age=0, s-maxage=5, must-revalidate";
@@ -131,6 +132,7 @@ final class MapServer {
         JsonObject o = new JsonObject();
         o.addProperty("boot", live.boot);
         o.addProperty("stream", 1);
+        o.addProperty("eyes", 1);
         var spawn = d.level.getServer().getRespawnData();
         o.addProperty("spawnDim", spawn.dimension().identifier().getPath());
         o.addProperty("x", spawn.pos().getX());
@@ -167,6 +169,7 @@ final class MapServer {
             x.sendResponseHeaders(d == null ? 404 : 503, -1);
             return;
         }
+        v.watch = (int) number(q, "watch");
         try {
             x.getResponseHeaders().set("Content-Type", "text/event-stream");
             x.getResponseHeaders().set("Cache-Control", "no-store, no-transform");
@@ -180,6 +183,7 @@ final class MapServer {
                 if (now < watchedAt + 200) continue;
                 watchedAt = now;
                 tiles.watch(d, v.x, v.z, v.r);
+                if (v.watch != 0) tiles.watchDeep(d, v.x, v.z);
             }
         } finally {
             live.viewers.remove(v.id);
@@ -190,14 +194,17 @@ final class MapServer {
     private void look(HttpExchange x) throws IOException {
         Map<String, String> q = query(x);
         LiveState.Viewer v = live.viewers.get((int) number(q, "id"));
-        if (v != null) v.look((int) number(q, "x"), (int) number(q, "z"), (int) number(q, "r"));
+        if (v != null) {
+            v.look((int) number(q, "x"), (int) number(q, "z"), (int) number(q, "r"));
+            live.closely(v, (int) number(q, "watch"));
+        }
         x.sendResponseHeaders(v == null ? 404 : 204, -1);
     }
 
     private void piece(HttpExchange x, Matcher m) throws Exception {
         WorldTiles.Dim d = tiles.dim(m.group(2));
         int px = Integer.parseInt(m.group(3)), pz = Integer.parseInt(m.group(4));
-        WorldTiles.Sent sent = d == null ? null : m.group(1).equals("near") ? tiles.tile(d, px, pz) : tiles.region(d, px, pz);
+        WorldTiles.Sent sent = d == null ? null : !m.group(1).equals("far") ? tiles.tile(d, m.group(1).equals("deep"), px, pz) : tiles.region(d, px, pz);
         if (sent == null) {
             x.sendResponseHeaders(404, -1);
             return;

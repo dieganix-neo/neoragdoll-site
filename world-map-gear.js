@@ -1,7 +1,7 @@
 // What players and mobs wear, hold and do on the live world map: armour, elytra, trims, items in both hands,
 // and the poses that go with them. The numbers follow the game's own models.
 const RAD = Math.PI / 180;
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const DOES = { sneak: 1, swing: 2, swingOff: 4, hurt: 8, use: 16, useOff: 32, swim: 64, glide: 128, ride: 256, angry: 512, dead: 1024, spin: 2048, sleep: 4096 };
 const hex = s => [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
 export const rgb = n => [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => v / 255);
@@ -124,22 +124,22 @@ export function poseOf(m, w, now) {
 }
 
 // ---------- matrices, column by column like WebGL ----------
-const I = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+export const still = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 function times(a, b) {
   const o = new Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
   return o;
 }
-const move = (m, x, y, z) => { const t = I(); t[12] = x; t[13] = y; t[14] = z; return times(m, t); };
-const size = (m, x, y = x, z = x) => { const t = I(); t[0] = x; t[5] = y; t[10] = z; return times(m, t); };
-function spin(m, axis, a) {
+export const move = (m, x, y, z) => { const t = still(); t[12] = x; t[13] = y; t[14] = z; return times(m, t); };
+export const size = (m, x, y = x, z = x) => { const t = still(); t[0] = x; t[5] = y; t[10] = z; return times(m, t); };
+export function spin(m, axis, a) {
   if (!a) return m;
-  const t = I(), c = Math.cos(a), s = Math.sin(a), i = (axis + 1) % 3, j = (axis + 2) % 3;
+  const t = still(), c = Math.cos(a), s = Math.sin(a), i = (axis + 1) % 3, j = (axis + 2) % 3;
   t[i * 4 + i] = c; t[i * 4 + j] = s; t[j * 4 + i] = -s; t[j * 4 + j] = c;
   return times(m, t);
 }
 
-function displayed(m, d, mirrored) {
+export function displayed(m, d, mirrored) {
   if (!d) return m;
   const s = mirrored ? -1 : 1;
   m = move(m, d[3] / 16 * s, d[4] / 16, d[5] / 16);
@@ -149,7 +149,7 @@ function displayed(m, d, mirrored) {
 
 /** The same turns as the mob shader, up to a joint. at: where it stands from the camera */
 function joint(at, scale, body, p, joint, x, y, headTurn) {
-  let m = spin(move(I(), ...at), 1, -body - (p.spin || 0));
+  let m = spin(move(still(), ...at), 1, -body - (p.spin || 0));
   m = size(m, scale);
   if (p.lean) m = spin(move(m, 0, p.up, p.ahead), 0, p.lean);
   if (p.sneak) m = move(m, 0, -(headTurn === undefined ? 0.2 : 0.2625), 0);
@@ -178,11 +178,11 @@ export function onHead(at, scale, body, p, joints, headTurn, display, skull) {
 
 export function onGround(at, display, turn, bob) {
   const d = display[3];
-  let m = spin(move(I(), at[0], at[1] + bob + 0.25 * (d ? d[7] : 1), at[2]), 1, turn);
+  let m = spin(move(still(), at[0], at[1] + bob + 0.25 * (d ? d[7] : 1), at[2]), 1, turn);
   return size(move(displayed(m, d), -0.5, -0.5, -0.5), 1 / 16);
 }
 
-export const asBlock = (at, k = 1) => size(move(size(move(I(), at[0], at[1] + k / 2, at[2]), k), -0.5, -0.5, -0.5), 1 / 16);
+export const asBlock = (at, k = 1) => size(move(size(move(still(), at[0], at[1] + k / 2, at[2]), k), -0.5, -0.5, -0.5), 1 / 16);
 
 // ---------- flat items get a thickness, like in the game ----------
 /** pixels: RGBA of all pictures under each other, 16 wide. Each corner: x y z, u v layer, colour number */

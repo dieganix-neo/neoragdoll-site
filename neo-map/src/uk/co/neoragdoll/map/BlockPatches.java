@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Turns a placed or broken block into the few lines a map needs to show it at once, long before the whole
@@ -36,7 +35,6 @@ final class BlockPatches {
     /** Told already, and to be looked at once more when the light has spread. */
     private final Map<Place, String> told = new HashMap<>();
     private final Map<Place, Long> again = new HashMap<>();
-    private final Map<Long, Integer> tops = new HashMap<>();
 
     void add(WorldTiles.Dim dim, int x, int y, int z) {
         if (changed.size() < MOST * 4) changed.add(new Place(dim, new BlockPos(x, y, z)));
@@ -65,7 +63,6 @@ final class BlockPatches {
             later.add(e.getKey());
             i.remove();
         }
-        tops.clear();
         for (Place p : later) if (!now.contains(p)) {
             String before = told.remove(p), text = describe(p);
             if (text != null && !text.equals(before)) out.tell(p.dim, p.pos.getX(), p.pos.getZ(), text);
@@ -122,7 +119,7 @@ final class BlockPatches {
         return a;
     }
 
-    /** Light in a cell (sky * 16 + torches), or -1 if the map can't see into it. See TileBuilder.open. */
+    /** Light in a cell (sky * 16 + torches), or -1 if nobody can ever see into it. Dark caves count: someone may look through a player's eyes. */
     private int light(WorldTiles.Dim dim, BlockPos pos, BlockState state) {
         ServerLevel level = dim.level;
         if (pos.getY() < level.getMinY()) return -1;
@@ -134,15 +131,6 @@ final class BlockPatches {
             sky = Math.max(sky, s == 15 && side == Direction.UP ? 15 : s - 1);
             torch = Math.max(torch, t - 1);
         }
-        boolean open = dim.sky ? sky > 0 || pos.getY() > top(level, pos.getX(), pos.getZ()) : pos.getY() < dim.roof;
-        return open ? sky << 4 | torch : -1;
-    }
-
-    private int top(ServerLevel level, int x, int z) {
-        return tops.computeIfAbsent(BlockPos.asLong(x, 0, z), k -> {
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
-            while (pos.getY() >= level.getMinY() && !level.getBlockState(pos).canOcclude()) pos.move(Direction.DOWN);
-            return pos.getY();
-        });
+        return dim.sky || pos.getY() < dim.roof ? sky << 4 | torch : -1;
     }
 }

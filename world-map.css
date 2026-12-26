@@ -1,3 +1,4 @@
+@font-face{font-family:"NEO Craft";src:url(/server/mc.woff2) format("woff2");font-display:swap}
 /* The live world map (world-map.js) */
 body #worldmap-dialog{--pad:0px;padding:0;overflow:hidden}
 body #worldmap-dialog[open]{display:flex;flex-direction:column}
@@ -57,7 +58,54 @@ body #worldmap-dialog .dialog-head{margin:0;padding-left:max(16px,env(safe-area-
 .wm-cardtext strong{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wm-cardtext span{color:#fffb;font-size:15px;font-variant-numeric:tabular-nums}
 .wm-cardtext span:empty{display:none}
-.wm-follow{flex:none;height:44px;padding:0 16px;border-radius:12px;border:0;background:#ff3346;font-weight:700;white-space:nowrap}
+.wm-ways{flex:none;display:flex;gap:6px}
+.wm-ways button{height:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff2e;background:#ffffff14;font-weight:700;font-size:15px;white-space:nowrap}
+.wm-ways b+b{display:none}
+.wm-ways button:hover{background:#ffffff26}
+.wm-ways button.is-on{background:#ff3346;border-color:#ff3346}
+.wm-card.is-player{flex-wrap:wrap;gap:10px 12px;max-width:min(480px,calc(100% - 170px))}
+.wm-card.is-player .wm-ways{order:1;flex:1 0 100%}
+.wm-card.is-player .wm-ways button{flex:1 1 auto;padding:0 8px}
+.wm-app.is-riding .wm-card{top:12px;bottom:auto;flex-wrap:nowrap;max-width:calc(100% - 24px)}
+.wm-app.is-riding .wm-card .wm-ways{order:0;flex:none}
+.wm-app.is-riding .wm-card .wm-cardtext span{display:none}
+.wm-app.is-riding :is(.wm-tools,.wm-place,.wm-toggle){display:none}
+.wm-app.is-riding .wm-hint{top:96px}
+.wm-app.is-riding .wm-bag{top:calc(50% + var(--card,0px)/2)}
+.wm-hud{position:absolute;left:50%;bottom:calc(14px + var(--card,0px) + env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none}
+.wm-app.is-riding .wm-hud{bottom:env(safe-area-inset-bottom)}
+.wm-hud>*,.wm-hud i i,.wm-item i,.wm-item i i{position:absolute;display:block;background-size:100% 100%;image-rendering:pixelated}
+.wm-bar{background-image:url(/world-map/hud/hotbar.png)}
+.wm-chosen{background-image:url(/world-map/hud/hotbar_selection.png)}
+.wm-offhand{background-image:url(/world-map/hud/hotbar_offhand_left.png)}
+.wm-offhand.is-right{background-image:url(/world-map/hud/hotbar_offhand_right.png)}
+.wm-xp{background-image:url(/world-map/hud/experience_bar_background.png)}
+.wm-xp i{left:0;top:0;background:url(/world-map/hud/experience_bar_progress.png) 0 0/auto 100% no-repeat!important}
+.wm-level,.wm-item b,.wm-label{font-family:"NEO Craft",var(--font);font-weight:400;line-height:1}
+.wm-level{left:0;right:0;text-align:center;color:#80ff20;text-shadow:var(--k) 0 #000,calc(var(--k)*-1) 0 #000,0 var(--k) #000,0 calc(var(--k)*-1) #000}
+.wm-item{display:block;font-style:normal}
+.wm-item:before,.wm-item.is-shiny:after{content:"";position:absolute;inset:0;background:url(/server/items.webp) var(--at) / var(--wide) auto no-repeat}
+.wm-item.is-shiny:after{background:linear-gradient(115deg,#a24bff00 20%,#b766ff 38%,#a24bff00 52%,#c17dff 78%,#a24bff00 92%) 0 0/300% 300%;-webkit-mask:url(/server/items.webp) var(--at) / var(--wide) auto no-repeat;mask:url(/server/items.webp) var(--at) / var(--wide) auto no-repeat;opacity:.5;animation:wm-shine 5s linear infinite}
+@keyframes wm-shine{from{background-position:150% 0}to{background-position:0 0}}
+.wm-item b{position:absolute;color:#fff;white-space:nowrap}
+.wm-worn{background:#000}
+.wm-worn i{left:0;top:0}
+.wm-cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);background:url(/world-map/hud/crosshair.png) 0 0/100% 100%;image-rendering:pixelated;mix-blend-mode:difference;pointer-events:none}
+.wm-wet{position:absolute;inset:0;background:#1d4fc459;pointer-events:none}
+.wm-bag{position:absolute;left:50%;top:calc(50% - var(--card,0px)/2);transform:translate(-50%,-50%);z-index:3;padding:10px 12px 12px;border-radius:18px;background:#0a0b10;border:1px solid #ffffff30;box-shadow:0 20px 60px #000c}
+.wm-bag header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -4px 6px 4px}
+.wm-bag h3{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wm-sheet{position:relative;background:url(/server/img/inventory.png) 0 0/100% 100%;image-rendering:pixelated}
+.wm-label{position:absolute;color:#404040}
+.wm-slot .wm-item{position:relative}
+.wm-slot{position:absolute;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:none}
+.wm-app .wm-sheet .wm-slot:is(button){width:auto}
+.wm-slot img{display:block;image-rendering:pixelated}
+.wm-slot:is(button):hover,.wm-slot.is-on{background:#ffffff80}
+.wm-slot.is-held{box-shadow:inset 0 0 0 var(--k) #fff}
+.wm-about{display:grid;margin:10px 4px 0;width:0;min-width:calc(100% - 8px);min-height:44px;align-content:start}
+.wm-about span{color:#fffb;font-size:15px}
+.wm-about.is-empty strong{font-weight:400;color:#fffb}
 .wm-x{width:44px!important;height:44px;display:grid;place-items:center;flex:none;padding:0;border:0;background:none;color:#fffb}
 .wm-stick{position:absolute;left:calc(26px + env(safe-area-inset-left));bottom:calc(66px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#0b0d1499;border:1px solid #ffffff3d;touch-action:none;display:grid;place-items:center}
 .wm-stick i{width:52px;height:52px;border-radius:50%;background:#ffffffd9;pointer-events:none}
@@ -69,15 +117,23 @@ body #worldmap-dialog .dialog-head{margin:0;padding-left:max(16px,env(safe-area-
 .wm-message p{margin:0;max-width:34ch;font-size:18px}
 .wm-spin{width:34px;height:34px;border-radius:50%;border:3px solid #ffffff38;border-top-color:#fff;animation:wm-spin 1s linear infinite}
 @keyframes wm-spin{to{transform:rotate(1turn)}}
-@media (max-width:1150px){.wm-app:has(.wm-card:not([hidden])) .wm-place{bottom:calc(112px + env(safe-area-inset-bottom))}}
+@media (max-width:1150px){.wm-app:has(.wm-card:not([hidden])) .wm-place{bottom:calc(24px + var(--card,0px) + env(safe-area-inset-bottom))}}
 @media (max-width:900px){
   .wm-panel{position:absolute;z-index:6;inset:0 auto 0 0;width:min(320px,88vw);transform:translateX(-102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s;box-shadow:12px 0 40px #000c}
   .wm-app.is-open .wm-panel{transform:none;visibility:visible}
   .wm-toggle{display:flex}
 }
 @media (max-width:600px){
-  .wm-card{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;max-width:none}
+  .wm-card,.wm-card.is-player,.wm-app.is-riding .wm-card{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none}
+  .wm-app.is-riding .wm-card{flex-wrap:wrap;bottom:auto;padding:8px 10px;gap:6px 10px}
+  .wm-app.is-riding .wm-card .wm-ways{order:1;flex:1 0 100%}
+  .wm-ways button{font-size:14px}
+  .wm-ways{gap:5px}
+  .wm-ways b{display:none}
+  .wm-ways b+b{display:inline}
+  .wm-card.is-player .wm-ways button{padding:0 5px}
+  .wm-app.is-riding .wm-hint{top:140px}
   .wm-cardtext{flex:1}
-  .wm-app:has(.wm-card:not([hidden])) :is(.wm-tools,.wm-place){bottom:calc(92px + env(safe-area-inset-bottom))}
+  .wm-app:has(.wm-card:not([hidden])) :is(.wm-tools,.wm-place){bottom:calc(12px + var(--card,0px) + var(--hud,0px) + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){.wm-spin{animation-duration:3s}.wm-panel,.wm-hint{transition:none}}
