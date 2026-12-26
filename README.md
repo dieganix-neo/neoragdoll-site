@@ -15,6 +15,12 @@ Cloudflare Pages settings: no build command, output directory `/`.
 
 Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 test vectors.
 
+## Typing test
+
+`typetest/` is the typing test at typetest.neoragdoll.co.uk (`/typetest/` on preview deployments). `functions/api/typetest.js` keeps its leaderboard in the same KV namespace: one key per name and test length, `typetest:score:<seconds>:<name>`. Delete a key to remove a score. Previews share the live leaderboard.
+
+Tests: `node --test typetest/engine.test.mjs`.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
