@@ -23,6 +23,8 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    reaction: `.......yyy.. ......yyy... .....yyy.... ....yyy..... ...yyy...... ..yyyyyyyy.. .yyyyyyyy... .....yyy.... ....yyy..... ...yyy...... ...yy....... ..yy........`,
+    cps: `...yy....... y..yy..y.... .y.....y.... ...ww....... ...ww....... yy.wwww..... yy.wwwwww... ...wwwwwww.. .wwwwwwwww.. .wwwwwwwww.. ..wwwwwww... ...sssss....`,
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
@@ -228,6 +230,21 @@
       picture(c, rows(ICONS.krillion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
       if (f === 1) text(c, `+${deep / 10}`, w / 2, y + 17, '#ffd84d', 8, 'center');
     },
+    reaction(c, t, w, h) {
+      // Red, green, a tap, and the time it took.
+      const p = t % 4, ms = pick([214, 187, 243, 198], t, 4), go = p >= 1.8, hit = p >= 1.8 + ms / 1000 * 1.6;
+      box(c, 0, 0, w, h, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226');
+      text(c, hit ? `${ms} ms` : go ? 'TAP!' : 'WAIT', w / 2, 40, go && !hit ? '#04210f' : '#f4f6ff', 16, 'center');
+      for (let i = 0; i < 5; i++) { const on = i < Math.floor(t / 4) % 4 + (hit ? 1 : 0); box(c, w / 2 - 28 + i * 12, 54, 8, 8, go && !hit ? '#04210f' : '#f4f6ff'); if (!on) box(c, w / 2 - 27 + i * 12, 55, 6, 6, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226'); }
+    },
+    cps(c, t, w, h) {
+      // Taps pile up into the graph of the test
+      const n = 14, p = t % 7, at = Math.min(n, p * 2.6), wide = Math.floor((w - 24) / n);
+      for (let y = 34; y < h - 8; y += 13) box(c, 12, y, w - 24, 1, '#ffffff1c');
+      for (let i = 0; i < at; i++) { const v = (22 + hash(i, Math.floor(t / 7) % 5) * 22) * clamp(at - i); box(c, 12 + i * wide, h - 8 - v, wide - 2, v, '#5fd8ff'); }
+      text(c, (at < n ? 7 + hash(Math.floor(t * 4), 3) * 4 : 9.4).toFixed(1), 12, 24, at < n ? '#f4f6ff' : '#ffd84d', 16);
+      text(c, 'CPS', w - 12, 22, '#8b93ad', 8, 'right');
+    },
     server(c, t, w, h) {
       // A small rack with working lights, and one square for every place on the server, filled by a face for each player.
       const { up, count } = online, light = up ? '#4fd46b' : up === false ? '#ff3346' : '#ffd84d', left = Math.round(w / 2 - 65);
@@ -318,6 +335,18 @@
       if (!best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
+    } },
+    'reaction-open': { art: 'reaction', note: 'Tap when it turns green', live() {
+      const s = read('neo-reaction');
+      if (!s?.best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best} ms`, glow: 'gold' };
+      return { text: `Your best: ${s.best} ms` };
+    } },
+    'cps-open': { art: 'cps', note: 'Clicks per second', live() {
+      const s = read('neo-cps'), best = Math.max(0, ...Object.values(s?.best || {}));
+      if (!best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.bestCps} CPS`, glow: 'gold' };
+      return { text: `Your best: ${best} CPS` };
     } },
     'krillion-open': { art: 'krillion', note: 'Say the rarest answer', live() {
       const s = read('neo-krillion') || read('neo-kriilion');
