@@ -1,6 +1,6 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226154247';
+import { looksOf } from '/world-map-mobs.js?v=20261226154421';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -156,7 +156,7 @@ export class WorldView {
     this.moved = true;
     this.sizes = new ResizeObserver(([e]) => {
       const d = e.devicePixelContentBoxSize?.[0];
-      this.dots = d && { w: d.inlineSize, h: d.blockSize, ratio: devicePixelRatio };
+      this.dots = d && { w: d.inlineSize, h: d.blockSize };
     });
     try { this.sizes.observe(canvas, { box: 'device-pixel-content-box' }); } catch { /* Safari: worked out from the size on the page */ }
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.onlost?.(); });
@@ -791,7 +791,10 @@ export class WorldView {
   // ---------- drawing ----------
   resize() {
     // One dot of the picture for each dot of the screen, or the browser would stretch it and blur it.
-    const box = this.canvas.getBoundingClientRect(), dots = this.dots?.ratio === devicePixelRatio ? this.dots : { w: box.width * devicePixelRatio, h: box.height * devicePixelRatio };
+    const box = this.canvas.getBoundingClientRect();
+    let dots = { w: box.width * devicePixelRatio, h: box.height * devicePixelRatio };
+    // The browser knows the exact size, but some that pretend to have another screen get it wrong.
+    if (this.dots && Math.abs(this.dots.w - dots.w) < 2 && Math.abs(this.dots.h - dots.h) < 2) dots = this.dots;
     this.ratio = devicePixelRatio * this.quality;
     const w = Math.max(1, Math.round(dots.w * this.quality)), h = Math.max(1, Math.round(dots.h * this.quality));
     this.size = { w: Math.max(1, box.width), h: Math.max(1, box.height) };
