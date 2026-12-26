@@ -30,7 +30,7 @@
       const text = document.getElementById('letters-input')?.value.trim();
       if (text) url.searchParams.set('text', text);
     }
-    if (t.slug === 'chess' && window.neoChess?.mode() === 'puzzles') url.searchParams.set('mode', 'puzzles');
+    if (t.slug === 'chess' && ['review', 'trainer', 'puzzles'].includes(window.neoChess?.mode())) url.searchParams.set('mode', window.neoChess.mode());
     if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
     if (t.slug === 'seed-map' && location.pathname.startsWith('/tools/seed-map')) url.search = location.search;
     if (t.slug === 'xray-pack' && window.neoXray?.query()) url.search = `blocks=${window.neoXray.query()}`;
