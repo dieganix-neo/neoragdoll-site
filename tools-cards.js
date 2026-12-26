@@ -2,7 +2,7 @@
 // one line underneath. The line shows something real when there is something to show (typing record,
 // puzzle rating, players online), and a card glows while something is happening.
 //
-// Everything is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
+// Everything but the fancy letters is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
 // To keep it light, screens draw 10 times a second, only while they can be seen, and stop while a tool is open.
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
@@ -15,7 +15,7 @@
     units: `............ .........yy. ........yyyy .......yyoyy ......yyoyy. .....yyyyy.. ....yyoyy... ...yyoyy.... ..yyyyy..... .yyoyy...... .yyyy....... ..yy........`,
     convert: `............ .......c.... .......cc... .cccccccccc. .cccccccccc. .......cc... ....p..c.... ...pp....... .pppppppppp. .pppppppppp. ...pp....... ....p.......`,
     compress: `.....gg..... .....gg..... ...gggggg... ....gggg.... .....gg..... .wwwwwwwwww. .wwwwwwwwww. .....gg..... ....gggg.... ...gggggg... .....gg..... .....gg.....`,
-    background: `wswswswswsws skswswswswks wkkswswswkkw skkkkkkkkkks wkkwwwwwwkkw skwwwwwwwwks wkwcwwwwcwkw swwwwwwwwwws wwwwwrrwwwww swwwwwwwwwws wswwwwwwwwsw swswswswswsw`,
+    background: `wswswsnswsws swswswnggwsw wswswsngwsws swrrrwnrrrsw wrrrrrrrrrrs srwwrrrrrrrw wrwrrrrrrrrs srrrrrrrrrrw wrrrrrrrrrrs swrrrrrrrrsw wsrrrrrrrrws swswrrsrrwsw`,
     video: `............ .rrrrrrrrrr. rrrrrrrrrrrr rrrrwrrrrrrr rrrrwwwrrrrr rrrrwwwwwrrr rrrrwwwwwrrr rrrrwwwrrrrr rrrrwrrrrrrr rrrrrrrrrrrr .rrrrrrrrrr. ............`,
     chess: `.....ww..... ....wwww.... ...wwkwww... ..wwwwwwww.. .wwwwwwwww.. .www.wwwww.. ....wwwww... ...wwwww.... ...wwwwww... ............ ..wwwwwwww.. .ssssssssss.`,
     rocket: `....bbbb.... ..bbwwwwbb.. .bwwwkkwwwb. .bwwkkkkwwb. bwwwkkkkwwwb bkwwwkkwwwkb okkwwwwwwkko okwwwwwwwwko .owwwkkwwwo. .owwkkkkwwo. ..oowwwwoo.. ....oooo....`,
@@ -57,18 +57,28 @@
     return saved.get(key);
   };
 
-  const CAT = rows(`.k..........k. .kk........kk. .krk......krk. .kkkkkkkkkkkk. kkkkwwwwwwkkkk kkkwwwwwwwwkkk kwccwwwwwwccwk kwckwwwwwwckwk wwwwwwrrwwwwww wwwwwkwwkwwwww .wwwwwkkwwwww. ..wwwwwwwwww.. ..wwwwwwwwww.. .wwwwwwwwwwww. .wwwwwwwwwwww.`);
+  const APPLE = rows(`........nn.... .......nnggg.. .......nggggg. ..rrrr.nggrr.. .rrrrrrnrrrrr. rrwwrrrrrrrrrr rwwrrrrrrrrrrr rwwrrrrrrrrrrr rwrrrrrrrrrrrr rrrrrrrrrrrrrr rrrrrrrrrrrrrr .rrrrrrrrrrrr. .rrrrrrrrrrrr. ..rrrrrrrrrr.. ...rrr..rrr...`);
   const POINTER = rows(`w....... ww...... www..... wwww.... wwwww... wwwwww.. wwwwwww. wwww.... w..ww... ...ww...`);
   const online = { count: null };   // players on the Minecraft server, once known
 
   // ---------- the screens: (context, seconds, width, height) ----------
   const SCREENS = {
+    // Not pixel art: these are the tool's own styles, in the normal font its list uses.
     letters(c, t, w, h) {
-      const s = pick(['★ NEO ★', 'N·E·O', '♥ neo ♥', '«NΞO»', '[ NEO ]', '♪ ПΣӨ ♪'], t, 2);
-      const colour = pick(['#ff3346', '#5fd8ff', '#ff8ac2', '#b48cff', '#ffd84d', '#4fd46b'], t, 2);
-      text(c, s, w / 2, h / 2 + 5, colour, 16, 'center');
-      const part = (t % 2) / 2;
-      box(c, w / 2 - 20, h - 12, 40, 2, '#ffffff1c'); box(c, w / 2 - 20, h - 12, 40 * part, 2, colour);
+      const all = window.coolLetters?.styles;
+      if (!all) return;
+      const pages = [['Cursive', 'Bold Old English', 'Bubbles', 'Sans bold'], ['Double-struck', 'Script', 'Upside down', 'Vaporwave'], ['Old English', 'Small caps', 'Hearts', 'Typewriter']];
+      const p = t % 3.5;
+      c.globalAlpha = still.matches ? 1 : clamp(Math.min(p, 3.5 - p) * 3);
+      c.fillStyle = '#f4f6ff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      pick(pages, t, 3.5).forEach((name, i) => {
+        const s = all.find(k => k.name === name).fn('Cool Letters');
+        c.font = '12px system-ui,sans-serif';
+        const size = Math.min(12, 12 * (w - 16) / c.measureText(s).width);
+        c.font = `${size}px system-ui,sans-serif`;
+        c.fillText(s, w / 2, 3 + (h - 6) / 4 * (i + .5));
+      });
+      c.globalAlpha = 1; c.textAlign = 'start'; c.textBaseline = 'alphabetic';
     },
     units(c, t, w, h) {
       const [a, b] = pick([['5 lb', '2.27 kg'], ['6 ft', '1.83 m'], ['70 mph', '113 km/h'], ['20 °C', '68 °F'], ['1 gal', '4.55 L']], t, 2.4);
@@ -103,7 +113,7 @@
       const squares = once('squares', w, h, r => { for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) box(r, x, y, 6, 6, (x + y) / 6 % 2 ? '#8b93ad' : '#6f7792'); });
       c.drawImage(room, 0, 0);
       if (cut) c.drawImage(squares, 0, 0, Math.round(cut), h, 0, 0, Math.round(cut), h);
-      picture(c, CAT, w / 2 - 28, h - 60, 4);
+      picture(c, APPLE, w / 2 - 28, h - 68, 4);
       if (cut && cut < w) box(c, cut, 0, 2, h, '#ff3346');
     },
     video(c, t, w, h) {
@@ -347,5 +357,6 @@
     const dot = document.querySelector('.rl-dot');
     if (dot) new MutationObserver(tell).observe(dot, { attributes: true, attributeFilter: ['class'] });
     back();
+    if (still.matches) for (const card of cards) draw(card, performance.now());   // the tools' own scripts are ready now
   });
 })();
