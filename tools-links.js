@@ -14,6 +14,8 @@
     { slug: 'chess', button: 'chess-open', dialog: '#chess-dialog' },
     { slug: 'seed-map', button: 'seedmap-open', dialog: '#seedmap-dialog' },
     { slug: 'xray-pack', button: 'xray-open', dialog: '#xray-dialog' },
+    { slug: 'reaction-test', button: 'reaction-open', dialog: '#reaction-dialog' },
+    { slug: 'cps-test', button: 'cps-open', dialog: '#cps-dialog' },
   ];
   // Apps for your computer have no page of their own: the button downloads them.
   for (const b of document.querySelectorAll('[data-download]')) b.addEventListener('click', () => { location.href = b.dataset.download; });
