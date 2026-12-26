@@ -21,7 +21,7 @@ The website reaches it through the Cloudflare tunnel, which needs this rule befo
 ```
   - hostname: mcbridge.neoragdoll.co.uk
     path: ^/map(/|$)
-    service: http://127.0.0.1:25578
+    service: http://localhost:25578
 ```
 
 Needs Java 25 and Python 3:

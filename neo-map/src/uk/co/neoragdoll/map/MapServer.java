@@ -49,7 +49,8 @@ final class MapServer {
     MapServer(int port, WorldTiles tiles, LiveState live) throws IOException {
         this.tiles = tiles;
         this.live = live;
-        http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        // not getLoopbackAddress(): Minecraft prefers IPv6, so on some computers that is ::1, where the tunnel doesn't look
+        http = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port), 0);
         http.createContext("/map/", this::handle);
         http.setExecutor(threads);
         http.start();
