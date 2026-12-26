@@ -25,6 +25,7 @@ function screenshot(name) {
 const clicked = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).length;
 
 mkdirSync(shots, { recursive: true }); rmSync(settingsFile, { force: true });
+if (process.env.CI) run('clear');   // the runner's own console covers the desktop
 const targets = spawn(helper, ['targets', log], { stdio: 'ignore' });
 let app, browser, page;
 async function open() {
@@ -95,7 +96,7 @@ try {
   check('that click presses nothing in it', clicked() === before); check('both are listed', (await names()).length === 2, (await names()).join()); screenshot('6-two-pins');
   run('mouse', ...await spot('#pin'), 'click'); await sleep(300); run('keys', ESC); await sleep(300);
   check('Esc puts the pin down', !(await page.evaluate(() => carrying)) && (await names()).length === 2);
-  run('mouse', ...await spot('#pin'), 'click'); await sleep(300); run('mouse', 960, 40, 'click'); await sleep(300);
+  run('mouse', ...await spot('#pin'), 'click'); await sleep(300); run('mouse', 720, 690, 'click'); await sleep(300);
   check('the desktop can not be pinned', (await names()).length === 2 && await said() === 'No window there', await said());
 
   // Unpinning: the small pin, and the list

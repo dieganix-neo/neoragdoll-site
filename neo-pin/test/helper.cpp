@@ -42,6 +42,9 @@ int wmain(int argc, wchar_t** argv) {
     SetCursorPos(number(2), number(3)); Sleep(150); Mouse(MOUSEEVENTF_LEFTDOWN); Sleep(300);
     for (int n = 1; n <= 10; n++) { SetCursorPos(number(2) + (number(4) - number(2)) * n / 10, number(3) + (number(5) - number(3)) * n / 10); Mouse(MOUSEEVENTF_MOVE); Sleep(30); }
     if (argc <= 6) Mouse(MOUSEEVENTF_LEFTUP);
+  } else if (!wcscmp(command, L"clear")) {    // minimizes every open window
+    EnumWindows([](HWND window, LPARAM) -> BOOL { if (IsWindowVisible(window) && (GetWindowLongPtrW(window, GWL_STYLE) & WS_MINIMIZEBOX)) ShowWindowAsync(window, SW_SHOWMINNOACTIVE); return TRUE; }, 0);
+    Sleep(500);
   } else if (!wcscmp(command, L"release")) Mouse(MOUSEEVENTF_LEFTUP);
   else if (!wcscmp(command, L"place")) {      // place x y, moves the app
     HWND app = FindWindowW(L"NeoPin", nullptr); if (!app) return 1;
