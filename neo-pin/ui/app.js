@@ -21,8 +21,8 @@ let key = DEFAULT_KEY, listening = false, carrying = false;
 function sharp() {
   const r = devicePixelRatio, fit = r < 1 ? Math.round : Math.floor, whole = n => Math.max(1, fit(n * r)) / r;
   document.documentElement.style.setProperty('--f16', `${8 * whole(2)}px`);
-  document.documentElement.style.setProperty('--px', `${whole(3)}px`);
-  $('art').style.width = `${$('art').width * whole(3)}px`;
+  document.documentElement.style.setProperty('--px', `${whole(4)}px`);
+  $('art').style.width = `${$('art').width * whole(4)}px`;
 }
 function drawPin() {
   const [colours, drawing] = $('pin-art').textContent.trim().replace(/\r/g, '').split('\n\n').map(s => s.split('\n'));

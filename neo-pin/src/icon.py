@@ -22,7 +22,7 @@ def glass(size):
     return image.resize((size, size), Image.LANCZOS)
 
 images = []
-for size, scale, back in ((16, 1, False), (24, 1, True), (32, 2, False), (48, 2, True), (64, 3, True), (128, 5, True), (256, 11, True)):
+for size, scale, back in ((16, 1, False), (24, 1, True), (32, 2, False), (48, 2, True), (64, 3, True), (128, 7, True), (256, 14, True)):
     image = glass(size) if back else Image.new('RGBA', (size, size))
     art = pin.resize((pin.width * scale, pin.height * scale), Image.NEAREST)
     image.alpha_composite(art, ((size - art.width) // 2, (size - art.height) // 2))

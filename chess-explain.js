@@ -3,7 +3,7 @@
 // lose, then looks at the board for the reason: loose pieces, forks, pins,
 // mates, king safety, development and so on.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226032141';
+import { Chess } from '/vendor/chessjs.js?v=20261226032901';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };

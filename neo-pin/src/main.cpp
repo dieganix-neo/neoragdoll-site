@@ -45,7 +45,7 @@ Bytes ResourceBytes(int id) {
   return {static_cast<const BYTE*>(LockResource(LoadResource(nullptr, found))), SizeofResource(nullptr, found)};
 }
 
-struct Picture { int width = 0, height = 0; std::vector<DWORD> pixels; } g_pin;   // 0xAARRGGBB, needle at the bottom left
+struct Picture { int width = 0, height = 0; std::vector<DWORD> pixels; } g_pin;   // 0xAARRGGBB, needle at the bottom, in the middle
 
 // ui/pin.txt: lines with a letter and its colour, an empty line, then the drawing.
 void LoadPin() {
@@ -132,8 +132,8 @@ void PlaceBadge(Pin& p) {
   if (!OnScreen(p.window) || fullScreen) { ShowWindow(p.badge, SW_HIDE); return; }
   const UINT dpi = GetDpiForWindow(p.window); const int scale = PinScale(dpi, 2);
   if (scale != p.badgeScale) { p.badgeScale = scale; DrawPin(p.badge, scale); }
-  // Left of the minimize, maximize and close buttons, half above the window when there is room.
-  const int x = std::max<int>(r.left, r.right - MulDiv(190, dpi, 96)), y = std::max<int>(all.top, r.top - g_pin.height * scale / 2);
+  // Left of the minimize, maximize and close buttons, with just the needle in the window when there is room above it.
+  const int x = std::max<int>(r.left, r.right - MulDiv(190, dpi, 96)), y = std::max<int>(all.top, r.top - (g_pin.height - 5) * scale);
   HWND above = GetWindow(p.window, GW_HWNDPREV); UINT flags = SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
   if (above == p.badge) flags |= SWP_NOZORDER;   // already right on top of its window
   SetWindowPos(p.badge, above ? above : HWND_TOPMOST, x, y, 0, 0, flags);
@@ -295,8 +295,9 @@ void Frame(HWND window) {
 void Carry() {
   POINT p; if (!GetCursorPos(&p)) return;
   Frame(WindowUnder(p));
+  const int scale = PinScale(GetDpiForWindow(g_window), 4);
   // The needle's tip is at the tip of the mouse pointer.
-  SetWindowPos(g_carry, HWND_TOPMOST, p.x, p.y - g_pin.height * PinScale(GetDpiForWindow(g_window), 3), 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  SetWindowPos(g_carry, HWND_TOPMOST, p.x - g_pin.width * scale / 2, p.y - g_pin.height * scale, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void PickUp() {
@@ -311,7 +312,7 @@ void PickUp() {
   g_frame = CreateWindowExW(style, kFrameClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
   SetLayeredWindowAttributes(g_frame, 0, 255, LWA_ALPHA);
   g_carry = CreateWindowExW(style, kCarryClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
-  DrawPin(g_carry, PinScale(GetDpiForWindow(g_window), 3));
+  DrawPin(g_carry, PinScale(GetDpiForWindow(g_window), 4));
   Carry();
   SetTimer(g_window, TIMER_CARRY, 10, nullptr);
   Tell(L"carrying|1");

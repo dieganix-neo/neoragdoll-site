@@ -72,7 +72,7 @@ try {
   check('the window grew for the list', size()[1] > h, size().join('x'));
 
   // The little pin on the window
-  let [b] = badges(); check('a small pin sits on the window', badges().length === 1 && b[0] > 330 && b[0] < 710 && b[1] > 30 && b[1] < 70, String(b));
+  let [b] = badges(); check('a small pin sits on the window', badges().length === 1 && b[0] > 330 && b[0] < 710 && b[1] > 30 && b[1] < 60, String(b));
   screenshot('3-pinned');
   run('set', ONE, 360, 90); await sleep(150); const [moved] = badges();
   check('and moves along with it', moved[0] - b[0] === 30 && moved[1] - b[1] === 30, String(moved)); run('set', ONE, 330, 60); await sleep(150);
@@ -100,7 +100,7 @@ try {
   check('the desktop can not be pinned', (await names()).length === 2 && await said() === 'No window there', await said());
 
   // Unpinning: the small pin, and the list
-  b = badges().find(k => k[1] > 400); run('mouse', b[0] + 14, b[1] + 14, 'click'); await sleep(500);
+  b = badges().find(k => k[1] > 400); run('mouse', b[0] + b[2] / 2 | 0, b[1] + 8, 'click'); await sleep(500);
   check('clicking the small pin unpins', run('info', 'Three') === '0 0 255' && (await names()).length === 1, run('info', 'Three'));
   await page.click('.row button'); await sleep(500);
   check('the x unpins and undoes see-through', run('info', ONE) === '0 0 255' && badges().length === 0, run('info', ONE));

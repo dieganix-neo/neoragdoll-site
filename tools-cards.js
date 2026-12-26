@@ -29,7 +29,7 @@
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
-    pin: `......bb.... .....wccb... .....wcccb.. ......ccccb. .....wcccbb. ..wwwcccbb.. ..wccccbb... ...cccbbb... ....ccbbb... ...s.bbb.... ..s...b..... .s..........`,
+    pin: `..wccccbb... ..wccccbb... ...wccbb.... ...wccbb.... ...wccbb.... ..wccccbb... .wccccccbb.. .bbbbbbbbb.. .....s...... .....s...... .....s...... .....s......`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -298,7 +298,7 @@
       const pinned = () => app(x, 24, '#27407c', put ? '#a8c7fa' : '#4f6fb4'), other = () => app(x + 60 - side * 36, 34, '#5a3350', '#a05c86');
       if (put) { other(); pinned(); } else { pinned(); other(); }
       const drop = put ? 0 : Math.round((1 - clamp(p / 1.2)) ** 2 * 26 + 3);
-      picture(c, rows(ICONS.pin), x + 25, 13 - drop);
+      picture(c, rows(ICONS.pin), x + 17, 16 - drop);
     },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;

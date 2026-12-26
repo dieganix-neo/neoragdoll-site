@@ -2,8 +2,8 @@
 // height of the sun and the weather where the visitor is. On a clear night it is exactly the sky the
 // stars were designed on; everything else is blended from the keyframes below.
 
-import { sunPosition, moonPosition, apparent } from '/sun.js?v=20261226032141';
-import { watchPlace, skyNow } from '/place.js?v=20261226032141';
+import { sunPosition, moonPosition, apparent } from '/sun.js?v=20261226032901';
+import { watchPlace, skyNow } from '/place.js?v=20261226032901';
 
 const tau = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
