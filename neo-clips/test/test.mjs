@@ -86,14 +86,14 @@ try {
     const quiet = await names(); run('key', HALF, ALT); const silent = join(await folder(), (await newClip(quiet)).name);
     const last = beeps(silent), end = facts(silent).seconds; check('switching PC sound off works', !last.some(b => b > end - 4), last.map(b => b.toFixed(1)).join(' '));
   } else {
-    // A short clip, saved with the hotkey
+    // A short clip, saved with the hotkey. A busy test machine can draw one flash late, so single gaps may vary, but the whole must add up.
     await until('6 seconds', () => status.buffered > 6, 30000);
     let before = await names(); run('key', HALF, ALT); let clip = await newClip(before); const dir = await folder(); let file = join(dir, clip.name), f = facts(file);
     console.log('encoder', JSON.stringify(await status())); console.log('first clip', JSON.stringify(f), clip.name);
     check('Alt+1 saves a clip that decodes without errors', f.frames > 150 && !f.errors, f.errors); check('the size of the screen', f.width === 1024 && f.height === 768, `${f.width}x${f.height}`);
     near('the list shows its real length', clip.ms / 1000, f.seconds, .05); near('every picture is there', f.frames, f.seconds * 30, 2);
     let list = colours(file, SCENE), seen = flashes(list, 30); const steps = seen.slice(1).map((v, i) => v - seen[i]);
-    check('flashes are one second apart', steps.length >= 4 && steps.every(s => Math.abs(s - 1) < .1), steps.map(s => s.toFixed(2)).join(' '));
+    check('flashes are one second apart', steps.length >= 4 && steps.every(s => Math.abs(s - 1) < .25) && Math.abs(seen.at(-1) - seen[0] - steps.length) < .1, steps.map(s => s.toFixed(2)).join(' '));
     const base = list.find((c, i) => c[1] < 100 && list[i + 1]?.[1] < 100) || [0, 0, 0]; check('colours are right', Math.abs(base[0] - 180) < 9 && Math.abs(base[1] - 40) < 9 && Math.abs(base[2] - 90) < 9, base.join(', ') + ', wanted 180, 40, 90');
     await until('little picture', () => [...pictures.values()].every(c => c.drawn)); check('the clip gets a little picture', await page.evaluate(() => [...pictures.values()].every(c => c.drawn))); await sleep(2500); screenshot('1-main');
 
