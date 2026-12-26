@@ -1,0 +1,53 @@
+package uk.co.neoragdoll.map;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.level.ServerLevel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The live world map at neoragdoll.co.uk/tools/world-map.
+ * The website asks for pieces of the world and the visitor's device draws them, so all this does is
+ * read chunks and send small lists of blocks. While nobody has the map open it does nothing at all.
+ */
+public final class NeoMap implements ModInitializer {
+    static final Logger LOG = LoggerFactory.getLogger("neo-map");
+    private static final int PORT = Integer.getInteger("neo.map.port", 25578);
+
+    private static volatile WorldTiles tiles;
+    private MapServer web;
+    private LiveState live;
+
+    @Override
+    public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            // Next to the world, not in it: the PC and the Pi each keep their own, and backups skip it.
+            tiles = new WorldTiles(server, FabricLoader.getInstance().getGameDir().resolve("neo-map-cache"));
+            live = new LiveState(server);
+            try {
+                web = new MapServer(PORT, tiles, live);
+                LOG.info("The live map answers on 127.0.0.1:{}.", PORT);
+            } catch (Exception e) {
+                LOG.error("The live map could not start", e);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (web != null) web.stop();
+            if (live != null) live.stop();
+            if (tiles != null) tiles.stop();
+            tiles = null;
+        });
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, isNew) -> {
+            WorldTiles t = tiles;
+            if (t != null) t.chunkLoaded(level, chunk.getPos().x(), chunk.getPos().z(), isNew);
+        });
+    }
+
+    public static void blockChanged(ServerLevel level, int x, int z) {
+        WorldTiles t = tiles;
+        if (t != null) t.blockChanged(level, x, z);
+    }
+}

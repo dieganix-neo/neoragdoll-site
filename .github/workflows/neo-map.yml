@@ -1,0 +1,65 @@
+# Builds neo-map.jar and tries it with a real logged-in player on a real server.
+# On main it then replaces the jar in the "neo-map" release.
+name: NEO Map
+
+on:
+  pull_request:
+    paths: ['neo-map/**', '.github/workflows/neo-map.yml']
+  push:
+    branches: [main]
+    paths: ['neo-map/**', '.github/workflows/neo-map.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-map-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: python3 neo-map/build.py
+      - run: python3 neo-map/test.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-map
+          path: neo-map/build/neo-map.jar
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-map
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-map
+      - name: Put the jar in the release
+        run: |
+          version=$(jq -r .version neo-map/resources/fabric.mod.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" neo-map.jar --clobber
+            gh release edit "$TAG" --title "NEO Map $version" --notes-file neo-map/RELEASE.md
+          else
+            gh release create "$TAG" neo-map.jar --target "$GITHUB_SHA" --latest=false --title "NEO Map $version" --notes-file neo-map/RELEASE.md
+          fi

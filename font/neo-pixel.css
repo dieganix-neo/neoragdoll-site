@@ -1,6 +1,6 @@
 /* NEO Pixel 8, the site's font (source in /neo-pixel-font). Used by every page except the Minecraft
    dashboard in /server. It is only sharp at multiples of 8px, so text here is 16px, 24px, 32px and so on.
    It has one weight: no fake bold, which would smear the pixels. */
-@font-face{font-family:"NEO Pixel 8";src:url("/font/neo-pixel-8.woff2?v=20261226030720") format("woff2");font-display:block}
+@font-face{font-family:"NEO Pixel 8";src:url("/font/neo-pixel-8.woff2?v=20261226030908") format("woff2");font-display:block}
 :root{--font:"NEO Pixel 8",system-ui,sans-serif;font-synthesis:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 code,pre,kbd,samp{font-family:var(--font);font-size:16px}

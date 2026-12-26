@@ -10,6 +10,7 @@ export const TOOLS = {
   'unit-converter': ['Unit converter', 'Convert any unit instantly: pounds to kg, inches to mm, °F to °C, mph to km/h, gallons to litres, MB to GB and hundreds more.'],
   'chess': ['Chess: Game Review, Trainer and Puzzles', 'Free chess game review with Stockfish that explains every move: import your games from Chess.com or Lichess, play Stockfish from 100 to 3000 Elo with a coach, then solve infinite puzzles that get harder as you go.'],
   'seed-map': ['Seed Map', 'Minecraft Java seed map for 26.4 and older: biomes, villages, temples, strongholds, ancient cities, trial chambers, abandoned camps, slime chunks and more. Overworld, Nether and End.'],
+  'world-map': ['Live World Map', 'Fly over the NEO Minecraft world from above, live in your browser: every player, every mob and every block as it is right now.'],
   'xray-pack': ['Xray Pack Maker', 'Pick any Minecraft blocks, from diamond ore to chests, and get a free resource pack that shows just those blocks through walls. For Java 26.4, with or without Sodium.'],
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
