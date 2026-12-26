@@ -3,7 +3,7 @@
 // puzzle rating, players online), and a card glows while something is happening.
 //
 // Everything but the fancy letters is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
-// To keep it light, screens draw 10 times a second, only while they can be seen, and stop while a tool is open.
+// To keep it light, screens draw only while they can be seen, and stop while a tool is open.
 // A button without an entry in ICONS keeps its own svg as the icon (NEO Clips does, to show its smooth logo).
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -515,15 +515,15 @@
 
   // ---------- keep the screens moving, cheaply ----------
   const busy = () => document.hidden || document.querySelector('dialog[open]');
-  let timer = 0, turn = 0;   // a third of the cards at a time, so no single frame has to draw them all
+  let frame = 0;
   function tick() {
-    if (busy() || still.matches) { clearInterval(timer); timer = 0; return; }
+    if (busy() || still.matches) { frame = 0; return; }
     const now = performance.now();
-    turn = (turn + 1) % 3;
-    cards.forEach((card, i) => { if (card.seen && i % 3 === turn) draw(card, now); });
+    for (const card of cards) if (card.seen) draw(card, now);
+    frame = requestAnimationFrame(tick);
   }
   function wake() {
-    if (!timer && !busy() && !still.matches) timer = setInterval(tick, 1000 / 30);
+    if (!frame && !busy() && !still.matches) frame = requestAnimationFrame(tick);
   }
   const sizes = new ResizeObserver(list => {
     for (const { target, contentRect } of list) {
