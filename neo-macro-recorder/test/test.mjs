@@ -25,7 +25,8 @@ function screenshot(name) {
 let seen = 0;
 function received() {
   const all = readFileSync(log, 'utf8').split('\n').filter(Boolean).map(l => { const [t, name, a, b] = l.trim().split(' '); return { t: +t, name, a: +a, b: +b }; });
-  const fresh = all.slice(seen); seen = all.length; return fresh;
+  const fresh = all.slice(seen); seen = all.length;
+  const list = fresh.filter(e => e.name !== 'sent'); list.sent = fresh.filter(e => e.name === 'sent' && e.a !== 119 && e.a !== 162); return list;
 }
 const solid = list => list.filter(e => e.name !== 'move' && e.name !== 'raw' && e.name !== 'key-repeat' && e.a !== 119 && e.a !== 17);
 const words = list => list.map(e => `${e.name} ${e.a} ${e.b}`).join(', ');
@@ -83,20 +84,18 @@ try {
   check('window comes back', !minimized());
   check('recording became readable steps', await steps() === 'path click-tap path key-tap key-down key-tap key-up path click-down path click-up click-tap click-tap wheel key-tap wait' || (await steps()).includes('key-down key-tap key-up'), await steps());
   screenshot('3-steps');
-  const again = solid(await playOnce(9000));
+  const played = await playOnce(9000), again = solid(played);
   check('playing repeats every key, click and scroll at the same spot', did.length === 18 && words(did) === words(again), words(did) === words(again) ? did.length + ' events' : `did ${words(did)} / got ${words(again)}`);
-  if (did.length === again.length) check('and with the same timing', drift(did, again) < 15, drift(did, again).toFixed(1) + ' ms off at most');
+  const close = (name, a, b, speed) => { const off = a.length === b.length ? drift(a, b, speed) : Infinity; check(name, off < 8, off.toFixed(1) + ' ms off at most'); };
+  close('and with the same timing', got.sent, played.sent, 1);
   const status = await page.textContent('#status'); check('says it played', status === 'Played 1 time', status);
 
   // Speed, repeats, pause
   await set('speed', 2); await set('times', 3); await set('gap', 150);
-  const fast = solid(await playOnce(12000)), third = fast.length / 3;
+  const run3 = await playOnce(12000), fast = solid(run3), third = fast.length / 3;
   check('3 repeats', third === did.length && [0, 1, 2].every(n => words(fast.slice(n * third, (n + 1) * third)) === words(did)), fast.length);
-  const offs = (a, b, k = 1) => a.map((e, i) => ((b[i].t - b[0].t) - (e.t - a[0].t) / k).toFixed(1)).join(' ');
-  console.log('offsets, once:', offs(did, again)); for (const n of [0, 1, 2]) console.log(`offsets, fast ${n + 1}:`, offs(did, fast.slice(n * third, (n + 1) * third), 2));
-  console.log('loop starts:', fast[third].t - fast[0].t, fast[2 * third].t - fast[third].t);
-  check('twice as fast', drift(did, fast.slice(0, did.length), 2) < 15, drift(did, fast.slice(0, did.length), 2).toFixed(1) + ' ms off');
-  const length = await page.evaluate(() => duration(current.steps)), loop = fast[third].t - fast[0].t;
+  const one = run3.sent.length / 3; close('twice as fast', got.sent, run3.sent.slice(0, one), 2);
+  const length = await page.evaluate(() => duration(current.steps)), loop = run3.sent[one].t - run3.sent[0].t;
   check('pause between repeats', Math.abs(loop - (length / 2 + 150)) < 10, `${loop.toFixed(1)} ms, expected ${length / 2 + 150}`);
 
   // Forever, stopped in the middle, with keys held down

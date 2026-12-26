@@ -11,6 +11,17 @@ static FILE* g_log;
 static double Now() { LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f); return t.QuadPart * 1000.0 / f.QuadPart; }
 static void Log(const char* name, long a, long b) { fprintf(g_log, "%.3f %s %ld %ld\n", Now(), name, a, b); fflush(g_log); }
 
+// When each press left the sender, seen from a thread that does nothing else. A window
+// can get its first click a frame late, which says nothing about who sent it.
+static LRESULT CALLBACK SentKey(int code, WPARAM w, LPARAM l) { if (code == HC_ACTION && w != WM_SYSKEYDOWN) Log("sent", reinterpret_cast<KBDLLHOOKSTRUCT*>(l)->vkCode, static_cast<long>(w)); return CallNextHookEx(nullptr, code, w, l); }
+static LRESULT CALLBACK SentMouse(int code, WPARAM w, LPARAM l) { if (code == HC_ACTION && w != WM_MOUSEMOVE) Log("sent", 0, static_cast<long>(w)); return CallNextHookEx(nullptr, code, w, l); }
+static DWORD WINAPI WatchSent(void*) {
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+  SetWindowsHookExW(WH_KEYBOARD_LL, SentKey, GetModuleHandleW(nullptr), 0); SetWindowsHookExW(WH_MOUSE_LL, SentMouse, GetModuleHandleW(nullptr), 0);
+  MSG m; while (GetMessageW(&m, nullptr, 0, 0) > 0) {}
+  return 0;
+}
+
 static LRESULT CALLBACK Target(HWND window, UINT message, WPARAM w, LPARAM l) {
   const char* name = nullptr;
   switch (message) {
@@ -51,6 +62,7 @@ int wmain(int argc, wchar_t** argv) {
   const auto number = [&](int i) { return i < argc ? _wtoi(argv[i]) : 0; };
   if (!wcscmp(command, L"target")) {          // target <log file> x y w h
     g_log = _wfsopen(argv[2], L"w", _SH_DENYNO); if (!g_log) return 1;   // the test reads it meanwhile
+    CloseHandle(CreateThread(nullptr, 0, WatchSent, nullptr, 0, nullptr));
     WNDCLASSEXW c{}; c.cbSize = sizeof(c); c.lpfnWndProc = Target; c.hInstance = GetModuleHandleW(nullptr);
     c.lpszClassName = L"ClickTarget"; c.hbrBackground = CreateSolidBrush(RGB(40, 60, 90)); c.hCursor = LoadCursorW(nullptr, IDC_CROSS); RegisterClassExW(&c);
     const HWND window = CreateWindowExW(WS_EX_TOPMOST, c.lpszClassName, L"Click target", WS_POPUP | WS_VISIBLE, number(3), number(4), number(5), number(6), nullptr, nullptr, c.hInstance, nullptr);
