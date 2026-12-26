@@ -154,7 +154,9 @@ def start():
     server = subprocess.Popen(command, cwd=FOLDER, stdout=open(FOLDER / 'test.log', 'w'), stderr=subprocess.STDOUT)
     for _ in range(360):
         try:
-            return server, Rcon()
+            rc = Rcon()
+            urllib.request.urlopen(MAP + '/info?dim=overworld', timeout=60).close()   # the map starts a moment after RCON
+            return server, rc
         except OSError:
             if server.poll() is not None:
                 break

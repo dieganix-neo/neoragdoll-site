@@ -2,7 +2,7 @@
 //
 // The accounts are encrypted here, in the browser, with a key made from the 2FA password.
 // The server (functions/api/2fa.js) never sees the password, the setup keys or the codes.
-import { parseKey, codeFor, secondsLeft, spaced } from '/2fa/totp.js?v=20261226005151';
+import { parseKey, codeFor, secondsLeft, spaced } from '/2fa/totp.js?v=20261226005354';
 
 /* ---------- background: drifting motes under a cool light beam ---------- */
 (() => {
@@ -357,7 +357,7 @@ $('confirm-form').addEventListener('submit', async e => {
 /* ---------- QR codes ---------- */
 // Pictures and camera frames are read on this device and never uploaded.
 let reader;
-const loadReader = () => reader ||= import('/vendor/jsqr.js?v=20261226005151').then(m => m.default).catch(ex => { reader = null; throw ex; });
+const loadReader = () => reader ||= import('/vendor/jsqr.js?v=20261226005354').then(m => m.default).catch(ex => { reader = null; throw ex; });
 const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
 function readQR(jsQR, source, w, h, size) {
   const scale = Math.min(1, size / Math.max(w, h));
