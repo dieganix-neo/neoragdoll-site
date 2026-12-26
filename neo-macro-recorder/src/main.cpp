@@ -41,7 +41,7 @@ bool g_pageReady = false;
 
 enum class Mode { idle, recording, playing };
 Mode g_mode = Mode::idle;                    // window thread only
-bool g_wasOpen = false;                      // bring the window back afterwards
+bool g_wasOpen = false, g_wasInFront = false; // bring the window back afterwards
 
 long long Ticks() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 long long PerMs() { static const long long perMs = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f.QuadPart / 1000; }(); return perMs; }
@@ -529,9 +529,10 @@ LRESULT CALLBACK PillProc(HWND pill, UINT message, WPARAM w, LPARAM l) {
 void Begin(Mode mode) {
   g_mode = mode;
   g_wasOpen = !IsIconic(g_window) && IsWindowVisible(g_window);
+  g_wasInFront = g_wasOpen && GetForegroundWindow() == g_window;
   Tell(mode == Mode::recording ? L"mode|recording" : L"mode|playing");
   RECT at; GetWindowRect(g_window, &at);
-  if (g_wasOpen) ShowWindow(g_window, GetForegroundWindow() == g_window ? SW_MINIMIZE : SW_SHOWMINNOACTIVE);
+  if (g_wasOpen) ShowWindow(g_window, g_wasInFront ? SW_MINIMIZE : SW_SHOWMINNOACTIVE);
   g_pill = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED, kPillClass, L"", WS_POPUP, g_wasOpen ? at.left : 0, g_wasOpen ? at.top : 0, 10, 10, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
   SetLayeredWindowAttributes(g_pill, 0, 235, LWA_ALPHA);
   RoundCorners(g_pill);
@@ -541,7 +542,9 @@ void End() {
   KillTimer(g_window, TIMER_PROGRESS);
   g_mode = Mode::idle;
   if (g_pill) { DestroyWindow(g_pill); g_pill = nullptr; }
-  if (g_wasOpen) ShowWindow(g_window, SW_SHOWNOACTIVATE);   // back, but not in front of the keyboard's focus
+  if (g_wasOpen) ShowWindow(g_window, SW_SHOWNOACTIVATE);   // back, without taking the keyboard from what is being used
+  if (g_wasInFront)                                         // and on top, unless it was behind something, like a game
+    for (HWND place : {HWND_TOPMOST, HWND_NOTOPMOST}) SetWindowPos(g_window, place, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 void Record() {
