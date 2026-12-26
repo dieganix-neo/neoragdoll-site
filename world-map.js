@@ -57,6 +57,7 @@ let view, code, $, running = false, opening = 0;
 let live = { boot: '', since: 0, tiles: 0 }, info = null, players = [], clock = 0, clockAt = 0, asleep = false, online = false;
 let picked = null, following = false, show = { names: true, day: false }, glide = null, pollTimer, pollStop, lastInput = 0, listAt = 0, labels = new Map();
 let dim = 'overworld', nextOf = {}, line = null, bag = null, bagOpen = false;
+let full = false, mini = false, wasMini = false, crossing = false;   // the player's view over the whole screen, and its bar made small
 
 // ---------- opening and closing ----------
 async function open() {
@@ -67,7 +68,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226231242'), import('/world-map-mobs.js?v=20261226231242'), import('/world-map-hud.js?v=20261226231242')]);
+    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226232558'), import('/world-map-mobs.js?v=20261226232558'), import('/world-map-hud.js?v=20261226232558')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode, ...hudCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -91,6 +92,8 @@ async function open() {
 function shut() {
   opening++;
   running = false;
+  fullScreen(false);
+  mini = false;
   clearTimeout(pollTimer);
   pollStop?.abort();
   hangUp();
@@ -434,7 +437,8 @@ function through() {
   const p = following && players.find(p => p.id === picked);
   if (!p || p.dim === dim) return;
   const mode = view.ride, open = bagOpen;
-  goTo(p).then(() => { if (picked !== p.id) return; if (mode) ride(mode); if (open) { bagOpen = true; pockets(); } });
+  crossing = true;
+  goTo(p).finally(() => { crossing = false; if (full && picked !== p.id) fullScreen(false); }).then(() => { if (picked !== p.id) return; if (mode) ride(mode); if (open) { bagOpen = true; pockets(); } });
 }
 
 /** Puts the camera with the chosen player: 'first' in their eyes, 'third' behind them, null back to the map. */
@@ -442,7 +446,7 @@ function ride(mode) {
   if (!picked || !view.eyes) return;
   if (mode) { following = true; glide = null; if (view.fly) stopFlying(); }
   view.ride = mode;
-  if (!mode) glide = { distance: 34, pitch: 42, k: 3 };
+  if (!mode) { glide = { distance: 34, pitch: 42, k: 3 }; fullScreen(false); mini = false; }
   lastInput = performance.now();
   root.querySelector('.wm-app').classList.toggle('is-riding', !!mode);
   $('.wm-cross').hidden = mode !== 'first';
@@ -450,18 +454,39 @@ function ride(mode) {
   pockets();
 }
 
+/** The player's view over the whole screen, in 16:9. Where a page can't have the screen (iPhone) it fills the window. */
+function fullScreen(on) {
+  if (on === full || on && !view?.ride) return;
+  full = on;
+  if (on) wasMini = mini;
+  mini = on || wasMini;
+  const app = root.querySelector('.wm-app');
+  app.classList.toggle('is-full', on);
+  if (on) {
+    const asked = (app.requestFullscreen || app.webkitRequestFullscreen)?.call(app, { navigationUI: 'hide' });
+    Promise.resolve(asked).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    if (innerHeight > innerWidth) hint('Turn your device sideways for a larger picture.');
+  } else if (document.fullscreenElement || document.webkitFullscreenElement) {
+    Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
+  }
+  if (view) { card(); pockets(); }
+}
+/** Left with Escape or the browser's own button. */
+const onFull = () => { if (full && !(document.fullscreenElement || document.webkitFullscreenElement)) fullScreen(false); };
+
 /** The hotbar and the inventory of the chosen player. */
 function pockets() {
   const hud = $('.wm-hud'), box = $('.wm-bag'), m = bag && bag.id === picked && view.mobs.get(picked), stage = $('.wm-stage');
-  stage.style.setProperty('--card', `${$('.wm-card').hidden ? 0 : $('.wm-card').offsetHeight + 10}px`);
+  const bar = $('.wm-card').hidden || mini && view.ride ? 0 : $('.wm-card').offsetHeight + 10;
+  stage.style.setProperty('--card', `${bar}px`);
   hud.hidden = !m || bagOpen;
   box.hidden = !(m && bagOpen);
   if (m) {
     const wide = stage.clientWidth;
-    code.drawHud(hud, bag, code.fit((wide - 20) / (bag.items.off ? 242 : 182), view.ride ? 3 : 2), view.items, !!m.player?.left);
+    code.drawHud(hud, bag, code.fit((wide - 20) / (bag.items.off ? 242 : 182), full ? Math.max(1, stage.clientHeight / 240) : view.ride ? 3 : 2), view.items, !!m.player?.left);
     if (bagOpen) {
       box.querySelector('h3').textContent = `${m.player.name}’s inventory`;
-      code.drawBag(box, bag, code.fit(Math.min((wide - 38) / 176, (stage.clientHeight - ($('.wm-card').offsetHeight || 0) - 145) / 166), 3), view.items, () => view.figure(m), view.skin(m.player.skin).image ? 1 : 0);
+      code.drawBag(box, bag, code.fit(Math.min((wide - 38) / 176, (stage.clientHeight - bar - 135) / 166), full ? 5 : 3), view.items, () => view.figure(m), view.skin(m.player.skin).image ? 1 : 0);
     }
   }
   stage.style.setProperty('--hud', `${m && !hud.hidden ? hud.offsetHeight + 10 : 0}px`);
@@ -475,6 +500,7 @@ function pick(id, follow = false) {
     $('.wm-cross').hidden = true;
     bag = null;
     bagOpen = false;
+    if (!crossing) { fullScreen(false); mini = false; }
   }
   picked = id;
   view.closely(players.some(p => p.id === id) ? id : null);
@@ -493,7 +519,7 @@ function card() {
   if (picked && !m && !players.some(p => p.id === picked && (p.dim === dim || following))) return pick(null);
   box.hidden = !m;
   if (!m) { box.dataset.id = ''; return; }
-  const more = m.more || {}, p = m.player, key = `${m.id}|${following}|${p && view.skin(p.skin).image ? 1 : 0}|${view.ride}|${bagOpen}|${!!bag}`;
+  const more = m.more || {}, p = m.player, key = `${m.id}|${following}|${p && view.skin(p.skin).image ? 1 : 0}|${view.ride}|${bagOpen}|${!!bag}|${mini}|${full}`;
   if (box.dataset.id !== key) {
     box.dataset.id = key;
     const text = el('div', 'wm-cardtext');
@@ -503,17 +529,28 @@ function card() {
     x.type = 'button';
     if (p) {
       way('Follow', following && !view.ride, () => { if (view.ride) ride(null); else pick(m.id, !following); });
-      way('<b>Third</b><b>3rd</b> person', view.ride === 'third', () => ride(view.ride === 'third' ? null : 'third'));
-      way('<b>First</b><b>1st</b> person', view.ride === 'first', () => ride(view.ride === 'first' ? null : 'first'));
+      way('<b>Third person</b><b aria-label="Third person">3rd</b>', view.ride === 'third', () => ride(view.ride === 'third' ? null : 'third'));
+      way('<b>First person</b><b aria-label="First person">1st</b>', view.ride === 'first', () => ride(view.ride === 'first' ? null : 'first'));
       if (bag) way('Inventory', bagOpen, () => showBag(!bagOpen));
     } else way(following ? 'Stop following' : 'Follow', true, () => pick(m.id, !following));
     box.classList.toggle('is-player', !!p);
+    const small = mini && !!view.ride, tool = (label, path, go) => { const b = el('button', 'wm-x'); b.type = 'button'; b.innerHTML = icon(path); b.title = label; b.setAttribute('aria-label', label); b.onclick = go; return b; };
+    const screenful = view.ride && tool(full ? 'Leave full screen (F)' : 'Full screen (F)', full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', () => fullScreen(!full));
+    const fold = on => { mini = on; card(); pockets(); };
+    box.classList.toggle('is-mini', small);
     x.innerHTML = icon('M6 6l12 12M18 6 6 18');
     x.setAttribute('aria-label', 'Close');
     x.onclick = () => pick(null);
     const focus = [...box.querySelectorAll('button')].indexOf(document.activeElement);
-    box.replaceChildren(portrait(m, 40), text, ways, x);
-    if (focus >= 0) box.querySelectorAll('button')[focus]?.focus({ preventScroll: true });
+    if (small) {
+      const more = tool(`Show the buttons for ${p?.name || 'this view'}`, 'M6 9l6 6 6-6', () => fold(false));
+      more.classList.add('wm-more');
+      more.prepend(portrait(m, 40));
+      text.hidden = true;
+      box.replaceChildren(text, more, screenful);
+    } else box.replaceChildren(portrait(m, 40), text, ways, ...(view.ride ? [screenful, tool('Make this small', 'M6 15l6-6 6 6', () => fold(true))] : []), x);
+    const buttons = box.querySelectorAll('button');
+    if (focus >= 0) (buttons[focus] || buttons[0]).focus({ preventScroll: true });
   }
   const words = v => String(v).replace(/_/g, ' ');
   const facts = p ? `${p.hp / 2} hearts · food ${p.food / 2} · level ${p.level}${p.gear?.main ? ` · holding ${words(p.gear.main.i)}` : ''}`
@@ -600,12 +637,13 @@ function onKey(e) {
   if (!view || e.target.matches?.('input[type=text]') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && (picked || view.fly)) {
     e.preventDefault(); e.stopPropagation();
-    if (bagOpen) showBag(false); else if (view.ride) ride(null); else if (picked) pick(null); else stopFlying();
+    if (bagOpen) showBag(false); else if (full) fullScreen(false); else if (view.ride) ride(null); else if (picked) pick(null); else stopFlying();
     return;
   }
   if (e.target.matches?.('button,input') && ['Space', 'Enter'].includes(e.code)) return;
   if (view.ride) {
     if (e.code === 'KeyE' && bag && !e.repeat) { e.preventDefault(); showBag(!bagOpen); }
+    if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); fullScreen(!full); }
     return;
   }
   if (/^(Key[WASDQEF]|Arrow|Space|Shift|Equal|Minus)/.test(e.code)) {
@@ -913,4 +951,6 @@ function frame(now) {
 if (dialog && openBtn) {
   openBtn.addEventListener('click', open);
   dialog.addEventListener('close', shut);
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, onFull);
+  addEventListener('resize', () => { if (view?.ride) pockets(); });
 }
