@@ -27,6 +27,7 @@
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -273,6 +274,19 @@
       picture(c, POINTER, x + press, y + press, 3);
       text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
     },
+    timer(c, t, w, h) {
+      // A countdown floating over a game, which goes gold when the time is up.
+      const p = t % 9, left = Math.max(0, 7 - Math.floor(p)), up = p >= 7, x = Math.round(w / 2 - 38), y = 15;
+      const game = once('game', w, h, r => {
+        box(r, 0, 0, w, h, '#1c2f6b'); for (let i = 0; i < 26; i++) box(r, hash(i, 2) * w, hash(i, 3) * 46, 1, 1, '#8fa6e8');
+        for (let i = 0; i < w; i += 8) { const b = 14 + Math.round(hash(i, 9) * 4) * 4; box(r, i, h - b, 8, b, '#23894a'); box(r, i, h - b, 8, 3, '#4fd46b'); }
+      });
+      c.drawImage(game, 0, 0);
+      box(c, x - 1, y - 1, 78, 42, '#5a6796'); box(c, x, y, 76, 40, '#0b0f1d'); box(c, x + 44, y, 32, 14, '#141a33');
+      if (!up || Math.floor(t * 2) % 2) text(c, `00:0${left}`, x + 38, y + 24, up || left <= 3 ? '#ffd84d' : '#f4f6ff', 16, 'center');
+      text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
+      box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
+    },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;
       const hills = once('hills', 256, h, r => { for (let i = 0; i < 32; i++) {
@@ -331,6 +345,7 @@
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
+    'timer-open': { art: 'timer', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
