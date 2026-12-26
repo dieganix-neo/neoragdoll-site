@@ -13,6 +13,7 @@
     { slug: 'unit-converter', button: 'units-open', dialog: '#units-dialog' },
     { slug: 'chess', button: 'chess-open', dialog: '#chess-dialog' },
     { slug: 'seed-map', button: 'seedmap-open', dialog: '#seedmap-dialog' },
+    { slug: 'nether-calculator', button: 'nether-open', dialog: '#nether-dialog' },
     { slug: 'world-map', button: 'worldmap-open', dialog: '#worldmap-dialog' },
     { slug: 'xray-pack', button: 'xray-open', dialog: '#xray-dialog' },
     { slug: 'reaction-test', button: 'reaction-open', dialog: '#reaction-dialog' },
@@ -36,6 +37,7 @@
     if (t.slug === 'chess' && ['review', 'trainer', 'puzzles'].includes(window.neoChess?.mode())) url.searchParams.set('mode', window.neoChess.mode());
     if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
     if (t.slug === 'seed-map' && location.pathname.startsWith('/tools/seed-map')) url.search = location.search;
+    if (t.slug === 'nether-calculator' && window.neoNether) url.search = window.neoNether.query();
     if (t.slug === 'xray-pack' && window.neoXray?.query()) url.search = `blocks=${window.neoXray.query()}`;
     if (t.slug === 'world-map' && window.neoWorldMap) return window.neoWorldMap.link();
     return url.href;
@@ -105,6 +107,7 @@
         const q = new URLSearchParams(location.search).get('q');
         if (q) window.neoUnits?.run(q.slice(0, 120));
       }
+      if (t.slug === 'nether-calculator') window.neoNether?.run(new URLSearchParams(location.search));
       document.getElementById(t.button)?.click();
       if (first) history.replaceState({ tool: t.slug }, '', location.pathname + location.search);
     }

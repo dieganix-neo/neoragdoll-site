@@ -20,6 +20,7 @@
     chess: `.....ww..... ....wwww.... ...wwkwww... ..wwwwwwww.. .wwwwwwwww.. .www.wwwww.. ....wwwww... ...wwwww.... ...wwwwww... ............ ..wwwwwwww.. .ssssssssss.`,
     rank: `.oooooooooo. .oyyyyyyyyo. .oyyynnyyyo. .oyynyynyyo. .oynyyyynyo. .oyyynnyyyo. .oyynyynyyo. .oynyyyynyo. ..oyyyyyyo.. ...oyyyyo... ....oyyo.... .....oo.....`,
     seed: `............ .ddggddggdd. .dggggggggd. .ggbbbbgggg. .gbbbbbbgrg. .gbbbbbrrrg. .ggbbbgyrgg. .gggggyyggg. .ggyyyyyggg. .dgyyygggnd. .ddgggggnnd. ............`,
+    nether: `............ .kskkkksskk. .kkpppppwks. .skpwpppppk. .kkppppwpkk. .kspppppppk. .kkpwpppwkk. .skppppppks. .kkpppwppkk. .kspwppppsk. .kkskkkskkk. ............`,
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
@@ -294,6 +295,26 @@
       text(c, code, x + 28, 48, colour, 16);
       for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
     },
+    // Overworld on the left, Nether on the right, and a portal in between that turns one into the other.
+    nether(c, t, w, h) {
+      const mid = Math.round(w / 2), [a, b, d, e] = pick([[800, -240, 100, -30], [1600, 512, 200, 64], [-4000, 960, -500, 120]], t, 3.2);
+      const wall = once('nether', w, h, r => {
+        box(r, 0, 0, mid, h, '#3b6fb8'); box(r, 0, h - 16, mid, 16, '#7a5230'); box(r, 0, h - 16, mid, 5, '#4fd46b');
+        box(r, mid, 0, w, h, '#4a1015'); box(r, mid, h - 12, w, 12, '#ff7a2b');
+        for (let x = 0; x < w; x += 4) x < mid ? box(r, x, h - 11, 4, hash(x, 2) * 4, '#4fd46b') : (box(r, x, 0, 4, 3 + hash(x, 3) * 9, '#7a1f24'), box(r, x, h - 13, 4, hash(x, 4) * 3, '#ffd84d'));
+      });
+      c.drawImage(wall, 0, 0);
+      box(c, mid - 16, 8, 32, 60, '#150d24'); box(c, mid - 15, 9, 30, 58, '#2e2150');
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 5; x++) {
+        const v = Math.sin(x * 1.3 + Math.sin(y * .6 + t) * 1.6) + Math.sin(y * .8 - t * 1.6 + x * .4);
+        box(c, mid - 10 + x * 4, 14 + y * 4, 4, 4, v > 1 ? '#d9a6ff' : v > 0 ? '#a24bf0' : '#6a22b8');
+      }
+      const left = (mid - 16) / 2, right = w - left;
+      text(c, 'X', left, 20, '#cfe6ff', 8, 'center'); text(c, String(a), left, 31, '#ffffff', 8, 'center');
+      text(c, 'Z', left, 45, '#cfe6ff', 8, 'center'); text(c, String(b), left, 56, '#ffffff', 8, 'center');
+      text(c, 'X', right, 20, '#ffb3a0', 8, 'center'); text(c, String(d), right, 31, '#ffffff', 8, 'center');
+      text(c, 'Z', right, 45, '#ffb3a0', 8, 'center'); text(c, String(e), right, 56, '#ffffff', 8, 'center');
+    },
     // A knight leaps over the lava and grabs a gem, the picture rewinds, and the clip is saved.
     clips(c, t, w, h) {
       const p = still.matches ? 1.9 : t % 7, back = p > 3.4 && p < 4.6, at = p < 3.4 ? p / 3.4 : back ? 1 - (p - 3.4) / 1.2 : 0, floor = h - 26;
@@ -413,6 +434,7 @@
       if (last) return { text: `${name} MMR ${last.v}` };
     } },
     'seedmap-open': { art: 'seed', note: 'Biomes and structures' },
+    'nether-open': { art: 'nether', note: 'Portal coordinates' },
     'worldmap-open': { art: 'world', note: 'Fly over the server', live: () => playing() },
     'xray-open': { art: 'xray', note: 'See ores through walls' },
     'typetest-open': { art: 'type', note: 'How fast can you type?', live() {
