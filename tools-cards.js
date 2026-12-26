@@ -29,6 +29,7 @@
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    macro: `............ ...cccccc.c. ..c......cc. .c......ccc. .c...rr..... c...rrrr...c c...rrrr...c c....rr....c .c........c. .c........c. ..c......c.. ...cccccc...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -290,6 +291,23 @@
       picture(c, POINTER, x + press, y + press, 3);
       text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
     },
+    macro(c, t, w, h) {
+      // Recorded once with a red dot, then played again and again.
+      const every = 3.2, turn = Math.floor(t / every) % 4, p = t % every, left = w / 2 - 68, rec = turn === 0;
+      const keys = ['H', 'E', 'Y'], spots = [[78, 58], [96, 30], [122, 50], [128, 24]], at = clamp((p - 1.2) / 1.5) * 3;
+      if (rec ? Math.floor(t * 3) % 2 : true) picture(c, rec ? ['.rr.', 'rrrr', 'rrrr', '.rr.'] : ['g...', 'ggg.', 'gggg', 'ggg.', 'g...'], left, rec ? 8 : 7, 2);
+      text(c, rec ? 'REC' : `PLAY ${turn}`, left + 13, 16, rec ? '#ff6a5c' : '#4fd46b');
+      keys.forEach((k, i) => {
+        const x = left + i * 20, down = p > .25 + i * .3 && p < .43 + i * .3, y = 32 + (down ? 2 : 0);
+        box(c, x, 34, 17, 17, '#05060d'); box(c, x, y, 17, 16, down ? '#a8c7fa' : '#39415c'); box(c, x + 1, y + 1, 15, 13, down ? '#cfe0ff' : '#1a2033');
+        text(c, k, x + 9, y + 11, down ? '#101b33' : '#f4f6ff', 8, 'center');
+      });
+      const spot = u => { const i = Math.min(2, Math.floor(u)), f = u - i; return [0, 1].map(n => spots[i][n] + (spots[i + 1][n] - spots[i][n]) * f); };
+      for (let u = 0; u <= 3; u += .12) { const [x, y] = spot(u); box(c, left + x, y, 1, 1, u <= at ? (rec ? '#ff6a5c' : '#4fd46b') : rec ? '#0a0d18' : '#39415c'); }
+      const [x, y] = spot(at);
+      if (p > 2.75 && p < 3.05) for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) box(c, left + x + a * 7, y + b * 7, 2, 2, '#ffd84d');
+      picture(c, POINTER, left + x, y, 1);
+    },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;
       const hills = once('hills', 256, h, r => { for (let i = 0; i < 32; i++) {
@@ -360,6 +378,7 @@
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
+    'macro-open': { art: 'macro', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
