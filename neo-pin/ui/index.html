@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NEO Pin</title>
+<style>
+/* NEO Pixel 8 (source in /neo-pixel-font) is only sharp when each of its pixels covers whole screen pixels:
+   app.js adjusts the size for screens scaled to 125% and the like. It has one weight, so no bold. */
+@font-face{font-family:"NEO Pixel 8";src:url(data:font/ttf;base64,/*FONT*/);font-display:block}
+*{box-sizing:border-box}
+:root{
+  --f16:16px;--px:1px;
+  --card:rgba(24,25,30,.62);--line:rgba(255,255,255,.085);--line2:rgba(255,255,255,.16);
+  --text:#e6e7ea;--dim:#9aa0a6;--blue:#a8c7fa;--warn:#ffd36a;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)
+}
+html{background:#000}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--text);color-scheme:dark;font:var(--f16)/20px "NEO Pixel 8","Segoe UI",system-ui,sans-serif;font-synthesis:none;user-select:none;cursor:default}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+svg{display:block}
+canvas{image-rendering:pixelated}
+
+/* The sky from passwords.neoragdoll.co.uk: a cool light beam and drifting motes */
+#sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645 0%,#0b0f1d 45%,transparent 75%),radial-gradient(ellipse 60% 45% at 8% 100%,#141a33 0%,transparent 70%),#000}
+#sky:before{content:"";position:absolute;inset:-10%;transform-origin:80% 0;
+  background:conic-gradient(from 198deg at 84% -3%,transparent 0deg,#9fb5ff1c 10deg,#c4b5ff40 19deg,#f1ecff38 27deg,#b7c8ff30 35deg,#8fb8ff1a 45deg,transparent 60deg),radial-gradient(ellipse 26% 34% at 84% 0%,#e6ecff55,transparent 70%);
+  -webkit-mask-image:linear-gradient(#000 5%,transparent 85%);mask-image:linear-gradient(#000 5%,transparent 85%);animation:beam 18s ease-in-out infinite alternate}
+#sky:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 55%,transparent 50%,#000b 100%)}
+#sky i{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 20% 100%,#3b5bb866,transparent 70%);opacity:0;transition:opacity .8s var(--ease)}
+.carrying #sky i{opacity:1}
+#motes{position:absolute;inset:0;width:100%;height:100%}
+.asleep #sky:before{animation-play-state:paused}
+@keyframes beam{0%{opacity:.75;transform:rotate(-3deg)}100%{opacity:1;transform:rotate(4deg) scale(1.06)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+/* Title bar */
+#bar{display:flex;align-items:center;height:34px;padding-left:14px;color:#d7d9dd}
+#bar span{flex:1}
+#bar button{width:38px;height:34px;display:grid;place-items:center;color:var(--dim);transition:background .2s,color .2s}
+#bar button:hover{background:#ffffff14;color:#fff}
+#bar #close:hover{background:#c42b1c;color:#fff}
+
+main{padding:2px 10px 10px;display:grid;gap:8px}
+#bar,main{transition:opacity .16s}
+body:not(.shown) :is(#bar,main),.closing :is(#bar,main,#sky){opacity:0}
+
+/* Glass */
+.glass{border-radius:14px;border:1px solid var(--line);background:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.04)),var(--card);box-shadow:inset 0 1px 0 rgba(255,255,255,.1);backdrop-filter:blur(14px) saturate(130%);transition:border-color .25s,background-color .25s}
+
+/* The pin: drag it, or click it */
+#pin{display:flex;align-items:center;gap:14px;width:100%;height:76px;padding:0 14px;text-align:left;touch-action:none;cursor:grab}
+#pin:hover{border-color:#a8c7fa66}
+#pin:active{cursor:grabbing}
+#pin canvas{flex:none;transition:transform .3s var(--spring)}
+#pin:hover canvas{transform:translateY(calc(-3*var(--px)))}
+.carrying #pin{border-color:var(--blue)}
+.carrying #pin canvas{opacity:.18;transform:none}
+#say.warn{color:var(--warn)}
+
+/* Pinned windows */
+#list{display:grid;gap:6px;max-height:222px;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+#list:empty{display:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 34px;border-radius:12px;animation:drop .3s var(--spring)}
+.row b{font-weight:400;padding:9px 0 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row button{height:34px;display:grid;place-items:center;color:var(--dim);border-radius:12px;transition:color .2s}
+.row button:hover{color:#fff}
+@keyframes drop{from{opacity:0;transform:translateY(-10px)}}
+.fade{grid-column:1/-1;appearance:none;margin:0 12px 6px;width:calc(100% - 24px);height:16px;background:none;cursor:pointer}
+.fade::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--blue) var(--at),#ffffff24 var(--at))}
+.fade::-webkit-slider-thumb{appearance:none;width:8px;height:12px;margin-top:-4px;background:#f4f8ff;box-shadow:0 0 0 2px #0a1024}
+
+/* Hotkey */
+.foot{display:flex;align-items:center;justify-content:space-between;padding:0 4px;color:var(--dim)}
+#key{height:28px;padding:0 10px;border-radius:9px;color:var(--text);border:1px solid var(--line2);background:rgba(255,255,255,.045);transition:background .2s,border-color .2s,color .2s}
+#key:hover{background:#ffffff14;border-color:#ffffff38}
+#key.listening{border-color:var(--blue);color:var(--blue)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas><i></i></div>
+<div id="bar">
+  <span>NEO Pin</span>
+  <button id="min" title="Minimize" aria-label="Minimize"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" aria-hidden="true"><path d="M1 6.5h10"/></svg></button>
+  <button id="close" title="Close and unpin everything" aria-label="Close and unpin everything"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M1 1l10 10M11 1 1 11"/></svg></button>
+</div>
+<main>
+  <button id="pin" class="glass" aria-describedby="say"><canvas id="art" aria-hidden="true"></canvas><span id="say" role="status"></span></button>
+  <div id="list" aria-label="Pinned windows"></div>
+  <div class="foot"><span>Hotkey</span><button id="key"></button></div>
+</main>
+<script id="pin-art" type="text/plain">/*PIN*/</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>

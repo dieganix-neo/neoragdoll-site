@@ -18,4 +18,4 @@ Change `VERSION` in `build.py` for a new version. Every merge to `main` that cha
 The website and the apps each have their own copy. After changing the font, build it and copy:
 
 - `build/NEOPixel8-Regular.woff2` over `font/neo-pixel-8.woff2`, `launcher/src/ui/neo-pixel-8.woff2` and `extension/neo-passwords-extension/neo-pixel-8.woff2`
-- `build/NEOPixel8-Regular.ttf` over `neo-auto-clicker/src/neo-pixel-8.ttf` and `pc-control/src/neo-pixel-8.ttf`
+- `build/NEOPixel8-Regular.ttf` over `neo-auto-clicker/src/neo-pixel-8.ttf`, `neo-pin/src/neo-pixel-8.ttf` and `pc-control/src/neo-pixel-8.ttf`
