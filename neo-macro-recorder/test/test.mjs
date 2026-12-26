@@ -88,12 +88,14 @@ try {
   check('playing repeats every key, click and scroll at the same spot', did.length === 18 && words(did) === words(again), words(did) === words(again) ? did.length + ' events' : `did ${words(did)} / got ${words(again)}`);
   const close = (name, a, b, speed) => { const off = a.length === b.length ? drift(a, b, speed) : Infinity; check(name, off < 8, off.toFixed(1) + ' ms off at most'); };
   close('and with the same timing', got.sent, played.sent, 1);
+  console.log('FAIL-DBG', await page.evaluate(() => debugText)); console.log('FAIL-DBG', got.sent.map((e, i) => (played.sent[i].t - played.sent[0].t - e.t + got.sent[0].t).toFixed(1)).join(' '));
   const status = await page.textContent('#status'); check('says it played', status === 'Played 1 time', status);
 
   // Speed, repeats, pause
   await set('speed', 2); await set('times', 3); await set('gap', 150);
   const run3 = await playOnce(12000), fast = solid(run3), third = fast.length / 3;
   check('3 repeats', third === did.length && [0, 1, 2].every(n => words(fast.slice(n * third, (n + 1) * third)) === words(did)), fast.length);
+  console.log('FAIL-DBG', await page.evaluate(() => debugText));
   const one = run3.sent.length / 3; close('twice as fast', got.sent, run3.sent.slice(0, one), 2);
   const length = await page.evaluate(() => duration(current.steps)), loop = run3.sent[one].t - run3.sent[0].t;
   check('pause between repeats', Math.abs(loop - (length / 2 + 150)) < 10, `${loop.toFixed(1)} ms, expected ${length / 2 + 150}`);

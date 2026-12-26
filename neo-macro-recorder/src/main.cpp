@@ -235,6 +235,7 @@ std::thread g_player;
 HANDLE g_stop = nullptr;
 std::atomic<long long> g_loop{0};
 std::atomic<int> g_playedMs{0};
+wstring g_debug;
 
 // "wait,type,number,number;..." as made by toProgram in ui/macro.js
 std::vector<Event> ParseEvents(const wstring& text, double& length) {
@@ -345,7 +346,8 @@ void PlayLoop(Program program, int leadMs) {
       const long long when = start + static_cast<long long>(e.at * scale), late = Ticks() - when;
       if (late > 250 * PerMs()) start += late;       // the PC slept or froze: carry on, don't rush
       if (!WaitUntil(timer, when)) { go = false; break; }
-      player.Do(e);
+      const long long a = Ticks(); player.Do(e); const long long b = Ticks();
+      if (g_loop < 4 && (e.type != L'M' || a - when > 5 * PerMs() || b - a > 5 * PerMs())) g_debug += L' ' + wstring(1, e.type) + std::to_wstring((a - when) * 10 / PerMs()) + L'/' + std::to_wstring((b - a) * 10 / PerMs());
       g_playedMs = static_cast<int>(std::min(e.at, 2e9));
     }
     if (!go || (program.loops && g_loop >= program.loops)) break;
@@ -582,6 +584,7 @@ void Finished() {
   if (g_player.joinable()) g_player.join();
   StopWatching();
   End();
+  Tell(L"debug|" + g_debug); g_debug.clear();
   Tell(L"mode|idle|" + std::to_wstring(g_loop.load()));
 }
 
