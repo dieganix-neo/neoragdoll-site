@@ -7,7 +7,7 @@
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238', e: '#a81c38' };
 
   // ---------- icons, 12 by 12 ----------
   const ICONS = {
@@ -30,7 +30,7 @@
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
-    pin: `..wccccbb... ..wccccbb... ...wccbb.... ...wccbb.... ...wccbb.... ..wccccbb... .wccccccbb.. .bbbbbbbbb.. .....s...... .....s...... .....s...... .....s......`,
+    pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
