@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "neo_map",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "NEO Map",
   "description": "Feeds the live world map on the website: the land, and every mob and player on it.",
   "environment": "server",

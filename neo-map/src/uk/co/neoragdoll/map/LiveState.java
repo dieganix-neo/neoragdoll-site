@@ -135,6 +135,9 @@ final class LiveState {
         volatile int x, z, r;
         private long fast, slow, slowTick, tiles, sentAt;
         private boolean first = true;
+        /** The player this one looks at closely, or 0. */
+        volatile int watch;
+        private String bag = "";
 
         Viewer(WorldTiles.Dim dim, int x, int z, int r) {
             this.dim = dim;
@@ -166,6 +169,8 @@ final class LiveState {
     private final ArrayDeque<Event> events = new ArrayDeque<>();
     private long seq, goneBefore, tick, peopleSeq;
     private JsonArray players = new JsonArray();
+    /** Of the players someone looks at closely: where their eyes are, and everything they carry. */
+    private final Map<Integer, String> eyes = new HashMap<>(), bags = new HashMap<>();
     private String playersKey = "";
     private long clock;
     private float rain;
@@ -230,12 +235,19 @@ final class LiveState {
         lookedAt = System.currentTimeMillis();
         JsonArray list = new JsonArray();
         StringBuilder key = new StringBuilder();
-        Set<Integer> online = new HashSet<>();
+        Set<Integer> online = new HashSet<>(), closely = new HashSet<>();
+        for (Viewer v : viewers.values()) if (v.watch != 0) closely.add(v.watch);
+        eyes.clear();
+        bags.clear();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (p.isSpectator()) continue;
             Seen s = people.computeIfAbsent(p.getId(), k -> new Seen(k, "player"));
             s.look(p, seq);
             online.add(p.getId());
+            if (closely.contains(p.getId())) {
+                eyes.put(p.getId(), Closely.eyes(p));
+                bags.put(p.getId(), Closely.bag(p));
+            }
             JsonObject o = player(p);
             key.append(o);
             o.addProperty("x", s.x / 50.0);
@@ -367,7 +379,7 @@ final class LiveState {
         return all;
     }
 
-    private static JsonObject item(ItemStack stack) {
+    static JsonObject item(ItemStack stack) {
         JsonObject o = new JsonObject();
         o.addProperty("i", name(stack));
         var dye = stack.get(DataComponents.DYED_COLOR);
@@ -376,7 +388,7 @@ final class LiveState {
         return o;
     }
 
-    private static String name(ItemStack stack) {
+    static String name(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
     }
 
@@ -529,16 +541,16 @@ final class LiveState {
     }
 
     private static void pieces(StringBuilder out, String dim, java.util.List<WorldTiles.Change> changes) {
-        JsonArray near = new JsonArray(), far = new JsonArray();
+        JsonArray near = new JsonArray(), deep = new JsonArray(), far = new JsonArray();
         if (changes != null) for (var c : changes) {
             if (!c.dim().name.equals(dim)) continue;
             JsonArray a = new JsonArray();
             a.add(c.x());
             a.add(c.z());
             a.add(c.crc());
-            (c.region() ? far : near).add(a);
+            (switch (c.kind()) { case NEAR -> near; case DEEP -> deep; case FAR -> far; }).add(a);
         }
-        out.append(",\"near\":").append(near).append(",\"far\":").append(far);
+        out.append(",\"near\":").append(near).append(",\"deep\":").append(deep).append(",\"far\":").append(far);
     }
 
     // ---------- an open line ----------
@@ -551,6 +563,13 @@ final class LiveState {
         viewers.put(v.id, v);
         look();
         return v;
+    }
+
+    /** @param player whose eyes and pockets this one wants to see, 0 for nobody */
+    synchronized void closely(Viewer v, int player) {
+        if (v.watch == player) return;
+        v.watch = player;
+        v.bag = "";
     }
 
     /** Waits for something new and tells it. Null when the server stops. */
@@ -581,6 +600,10 @@ final class LiveState {
                 gone(out, v, dim);
                 happened(out, v, dim, false, ",\"blocks\":[");
                 happened(out, v, dim, true, ",\"cracks\":[");
+                if (v.watch != 0) {
+                    if (seq > v.fast && eyes.get(v.watch) instanceof String eye) out.append(",\"eye\":").append(eye);
+                    if (bags.get(v.watch) instanceof String bag && !bag.equals(v.bag)) out.append(",\"bag\":").append(v.bag = bag);
+                }
                 v.fast = seq;
                 if (slow) {
                     v.slow = seq;

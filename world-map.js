@@ -6,8 +6,8 @@ const root = document.getElementById('worldmap-root');
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const API = (LOCAL && new URLSearchParams(location.search).get('api')) || 'https://mcbridge.neoragdoll.co.uk/map';
-const FILES = { 'items.webp': '/server/items.webp', 'items.json': '/server/items.json', 'held.json': '/world-map/items.json?v=26.4-2', 'held.png': '/world-map/items.png?v=26.4-2', worker: dialog?.dataset.worker };
-const files = name => FILES[name] || `/world-map/${name}?v=26.4-2`;   // change the number when the files change
+const FILES = { 'items.webp': '/server/items.webp', 'items.json': '/server/items.json', 'held.json': '/world-map/items.json?v=26.4-3', 'held.png': '/world-map/items.png?v=26.4-3', worker: dialog?.dataset.worker };
+const files = name => FILES[name] || `/world-map/${name}?v=26.4-3`;   // change the number when the files change
 const DIMS = [['overworld', 'Overworld'], ['the_nether', 'Nether'], ['the_end', 'End']];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
@@ -34,7 +34,11 @@ const HTML = `
     <div class="wm-names" aria-hidden="true"></div>
     <button class="wm-toggle" type="button" aria-expanded="false">${icon('M4 7h16M4 12h16M4 17h10')}<span>Players and mobs</span></button>
     <p class="wm-place"></p>
+    <div class="wm-wet" hidden></div>
+    <i class="wm-cross" hidden></i>
+    <div class="wm-hud" role="img" hidden></div>
     <div class="wm-card" hidden></div>
+    <section class="wm-bag" hidden aria-label="Inventory"><header><h3></h3><button class="wm-x" type="button" aria-label="Close inventory">${icon('M6 6l12 12M18 6 6 18')}</button></header><p class="wm-about"></p></section>
     <div class="wm-tools">
       <button type="button" data-do="north" aria-label="Turn back to north"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><path d="M15 3l5 12H10z" fill="#ff3346"/><path d="M15 27l-5-12h10z" fill="#fff"/></svg></button>
       <button type="button" data-do="top" aria-label="Look straight down">${icon('M12 3v13M6.5 11 12 16.5 17.5 11M4 21h16')}</button>
@@ -51,7 +55,7 @@ const HTML = `
 let view, code, $, running = false, opening = 0;
 let live = { boot: '', since: 0, tiles: 0 }, info = null, players = [], clock = 0, clockAt = 0, asleep = false, online = false;
 let picked = null, following = false, show = { names: true, day: false }, glide = null, pollTimer, pollStop, lastInput = 0, listAt = 0, labels = new Map();
-let dim = 'overworld', nextOf = {}, line = null;
+let dim = 'overworld', nextOf = {}, line = null, bag = null, bagOpen = false;
 
 // ---------- opening and closing ----------
 async function open() {
@@ -62,13 +66,13 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226161445'), import('/world-map-mobs.js?v=20261226161445')]);
+    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226163934'), import('/world-map-mobs.js?v=20261226163934'), import('/world-map-hud.js?v=20261226163934')]);
     if (mine !== opening) return;
-    code = { ...viewCode, ...mobCode };
+    code = { ...viewCode, ...mobCode, ...hudCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
     view.onlost = () => message('The picture stopped. Close the map and open it again.', false);
     view.onicons = () => { listAt = 0; };
-    window.neoWorldMap = { view, link, state: () => ({ players, clock, online, dim, picked, following }) };
+    window.neoWorldMap = { view, link, ride, state: () => ({ players, clock, online, dim, picked, following, bag }) };
     await view.load();
     if (mine !== opening) return;
     controls();
@@ -77,6 +81,7 @@ async function open() {
     const q = new URLSearchParams(location.pathname.startsWith('/tools/world-map') ? location.search : '');
     if (DIMS.some(([id]) => id === q.get('dim'))) dim = q.get('dim'); else dim = 'overworld';
     await enter(q.has('x') && q.has('z') ? { x: +q.get('x') || 0, z: +q.get('z') || 0, zoom: +q.get('zoom') || 0, turn: +q.get('turn') || 0, tilt: +q.get('tilt') || 58 } : null);
+    if (mine === opening && q.get('player')) await visit(q.get('player'), q.get('view'));
   } catch (e) {
     if (mine === opening) message(`The map couldn't start: ${e.message}`, false);
   }
@@ -92,7 +97,7 @@ function shut() {
   removeEventListener('keyup', onKeyUp, true);
   view?.close();
   view = null;
-  picked = null; following = false; info = null; players = []; live = { boot: '', since: 0, tiles: 0 }; labels.clear(); keys.clear(); online = false;
+  picked = null; following = false; bag = null; bagOpen = false; info = null; players = []; live = { boot: '', since: 0, tiles: 0 }; labels.clear(); keys.clear(); online = false;
   delete window.neoWorldMap;
   root.innerHTML = '';
 }
@@ -106,7 +111,11 @@ function message(text, busy = true) {
 
 function link() {
   const u = new URL('/tools/world-map', location.origin), c = view?.fly || view?.camera;
-  if (c) {
+  const who = view?.ride && players.find(p => p.id === picked);
+  if (who) {
+    u.searchParams.set('player', who.name);
+    u.searchParams.set('view', view.ride);
+  } else if (c) {
     if (dim !== 'overworld') u.searchParams.set('dim', dim);
     u.searchParams.set('x', Math.round(c.x));
     u.searchParams.set('z', Math.round(c.z));
@@ -154,6 +163,7 @@ async function enter(place) {
   if (mine !== opening || wanted !== dim) return;
   info = next;
   view.go(dim, info.sky);
+  view.canDeep = !!info.eyes;
   view.regions(info.regions);
   live.boot = info.boot;
   const c = view.camera;
@@ -180,8 +190,8 @@ function listen(jump) {
   hangUp();
   clearTimeout(pollTimer);
   const f = view.focus || view.camera, wide = view.small ? 160 : 224, began = performance.now();
-  const l = line = { id: 0, every: 50, x: Math.round(f.x), z: Math.round(f.z), heard: began, asked: began, quick: Infinity, late: 0, hidden: 0 };
-  l.source = new EventSource(`${API}/stream?dim=${dim}&x=${l.x}&z=${l.z}&r=${wide}`);
+  const l = line = { id: 0, every: 50, x: Math.round(f.x), z: Math.round(f.z), watch: view.eyes?.id || 0, heard: began, asked: began, quick: Infinity, late: 0, hidden: 0 };
+  l.source = new EventSource(`${API}/stream?dim=${dim}&x=${l.x}&z=${l.z}&r=${wide}&watch=${l.watch}`);
   const again = after => {
     if (line !== l) return;
     hangUp();
@@ -199,7 +209,7 @@ function listen(jump) {
     l.heard = now;
     if (m.all) {
       l.id = m.id;
-      l.every = m.every;
+      l.every = view.everyEye = m.every;
       if (m.boot !== live.boot) {   // the server started again, maybe on the other computer: look at everything afresh
         hangUp();
         info = info || {};
@@ -222,7 +232,9 @@ function listen(jump) {
       if (p) { p.x = x; p.y = y; p.z = z; }
     }
     view.told(m, l.every * 1.3 + 25, Math.max(l.every, 100) * 1.3 + 25);
-    if (m.near?.length || m.far?.length) view.changed(m.near || [], m.far || []);
+    if (m.near?.length || m.far?.length || m.deep?.length) view.changed(m.near || [], m.far || [], m.deep || []);
+    if (m.bag && m.bag.id === picked) { bag = m.bag; pockets(); }
+    if (m.players) through();
     if (m.all && jump === true && players.length) {
       const p = players.find(p => p.dim === dim);
       if (p) { view.camera.x = p.x; view.camera.z = p.z; pick(p.id, true); }
@@ -231,18 +243,19 @@ function listen(jump) {
   l.timer = setInterval(() => {
     const now = performance.now(), f = view.focus || view.camera, x = Math.round(f.x), z = Math.round(f.z);
     l.hidden = document.hidden ? l.hidden + 1 : 0;
-    if (l.hidden > 40) {   // nobody looks: let the server rest
+    if (l.hidden > 100) {   // nobody looks: let the server rest
       hangUp();
       const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); if (view && !line) listen(); };
       document.addEventListener('visibilitychange', back);
       return;
     }
     if (now - l.heard > 6000) return lost();
-    if (l.id && now > l.asked + 200 && Math.hypot(x - l.x, z - l.z) > 12) {
-      l.x = x; l.z = z; l.asked = now;
-      fetch(`${API}/look?id=${l.id}&x=${x}&z=${z}&r=${wide}`, { cache: 'no-store' }).catch(() => {});
+    const watch = view.eyes?.id || 0;
+    if (l.id && now > l.asked + 200 && (Math.hypot(x - l.x, z - l.z) > 12 || watch !== l.watch)) {
+      l.x = x; l.z = z; l.watch = watch; l.asked = now;
+      fetch(`${API}/look?id=${l.id}&x=${x}&z=${z}&r=${wide}&watch=${watch}`, { cache: 'no-store' }).catch(() => {});
     }
-  }, 250);
+  }, 100);
 }
 
 function middle(regions) {
@@ -403,9 +416,66 @@ function nextMob(type) {
   return true;
 }
 
+/** Finds someone by name as soon as the server has told who is there. For links. */
+async function visit(name, mode) {
+  const mine = opening;
+  for (let i = 0; i < 80 && !players.length; i++) await new Promise(done => setTimeout(done, 100));
+  const p = mine === opening && players.find(p => p.name.toLowerCase() === name.toLowerCase());
+  if (mine !== opening) return;
+  if (!p) return hint(`${name} is not online right now.`);
+  await goTo(p);
+  if (mode === 'first' || mode === 'third') ride(mode);
+}
+
+/** Whoever the camera is with went through a portal: go along. */
+function through() {
+  const p = following && players.find(p => p.id === picked);
+  if (!p || p.dim === dim) return;
+  const mode = view.ride, open = bagOpen;
+  goTo(p).then(() => { if (picked !== p.id) return; if (mode) ride(mode); if (open) { bagOpen = true; pockets(); } });
+}
+
+/** Puts the camera with the chosen player: 'first' in their eyes, 'third' behind them, null back to the map. */
+function ride(mode) {
+  if (!picked || !view.eyes) return;
+  if (mode) { following = true; glide = null; if (view.fly) stopFlying(); }
+  view.ride = mode;
+  if (!mode) glide = { distance: 34, pitch: 42, k: 3 };
+  lastInput = performance.now();
+  root.querySelector('.wm-app').classList.toggle('is-riding', !!mode);
+  $('.wm-cross').hidden = mode !== 'first';
+  card();
+  pockets();
+}
+
+/** The hotbar and the inventory of the chosen player. */
+function pockets() {
+  const hud = $('.wm-hud'), box = $('.wm-bag'), m = bag && bag.id === picked && view.mobs.get(picked), stage = $('.wm-stage');
+  stage.style.setProperty('--card', `${$('.wm-card').hidden ? 0 : $('.wm-card').offsetHeight + 10}px`);
+  hud.hidden = !m || bagOpen;
+  box.hidden = !(m && bagOpen);
+  if (m) {
+    const wide = stage.clientWidth;
+    code.drawHud(hud, bag, code.fit((wide - 20) / (bag.items.off ? 242 : 182), view.ride ? 3 : 2), view.items, !!m.player?.left);
+    if (bagOpen) {
+      box.querySelector('h3').textContent = `${m.player.name}’s inventory`;
+      code.drawBag(box, bag, code.fit(Math.min((wide - 38) / 176, (stage.clientHeight - ($('.wm-card').offsetHeight || 0) - 145) / 166), 3), view.items, () => view.figure(m), view.skin(m.player.skin).image ? 1 : 0);
+    }
+  }
+  stage.style.setProperty('--hud', `${m && !hud.hidden ? hud.offsetHeight + 10 : 0}px`);
+}
+
 /** Chooses a mob or player, and follows it if asked. */
 function pick(id, follow = false) {
+  if (id !== picked) {
+    if (view.ride) { view.ride = null; if (id === null) glide = { distance: 34, pitch: 42, k: 3 }; }
+    root.querySelector('.wm-app').classList.remove('is-riding');
+    $('.wm-cross').hidden = true;
+    bag = null;
+    bagOpen = false;
+  }
   picked = id;
+  view.closely(players.some(p => p.id === id) ? id : null);
   following = !!id && follow;
   if (following) {
     if (view.fly) stopFlying();
@@ -413,25 +483,35 @@ function pick(id, follow = false) {
   }
   listAt = 0;
   card();
+  pockets();
 }
 
 function card() {
   const box = $('.wm-card'), m = picked && view.mobs.get(picked);
-  if (picked && !m) { picked = null; following = false; }
+  if (picked && !m && !players.some(p => p.id === picked && (p.dim === dim || following))) return pick(null);
   box.hidden = !m;
   if (!m) { box.dataset.id = ''; return; }
-  const more = m.more || {}, p = m.player, key = `${m.id}|${following}|${p && view.skin(p.skin).image ? 1 : 0}`;
+  const more = m.more || {}, p = m.player, key = `${m.id}|${following}|${p && view.skin(p.skin).image ? 1 : 0}|${view.ride}|${bagOpen}|${!!bag}`;
   if (box.dataset.id !== key) {
     box.dataset.id = key;
     const text = el('div', 'wm-cardtext');
     text.append(el('strong', '', p ? p.name : more.name || code.nameOf(m.type === 'item' ? more.kind : m.type)), el('span', 'wm-facts'), el('span', 'wm-at'));
-    const b = el('button', 'wm-follow', following ? 'Stop following' : 'Follow'), x = el('button', 'wm-x');
-    b.type = x.type = 'button';
-    b.onclick = () => pick(m.id, !following);
+    const x = el('button', 'wm-x'), ways = el('div', 'wm-ways');
+    const way = (label, on, go) => { const b = el('button', on ? 'is-on' : ''); b.innerHTML = label; b.type = 'button'; b.setAttribute('aria-pressed', on); b.onclick = go; ways.append(b); };
+    x.type = 'button';
+    if (p) {
+      way('Follow', following && !view.ride, () => { if (view.ride) ride(null); else pick(m.id, !following); });
+      way('<b>Third</b><b>3rd</b> person', view.ride === 'third', () => ride(view.ride === 'third' ? null : 'third'));
+      way('<b>First</b><b>1st</b> person', view.ride === 'first', () => ride(view.ride === 'first' ? null : 'first'));
+      if (bag) way('Inventory', bagOpen, () => showBag(!bagOpen));
+    } else way(following ? 'Stop following' : 'Follow', true, () => pick(m.id, !following));
+    box.classList.toggle('is-player', !!p);
     x.innerHTML = icon('M6 6l12 12M18 6 6 18');
     x.setAttribute('aria-label', 'Close');
     x.onclick = () => pick(null);
-    box.replaceChildren(portrait(m, 40), text, b, x);
+    const focus = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+    box.replaceChildren(portrait(m, 40), text, ways, x);
+    if (focus >= 0) box.querySelectorAll('button')[focus]?.focus({ preventScroll: true });
   }
   const words = v => String(v).replace(/_/g, ' ');
   const facts = p ? `${p.hp / 2} hearts · food ${p.food / 2} · level ${p.level}${p.gear?.main ? ` · holding ${words(p.gear.main.i)}` : ''}`
@@ -440,12 +520,18 @@ function card() {
   box.querySelector('.wm-at').textContent = `${Math.round(m.x)}, ${Math.round(m.y)}, ${Math.round(m.z)}`;
 }
 
+function showBag(on) {
+  bagOpen = on;
+  card();
+  pockets();
+}
+
 // ---------- names over players ----------
 function names() {
   const box = $('.wm-names'), used = new Set();
   for (const m of view.mobs.values()) {
     const p = m.player, s = m.screen;
-    if (!s || !(p && show.names || m.id === picked || (m.more?.name && s.scale > 14))) continue;
+    if (!s || view.ride && m.id === picked || !(p && show.names || m.id === picked || (m.more?.name && s.scale > 14))) continue;
     used.add(m.id);
     let l = labels.get(m.id);
     if (!l) {
@@ -512,10 +598,14 @@ function onKey(e) {
   if (!view || e.target.matches?.('input[type=text]') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && (picked || view.fly)) {
     e.preventDefault(); e.stopPropagation();
-    if (picked) pick(null); else stopFlying();
+    if (bagOpen) showBag(false); else if (view.ride) ride(null); else if (picked) pick(null); else stopFlying();
     return;
   }
   if (e.target.matches?.('button,input') && ['Space', 'Enter'].includes(e.code)) return;
+  if (view.ride) {
+    if (e.code === 'KeyE' && bag && !e.repeat) { e.preventDefault(); showBag(!bagOpen); }
+    return;
+  }
   if (/^(Key[WASDQEF]|Arrow|Space|Shift|Equal|Minus)/.test(e.code)) {
     if (e.code === 'KeyF' && !e.repeat) view.fly ? stopFlying() : startFlying();
     keys.add(e.code);
@@ -529,6 +619,13 @@ function move(dt) {
   const down = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
   const ahead = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick.y, side = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + stick.x;
   const c = view.camera;
+  if (view.ride) {
+    const s = view.seen(performance.now());
+    if (s) { c.x = s.x; c.y = s.y + 1; c.z = s.z; }
+    $('.wm-wet').hidden = !(s?.wet && view.ride === 'first');
+    return;
+  }
+  $('.wm-wet').hidden = true;
   if (view.fly) {
     const f = view.fly, a = f.yaw * Math.PI / 180, up = down('Space', 'KeyE') - down('ShiftLeft', 'ShiftRight', 'KeyQ') + lift;
     const speed = clamp((view.eye?.above || 30) * 0.9, 14, 260) * dt;
@@ -573,7 +670,13 @@ function move(dt) {
 
 function controls() {
   const canvas = $('.wm-canvas'), c = view.camera, points = new Map();
-  let started = null, far = 0;
+  let started = null, far = 0, told = false;
+  /** Nearer than the shoulder is through the eyes, and the other way round. */
+  const nearer = by => {
+    if (view.ride === 'first') { if (by > 1.02) { view.behind = 2; ride('third'); } return; }
+    view.behind = clamp(view.behind * by, 1.5, 12);
+    if (view.behind < 1.6 && by < 1) { view.behind = 4; ride('first'); }
+  };
   const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const touch = () => { lastInput = performance.now(); if (glide && !glide.fly) glide = null; };
 
@@ -593,7 +696,13 @@ function controls() {
     const p = at(e), dx = p.x - old.x, dy = p.y - old.y;
     far += Math.hypot(dx, dy);
     touch();
-    if (view.fly) {
+    if (view.ride) {
+      if (far > 60 && !told) { told = true; hint('You are looking along with this player. Choose Follow to look around yourself.'); }
+      if (points.size === 2) {
+        const other = points.get([...points.keys()].find(k => k !== e.pointerId));
+        nearer(Math.hypot(old.x - other.x, old.y - other.y) / Math.max(20, Math.hypot(p.x - other.x, p.y - other.y)));
+      }
+    } else if (view.fly) {
       if (points.size === 1) {
         glide = null;
         const k = view.eye.tan * 2 / view.size.h * 57.3;
@@ -621,7 +730,7 @@ function controls() {
     const p = points.get(e.pointerId);
     points.delete(e.pointerId);
     if (!p || e.type === 'pointercancel') return;
-    if (started && far < 8 && performance.now() - started.t < 500 && p.button !== 2) tap(started, started.type === 'touch' ? 34 : 20);
+    if (started && far < 8 && performance.now() - started.t < 500 && p.button !== 2 && !view.ride) tap(started, started.type === 'touch' ? 34 : 20);
     started = null;
   };
   canvas.addEventListener('pointerup', end);
@@ -631,9 +740,9 @@ function controls() {
     e.preventDefault();
     touch();
     const by = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0016));
-    if (view.fly) { const f = view.fly; f.y = clamp(f.y + (by - 1) * 40, -80, 1500); } else zoom(by, at(e));
+    if (view.ride) nearer(by); else if (view.fly) { const f = view.fly; f.y = clamp(f.y + (by - 1) * 40, -80, 1500); } else zoom(by, at(e));
   }, { passive: false });
-  canvas.addEventListener('dblclick', e => { if (!view.fly) glide = { distance: Math.max(20, c.distance * 0.45), k: 5 }; e.preventDefault(); });
+  canvas.addEventListener('dblclick', e => { if (!view.fly && !view.ride) glide = { distance: Math.max(20, c.distance * 0.45), k: 5 }; e.preventDefault(); });
 
   function pan(from, to) {
     following = false;
@@ -718,6 +827,7 @@ const closePanel = () => { root.querySelector('.wm-app').classList.remove('is-op
 function wire() {
   addEventListener('keydown', onKey, true);
   addEventListener('keyup', onKeyUp, true);
+  $('.wm-bag .wm-x').onclick = () => showBag(false);
   $('.wm-toggle').onclick = () => {
     const on = root.querySelector('.wm-app').classList.toggle('is-open');
     $('.wm-toggle').setAttribute('aria-expanded', on);
@@ -791,6 +901,7 @@ function frame(now) {
     listAt = now;
     lists();
     card();
+    pockets();
     const c = view.fly || view.camera;
     $('.wm-place').textContent = `x ${Math.round(c.x)}  z ${Math.round(c.z)}`;
   }

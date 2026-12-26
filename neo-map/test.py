@@ -217,9 +217,9 @@ class Viewer:
 
 class Line:
     """The open line the website uses: remembers everything it hears, and when."""
-    def __init__(self, dim='overworld', x=0, z=0):
+    def __init__(self, dim='overworld', x=0, z=0, more=''):
         self.heard = []
-        self.r = urllib.request.urlopen(f'{MAP}/stream?dim={dim}&x={x}&z={z}&r=200', timeout=20)
+        self.r = urllib.request.urlopen(f'{MAP}/stream?dim={dim}&x={x}&z={z}&r=200{more}', timeout=20)
         threading.Thread(target=self.run, daemon=True).start()
         if not self.until(lambda m: m.get('all')):
             raise SystemExit('the open line stays silent')
@@ -366,6 +366,45 @@ def watch(rc, ann):
     line.r.close()
 
 
+def closely(rc):
+    """Looking through a player's eyes, and at what they carry."""
+    blind = Line()
+    ann = next(p['id'] for _, m in blind.heard for p in m.get('players', []) if p['name'] == 'Ann')
+    for command in ('clear Ann', 'item replace entity Ann hotbar.0 with diamond_sword[enchantments={sharpness:5},damage=61]', 'item replace entity Ann hotbar.3 with torch 48',
+                    'item replace entity Ann inventory.4 with apple 7', 'item replace entity Ann weapon.offhand with shield', 'item replace entity Ann armor.feet with iron_boots',
+                    'xp set Ann 12 levels', 'tp Ann 8 -60 8 90 30'):
+        rc(command)
+    time.sleep(.4)
+    line = Line(more=f'&watch={ann}')
+    m = line.until(lambda m: 'bag' in m)
+    bag = m[1]['bag'] if m else {'items': {}}
+    items = bag['items']
+    check(bag.get('id') == ann and bag['level'] == 12 and bag['hp'] == 20 and bag['armor'] == 2 and set(items) == {'0', '3', '13', 'off', 'feet'}, f'what a player carries {bag}')
+    check(items['3']['n'] == 48 and items['0']['left'] == 1500 and items['0']['magic'] == ['Sharpness V'], 'how many, how worn, and the magic on it')
+    m = line.until(lambda m: 'eye' in m)
+    eye = m and m[1]['eye']
+    check(eye and abs(eye[0] - 8.5) < .6 and abs(eye[1] + 60) < .1 and 1.5 < eye[3] < 1.7 and abs(eye[4] - 90) < 1 and abs(eye[5] - 30) < 1, f'where they look {eye}')
+    start = time.time()
+    rc('item replace entity Ann hotbar.5 with bread 3')
+    m = line.until(lambda m: '5' in m.get('bag', {}).get('items', {}), start)
+    check(m and m[0] - start < .3, 'something new in the bag is told at once')
+    check(not any('eye' in m or 'bag' in m for _, m in blind.heard), 'only to who asked')
+    start = time.time()
+    check(ask(f'/look?id={line.heard[0][1]["id"]}&x=0&z=0&r=200&watch=0')[0] == 204, 'and it can stop')
+    time.sleep(.3)
+    check(not line.until(lambda m: 'eye' in m, start + .3, .5), 'then nothing more is told')
+    check(ask(f'/look?id={blind.heard[0][1]["id"]}&x=0&z=0&r=200&watch={ann}')[0] == 204 and blind.until(lambda m: 'bag' in m and 'eye' in m or 'bag' in m), 'and start later')
+    line.r.close(), blind.r.close()
+
+    # A closed dark room is only in the pieces for who is down there
+    rc('fill 48 -63 48 52 -61 52 bedrock')
+    rc('fill 49 -62 49 51 -62 51 air')
+    rc('setblock 50 -62 50 lapis_block')
+    time.sleep(1.5)
+    near, deep = (ask(f'/{kind}/overworld/0.0.bin') for kind in ('near', 'deep'))
+    check(deep[0] == 200 and b'lapis_block' in deep[2] and b'lapis_block' not in near[2], f'dark caves are in their own pieces, {len(deep[2])} bytes against {len(near[2])}')
+
+
 def run(rc):
     status, headers, data = ask('/info?dim=overworld')
     info = json.loads(data)
@@ -406,6 +445,7 @@ def run(rc):
         check(status in (400, 404), f'{status} for {bad}')
     check(ask('/near/overworld/5000.5000.bin')[0] == 404, 'nothing where nobody has been')
     watch(rc, ann)
+    closely(rc)
     ann.leave()
     check(view.until(lambda m: not m['players']), 'a player who leaves is gone')
     return view

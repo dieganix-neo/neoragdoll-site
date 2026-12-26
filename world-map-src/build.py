@@ -234,9 +234,9 @@ def sprite(name):
 
 
 def display(m):
-    """Which of the ways to hold something: [right hand, left hand or 0, head, ground], each [turn x y z, move x y z, size x y z] or 0."""
+    """Which of the ways to hold something: [right hand, left hand or 0, head, ground, and through one's own eyes: right hand, left hand or 0], each [turn x y z, move x y z, size x y z] or 0."""
     out = []
-    for where in ('thirdperson_righthand', 'thirdperson_lefthand', 'head', 'ground'):
+    for where in ('thirdperson_righthand', 'thirdperson_lefthand', 'head', 'ground', 'firstperson_righthand', 'firstperson_lefthand'):
         d = m['display'].get(where)
         out.append(d and [*d.get('rotation', (0, 0, 0)), *d.get('translation', (0, 0, 0)), *d.get('scale', (1, 1, 1))] or 0)
     if out not in displays:

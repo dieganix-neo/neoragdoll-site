@@ -51,9 +51,9 @@ final class WorldTiles {
         final int roof;
         final PalettedContainerFactory factory;
         private final Path regionFiles, cache;
-        private final Map<Long, Piece> tiles = new ConcurrentHashMap<>(), regions = new ConcurrentHashMap<>();
-        /** And since when. */
-        private final Map<Long, Long> changedTiles = new ConcurrentHashMap<>();
+        private final Map<Long, Piece> regions = new ConcurrentHashMap<>();
+        /** Close-up pieces as seen from outside, and those with the dark caves too. */
+        private final Close near = new Close(this, false), deep = new Close(this, true);
         private final Map<Long, Set<Integer>> changedChunks = new ConcurrentHashMap<>();
         private final Map<Long, Header> headers = new ConcurrentHashMap<>();
         private volatile long[] regionList = {};
@@ -70,6 +70,26 @@ final class WorldTiles {
         }
     }
 
+    /** One of the two kinds of close-up pieces. */
+    private static final class Close {
+        final Dim dim;
+        final boolean deep;
+        final Map<Long, Piece> tiles = new ConcurrentHashMap<>();
+        /** Pieces that changed, and since when. */
+        final Map<Long, Long> changed = new ConcurrentHashMap<>();
+
+        Close(Dim dim, boolean deep) {
+            this.dim = dim;
+            this.deep = deep;
+        }
+
+        Path file(long key) {
+            return dim.cache.resolve(deep ? "deep" : "near").resolve(ChunkPos.getX(key) + "." + ChunkPos.getZ(key));
+        }
+    }
+
+    enum Kind { NEAR, DEEP, FAR }
+
     /** What is known about one piece since the server started. */
     private static final class Piece {
         long crc;                // of what was sent last, 0 for nothing there
@@ -81,7 +101,7 @@ final class WorldTiles {
 
     private record Header(long readAt, int[] times) {}
 
-    record Change(long seq, Dim dim, boolean region, int x, int z, long crc) {}
+    record Change(long seq, Dim dim, Kind kind, int x, int z, long crc) {}
 
     private record Job(int priority, long order, Runnable work) implements Comparable<Job> {
         @Override
@@ -136,11 +156,13 @@ final class WorldTiles {
     }
 
     private static void touch(Dim d, long key) {
-        d.changedTiles.putIfAbsent(key, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        d.near.changed.putIfAbsent(key, now);
+        if (d.deep.tiles.containsKey(key)) d.deep.changed.putIfAbsent(key, now);
     }
 
-    private static boolean due(Dim d, long key, Piece p, long now) {
-        Long since = d.changedTiles.get(key);
+    private static boolean due(Close d, long key, Piece p, long now) {
+        Long since = d.changed.get(key);
         return since != null && now > since + SETTLE && now > p.builtAt + p.wait;
     }
 
@@ -156,9 +178,9 @@ final class WorldTiles {
         d.changedChunks.computeIfAbsent(ChunkPos.pack(cx >> 5, cz >> 5), k -> ConcurrentHashMap.newKeySet()).add((cz & 31) * 32 + (cx & 31));
     }
 
-    private void announce(Dim d, boolean region, long key, long crc) {
+    private void announce(Dim d, Kind kind, long key, long crc) {
         synchronized (changes) {
-            changes.add(new Change(seq.incrementAndGet(), d, region, ChunkPos.getX(key), ChunkPos.getZ(key), crc));
+            changes.add(new Change(seq.incrementAndGet(), d, kind, ChunkPos.getX(key), ChunkPos.getZ(key), crc));
             if (changes.size() > 4000) changes.poll();
         }
     }
@@ -182,9 +204,10 @@ final class WorldTiles {
     /** A finished piece as gzip, or null if there is nothing there. */
     record Sent(long crc, long asOf, byte[] gzip) {}
 
-    Sent tile(Dim d, int x, int z) throws Exception {
+    Sent tile(Dim dim, boolean deep, int x, int z) throws Exception {
         long key = ChunkPos.pack(x, z);
-        if (!hasRegion(d, x >> 3, z >> 3)) return null;
+        if (!hasRegion(dim, x >> 3, z >> 3)) return null;
+        Close d = deep && dim.sky ? dim.deep : dim.near;   // without a sky everything is in there anyway
         Piece p = d.tiles.computeIfAbsent(key, k -> new Piece());
         CompletableFuture<Void> job = null;
         synchronized (p) {
@@ -193,7 +216,7 @@ final class WorldTiles {
         }
         if (job != null) job.get(40, TimeUnit.SECONDS);
         long asOf = p.asOf;   // first: a piece made again meanwhile is only newer
-        return p.crc == 0 ? null : send(tileFile(d, key), asOf);
+        return p.crc == 0 ? null : send(d.file(key), asOf);
     }
 
     Sent region(Dim d, int x, int z) throws IOException {
@@ -217,8 +240,18 @@ final class WorldTiles {
 
     /** Someone is looking here: bring what they see up to date, the nearest first. */
     void watch(Dim d, int x, int z, int radius) {
+        watch(d.near, x, z, radius);
+        watchRegions(d, x, z);
+    }
+
+    /** Someone looks through the eyes of a player here. */
+    void watchDeep(Dim d, int x, int z) {
+        if (d.sky) watch(d.deep, x, z, 128);
+    }
+
+    private void watch(Close d, int x, int z, int radius) {
         long now = System.currentTimeMillis();
-        for (long key : d.changedTiles.keySet()) {
+        for (long key : d.changed.keySet()) {
             int dx = ChunkPos.getX(key) * 64 + 32 - x, dz = ChunkPos.getZ(key) * 64 + 32 - z;
             Piece p = d.tiles.get(key);
             if (p == null || Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
@@ -226,6 +259,10 @@ final class WorldTiles {
                 if (due(d, key, p, now) && queue.size() < MAX_WAITING) tileJob(d, key, p, 1);
             }
         }
+    }
+
+    private void watchRegions(Dim d, int x, int z) {
+        long now = System.currentTimeMillis();
         synchronized (d) {
             if (now < d.checkedAt + 5_000) return;
             d.checkedAt = now;
@@ -288,7 +325,7 @@ final class WorldTiles {
         }
     }
 
-    private CompletableFuture<Void> tileJob(Dim d, long key, Piece p, int priority) {
+    private CompletableFuture<Void> tileJob(Close d, long key, Piece p, int priority) {
         if (p.job != null && !p.job.isDone()) return p.job;
         if (queue.size() >= MAX_WAITING) throw new IllegalStateException("busy");
         CompletableFuture<Void> job = p.job = new CompletableFuture<>();
@@ -304,10 +341,11 @@ final class WorldTiles {
         return job;
     }
 
-    private void makeTile(Dim d, long key, Piece p) throws Exception {
+    private void makeTile(Close c, long key, Piece p) throws Exception {
+        Dim d = c.dim;
         int tx = ChunkPos.getX(key), tz = ChunkPos.getZ(key);
-        Path file = tileFile(d, key);
-        boolean changed = d.changedTiles.remove(key) != null;
+        Path file = c.file(key);
+        boolean changed = c.changed.remove(key) != null;
         long asOf = System.currentTimeMillis();   // before the blocks are copied
         long saved = savedAt(d, tx, tz);
         if (!changed && !p.checked && Files.exists(file)) {   // made in an earlier run, and the world is still the same
@@ -327,7 +365,7 @@ final class WorldTiles {
             if (!corner) wanted.add(new int[] {tx * 4 + x - 1, tz * 4 + z - 1, z * side + x});
         }
         views(d, wanted, chunks);
-        byte[] data = new TileBuilder(names, chunks, d.sky, d.roof).build();
+        byte[] data = new TileBuilder(names, chunks, d.sky, d.roof, c.deep).build();
         long crc = data == null ? 0 : crc(data);
         boolean first = !p.checked;
         if (crc != p.crc || first) {
@@ -342,7 +380,7 @@ final class WorldTiles {
         p.checked = true;
         if (crc != p.crc) {
             p.crc = crc;
-            if (!first) announce(d, false, key, crc);
+            if (!first) announce(d, c.deep ? Kind.DEEP : Kind.NEAR, key, crc);
         }
     }
 
@@ -394,7 +432,7 @@ final class WorldTiles {
             if (crc != p.crc) {
                 write(regionFile(d, key), 0, crc, data);
                 p.crc = crc;
-                announce(d, true, key, crc);
+                announce(d, Kind.FAR, key, crc);
             }
             p.checked = true;
             p.builtAt = System.currentTimeMillis();
@@ -458,10 +496,6 @@ final class WorldTiles {
         for (int z = tz * 4 - 1; z <= tz * 4 + 4; z++) for (int x = tx * 4 - 1; x <= tx * 4 + 4; x++)
             hash = hash * 0x9E3779B97F4A7C15L + header(d, x >> 5, z >> 5, false)[(z & 31) * 32 + (x & 31)];
         return hash;
-    }
-
-    private static Path tileFile(Dim d, long key) {
-        return d.cache.resolve("near").resolve(ChunkPos.getX(key) + "." + ChunkPos.getZ(key));
     }
 
     private static Path regionFile(Dim d, long key) {

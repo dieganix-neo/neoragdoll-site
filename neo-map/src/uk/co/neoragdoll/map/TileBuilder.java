@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * One close-up piece of the map: 64 by 64 blocks, only the blocks that can be seen from outside.
  * In the Overworld that is everything the sky lights up, in the Nether and the End everything next to air.
+ * A deep piece has the dark caves of the Overworld as well, for looking through the eyes of someone down there.
  *
  * Format: 1, block names, biome names, 4096 biomes (z, x), then for every column (z, x) from the top down
  * how many blocks, and for all blocks: steps down, names, open sides (bit 0-5: down up north south west east,
@@ -22,7 +23,7 @@ final class TileBuilder {
 
     private final BlockNames names;
     private final ChunkView[] chunks;   // 6 by 6: the tile and the chunks around it
-    private final boolean sky;
+    private final boolean sky, deep;
     private final int roof;             // cells from here up never show, for the Nether's bedrock
 
     private final Map<String, Integer> palette = new HashMap<>(), biomes = new HashMap<>();
@@ -31,11 +32,12 @@ final class TileBuilder {
     private final int[] openAbove = new int[(SIZE + 2) * (SIZE + 2)];
     private int inColumn, lastY;
 
-    TileBuilder(BlockNames names, ChunkView[] chunks, boolean sky, int roof) {
+    TileBuilder(BlockNames names, ChunkView[] chunks, boolean sky, int roof, boolean deep) {
         this.names = names;
         this.chunks = chunks;
         this.sky = sky;
         this.roof = roof;
+        this.deep = deep;
     }
 
     // x and z are -1 to 64 inside the tile
@@ -47,6 +49,7 @@ final class TileBuilder {
     private boolean open(ChunkView c, int x, int y, int z) {
         if (c == null || y < c.minY) return false;
         if (!sky) return y < roof;
+        if (deep) return true;
         return y > openAbove[(z + 1) * (SIZE + 2) + x + 1] || c.skyLight(x, y, z) > 0;
     }
 
@@ -90,7 +93,7 @@ final class TileBuilder {
             if (c.empty(i)) continue;
             int bottom = c.minY + i * 16;
             // Nothing to see in a dark section whose neighbours are dark too: skips most of the underground.
-            if (sky && dark(c, i) && dark(chunk(x - 1, z), i) && dark(chunk(x + 1, z), i) && dark(chunk(x, z - 1), i) && dark(chunk(x, z + 1), i)
+            if (sky && !deep && dark(c, i) && dark(chunk(x - 1, z), i) && dark(chunk(x + 1, z), i) && dark(chunk(x, z - 1), i) && dark(chunk(x, z + 1), i)
                 && bottom + 16 < lowest(x, z)) continue;
             for (int y = bottom + 15; y >= bottom; y--) {
                 BlockState state = c.state(x, y, z);

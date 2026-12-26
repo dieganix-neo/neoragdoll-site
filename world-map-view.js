@@ -1,7 +1,8 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226161445';
-import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261226161445';
+import { looksOf } from '/world-map-mobs.js?v=20261226163934';
+import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261226163934';
+import { Eyes, armPicture, armShape, hand, lens } from '/world-map-eyes.js?v=20261226163934';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -186,6 +187,9 @@ export class WorldView {
     this.small = matchMedia('(pointer:coarse)').matches;
     this.camera = { x: 0, y: 70, z: 0, distance: 220, yaw: 0, pitch: 62 };
     this.fly = null;            // { x, y, z, yaw, pitch } while flying
+    this.eyes = null;           // of the player someone looks at closely, see Eyes
+    this.ride = null;           // 'first' or 'third' while the camera is with that player
+    this.behind = 4;            // how far behind them in third person
     this.near = new Map();      // "x,z" -> close-up piece
     this.far = new Map();       // "x,z" -> far-away piece
     this.mobs = new Map();      // id -> mob or player
@@ -359,15 +363,15 @@ export class WorldView {
     this.moved = true;
   }
 
-  changed(near, far) {
+  changed(near, far, deep = []) {
     for (const [x, z] of far) {
       const p = this.far.get(`${x},${z}`);
       if (p) p.wanted = true;
       else this.far.set(`${x},${z}`, { x, z, wanted: true, tries: 0 });
     }
-    for (const [x, z] of near) {
+    for (const [list, isDeep] of [[near, false], [deep, true]]) for (const [x, z] of list) {
       const p = this.near.get(`${x},${z}`);
-      if (p) p.wanted = true;
+      if (p && !!p.deep === isDeep) p.wanted = true;
     }
     this.moved = true;
   }
@@ -416,7 +420,9 @@ export class WorldView {
     p.wanted = false;
     p.waiting = true;
     this.busy++;
-    this.workerFor(p).postMessage({ id, kind, piece: kind === 'near' ? this.pieceName(p) : undefined, url: `${this.api}/${kind}/${this.dim}/${p.x}.${p.z}.bin` });
+    const deep = kind === 'near' && this.isDeep(p);
+    if (kind === 'near') p.deep = deep;
+    this.workerFor(p).postMessage({ id, kind, piece: kind === 'near' ? this.pieceName(p) : undefined, url: `${this.api}/${deep ? 'deep' : kind}/${this.dim}/${p.x}.${p.z}.bin` });
     this.jobs.set(id, m => {
       if (this.closed || generation !== this.generation) return;
       p.waiting = false;
@@ -442,6 +448,11 @@ export class WorldView {
       if (first) p.since = performance.now();
       this.moved = true;
     });
+  }
+
+  /** With the dark caves? Only around someone who is down there, and only while looking through their eyes. */
+  isDeep(p) {
+    return this.down && Math.hypot(p.x * NEAR + 32 - this.eye.x, p.z * NEAR + 32 - this.eye.z) < 105;
   }
 
   array(p, data, bind) {
@@ -524,6 +535,7 @@ export class WorldView {
         const key = `${cx + x},${cz + z}`;
         let p = this.near.get(key);
         if (!p) this.near.set(key, p = { x: cx + x, z: cz + z, wanted: true });
+        if (p.ready && !!p.deep !== !!this.isDeep(p)) p.wanted = true;
         if (p.wanted && !p.waiting && now > (p.retryAt || 0)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);
@@ -544,7 +556,21 @@ export class WorldView {
   aim() {
     const c = this.camera, w = this.canvas.width, h = this.canvas.height;
     let x, y, z, yaw, pitch;
-    if (this.fly) ({ x, y, z, yaw, pitch } = this.fly);
+    const seen = this.ride && this.seen(performance.now());
+    this.dark = 0;
+    if (seen) {
+      yaw = seen.yaw + 180; pitch = clamp(seen.pitch, -89.9, 89.9);
+      x = seen.x; y = seen.y + seen.tall; z = seen.z;
+      if (this.ride === 'third') {
+        const back = Math.max(0.3, Math.min(this.behind, seen.room - 0.1)), p = pitch * RAD, a = yaw * RAD;
+        x -= Math.sin(a) * Math.cos(p) * back; z += Math.cos(a) * Math.cos(p) * back; y += Math.sin(p) * back;
+      }
+      if (this.sky && this.canDeep) {
+        if (seen.sky < 12) this.downAt = performance.now();
+        this.down = performance.now() < (this.downAt || -1e9) + 20000;
+        this.dark = clamp(1 - seen.sky / 4, 0, 1);
+      }
+    } else if (this.fly) ({ x, y, z, yaw, pitch } = this.fly);
     else {
       yaw = c.yaw; pitch = c.pitch;
       const p = pitch * RAD, a = yaw * RAD, flat = Math.cos(p) * c.distance;
@@ -552,9 +578,10 @@ export class WorldView {
       x = c.x - Math.sin(a) * flat; z = c.z + Math.cos(a) * flat; y = c.y + Math.sin(p) * c.distance;
     }
     const ground = this.height(x, z) ?? (this.sky ? 63 : 40);
-    if (!this.fly && y < ground + 2) y = ground + 2;
-    const fov = 0.62, tan = fov * Math.max(1, Math.min(1.35, h / w));
-    this.eye = { x, y, z, yaw, pitch, tan, above: y - ground };
+    if (!seen) this.down = false;
+    if (!this.fly && !seen && y < ground + 2) y = ground + 2;
+    const fov = seen ? 0.7 : 0.62, tan = fov * Math.max(1, Math.min(1.35, h / w));
+    this.eye = { x, y, z, yaw, pitch, tan, above: seen ? 1 : y - ground };
     const p = pitch * RAD, a = yaw * RAD;
     const f = [Math.sin(a) * Math.cos(p), -Math.sin(p), -Math.cos(a) * Math.cos(p)], r = [Math.cos(a), 0, Math.sin(a)];
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
@@ -565,8 +592,8 @@ export class WorldView {
     this.matrix = new Float32Array([
       r[0] * wide, u[0] * s, -f[0] * A, f[0], r[1] * wide, u[1] * s, -f[1] * A, f[1], r[2] * wide, u[2] * s, -f[2] * A, f[2], 0, 0, B, 0]);
     // The middle of what is close and in view
-    if (this.fly) {
-      const ahead = this.small ? 90 : 130;
+    if (this.fly || seen) {
+      const ahead = seen ? 50 : this.small ? 90 : 130;
       this.focus = { x: x + Math.sin(a) * ahead * Math.cos(p), z: z - Math.cos(a) * ahead * Math.cos(p) };
     } else {
       const k = clamp(1 - c.distance / 700, 0, 0.5);
@@ -670,20 +697,45 @@ export class WorldView {
       m.look = look;
       m.flags = flags;
     }
+    if (news.eye && this.eyes) { this.eyes.every = this.everyEye || 50; this.eyes.tell(news.eye, news.t, now); }
     for (const [id, x, y, z, stage] of news.cracks || []) if (stage < 0) this.cracks.delete(id); else this.cracks.set(id, { x, y, z, stage, at: now });
     if (news.blocks) this.blocks(news.blocks, news.t);
   }
 
   /** Between two looks of the server a mob glides on. */
   where(m, now) {
+    if (m.id === this.eyes?.id) {   // the camera is with this one: it has to move exactly along
+      const s = this.eyes.now(now);
+      if (s) {
+        if (m.stepAt) m.steps = (m.steps || 0) + s.speed * Math.min(0.1, (now - m.stepAt) / 1000) * 2.2;
+        m.stepAt = now;
+        const slow = clamp(s.speed * 0.7, 0, 1), k = clamp((now - m.at) / m.glide, 0, 1), body = m.fbody + (((m.body - m.fbody) % 360 + 540) % 360 - 180) * k;
+        return { x: s.x, y: s.y, z: s.z, body, head: s.yaw, look: s.pitch, walk: m.steps || 0, moving: slow };
+      }
+    }
     const past = now - m.at, k = clamp(past / m.glide, 0, 1), turn = (a, b) => a + (((b - a) % 360 + 540) % 360 - 180) * Math.min(1, m.glide > 500 ? k * 2 : k);
     const speed = m.far / m.glide * 1000;
     return { x: mix(m.fx, m.x, k), y: mix(m.fy, m.y, k), z: mix(m.fz, m.z, k), body: turn(m.fbody, m.body), head: turn(m.fhead, m.head), look: mix(m.flook, m.look, k),
       walk: m.walk + m.far * k * 2.2, moving: clamp(speed * 0.7, 0, 1) * clamp(1 - (past - m.glide) / 150, 0, 1) };
   }
 
+  /** What the player the camera is with sees. With an older server, only as well as it is told. */
+  seen(now) {
+    const s = this.eyes?.now(now), m = this.mobs.get(this.eyes?.id);
+    if (s || !m) return s;
+    const w = this.where(m, now);
+    return { x: w.x, y: w.y, z: w.z, tall: m.flags & DOES.sneak ? 1.27 : m.flags & (DOES.swim | DOES.glide) ? 0.4 : 1.62, yaw: w.head, pitch: w.look, room: 4, sky: 15, torch: 0, wet: 0 };
+  }
+
+  /** Looks at one player closely, or at nobody. */
+  closely(id) {
+    if (this.eyes?.id === id) return;
+    this.eyes = id ? new Eyes(id) : null;
+    if (!id) this.ride = null;
+  }
+
   hidden(m) {
-    if (m.player) return false;
+    if (m.player) return m.id === this.eyes?.id && this.ride === 'first';
     if (m.type === 'item') return !this.show.items;
     return !this.show.mobs;
   }
@@ -769,6 +821,40 @@ export class WorldView {
     return h.array ? h : null;
   }
 
+  /** What someone sees of themselves. */
+  drawHands(m, now) {
+    const gl = this.gl, gear = gearOf(m) || {}, lefty = !!m.player.left, s = this.seen(now), list = [];
+    if (!s || m.flags & (DOES.sleep | DOES.dead)) return;
+    m.now = this.where(m, now);
+    poseOf(m, m.now, now);   // keeps the time of a hit
+    const curve = l => l / (4 - 3 * l), sun = curve(s.sky / 15) * mix(0.25, 1, this.sky ? this.day : 0.7), torch = curve(s.torch / 15), light = [1, 0.95, 0.88].map((t, i) => clamp(sun + torch * t, 0.2, 1) * (m.flags & DOES.hurt && i ? 0.6 : 1));
+    for (const [slot, isLeft, bit] of [['main', lefty, DOES.use], ['off', !lefty, DOES.useOff]]) {
+      const g = gear[slot], h = g && this.item(g.i, !!(m.flags & bit));
+      if (g && !h) continue;
+      const place = hand(m, slot, isLeft, g && { name: g.i, display: h.display }, now);
+      if (place) list.push([h || this.arm(m, isLeft), place, light, g?.d, g?.g]);
+    }
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    const world = this.matrix, cracks = this.cracks;
+    this.matrix = lens(this.canvas.width / this.canvas.height);
+    this.cracks = new Map();
+    this.drawHeld(list, now);
+    this.matrix = world;
+    this.cracks = cracks;
+  }
+
+  arm(m, isLeft) {
+    const skin = this.skin(m.player.skin), own = skin.image, key = own ? `arm${isLeft ? 1 : 0}` : 'arm', kept = own ? skin : this.steve ||= {};
+    if (kept[key]) return kept[key];
+    const gl = this.gl, [x, y] = own ? [0, 0] : this.mobData.textures['player/wide/steve'], pixels = armPicture(own || this.mobSheet, isLeft, x, y), t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 16, 16, 2);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 16, 16, 2, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST);
+    return kept[key] = { ...this.heldArray(armShape(own && m.player.slim, isLeft)), texture: t };
+  }
+
   drawHeld(list, now) {
     if (!list.length && !this.cracks.size) return;
     const gl = this.gl, { p, u } = this.programs.held;
@@ -778,7 +864,7 @@ export class WorldView {
     gl.disable(gl.CULL_FACE);
     gl.uniform1i(u.uCracks, 0);
     for (const [h, place, light, dye, shine] of list) {
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, h.flat ? this.heldTexture : this.blockTexture);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, h.texture || (h.flat ? this.heldTexture : this.blockTexture));
       gl.uniformMatrix4fv(u.uPlace, false, place);
       const tints = [1, 1, 1];
       for (let i = 0; i < 3; i++) { const t = h.tints?.[i]; tints.push(...t === undefined ? [1, 1, 1] : rgb(Array.isArray(t) ? dye ?? t[0] : t)); }
@@ -947,12 +1033,8 @@ export class WorldView {
     const gl = this.gl;
     this.iconFrame = gl.createFramebuffer();
     this.iconTarget = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.iconTarget);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     this.iconDepth = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, this.iconDepth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 128, 128);
+    this.iconRoom(128);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.iconFrame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.iconTarget, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.iconDepth);
@@ -963,6 +1045,18 @@ export class WorldView {
       this.iconFor.clear();
       this.onicons?.();
     }).catch(() => {});
+  }
+
+  /** How large a picture of a mob can be. */
+  iconRoom(S) {
+    if (this.iconSide === S) return;
+    this.iconSide = S;
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.iconTarget);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.iconDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, S, S);
   }
 
   iconName(m) {
@@ -999,8 +1093,19 @@ export class WorldView {
     return at;
   }
 
-  portrait(looks) {
-    const gl = this.gl, S = 128;
+  /** A player from the front with everything they wear, as a canvas. */
+  figure(m) {
+    const got = this.portrait({ ...looksOf(m, this.mobData), scale: 1 }, true);
+    if (!got) return null;
+    const c = document.createElement('canvas');
+    c.width = got.wide; c.height = got.high;
+    c.getContext('2d', { willReadFrequently: true }).drawImage(got.image, got.left, got.top, got.wide, got.high, 0, 0, got.wide, got.high);
+    return c;
+  }
+
+  portrait(looks, large) {
+    const gl = this.gl, S = large ? 512 : 128;
+    this.iconRoom(S);
     const boxes = [];
     for (const part of looks.parts) {
       const shape = this.mobData.shapes[part.shape];
@@ -1020,9 +1125,11 @@ export class WorldView {
     const k = 1.25 / wide, a = 0.38, c = Math.cos(a), s = Math.sin(a), mid = high / 2;
     gl.uniformMatrix4fv(u.uView, false, new Float32Array([k, 0, 0, 0, 0, k * c, -0.1 * s, 0, 0, -k * s, -0.1 * c, 0, 0, -mid * k * c, 0, 1]));
     gl.disable(gl.CULL_FACE);
-    for (const part of looks.parts) {
+    for (let part of looks.parts) {
       const shape = this.mobData.shapes[part.shape], t = part.tint || [1, 1, 1];
-      if (shape) this.mobGroup({ shape, part, list: [0, part.lift || 0, 0, part.scale || 1, (-32 + (part.turn || 0)) * RAD, 0, 0.25, 0, t[0] * 1.1, t[1] * 1.1, t[2] * 1.1, 0, 0.1, -0.1, 0, 0, 0, 0, 0, 0] }, u);
+      let own = part.trim ? this.trim(part) : part.skin && this.skin(part.skin);
+      if (part.skin && !own.texture) { part = { ...part, picture: 'player/wide/steve' }; own = null; }
+      if (shape) this.mobGroup({ shape, part, texture: own?.texture, size: own?.size, list: [0, part.lift || 0, 0, part.scale || 1, (-32 + (part.turn || 0)) * RAD, 0, 0.25, 0, t[0] * 1.1, t[1] * 1.1, t[2] * 1.1, 0, 0.1, -0.1, 0, 0, 0, 0, 0, 0] }, u);
     }
     const pixels = new Uint8ClampedArray(S * S * 4);
     gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -1043,7 +1150,7 @@ export class WorldView {
     const image = new OffscreenCanvas(S, S);
     image.getContext('2d', { willReadFrequently: true }).putImageData(flipped, 0, 0);
     const size = Math.max(x2 - x1, y2 - y1);
-    return { image, x: (x1 + x2 - size) / 2, y: (y1 + y2 - size) / 2, size };
+    return { image, left: x1, top: y1, wide: x2 - x1, high: y2 - y1, x: (x1 + x2 - size) / 2, y: (y1 + y2 - size) / 2, size };
   }
 
   // ---------- drawing ----------
@@ -1080,6 +1187,7 @@ export class WorldView {
     const e = this.eye, d = this.sky ? this.day : 1;
     const top = this.dim === 'the_nether' ? [0.2, 0.03, 0.03] : !this.sky ? [0.05, 0.03, 0.09] : [mix(0.02, 0.36, d), mix(0.03, 0.58, d), mix(0.09, 0.96, d)];
     const fog = this.dim === 'the_nether' ? [0.2, 0.045, 0.04] : !this.sky ? [0.075, 0.055, 0.115] : [mix(0.055, 0.68, d), mix(0.075, 0.8, d), mix(0.15, 0.96, d)];
+    if (this.dark) for (const c of [top, fog]) for (let i = 0; i < 3; i++) c[i] *= 1 - this.dark;
     const reachFog = Math.max(2600, e.above * 9);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...fog, 1);
@@ -1132,7 +1240,7 @@ export class WorldView {
     gl.uniform1f(fu.uDay, this.sky ? this.day : 1);
     gl.uniform1f(fu.uAppear, 1);
     for (const p of this.far.values()) {
-      if (!p.ready || !this.visible(p.x * 512, p.z * 512, 512, p.low, p.high + 2)) continue;
+      if (this.dark > 0.9 || !p.ready || !this.visible(p.x * 512, p.z * 512, 512, p.low, p.high + 2)) continue;
       const bits = hide.get(`${p.x},${p.z}`) || [0, 0];
       gl.uniform2ui(fu.uHidden, bits[0] >>> 0, bits[1] >>> 0);
       gl.uniform3f(fu.uOffset, p.x * 512 - e.x, -e.y, p.z * 512 - e.z);
@@ -1141,6 +1249,7 @@ export class WorldView {
       gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, 0);
     }
     this.drawMobs(now);
+    const own = this.ride === 'first' && this.mobs.get(this.eyes?.id);
     // Water, ice and glass last, back to front
     gl.useProgram(tp);
     gl.activeTexture(gl.TEXTURE0);
@@ -1157,6 +1266,7 @@ export class WorldView {
       gl.drawElements(gl.TRIANGLES, p.clear.count, gl.UNSIGNED_INT, 0);
     }
     gl.disable(gl.BLEND);
+    if (own) this.drawHands(own, now);
     gl.bindVertexArray(null);
     this.moved = false;
   }
