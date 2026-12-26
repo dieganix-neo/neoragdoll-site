@@ -15,19 +15,20 @@ const icon = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 2
 const HTML = `
 <div class="wm-app">
   <aside class="wm-panel" aria-label="Who and what is in the world">
+    <section class="panel trim turf"><h3>World</h3>
     <p class="wm-status" role="status"><i></i><span>Connecting…</span></p>
-    <div class="wm-seg" role="radiogroup" aria-label="Dimension">${DIMS.map(([id, label]) => `<button role="radio" data-dim="${id}" aria-checked="${id === 'overworld'}">${label}</button>`).join('')}</div>
-    <form class="wm-go"><input type="text" aria-label="Go to a player, a mob or coordinates" placeholder="Player, mob or x z" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button>Go</button></form>
-    <h3>Players <output data-count="players"></output></h3>
-    <div class="wm-list" data-list="players"></div>
-    <h3>Mobs <output data-count="mobs"></output></h3>
-    <div class="wm-list" data-list="mobs"></div>
-    <div class="wm-checks">
+    <div class="seg" role="radiogroup" aria-label="Dimension">${DIMS.map(([id, label]) => `<button role="radio" data-dim="${id}" aria-checked="${id === 'overworld'}">${label}</button>`).join('')}</div>
+    <form class="wm-go"><input type="text" aria-label="Go to a player, a mob or coordinates" placeholder="Player, mob or x z" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="go">Go</button></form></section>
+    <section class="panel" data-c="gold"><h3>Players <output data-count="players"></output></h3>
+    <div class="wm-list" data-list="players"></div></section>
+    <section class="panel" data-c="pink"><h3>Mobs <output data-count="mobs"></output></h3>
+    <div class="wm-list" data-list="mobs"></div></section>
+    <section class="panel wm-checks" data-c="cyan"><h3>Show</h3>
       <label><input type="checkbox" data-show="names" checked>Player names</label>
       <label><input type="checkbox" data-show="mobs" checked>Mobs</label>
       <label><input type="checkbox" data-show="items" checked>Dropped items</label>
       <label><input type="checkbox" data-show="day">Always daytime</label>
-    </div>
+    </section>
   </aside>
   <div class="wm-stage">
     <canvas class="wm-canvas" tabindex="0" aria-label="The Minecraft world seen from above. Drag to move, scroll or pinch to zoom."></canvas>
@@ -66,7 +67,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226214854'), import('/world-map-mobs.js?v=20261226214854'), import('/world-map-hud.js?v=20261226214854')]);
+    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226222642'), import('/world-map-mobs.js?v=20261226222642'), import('/world-map-hud.js?v=20261226222642')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode, ...hudCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -146,6 +147,7 @@ async function enter(place) {
   pollStop?.abort();
   hangUp();
   for (const b of root.querySelectorAll('[data-dim]')) b.setAttribute('aria-checked', b.dataset.dim === dim);
+  root.dataset.dim = dim;   // the colours follow the dimension
   pick(null);
   live = { boot: '', since: 0, tiles: 0 };
   let first = !info;

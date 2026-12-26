@@ -1,19 +1,22 @@
 /* Reaction time test and CPS test. The stage fills everything under the top bar. */
-body dialog.sp{--pad:0px;--ink:#f4f6ff;--accent:#5fd8ff;padding:0;overflow:hidden;color:var(--ink);background:#070b18cc;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body dialog.sp{--pad:0px;--ink:#f4f6ff;--accent:var(--c);padding:0;overflow:hidden;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body #reaction-dialog{--c:var(--gold)}
+body #cps-dialog{--c:var(--pink)}
 body dialog.sp[open]{display:flex;flex-direction:column}
 body dialog.sp .dialog-head{flex:none;margin:0;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));-webkit-backdrop-filter:none;backdrop-filter:none;color:#fafafa}
 .sp-app{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;touch-action:manipulation}
 .sp-app button{width:auto;touch-action:manipulation}
 .sp-app button:hover:enabled{transform:none}
 .sp p{margin:0}
-.sp-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.sp-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:20px max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
 .sp-best{color:inherit;opacity:.85}
 .sp-trophy{margin-left:auto}
 .sp-chips{display:flex;flex-wrap:wrap;gap:8px}
-.sp .sp-chip,.sp .sp-btn{min-height:44px;padding:9px 18px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff38;color:inherit}
+.sp .sp-chip,.sp .sp-btn{min-height:44px;padding:9px 18px;border-radius:12px;background:var(--quiet);border:1px solid var(--panel-line);color:inherit}
 .sp .sp-chip:hover,.sp .sp-btn:hover:enabled{background:#ffffff26;border-color:#ffffff70}
-.sp .sp-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#04121c}
-.sp .sp-btn.fill,.sp .sp-btn.fill:hover:enabled{background:#cf2329;border-color:#ff6b74;color:#fff}
+.sp .sp-chip[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,transparent);border-color:var(--c)}
+.sp .sp-btn.fill{background:color-mix(in srgb,var(--c) 30%,#0a0c12);border-color:var(--c);color:#fff}
+.sp .sp-btn.fill:hover:enabled{background:color-mix(in srgb,var(--c) 46%,#0a0c12);border-color:var(--c)}
 
 /* Stage */
 .sp-stage{position:relative;flex:1;min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 24px calc(48px + env(safe-area-inset-bottom));text-align:center;cursor:pointer;overflow:hidden;touch-action:none;outline-offset:-10px}
@@ -41,13 +44,19 @@ body dialog.sp .dialog-head{flex:none;margin:0;padding-left:max(16px,env(safe-ar
 /* Nothing moves behind the colour, so the screen can change on time */
 body:has(#reaction-dialog[data-view=play]:is([data-state=wait],[data-state=go])) #sky{visibility:hidden}
 
+/* Waiting to start, both stages are a glass panel. The bolt is the reaction test's own. */
+.sp-stage{margin:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));border-radius:20px}
+#reaction-dialog[data-state=ready] .sp-stage,#cps-dialog .sp-stage{background:linear-gradient(color-mix(in srgb,var(--c) 16%,transparent),#ffffff08 60%);box-shadow:inset 0 0 0 1px var(--panel-line),inset 0 3px 0 var(--c),0 12px 30px #0005}
+#reaction-dialog[data-state=ready] .sp-huge{color:var(--c)}
+#reaction-dialog[data-state=ready] .sp-stage::before{content:"";width:96px;height:128px;filter:drop-shadow(0 0 18px #ffd84d80);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd84d' d='M5 0h5v2H9v2H8v2h3v2h-1v1H9v1H8v1H7v2H6v1H5v2H3v-3h1v-2h1V9H1V7h1V5h1V3h1V1h1z'/%3E%3Cpath fill='%23fff3b8' d='M5 1h2v1H6v2H5v2H3V5h1V3h1z'/%3E%3C/svg%3E") 0 0/100% 100%}
+
 /* CPS */
-#cps-dialog .sp-stage{margin:14px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));padding-bottom:24px;border-radius:20px;border:2px solid #5fd8ff70;background:#0c1c36}
-#cps-dialog[data-state=run] .sp-stage{border-color:var(--accent);background:#0e2748}
-#cps-dialog[data-state=done] .sp-stage{border-color:#ffd84d}
-.sp-time{position:absolute;inset:0 0 auto;height:12px;background:var(--accent);transform-origin:0 0}
+#cps-dialog .sp-huge{color:var(--c)}
+#cps-dialog[data-state=run] .sp-stage{background:linear-gradient(color-mix(in srgb,var(--c) 30%,transparent),color-mix(in srgb,var(--c) 10%,transparent))}
+#cps-dialog[data-state=done]{--c:var(--gold)}
+.sp-time{position:absolute;inset:0 0 auto;height:8px;background:var(--accent);transform-origin:0 0}
 .sp-live{display:flex;gap:16px 56px}
-.sp-live div{display:grid;gap:6px;min-width:9em}
+.sp-live div{display:grid;gap:6px;min-width:9em;padding:14px 20px;border:1px solid var(--panel-line);border-radius:14px;background:var(--field)}
 .sp-live b{font-size:32px;font-weight:400}
 .sp-live span{color:#aab3cf}
 #cps-dialog[data-state=ready] .sp-live{visibility:hidden}
@@ -58,36 +67,38 @@ body:has(#reaction-dialog[data-view=play]:is([data-state=wait],[data-state=go]))
 .sp-results{animation:sp-settle .5s}
 @keyframes sp-settle{from,to{pointer-events:none}}
 .sp-hero{display:grid;justify-items:center;gap:10px;text-align:center}
-.sp-big{font-size:96px;line-height:1.1}
+.sp-big{font-size:96px;line-height:1.1;color:var(--c)}
 .sp-big small{font-size:24px;margin-left:16px}
 .sp-line{font-size:24px;color:#aab3cf}
-.sp-new{padding:6px 14px;background:#ffd84d;color:#241a00}
-.sp-chart{margin:0;padding:18px;border-radius:16px;background:#0a0f1f;border:1px solid #ffffff24}
-.sp-chart figcaption{margin-bottom:14px}
+.sp-new{padding:6px 14px;border-radius:10px;background:#ffd84d;color:#241a00}
+.sp-chart{margin:0;padding:20px;border-radius:20px;border:1px solid var(--panel-line);background:linear-gradient(color-mix(in srgb,var(--c) 14%,transparent),#ffffff08 60%);box-shadow:inset 0 3px 0 var(--c)}
+.sp-chart figcaption{margin-bottom:14px;font-size:24px;color:var(--c)}
 .sp-plot{position:relative;height:208px}
 .sp-chart svg{display:block;font:16px var(--font);touch-action:manipulation}
 .sp-chart text{fill:#aab3cf}
 .sp-chart .value{fill:#04121c}
 .sp-chart .grid{fill:#ffffff1c}
 .sp-chart .bar{fill:var(--accent)}
-.sp-chart .bar.on{fill:#c4f1ff}
-.sp-chart .mean{stroke:#ffd84d;stroke-width:2;stroke-dasharray:6 6;pointer-events:none}
+.sp-chart .bar.on{fill:#fff}
+.sp-chart .mean{stroke:#fff;stroke-width:2;stroke-dasharray:6 6;pointer-events:none}
 .sp-tip{position:absolute;top:0;padding:6px 10px;background:#f4f6ff;color:#0a0f1f;white-space:nowrap;pointer-events:none}
 .sp-key{margin-top:12px!important;color:#aab3cf}
-.sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
-.sp-stats div{padding:14px 16px;border-radius:14px;background:#0f1529;border:1px solid #ffffff24}
+.sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0}
+.sp-stats div{padding:14px 16px;border-radius:14px;background:var(--field);border:1px solid var(--panel-line)}
 .sp-stats dt{color:#aab3cf}
 .sp-stats dd{margin:6px 0 0;font-size:24px}
 .sp-save{display:grid;gap:10px}
 .sp-row{display:flex;gap:10px}
-.sp-row input{flex:1;font-size:16px;background:#0a0f1f;border-color:#ffffff38;-webkit-user-select:text;user-select:text}
+.sp-row input{flex:1;border-radius:14px;background:var(--field);border-color:var(--panel-line);-webkit-user-select:text;user-select:text}
 .sp-note{color:#aab3cf}
 .sp-note:empty{display:none}
 .sp .sp-again{min-height:56px;font-size:24px}
-.sp-board h3{margin:0;font-size:24px;font-weight:400}
+.sp-board h3{margin:0;font-size:24px;font-weight:400;color:var(--c)}
+.sp-list{padding:12px 20px;border-radius:20px;border:1px solid var(--panel-line);background:linear-gradient(color-mix(in srgb,var(--c) 14%,transparent),#ffffff08 60%);box-shadow:inset 0 3px 0 var(--c)}
 .sp-board table{width:100%;border-collapse:collapse}
 .sp-board th{font-weight:400;color:#aab3cf;text-align:left}
 .sp-board :is(th,td){padding:10px 8px;border-bottom:1px solid #ffffff1c}
-.sp-board .me td{color:#ffd84d}
+.sp-board .me td{color:var(--c)}
+.sp-board tr:last-child td{border-bottom:0}
 .sp-board td:nth-child(2){overflow-wrap:anywhere}
 @media(max-width:560px){.sp-huge,.sp-big{font-size:64px}.sp-say{font-size:16px}.sp-live{gap:16px 24px}.sp-live div{min-width:7em}.sp-stats{grid-template-columns:1fr 1fr}}

@@ -245,7 +245,7 @@ function filter() {
 }
 
 function build() {
-  const main = el('div', 'xp-main'), side = el('aside', 'xp-side');
+  const main = el('div', 'xp-main'), side = el('aside', 'xp-side'), pack = el('section', 'panel xp-pack');
 
   const search = Object.assign(el('input', 'xp-search'), { type: 'search', placeholder: `Search ${data.entries.length.toLocaleString('en-GB')} blocks`, autocomplete: 'off', spellcheck: false });
   search.setAttribute('aria-label', 'Search blocks');
@@ -270,7 +270,7 @@ function build() {
     return b;
   });
 
-  ui.groups = el('div', 'xp-groups');
+  ui.groups = el('div', 'xp-groups seg');
   for (const [id, name] of [['all', 'All'], ...data.groups]) {
     const b = button('xp-tab', name);
     b.dataset.group = id;
@@ -286,7 +286,9 @@ function build() {
   const bar = el('div', 'xp-bar');
   bar.append(search, ui.groups);
 
-  main.append(el('p', 'xp-label', 'Quick picks'), quick, bar);
+  const top = el('section', 'panel ore');
+  top.append(el('h3', '', 'Quick picks'), quick);
+  main.append(top, bar);
   ui.tiles = new Map();
   ui.sections = data.groups.map(([id, name]) => {
     const section = el('section', 'xp-section'), grid = el('div', 'xp-grid');
@@ -313,15 +315,15 @@ function build() {
   main.append(ui.none);
 
   const head = el('div', 'xp-sidehead');
-  ui.count = el('b');
-  ui.clear = button('xp-link', 'Clear');
+  ui.count = el('h3');
+  ui.clear = button('xp-link quiet', 'Clear');
   ui.clear.addEventListener('click', () => { chosen.clear(); changed(); });
   head.append(ui.count, ui.clear);
   ui.empty = el('p', 'xp-hint', 'Tap the blocks you want to see through walls. Pick as many as you like.');
   ui.list = el('ul', 'xp-list');
   ui.rows = new Map();
   ui.warn = el('p', 'xp-warn');
-  ui.make = button('xp-make', 'Make my pack');
+  ui.make = button('xp-make go', 'Make my pack');
   ui.make.addEventListener('click', download);
   ui.status = el('p', 'xp-status');
   ui.status.setAttribute('role', 'status');
@@ -337,7 +339,11 @@ function build() {
     el('p', '', `For Minecraft Java ${data.minecraft}, with or without Sodium. Turn Iris shaders off.`),
     el('p', '', 'Everything else in the world looks normal. Minecraft doesn’t draw areas that are sealed off underground, so buried blocks show up once you are within about a chunk, and from further away through caves and open air.'),
     el('p', '', 'Many public servers ban xray packs. Use it on your own world or where it’s allowed.'));
-  side.append(head, ui.empty, ui.list, ui.warn, ui.make, ui.status, help);
+  const about = el('section', 'panel');
+  about.dataset.c = 'purple';
+  about.append(help);
+  pack.append(head, ui.empty, ui.list, ui.warn, ui.make, ui.status);
+  side.append(pack, about);
   root.replaceChildren(main, side);
   filter();
   changed();

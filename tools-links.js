@@ -45,8 +45,11 @@
 
   for (const t of tools) {
     if (!t.el) continue;
+    t.el.tabIndex = -1;
     // Opening a tool puts its address in the bar.
     new MutationObserver(() => {
+      // The browser focuses the first button, the back arrow, and may ring it.
+      if (t.el.open && document.activeElement?.classList.contains('tool-back')) t.el.focus({ preventScroll: true });
       if (syncing) return;
       if (t.el.open && slugFromPath() !== t.slug) history.pushState({ tool: t.slug }, '', `/tools/${t.slug}`);
     }).observe(t.el, { attributes: true, attributeFilter: ['open'] });

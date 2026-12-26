@@ -11,9 +11,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261226214854" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/font/neo-pixel.css?v=20261226214854">
-<link rel="stylesheet" href="/2fa/style.css?v=20261226214854">
+<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261226222642" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261226222642">
+<link rel="stylesheet" href="/2fa/style.css?v=20261226222642">
 </head>
 <body>
 
@@ -22,7 +22,7 @@
 <section id="lock" hidden>
   <form class="lock-box" id="unlock-form" autocomplete="off">
     <div class="lock-icon" id="lock-icon">
-      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#a8c7fa" stroke-width="2" stroke-linecap="round"><rect x="7" y="14" width="18" height="13" rx="3.5"/><path class="shackle" d="M11 14v-3a5 5 0 0 1 10 0v3"/><circle cx="16" cy="20.5" r="1.4" fill="#a8c7fa" stroke="none"/></svg>
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#4fd46b" stroke-width="2" stroke-linecap="round"><rect x="7" y="14" width="18" height="13" rx="3.5"/><path class="shackle" d="M11 14v-3a5 5 0 0 1 10 0v3"/><circle cx="16" cy="20.5" r="1.4" fill="#4fd46b" stroke="none"/></svg>
     </div>
     <h1>2FA codes</h1>
     <p>Enter your 2FA password to continue</p>
@@ -50,6 +50,7 @@
 
 <main id="app" hidden><div class="wrap">
   <div class="top">
+    <a class="back" href="https://neoragdoll.co.uk/tools" aria-label="Back to Tools"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1>2FA codes</h1>
     <div class="top-actions">
       <button class="icon-btn rip" id="change" data-tip="Change password" aria-label="Change password"></button>
@@ -116,6 +117,6 @@
 </dialog>
 
 <div id="toast" role="status"></div>
-<script type="module" src="/2fa/app.js?v=20261226214854"></script>
+<script type="module" src="/2fa/app.js?v=20261226222642"></script>
 </body>
 </html>
