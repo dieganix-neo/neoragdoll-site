@@ -515,14 +515,15 @@
 
   // ---------- keep the screens moving, cheaply ----------
   const busy = () => document.hidden || document.querySelector('dialog[open]');
-  let timer = 0;
+  let timer = 0, turn = 0;   // a third of the cards at a time, so no single frame has to draw them all
   function tick() {
     if (busy() || still.matches) { clearInterval(timer); timer = 0; return; }
     const now = performance.now();
-    for (const card of cards) if (card.seen) draw(card, now);
+    turn = (turn + 1) % 3;
+    cards.forEach((card, i) => { if (card.seen && i % 3 === turn) draw(card, now); });
   }
   function wake() {
-    if (!timer && !busy() && !still.matches) timer = setInterval(tick, 100);
+    if (!timer && !busy() && !still.matches) timer = setInterval(tick, 1000 / 30);
   }
   const sizes = new ResizeObserver(list => {
     for (const { target, contentRect } of list) {

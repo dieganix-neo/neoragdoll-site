@@ -18,6 +18,7 @@ const css = `
   -webkit-backdrop-filter:blur(var(--lg-blur,3px)) saturate(170%) brightness(1.06);backdrop-filter:blur(var(--lg-blur,3px)) saturate(170%) brightness(1.06);
   transition:scale .5s cubic-bezier(.25,1.9,.45,1),translate .5s cubic-bezier(.25,1.9,.45,1),box-shadow .3s;scale:var(--lg-sx,1) var(--lg-sy,1);translate:var(--lg-x,0) var(--lg-y,0)}
 .lg.lg-refract{backdrop-filter:var(--lg-filter)!important;-webkit-backdrop-filter:var(--lg-filter)!important}
+.lg.lg-painted{-webkit-backdrop-filter:none;backdrop-filter:none}
 .lg::before,.lg::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1}
 .lg::before{padding:1.2px;background:linear-gradient(var(--lg-a,135deg),rgba(255,255,255,.95),rgba(255,255,255,.18) 28%,rgba(255,255,255,0) 48%,rgba(255,255,255,.12) 72%,rgba(255,255,255,.7));
   -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.85;transition:opacity .3s}
@@ -123,6 +124,9 @@ function buildFilter(id, w, h, radius, opts) {
 export function liquidGlass(el, opts = {}) {
   // bare: the glass itself is drawn elsewhere (in WebGL); only add the springy press behaviour.
   el.classList.add(opts.bare ? 'lg-bare' : 'lg');
+  // painted: whatever is behind this glass already draws itself blurred there (motes.js), so there is no
+  // backdrop filter, which is slow on many large panels over a moving background.
+  if (opts.painted) el.classList.add('lg-painted', ...(supportsRefraction ? ['lg-lens'] : []));
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
   if (opts.tint) el.style.setProperty('--lg-tint', opts.tint);
   if (opts.frost != null) el.style.setProperty('--lg-blur', opts.frost + 'px');
@@ -130,7 +134,7 @@ export function liquidGlass(el, opts = {}) {
   let lastKey = '';
 
   function refresh() {
-    if (!supportsRefraction) return;
+    if (!supportsRefraction || opts.painted) return;
     const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
     if (!w || !h) return;
     const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
@@ -141,7 +145,7 @@ export function liquidGlass(el, opts = {}) {
     el.style.setProperty('--lg-filter', `url(#${id})`);
     el.classList.add('lg-refract');
   }
-  if (!opts.bare) {
+  if (!opts.bare && !opts.painted) {
     refresh();
     new ResizeObserver(refresh).observe(el);
   }
