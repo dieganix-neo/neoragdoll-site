@@ -100,7 +100,7 @@
         for (let x = 0; x < w; x += 8) box(r, x, h - 28 - hash(x, 1) * 12, 8, 14, '#23894a');
         box(r, w - 34, 9, 14, 14, '#ffd84d'); box(r, 14, 14, 22, 5, '#f4f6ff'); box(r, 19, 10, 11, 4, '#f4f6ff');
       });
-      const squares = once('squares', w, h, r => { for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) box(r, x, y, 6, 6, (x + y) / 6 % 2 ? '#3b4258' : '#262c3f'); });
+      const squares = once('squares', w, h, r => { for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) box(r, x, y, 6, 6, (x + y) / 6 % 2 ? '#8b93ad' : '#6f7792'); });
       c.drawImage(room, 0, 0);
       if (cut) c.drawImage(squares, 0, 0, Math.round(cut), h, 0, 0, Math.round(cut), h);
       picture(c, CAT, w / 2 - 28, h - 60, 4);
