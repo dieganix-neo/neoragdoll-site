@@ -71,9 +71,15 @@ jobs:
             Write-Host $file $certificate.Subject $certificate.NotAfter
             foreach ($name in 'TrustedPublisher', 'Root') { $store = New-Object System.Security.Cryptography.X509Certificates.X509Store $name, 'LocalMachine'; $store.Open('ReadWrite'); $store.Add($certificate); $store.Close() }
           }
-          pnputil /add-driver "$driver\Scream.inf"
-          Write-Host 'installing'
-          & "$pwd\scream\Install\helpers\devcon-x64.exe" install "$driver\Scream.inf" '*Scream'
+          $install = Start-Process "$pwd\scream\Install\helpers\devcon-x64.exe" -ArgumentList 'install', "`"$driver\Scream.inf`"", '*Scream' -PassThru -NoNewWindow
+          # Windows still asks whether to trust the driver: say yes
+          $shell = New-Object -ComObject WScript.Shell
+          for ($i = 0; $i -lt 12 -and -not $install.HasExited; $i++) { Start-Sleep 3; if ($shell.AppActivate('Windows Security')) { Start-Sleep -Milliseconds 500; $shell.SendKeys('%i') } }
+          if (-not $install.HasExited) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height
+            [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            Write-Host "JPG error-driver $([Convert]::ToBase64String($m.ToArray()))"; Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle | Out-Host; throw 'The driver did not install.'
+          }
           Set-Service audiosrv -StartupType Manual; Start-Service audiosrv
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: Try it out
