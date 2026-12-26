@@ -1,5 +1,5 @@
 // Runs the real exe on Windows, records a window that flashes once a second, and measures the videos it saves.
-//   node test/test.mjs          everything that works without a sound device
+//   node test/test.mjs picture  everything that works without a sound device
 //   node test/test.mjs sound    only the sound, on a PC with a sound device
 // (after build.ps1 and npm install playwright-core ffmpeg-static)
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
