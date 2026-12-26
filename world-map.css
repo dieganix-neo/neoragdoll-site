@@ -138,4 +138,19 @@ body #worldmap-dialog .dialog-head{margin:0;padding-left:max(16px,env(safe-area-
   .wm-cardtext{flex:1}
   .wm-app:has(.wm-card:not([hidden])) :is(.wm-tools,.wm-place){bottom:calc(12px + var(--card,0px) + var(--hud,0px) + env(safe-area-inset-bottom))}
 }
+@media (max-width:1240px) and (min-width:601px){
+  .wm-app.is-riding .wm-card:not(.is-mini){flex-wrap:wrap}
+  .wm-app.is-riding .wm-card:not(.is-mini) .wm-ways{order:1;flex:1 0 100%}
+}
+/* The bar over a player's view made small, out of the way in the corner */
+.wm-app.is-riding .wm-card.is-mini{left:auto;right:12px;top:12px;bottom:auto;transform:none;width:auto;flex-wrap:nowrap;gap:0;padding:3px;border-radius:14px;background:#0a0b10a8}
+.wm-more{width:auto!important;display:flex;align-items:center;gap:4px;padding:0 6px 0 5px}
+.wm-card .wm-more .wm-face{width:34px;height:34px}
+/* A player's view over the whole screen: always 16:9, black around it */
+.wm-app.is-full{position:fixed;inset:0;z-index:30;width:100%;height:100%;background:#000;align-items:center;justify-content:center;container-type:size}
+.wm-app.is-full .wm-panel{display:none}
+.wm-app.is-full .wm-stage{flex:none;margin:0;width:min(100cqw,100cqh*16/9);height:min(100cqh,100cqw*9/16);border-radius:0}
+.wm-app.is-full .wm-stage::after{display:none}
+.wm-app.is-full .wm-hud{bottom:0}
+.wm-app.is-full .wm-hint{left:12px;top:12px;max-width:calc(100% - 160px);transform:none;text-align:left}
 @media (prefers-reduced-motion:reduce){.wm-spin{animation-duration:3s}.wm-panel,.wm-hint{transition:none}}
