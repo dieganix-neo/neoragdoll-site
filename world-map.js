@@ -40,6 +40,7 @@ const HTML = `
     <div class="wm-hud" role="img" hidden></div>
     <div class="wm-card" hidden></div>
     <section class="wm-bag" hidden aria-label="Inventory"><header><h3></h3><button class="wm-x" type="button" aria-label="Close inventory">${icon('M6 6l12 12M18 6 6 18')}</button></header><p class="wm-about"></p></section>
+    <div class="wm-chat"></div>
     <div class="wm-tools">
       <button type="button" data-do="north" aria-label="Turn back to north"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><path d="M15 3l5 12H10z" fill="#ff3346"/><path d="M15 27l-5-12h10z" fill="#fff"/></svg></button>
       <button type="button" data-do="top" aria-label="Look straight down">${icon('M12 3v13M6.5 11 12 16.5 17.5 11M4 21h16')}</button>
@@ -57,6 +58,7 @@ let view, code, $, running = false, opening = 0;
 let live = { boot: '', since: 0, tiles: 0 }, info = null, players = [], clock = 0, clockAt = 0, asleep = false, online = false;
 let picked = null, following = false, show = { names: true, day: false }, glide = null, pollTimer, pollStop, lastInput = 0, listAt = 0, labels = new Map();
 let dim = 'overworld', nextOf = {}, line = null, bag = null, bagOpen = false;
+let chat = null;
 let full = false, mini = false, wasMini = false, crossing = false;   // the player's view over the whole screen, and its bar made small
 
 // ---------- opening and closing ----------
@@ -68,7 +70,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226232558'), import('/world-map-mobs.js?v=20261226232558'), import('/world-map-hud.js?v=20261226232558')]);
+    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261226233611'), import('/world-map-mobs.js?v=20261226233611'), import('/world-map-hud.js?v=20261226233611')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode, ...hudCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -78,6 +80,7 @@ async function open() {
     await view.load();
     if (mine !== opening) return;
     controls();
+    import('/world-map-chat.js?v=20261226233611').then(c => { if (mine === opening) chat = c.startChat($('.wm-chat'), { players: () => players.map(p => p.name) }); }).catch(() => {});
     running = true;
     requestAnimationFrame(frame);
     const q = new URLSearchParams(location.pathname.startsWith('/tools/world-map') ? location.search : '');
@@ -94,6 +97,8 @@ function shut() {
   running = false;
   fullScreen(false);
   mini = false;
+  chat?.close();
+  chat = null;
   clearTimeout(pollTimer);
   pollStop?.abort();
   hangUp();
@@ -194,7 +199,7 @@ function hangUp() {
 function listen(jump) {
   hangUp();
   clearTimeout(pollTimer);
-  const f = view.focus || view.camera, wide = view.small ? 160 : 224, began = performance.now();
+  const f = view.focus || view.camera, wide = view.small ? 288 : 352, began = performance.now();
   const l = line = { id: 0, every: 50, x: Math.round(f.x), z: Math.round(f.z), watch: view.eyes?.id || 0, heard: began, asked: began, quick: Infinity, late: 0, hidden: 0 };
   l.source = new EventSource(`${API}/stream?dim=${dim}&x=${l.x}&z=${l.z}&r=${wide}&watch=${l.watch}`);
   const again = after => {
@@ -483,7 +488,7 @@ function pockets() {
   box.hidden = !(m && bagOpen);
   if (m) {
     const wide = stage.clientWidth;
-    code.drawHud(hud, bag, code.fit((wide - 20) / (bag.items.off ? 242 : 182), full ? Math.max(1, stage.clientHeight / 240) : view.ride ? 3 : 2), view.items, !!m.player?.left);
+    code.drawHud(hud, bag, code.fit((wide - 20) / (bag.items.off ? 242 : 182), full ? Math.max(1, stage.clientHeight / 240) : Math.min(view.ride ? 3 : 2, Math.max(1, stage.clientHeight / 160))), view.items, !!m.player?.left);
     if (bagOpen) {
       box.querySelector('h3').textContent = `${m.player.name}’s inventory`;
       code.drawBag(box, bag, code.fit(Math.min((wide - 38) / 176, (stage.clientHeight - bar - 135) / 166), full ? 5 : 3), view.items, () => view.figure(m), view.skin(m.player.skin).image ? 1 : 0);
@@ -634,12 +639,13 @@ function hint(text) {
 }
 
 function onKey(e) {
-  if (!view || e.target.matches?.('input[type=text]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!view || e.target.matches?.('input[type=text],.wm-chatbox *') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && (picked || view.fly)) {
     e.preventDefault(); e.stopPropagation();
     if (bagOpen) showBag(false); else if (full) fullScreen(false); else if (view.ride) ride(null); else if (picked) pick(null); else stopFlying();
     return;
   }
+  if (e.code === 'KeyT' && chat && !chat.open) { e.preventDefault(); return chat.show(true); }
   if (e.target.matches?.('button,input') && ['Space', 'Enter'].includes(e.code)) return;
   if (view.ride) {
     if (e.code === 'KeyE' && bag && !e.repeat) { e.preventDefault(); showBag(!bagOpen); }

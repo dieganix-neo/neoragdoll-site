@@ -142,6 +142,39 @@ body #worldmap-dialog .dialog-head{margin:0;padding-left:max(16px,env(safe-area-
   .wm-app.is-riding .wm-card:not(.is-mini){flex-wrap:wrap}
   .wm-app.is-riding .wm-card:not(.is-mini) .wm-ways{order:1;flex:1 0 100%}
 }
+/* Chat */
+.wm-chat{position:absolute;z-index:2;left:calc(12px + env(safe-area-inset-left));bottom:calc(60px + var(--card,0px) + var(--hud,0px) + env(safe-area-inset-bottom));width:min(360px,calc(100% - 24px));display:grid;gap:8px;justify-items:start;pointer-events:none}
+.wm-app.is-riding .wm-chat{bottom:calc(12px + var(--hud,0px))}
+.wm-chat>*{pointer-events:auto}
+.wm-chatbtn{height:48px;padding:0 14px 0 12px;display:flex;align-items:center;gap:8px;border-radius:14px;background:#0b0d14d9;border:1px solid #ffffff2e}
+.wm-chatbtn:hover{background:#20222ce6}
+.wm-chatbtn b{min-width:24px;padding:1px 6px;border-radius:10px;background:var(--c);color:#000;text-align:center;box-sizing:border-box}
+.wm-chatbox{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;max-height:min(340px,max(48cqh,min(230px,100cqh - var(--hud,0px) - 24px)));padding:6px 10px 10px;border-radius:16px;background:#07080ce0;border:1px solid #ffffff30}
+.wm-stage{container-type:size}
+.wm-chatbox header{display:flex;align-items:center;justify-content:space-between;margin:0 -6px -4px 4px}
+.wm-chatbox h3{margin:0;font-size:16px}
+.wm-chatlog{flex:1 1 160px;min-height:40px;overflow-y:auto;overscroll-behavior:contain;outline-offset:2px}
+.wm-chat .mcline{font:16px/18px "NEO Craft",monospace;overflow-wrap:anywhere;white-space:pre-wrap;padding:2px 4px;user-select:text;-webkit-user-select:text}
+.wm-chat .mcline span span{text-shadow:2px 2px 0 var(--shadow)}
+.wm-chat .mcline .b{text-shadow:2px 0 0 currentColor,2px 2px 0 var(--shadow),4px 2px 0 var(--shadow)}
+.wm-chat .mcline .i{font-style:italic}
+.wm-chat .mcline time{color:#a5abb3;margin-right:10px}
+.wm-floats{pointer-events:none!important;justify-self:stretch}
+.wm-floats .mcline{background:#000a;transition:opacity 1s}
+.wm-floats .is-out{opacity:0}
+.wm-chatnote{margin:0 4px;color:#ffd479}
+.wm-chatbox form{display:grid;gap:8px;margin:0}
+.wm-chatbox form>div{display:flex;gap:8px}
+.wm-chatbox label{display:flex;align-items:center;gap:10px;color:#fffc}
+.wm-chatbox input:not([type=checkbox]){min-width:0;margin:0;width:100%;height:44px;padding:0 12px;box-sizing:border-box;border-radius:12px;background:#000a;border:1px solid #ffffff3d;color:#fff;font:16px var(--font)}
+.wm-chatbox label .wm-as{height:36px;flex:1}
+.wm-say label{white-space:nowrap}
+.wm-chatbox input:focus{outline:none;border-color:var(--c)}
+.wm-chatbox form>div button{flex:none;height:44px;margin:0;padding:0 16px;border-radius:12px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 40%,#0a0c12);white-space:nowrap}
+@container (max-height:420px){   /* a phone on its side */
+  .wm-app .wm-chat:has(.wm-chatbox:not([hidden])){bottom:12px;z-index:4}
+  .wm-chatbox{max-height:calc(100cqh - 24px)}
+}
 /* The bar over a player's view made small, out of the way in the corner */
 .wm-app.is-riding .wm-card.is-mini{left:auto;right:12px;top:12px;bottom:auto;transform:none;width:auto;flex-wrap:nowrap;gap:0;padding:3px;border-radius:14px;background:#0a0b10a8}
 .wm-more{width:auto!important;display:flex;align-items:center;gap:4px;padding:0 6px 0 5px}
@@ -152,5 +185,10 @@ body #worldmap-dialog .dialog-head{margin:0;padding-left:max(16px,env(safe-area-
 .wm-app.is-full .wm-stage{flex:none;margin:0;width:min(100cqw,100cqh*16/9);height:min(100cqh,100cqw*9/16);border-radius:0}
 .wm-app.is-full .wm-stage::after{display:none}
 .wm-app.is-full .wm-hud{bottom:0}
+@media (orientation:portrait){   /* there is room for the chat under the picture */
+  .wm-app.is-full .wm-stage{overflow:visible}
+  .wm-app.is-full .wm-chat{top:calc(100% + 12px);bottom:auto;align-content:start}
+  .wm-app.is-full .wm-chatbox{max-height:min(320px,(100vh - 56.25vw)/2 - 24px)}
+}
 .wm-app.is-full .wm-hint{left:12px;top:12px;max-width:calc(100% - 160px);transform:none;text-align:left}
 @media (prefers-reduced-motion:reduce){.wm-spin{animation-duration:3s}.wm-panel,.wm-hint{transition:none}}

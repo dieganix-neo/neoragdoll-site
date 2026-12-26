@@ -11,37 +11,39 @@ const store = {   // private windows can refuse storage
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 
+// Every colour in Minecraft chat has a shadow of a quarter of its brightness.
+const shadow = c => '#' + [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) >> 2).toString(16).padStart(2, '0')).join('');
+/** One message as the game writes it. Also used by /world-map-chat.js. */
+export function lineOf(m, time) {
+  const line = document.createElement('div');
+  line.className = 'mcline';
+  if (time) {
+    const t = document.createElement('time');
+    t.textContent = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    line.append(t);
+  }
+  const words = document.createElement('span');
+  for (const p of m.s) {
+    const s = document.createElement('span');
+    s.textContent = p.t;
+    const c = p.c || WHITE;
+    s.style.color = c;
+    s.style.setProperty('--shadow', shadow(c));
+    if (p.b) s.classList.add('b');
+    if (p.i) s.classList.add('i');
+    if (p.u || p.x) s.style.textDecorationLine = (p.u ? 'underline ' : '') + (p.x ? 'line-through' : '');
+    words.append(s);
+  }
+  line.append(words);
+  return line;
+}
+
 export function startChat({ rcon, handleErr, toast, headUrl, open, online }) {
   const log = $('#chatLog'), pop = $('#chatPop'), nameIn = $('#chatName'), textIn = $('#chatText');
   let boot = 'new', last = 0, first = true, missing = false;
   let visible = false, running = false, timer = 0, lastNews = Date.now(), unread = 0, namesSig = '';
 
   /* ---------- messages ---------- */
-  // Every colour in Minecraft chat has a shadow of a quarter of its brightness.
-  const shadow = c => '#' + [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) >> 2).toString(16).padStart(2, '0')).join('');
-  function lineOf(m, time) {
-    const line = document.createElement('div');
-    line.className = 'mcline';
-    if (time) {
-      const t = document.createElement('time');
-      t.textContent = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      line.append(t);
-    }
-    const words = document.createElement('span');
-    for (const p of m.s) {
-      const s = document.createElement('span');
-      s.textContent = p.t;
-      const c = p.c || WHITE;
-      s.style.color = c;
-      s.style.setProperty('--shadow', shadow(c));
-      if (p.b) s.classList.add('b');
-      if (p.i) s.classList.add('i');
-      if (p.u || p.x) s.style.textDecorationLine = (p.u ? 'underline ' : '') + (p.x ? 'line-through' : '');
-      words.append(s);
-    }
-    line.append(words);
-    return line;
-  }
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const toEnd = () => { log.scrollTop = log.scrollHeight; $('#chatNew').hidden = true; };
   function note(text) { log.innerHTML = ''; const d = document.createElement('div'); d.className = 'dim'; d.textContent = text; log.append(d); }
@@ -96,7 +98,7 @@ export function startChat({ rcon, handleErr, toast, headUrl, open, online }) {
   log.addEventListener('scroll', () => { if (atEnd()) $('#chatNew').hidden = true; });
 
   /* ---------- speaking ---------- */
-  nameIn.value = store.get(NAME_KEY) || '';
+  nameIn.value = store.get(NAME_KEY) || 'dieganix';
   let online_ = [];
   function names() {
     const sig = online_.join() + '|' + nameIn.value.toLowerCase();
