@@ -7,7 +7,7 @@
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238', e: '#a81c38' };
 
   // ---------- icons, 12 by 12 ----------
   const ICONS = {
@@ -23,10 +23,14 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    reaction: `.......yyy.. ......yyy... .....yyy.... ....yyy..... ...yyy...... ..yyyyyyyy.. .yyyyyyyy... .....yyy.... ....yyy..... ...yyy...... ...yy....... ..yy........`,
+    cps: `...yy....... y..yy..y.... .y.....y.... ...ww....... ...ww....... yy.wwww..... yy.wwwwww... ...wwwwwww.. .wwwwwwwww.. .wwwwwwwww.. ..wwwwwww... ...sssss....`,
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
+    pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -228,6 +232,21 @@
       picture(c, rows(ICONS.krillion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
       if (f === 1) text(c, `+${deep / 10}`, w / 2, y + 17, '#ffd84d', 8, 'center');
     },
+    reaction(c, t, w, h) {
+      // Red, green, a tap, and the time it took.
+      const p = t % 4, ms = pick([214, 187, 243, 198], t, 4), go = p >= 1.8, hit = p >= 1.8 + ms / 1000 * 1.6;
+      box(c, 0, 0, w, h, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226');
+      text(c, hit ? `${ms} ms` : go ? 'TAP!' : 'WAIT', w / 2, 40, go && !hit ? '#04210f' : '#f4f6ff', 16, 'center');
+      for (let i = 0; i < 5; i++) { const on = i < Math.floor(t / 4) % 4 + (hit ? 1 : 0); box(c, w / 2 - 28 + i * 12, 54, 8, 8, go && !hit ? '#04210f' : '#f4f6ff'); if (!on) box(c, w / 2 - 27 + i * 12, 55, 6, 6, hit ? '#0d2a52' : go ? '#4fd46b' : '#b81226'); }
+    },
+    cps(c, t, w, h) {
+      // Taps pile up into the graph of the test
+      const n = 14, p = t % 7, at = Math.min(n, p * 2.6), wide = Math.floor((w - 24) / n);
+      for (let y = 34; y < h - 8; y += 13) box(c, 12, y, w - 24, 1, '#ffffff1c');
+      for (let i = 0; i < at; i++) { const v = (22 + hash(i, Math.floor(t / 7) % 5) * 22) * clamp(at - i); box(c, 12 + i * wide, h - 8 - v, wide - 2, v, '#5fd8ff'); }
+      text(c, (at < n ? 7 + hash(Math.floor(t * 4), 3) * 4 : 9.4).toFixed(1), 12, 24, at < n ? '#f4f6ff' : '#ffd84d', 16);
+      text(c, 'CPS', w - 12, 22, '#8b93ad', 8, 'right');
+    },
     server(c, t, w, h) {
       // A small rack with working lights, and one square for every place on the server, filled by a face for each player.
       const { up, count } = online, light = up ? '#4fd46b' : up === false ? '#ff3346' : '#ffd84d', left = Math.round(w / 2 - 65);
@@ -272,6 +291,28 @@
       c.globalAlpha = 1;
       picture(c, POINTER, x + press, y + press, 3);
       text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
+    },
+    timer(c, t, w, h) {
+      // A countdown floating over a game, which goes gold when the time is up.
+      const p = t % 9, left = Math.max(0, 7 - Math.floor(p)), up = p >= 7, x = Math.round(w / 2 - 38), y = 15;
+      const game = once('game', w, h, r => {
+        box(r, 0, 0, w, h, '#1c2f6b'); for (let i = 0; i < 26; i++) box(r, hash(i, 2) * w, hash(i, 3) * 46, 1, 1, '#8fa6e8');
+        for (let i = 0; i < w; i += 8) { const b = 14 + Math.round(hash(i, 9) * 4) * 4; box(r, i, h - b, 8, b, '#23894a'); box(r, i, h - b, 8, 3, '#4fd46b'); }
+      });
+      c.drawImage(game, 0, 0);
+      box(c, x - 1, y - 1, 78, 42, '#5a6796'); box(c, x, y, 76, 40, '#0b0f1d'); box(c, x + 44, y, 32, 14, '#141a33');
+      if (!up || Math.floor(t * 2) % 2) text(c, `00:0${left}`, x + 38, y + 24, up || left <= 3 ? '#ffd84d' : '#f4f6ff', 16, 'center');
+      text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
+      box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
+    },
+    pin(c, t, w, h) {
+      // A window gets pinned, then the other one slides behind it instead of over it.
+      const p = still.matches ? 3 : t % 5, x = Math.round(w / 2 - 34), put = p > 1.2, side = clamp(p < 1.2 ? 1 - p * 2 : p < 4.3 ? (p - 1.8) * .8 : 1 - (p - 4.3) * 2);
+      const app = (ax, ay, colour, bar) => { box(c, ax, ay, 44, 30, '#05060d'); box(c, ax + 1, ay + 1, 42, 28, colour); box(c, ax + 1, ay + 1, 42, 6, bar); box(c, ax + 38, ay + 3, 2, 2, '#f4f6ff'); for (let i = 0; i < 3; i++) box(c, ax + 5, ay + 11 + i * 5, 30 - i * 8, 2, '#ffffff50'); };
+      const pinned = () => app(x, 24, '#27407c', put ? '#a8c7fa' : '#4f6fb4'), other = () => app(x + 60 - side * 36, 34, '#5a3350', '#a05c86');
+      if (put) { other(); pinned(); } else { pinned(); other(); }
+      const drop = put ? 0 : Math.round((1 - clamp(p / 1.2)) ** 2 * 26 + 3);
+      picture(c, rows(ICONS.pin), x + 17, 16 - drop);
     },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;
@@ -319,6 +360,18 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
     } },
+    'reaction-open': { art: 'reaction', note: 'Tap when it turns green', live() {
+      const s = read('neo-reaction');
+      if (!s?.best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best} ms`, glow: 'gold' };
+      return { text: `Your best: ${s.best} ms` };
+    } },
+    'cps-open': { art: 'cps', note: 'Clicks per second', live() {
+      const s = read('neo-cps'), best = Math.max(0, ...Object.values(s?.best || {}));
+      if (!best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.bestCps} CPS`, glow: 'gold' };
+      return { text: `Your best: ${best} CPS` };
+    } },
     'krillion-open': { art: 'krillion', note: 'Say the rarest answer', live() {
       const s = read('neo-krillion') || read('neo-kriilion');
       if (!s?.best) return;
@@ -331,6 +384,8 @@
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
+    'timer-open': { art: 'timer', note: 'Windows app' },
+    'pin-open': { art: 'pin', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
