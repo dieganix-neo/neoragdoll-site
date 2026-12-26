@@ -24,6 +24,8 @@
     while (motes.length < n) motes.push(make()); motes.length = n;
   }
   function draw(now) {
+    // 30 frames a second is plenty for a slow drift, and every frame makes the glass cards above blur again.
+    if (last && now - last < 30) { frame = requestAnimationFrame(draw); return; }
     const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
     ctx.clearRect(0, 0, w, h); ctx.globalCompositeOperation = 'lighter';
     const t = now / 1000;

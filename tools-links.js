@@ -18,6 +18,8 @@
   ];
   // Apps for your computer have no page of their own: the button downloads them.
   for (const b of document.querySelectorAll('[data-download]')) b.addEventListener('click', () => { location.href = b.dataset.download; });
+  // The typing test has its own site.
+  for (const b of document.querySelectorAll('[data-link]')) b.addEventListener('click', () => { location.href = b.dataset.link; });
   for (const t of tools) t.el = document.querySelector(t.dialog);
   const bySlug = slug => tools.find(t => t.slug === slug);
   const slugFromPath = () => (location.pathname.match(/^\/tools\/([a-z-]+)\/?$/) || [])[1] || null;

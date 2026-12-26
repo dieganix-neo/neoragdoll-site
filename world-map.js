@@ -62,7 +62,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226010407'), import('/world-map-mobs.js?v=20261226010407')]);
+    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226012538'), import('/world-map-mobs.js?v=20261226012538')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode };
     view = new code.WorldView($('.wm-canvas'), API, files);

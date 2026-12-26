@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#323437">
+<title>Typing test | NEO</title>
+<meta name="description" content="A clean typing speed test: your WPM, accuracy and consistency, a graph of every second, and a leaderboard.">
+<link rel="canonical" href="https://typetest.neoragdoll.co.uk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="Typing test | NEO">
+<meta property="og:description" content="How fast can you type? Get your WPM and a place on the leaderboard.">
+<meta property="og:url" content="https://typetest.neoragdoll.co.uk/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261226012538" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261226012538">
+<link rel="stylesheet" href="/typetest/style.css?v=20261226012538">
+</head>
+<body>
+<div id="app">
+  <header class="quiet">
+    <a class="logo" href="https://neoragdoll.co.uk/"><b>NEO</b> typetest</a>
+    <button type="button" class="link" id="open-board"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4h2v2h2v2h2V4h2v4h2V6h2V4h2v8H1zM7 2h2v2H7zM1 13h14v2H1z"/></svg>leaderboard</button>
+  </header>
+
+  <main>
+    <h1 class="sr">Typing test</h1>
+    <section id="test">
+      <div class="config quiet" id="config">
+        <div class="group"><button type="button" data-toggle="punctuation">@ punctuation</button><button type="button" data-toggle="numbers"># numbers</button></div>
+        <i></i>
+        <div class="group"><button type="button" data-mode="time">time</button><button type="button" data-mode="words">words</button></div>
+        <i></i>
+        <div class="group" id="sizes"></div>
+      </div>
+      <div class="stage">
+        <div class="live"><span id="clock"></span><span id="live-wpm"></span><span id="caps" hidden>caps lock is on</span></div>
+        <div id="words-box">
+          <div id="words" aria-hidden="true"><div id="caret"></div></div>
+          <input id="typing" type="text" aria-label="Type the words you see" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" data-1p-ignore data-lpignore="true">
+          <p id="nudge">Tap here or press any key to type</p>
+        </div>
+        <button type="button" class="icon" id="restart" aria-label="Restart test"></button>
+      </div>
+    </section>
+
+    <section id="result" tabindex="-1" hidden>
+      <div class="top">
+        <div class="big">
+          <div><span>wpm</span><b id="r-wpm"></b></div>
+          <div><span>acc</span><b id="r-acc"></b></div>
+          <p id="r-best" hidden>new best!</p>
+        </div>
+        <div class="chart" id="chart"></div>
+      </div>
+      <dl class="more">
+        <div><dt>test</dt><dd id="r-test"></dd></div>
+        <div><dt>raw</dt><dd id="r-raw"></dd></div>
+        <div><dt>characters</dt><dd id="r-chars"></dd><small>right/wrong/extra/missed</small></div>
+        <div><dt>consistency</dt><dd id="r-con"></dd></div>
+        <div><dt>time</dt><dd id="r-time"></dd></div>
+      </dl>
+      <form id="save" autocomplete="off">
+        <label for="name">Put it on the leaderboard</label>
+        <input id="name" maxlength="16" placeholder="your name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" required>
+        <button id="save-btn">save</button>
+      </form>
+      <p id="save-note" role="status"></p>
+      <div class="after">
+        <button type="button" class="link" id="next"></button>
+        <button type="button" class="link" id="again"></button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="quiet">
+    <p class="keys"><kbd>tab</kbd> + <kbd>enter</kbd> or <kbd>esc</kbd> to restart</p>
+    <button type="button" class="link" id="theme"></button>
+  </footer>
+</div>
+
+<dialog id="board" aria-labelledby="board-title">
+  <div class="board-head"><h2 id="board-title">Leaderboard</h2><button type="button" class="link" id="close-board">close</button></div>
+  <div class="group" id="board-times"></div>
+  <div id="board-list"></div>
+</dialog>
+<script type="module" src="/typetest/app.js?v=20261226012538"></script>
+</body>
+</html>
