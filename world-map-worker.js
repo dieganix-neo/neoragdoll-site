@@ -230,12 +230,16 @@ class Reader {
   take(n) { return this.b.subarray(this.i, this.i += n); }
 }
 
-async function get(url) {
-  const r = await fetch(url);
+/** Always asks whether it is still the same: Cloudflare tells browsers to keep these files for hours, whatever the server says. */
+async function get(url, known) {
+  const r = await fetch(url, { cache: 'no-cache' });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`the server said ${r.status}`);
+  const tag = r.headers.get('ETag') || r.headers.get('X-As-Of');
+  if (known && tag === known) { r.body.cancel(); return { same: true }; }
   const buffer = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   buffer.asOf = +r.headers.get('X-As-Of') || 0;   // the server's time when it looked at these blocks
+  buffer.tag = tag;
   return buffer;
 }
 
@@ -456,8 +460,9 @@ onmessage = async ({ data: m }) => {
       const [out, move] = item(m);
       return postMessage({ id: m.id, ...out }, move);
     }
-    const buffer = await get(m.url);
+    const buffer = await get(m.url, m.tag);
     if (!buffer) return postMessage({ id: m.id, nothing: true });
+    if (buffer.same) return postMessage({ id: m.id, same: true });
     let result;
     if (m.kind === 'near') {
       const p = piece(m.piece);
@@ -465,7 +470,7 @@ onmessage = async ({ data: m }) => {
       for (const [cell, c] of p.changes) if (c.at <= buffer.asOf) p.changes.delete(cell);
       result = near(buffer, p.changes);
     } else result = region(buffer);
-    postMessage({ id: m.id, ...result[0] }, result[1]);
+    postMessage({ id: m.id, tag: buffer.tag, ...result[0] }, result[1]);
   } catch (e) {
     postMessage({ id: m.id, error: String(e?.message || e) });
   }

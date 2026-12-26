@@ -1,8 +1,8 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226232558';
-import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261226232558';
-import { Eyes, armPicture, armShape, hand, lens } from '/world-map-eyes.js?v=20261226232558';
+import { looksOf } from '/world-map-mobs.js?v=20261226233611';
+import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261226233611';
+import { Eyes, armPicture, armShape, hand, lens } from '/world-map-eyes.js?v=20261226233611';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -364,14 +364,14 @@ export class WorldView {
   }
 
   changed(near, far, deep = []) {
-    for (const [x, z] of far) {
+    for (const [x, z, version] of far) {
       const p = this.far.get(`${x},${z}`);
-      if (p) p.wanted = true;
-      else this.far.set(`${x},${z}`, { x, z, wanted: true, tries: 0 });
+      if (p) { p.wanted = true; p.version = version; }
+      else this.far.set(`${x},${z}`, { x, z, version, wanted: true, tries: 0 });
     }
-    for (const [list, isDeep] of [[near, false], [deep, true]]) for (const [x, z] of list) {
+    for (const [list, isDeep] of [[near, false], [deep, true]]) for (const [x, z, version] of list) {
       const p = this.near.get(`${x},${z}`);
-      if (p && !!p.deep === isDeep) p.wanted = true;
+      if (p && !!p.deep === isDeep) { p.wanted = true; p.version = version; }
     }
     this.moved = true;
   }
@@ -421,8 +421,13 @@ export class WorldView {
     p.waiting = true;
     this.busy++;
     const deep = kind === 'near' && this.isDeep(p);
-    if (kind === 'near') p.deep = deep;
-    this.workerFor(p).postMessage({ id, kind, piece: kind === 'near' ? this.pieceName(p) : undefined, url: `${this.api}/${deep ? 'deep' : kind}/${this.dim}/${p.x}.${p.z}.bin` });
+    if (kind === 'near' && !!p.deep !== deep) { p.deep = deep; p.version = p.tag = null; }
+    // A copy on the way here can be a few seconds old. The number of a new piece asks for exactly that one,
+    // and one that came without a number is looked at once more.
+    const exact = p.version ? `?v=${p.version}` : '';
+    p.checkAt = exact || p.checked ? 0 : performance.now() + 7000;
+    p.checked = true;
+    this.workerFor(p).postMessage({ id, kind, piece: kind === 'near' ? this.pieceName(p) : undefined, url: `${this.api}/${deep ? 'deep' : kind}/${this.dim}/${p.x}.${p.z}.bin${exact}`, tag: p.ready ? p.tag : null });
     this.jobs.set(id, m => {
       if (this.closed || generation !== this.generation) return;
       p.waiting = false;
@@ -437,9 +442,12 @@ export class WorldView {
       if (m.nothing) {
         p.nothing = true;
         // The server may still be making it: a change notice brings it, or this second look.
-        if (kind === 'far') { p.wanted = true; p.retryAt = performance.now() + 15000; }
+        p.wanted = true;
+        p.retryAt = performance.now() + 15000;
         return;
       }
+      if (m.same) return;
+      p.tag = m.tag;
       p.nothing = false;
       const first = !p.ready;
       this.drop(p);
@@ -536,6 +544,7 @@ export class WorldView {
         let p = this.near.get(key);
         if (!p) this.near.set(key, p = { x: cx + x, z: cz + z, wanted: true });
         if (p.ready && !!p.deep !== !!this.isDeep(p)) p.wanted = true;
+        if (p.checkAt && now > p.checkAt && !p.waiting) { p.checkAt = 0; p.wanted = true; }
         if (p.wanted && !p.waiting && now > (p.retryAt || 0)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);

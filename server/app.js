@@ -1,6 +1,6 @@
 // NEO Server dashboard: live stats and controls for the Minecraft server over RCON.
 import { entityData, textOf } from './snbt.js?v=1';
-import { startChat } from './chat.js?v=1';
+import { startChat } from './chat.js?v=2';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
