@@ -89,11 +89,12 @@ $('remove').addEventListener('click', () => {
   toast(`Deleted ${m.name}`, () => { m.name = freeName(m.name, macros.map(o => o.name)); macros.push(m); sortMacros(); saveMacro(m); select(m); });
 });
 let toastTimer = 0, toastUndo = null;
+const hideToast = () => $('toast').classList.remove('up');
 function toast(text, undo) {
   toastUndo = undo; $('toast').firstElementChild.textContent = text; $('toast').lastElementChild.hidden = !undo;
-  $('toast').classList.add('up'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('up'), 7000);
+  $('toast').classList.add('up'); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
 }
-$('toast').lastElementChild.addEventListener('click', () => { $('toast').classList.remove('up'); toastUndo?.(); });
+$('toast').lastElementChild.addEventListener('click', () => { hideToast(); toastUndo?.(); });
 
 $('name').addEventListener('change', () => {
   if (!current) return;
@@ -135,12 +136,14 @@ function drawSettings() {
 // ---------- steps ----------
 // Steps are never changed in place, so undo only has to remember the old list.
 function change(steps, keep = chosen) {
+  hideToast();
   history.push(current.steps); if (history.length > 100) history.shift();
   current.steps = steps; chosen = new Set([...keep].filter(i => i < steps.length));
   saveMacro(); arm(); drawSteps(); drawMacros();
 }
 function undo() {
   if (!history.length || !current) return;
+  hideToast();
   current.steps = history.pop(); chosen.clear();
   saveMacro(); arm(); drawSteps(); drawMacros();
 }
@@ -222,7 +225,7 @@ $('up').addEventListener('click', () => moveSteps(-1));
 $('down').addEventListener('click', () => moveSteps(1));
 $('double').addEventListener('click', copySteps);
 $('delete').addEventListener('click', deleteSteps);
-$('still').addEventListener('click', () => { const n = current.steps.length; change(withoutMovement(current.steps), []); toast(`Removed ${(n - current.steps.length).toLocaleString('en-GB')} steps`, undo); });
+$('still').addEventListener('click', () => { change(withoutMovement(current.steps), []); toast('Mouse movement removed', undo); });
 
 const NEW_STEPS = {
   key: { k: 'key', wait: 100, vk: 32, sc: 0, ext: 0, act: 'tap', hold: 50 }, click: { k: 'click', wait: 100, button: 0, act: 'tap', hold: 50, x: null, y: null },
