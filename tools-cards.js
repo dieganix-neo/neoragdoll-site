@@ -7,7 +7,7 @@
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
   const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238', e: '#a81c38' };
 
   // ---------- icons, 12 by 12 ----------
   const ICONS = {
@@ -30,6 +30,7 @@
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
+    pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
@@ -304,6 +305,15 @@
       text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
       box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
     },
+    pin(c, t, w, h) {
+      // A window gets pinned, then the other one slides behind it instead of over it.
+      const p = still.matches ? 3 : t % 5, x = Math.round(w / 2 - 34), put = p > 1.2, side = clamp(p < 1.2 ? 1 - p * 2 : p < 4.3 ? (p - 1.8) * .8 : 1 - (p - 4.3) * 2);
+      const app = (ax, ay, colour, bar) => { box(c, ax, ay, 44, 30, '#05060d'); box(c, ax + 1, ay + 1, 42, 28, colour); box(c, ax + 1, ay + 1, 42, 6, bar); box(c, ax + 38, ay + 3, 2, 2, '#f4f6ff'); for (let i = 0; i < 3; i++) box(c, ax + 5, ay + 11 + i * 5, 30 - i * 8, 2, '#ffffff50'); };
+      const pinned = () => app(x, 24, '#27407c', put ? '#a8c7fa' : '#4f6fb4'), other = () => app(x + 60 - side * 36, 34, '#5a3350', '#a05c86');
+      if (put) { other(); pinned(); } else { pinned(); other(); }
+      const drop = put ? 0 : Math.round((1 - clamp(p / 1.2)) ** 2 * 26 + 3);
+      picture(c, rows(ICONS.pin), x + 17, 16 - drop);
+    },
     launcher(c, t, w, h) {
       const step = Math.floor(t * 12) % 128;
       const hills = once('hills', 256, h, r => { for (let i = 0; i < 32; i++) {
@@ -375,6 +385,7 @@
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
     'timer-open': { art: 'timer', note: 'Windows app' },
+    'pin-open': { art: 'pin', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
