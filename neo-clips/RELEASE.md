@@ -1,0 +1,9 @@
+A free screen and game recorder for Windows 10 and 11. Download **NEOClips.exe** below and open it, there is nothing to install.
+
+- Always remembers the last minutes: press F8 to save the last 30 seconds, Shift+F8 for 1 minute, Ctrl+F8 for 2 minutes, up to 10 minutes
+- Normal recording with F9, for as long as you like
+- Records a whole screen or one window, with PC sound and your microphone
+- Uses the video encoder in your graphics card (NVIDIA, AMD or Intel), so games keep their speed
+- Watch, trim, rename and copy clips straight into Discord
+
+The app is not signed, so Windows may say "Windows protected your PC" the first time. Choose **More info**, then **Run anyway**.

@@ -1,0 +1,92 @@
+# Builds NEOClips.exe and tries it out on a real Windows desktop.
+# On main it then replaces the exe in the "neo-clips" release, which is
+# what the Tools page downloads.
+name: NEO Clips
+
+on:
+  pull_request:
+    paths: ['neo-clips/**', '.github/workflows/neo-clips.yml']
+  push:
+    branches: [main]
+    paths: ['neo-clips/**', '.github/workflows/neo-clips.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-clips-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: pwsh
+        run: neo-clips/build.ps1
+      - name: Try it out
+        working-directory: neo-clips
+        run: |
+          # Lets the test look inside the window. Actions runs as administrator, where WebView2 only takes this from the registry.
+          reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments /v NEOClips.exe /d "--remote-debugging-port=9333" /f
+          npm install --no-save --no-package-lock playwright-core@1 ffmpeg-static@5
+          node test/test.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NEOClips
+          path: neo-clips/build/NEOClips.exe
+          if-no-files-found: error
+      - name: Add a sound card
+        shell: pwsh
+        run: |
+          # Runners have none. Scream is a driver that acts like one. The exe above was stored before this.
+          Invoke-WebRequest https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip -OutFile scream.zip
+          if ((Get-FileHash scream.zip -Algorithm SHA256).Hash -ne 'FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520') { throw 'The download does not match its expected hash.' }
+          Expand-Archive scream.zip scream
+          $certificate = (Get-AuthenticodeSignature scream/Install/driver/x64/Scream.sys).SignerCertificate
+          $store = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'
+          $store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
+          Start-Service audiosrv
+          scream/Install/helpers/devcon-x64.exe install scream/Install/driver/x64/Scream.inf *Scream
+          Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
+      - name: Try the sound
+        working-directory: neo-clips
+        run: node test/test.mjs sound
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: neo-clips/build/screenshots
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-clips
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: NEOClips
+      - name: Put the exe in the release
+        run: |
+          version=$(sed -n 's/#define APP_VERSION "\(.*\)"/\1/p' neo-clips/src/resource.h)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" NEOClips.exe --clobber
+            gh release edit "$TAG" --title "NEO Clips $version" --notes-file neo-clips/RELEASE.md
+          else
+            gh release create "$TAG" NEOClips.exe --target "$GITHUB_SHA" --latest=false --title "NEO Clips $version" --notes-file neo-clips/RELEASE.md
+          fi
