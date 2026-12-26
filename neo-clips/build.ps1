@@ -23,7 +23,7 @@ $script = @"
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 cd /d "$here\src" || exit /b 1
 rc /nologo /fo "$out\app.res" app.rc || exit /b 1
-cl /nologo /MP /std:c++20 /utf-8 /W4 /WX /O2 /GL /MT /EHsc /guard:cf /DUNICODE /D_UNICODE /external:W0 /external:anglebrackets /external:I "$lib\include" main.cpp engine.cpp video.cpp audio.cpp capture.cpp "$out\app.res" /Fo"$out\\" /Fe"$out\NEOClips.exe" /link /LTCG /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /guard:cf "$lib\x64\WebView2LoaderStatic.lib" $libs || exit /b 1
+cl /nologo /MP /std:c++20 /utf-8 /W4 /WX /O2 /GL /MT /EHsc /guard:cf /DNOMINMAX /DUNICODE /D_UNICODE /external:W0 /external:anglebrackets /external:I "$lib\include" main.cpp engine.cpp video.cpp audio.cpp capture.cpp "$out\app.res" /Fo"$out\\" /Fe"$out\NEOClips.exe" /link /LTCG /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /guard:cf "$lib\x64\WebView2LoaderStatic.lib" $libs || exit /b 1
 cl /nologo /std:c++17 /W4 /O2 /MT /EHsc /DUNICODE /D_UNICODE "$here\test\helper.cpp" /Fo"$out\\" /Fe"$out\test-helper.exe" /link user32.lib gdi32.lib winmm.lib || exit /b 1
 "@
 Set-Content "$out\build.cmd" $script -Encoding ascii

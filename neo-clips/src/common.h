@@ -1,6 +1,5 @@
 // Shared bits of the native half.
 #pragma once
-#define NOMINMAX
 #include <windows.h>
 #include <wrl/client.h>
 #include <atomic>

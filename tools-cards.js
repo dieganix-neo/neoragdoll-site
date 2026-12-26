@@ -28,6 +28,7 @@
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
+    clips: `............ .b...bbb.... .b.bb..bb... .bbb.....b.. .bbbb.....b. .....rr...b. ....rrrr..b. ....rrrr..b. .b...rr...b. ..b......b.. ...bb..bb... .....bb.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
     pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
@@ -285,6 +286,22 @@
       text(c, code, x + 28, 48, colour, 16);
       for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
     },
+    // A goal is scored, the picture rewinds, and the last 30 seconds are saved.
+    clips(c, t, w, h) {
+      const p = t % 6, back = p > 3.2 && p < 4.4, at = p < 3.2 ? p / 3.2 : back ? 1 - (p - 3.2) / 1.2 : 1, floor = h - 16;
+      for (let x = 0; x < w; x += 16) box(c, x, floor, 16, 6, (x / 16) % 2 ? '#23894a' : '#2a9a55');
+      box(c, w - 26, floor - 30, 2, 30, '#ff9a3d'); box(c, w - 26, floor - 30, 26, 2, '#ff9a3d');
+      for (let i = 0; i < 5; i++) box(c, w - 20 + i * 5, floor - 28, 1, 28, '#ffffff22');
+      const ball = clamp((at - .3) / .6), hit = clamp(at / .3), car = 8 + hit * (w * .38 - 22);
+      box(c, car, floor - 8, 18, 5, '#4f86ff'); box(c, car + 4, floor - 12, 9, 4, '#5fd8ff'); box(c, car + 2, floor - 3, 4, 3, '#0a0d18'); box(c, car + 12, floor - 3, 4, 3, '#0a0d18');
+      if (hit < 1 && !back) for (let i = 1; i < 4; i++) box(c, car - i * 4, floor - 6 + (Math.floor(t * 10) + i) % 2, 3, 2, '#ff9a3d');
+      const x = w * .38 + ball * (w * .62 - 18), y = floor - 9 - Math.sin(ball * Math.PI * .92) * 26;
+      box(c, x + 2, y, 5, 9, '#f4f6ff'); box(c, x, y + 2, 9, 5, '#f4f6ff'); box(c, x + 3, y + 3, 3, 3, '#8b93ad');
+      box(c, 0, h - 10, w, 10, '#0a0d18'); box(c, 6, h - 6, w - 12, 2, '#2b3147'); box(c, 6, h - 6, (w - 12) * at, 2, back ? '#a8c7fa' : '#ff3346');
+      if (back) { for (let i = 0; i < 6; i++) box(c, 0, (i * 17 + Math.floor(t * 40)) % (h - 10), w, 1, '#ffffff26'); text(c, '<< 30s', 8, 16, '#a8c7fa'); }
+      else if (p >= 4.4) { box(c, w / 2 - 28, 20, 56, 18, '#05060d'); box(c, w / 2 - 27, 21, 54, 16, '#4fd46b'); text(c, 'SAVED', w / 2, 32, '#05210f', 8, 'center'); }
+      else { if (Math.floor(t * 2) % 2) box(c, 8, 9, 6, 6, '#ff3346'); text(c, 'REC', 18, 16, '#f4f6ff'); }
+    },
     clicker(c, t, w, h) {
       const x = w / 2 - 26, y = 34, press = Math.floor(t * 10) % 2;
       for (let i = 0; i < 3; i++) { const p = (t * 1.5 + i / 3) % 1, r = Math.round(4 + p * 22); c.globalAlpha = 1 - p; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0], [.7, -.7], [.7, .7], [-.7, .7], [-.7, -.7]]) box(c, x + a * r - 1, y + b * r - 1, 3, 3, '#ffd84d'); }
@@ -383,6 +400,7 @@
       if (online.up === false) return { text: 'Offline right now' };
     } },
     'codes-open': { art: 'codes', note: 'Sign-in codes' },
+    'clips-open': { art: 'clips', note: 'Save the last 30 sec' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
     'timer-open': { art: 'timer', note: 'Windows app' },
     'pin-open': { art: 'pin', note: 'Windows app' },

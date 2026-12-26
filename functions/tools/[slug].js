@@ -22,6 +22,7 @@ export const DOWNLOADS = {
   'neo-auto-clicker': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-auto-clicker/NeoAutoClicker.exe',
   'neo-timer': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-timer/NeoTimer.exe',
   'neo-pin': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-pin/NeoPin.exe',
+  'neo-clips': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-clips/NEOClips.exe',
   'neo-launcher': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/NEO-Launcher-Setup.exe',
 };
 

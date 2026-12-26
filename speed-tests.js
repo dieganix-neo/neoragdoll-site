@@ -1,6 +1,6 @@
 // What the reaction time test and the CPS test share: the frame around them (stage, results,
 // leaderboard), taps that work with several fingers at once, the graph and the leaderboard form.
-import { average } from '/speed-rules.js?v=20261226033222';
+import { average } from '/speed-rules.js?v=20261226033717';
 
 export const read = (key, fallback) => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key)) }; } catch { return { ...fallback }; } };
 export const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
