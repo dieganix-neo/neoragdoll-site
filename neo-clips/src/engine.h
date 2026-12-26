@@ -60,7 +60,7 @@ class Engine {
 
   Saved saved_;
   std::mutex lock_; std::condition_variable wake_;
-  EngineConfig config_; bool changed_ = false;
+  EngineConfig config_; bool changed_ = false, noHardware_ = false;
   std::atomic<bool> quit_{false}, replay_{false}, wantRecording_{false};
   std::atomic<int> bufferSeconds_{120};
   std::atomic<long long> epoch_{0};

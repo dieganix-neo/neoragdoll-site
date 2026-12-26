@@ -259,7 +259,7 @@ bool Engine::Session() {
   };
   const auto adapters = Adapters(monitor);
   bool started = false;
-  for (const auto& a : adapters) if (!started) started = start(a.Get(), true);
+  if (!noHardware_) for (const auto& a : adapters) if (!started) started = start(a.Get(), true);
   for (const auto& a : adapters) if (!started) started = start(a.Get(), false);       // no video encoder on any card: let the processor do it
   if (!started) started = start(nullptr, false);
   if (!started) { wchar_t code[16]; swprintf_s(code, L"%08lX", static_cast<unsigned long>(error)); Say(EngineState::Failed, FAILED(error) ? wstring(L"capture ") + code : L"encoder"); return false; }
@@ -326,7 +326,10 @@ bool Engine::Session() {
     do { sent = encoder->Encode(frame, number * 10000000 / video.fps); if (sent || encoder->Failed()) break; Sleep(1); encoder->Poll(sink); } while (Now() < giveUp);
     encoder->Poll(sink);
     if (sent) lastPicture = Now(); else dropped++;
-    if (encoder->Failed() || Now() - lastPicture > 50000000) { fine = false; Say(EngineState::Failed, L"encoder"); break; }
+    if (encoder->Failed() || Now() - lastPicture > 50000000 || (tracks_.empty() && Clock() > 5)) {
+      if (encoder->Hardware() && tracks_.empty()) noHardware_ = true;      // it starts but gives nothing: the processor takes over
+      fine = false; Say(EngineState::Failed, L"encoder"); break;
+    }
     // Too slow to keep up: skip pictures, but keep the clock right.
     const long long now = (Now() - epoch) * video.fps / 10000000;
     number++;
