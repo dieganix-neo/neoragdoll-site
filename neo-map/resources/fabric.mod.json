@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "neo_map",
+  "version": "1.0.0",
+  "name": "NEO Map",
+  "description": "Feeds the live world map on the website: the land, and every mob and player on it.",
+  "environment": "server",
+  "entrypoints": { "main": ["uk.co.neoragdoll.map.NeoMap"] },
+  "mixins": ["neo-map.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "fabric-lifecycle-events-v1": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}

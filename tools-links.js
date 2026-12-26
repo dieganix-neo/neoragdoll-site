@@ -13,6 +13,7 @@
     { slug: 'unit-converter', button: 'units-open', dialog: '#units-dialog' },
     { slug: 'chess', button: 'chess-open', dialog: '#chess-dialog' },
     { slug: 'seed-map', button: 'seedmap-open', dialog: '#seedmap-dialog' },
+    { slug: 'world-map', button: 'worldmap-open', dialog: '#worldmap-dialog' },
     { slug: 'xray-pack', button: 'xray-open', dialog: '#xray-dialog' },
   ];
   // Apps for your computer have no page of their own: the button downloads them.
@@ -32,6 +33,7 @@
     if (t.slug === 'unit-converter' && window.neoUnits) url.searchParams.set('q', window.neoUnits.query());
     if (t.slug === 'seed-map' && location.pathname.startsWith('/tools/seed-map')) url.search = location.search;
     if (t.slug === 'xray-pack' && window.neoXray?.query()) url.search = `blocks=${window.neoXray.query()}`;
+    if (t.slug === 'world-map' && window.neoWorldMap) return window.neoWorldMap.link();
     return url.href;
   }
 

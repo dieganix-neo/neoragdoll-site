@@ -6,7 +6,7 @@ import re, time, pathlib
 v = time.strftime('%Y%m%d%H%M%S')
 pat = re.compile(r"""((?:from\s+|import\s*\(\s*|src=)["'])(/[\w./-]+\.js)(?:\?v=\w+)?(["'])""")
 # Stylesheets and the site font, plus the pages outside the top folder. /server/ keeps its own versions.
-assets = re.compile(r"""((?:href=|src=)["']|url\(["']?)(/[\w./-]+\.(?:css|woff2|js))(?:\?v=\w+)?""")
+assets = re.compile(r"""((?:href=|src=|data-worker=)["']|url\(["']?)(/[\w./-]+\.(?:css|woff2|js))(?:\?v=\w+)?""")
 extra = [pathlib.Path(f) for f in ('passwords/index.html', '2fa/index.html', '2fa/app.js', 'functions/v/[id].js', 'font/neo-pixel.css')]
 for p in list(pathlib.Path('.').glob('*.html')) + list(pathlib.Path('.').glob('*.js')) + extra:
     s = p.read_text()
