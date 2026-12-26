@@ -62,7 +62,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226153007'), import('/world-map-mobs.js?v=20261226153007')]);
+    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226153432'), import('/world-map-mobs.js?v=20261226153432')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -341,7 +341,7 @@ function card() {
   if (picked && !m) { picked = null; following = false; }
   box.hidden = !m;
   if (!m) { box.dataset.id = ''; return; }
-  const key = `${m.id}|${following}`, more = m.more || {}, p = m.player;
+  const more = m.more || {}, p = m.player, key = `${m.id}|${following}|${p && view.skin(p.skin).image ? 1 : 0}`;
   if (box.dataset.id !== key) {
     box.dataset.id = key;
     const text = el('div', 'wm-cardtext');
@@ -672,7 +672,25 @@ function wire() {
 }
 
 // ---------- every picture ----------
-let last = 0, slow = 0;
+let last = 0, wasBusy = false, pace = 16, since = 0, tries = 0;
+
+/** Draws less on a device that can't keep up, and everything again once it can. */
+function adapt(now, busy) {
+  const gap = now - last, steady = busy && wasBusy && !view.loading && gap < 250;   // longer gaps are a page in the background
+  wasBusy = busy;
+  if (!steady) { since = now; return; }
+  pace = pace * 0.95 + gap * 0.05;
+  if (now - since < 1500) return;
+  if (pace > 40) {
+    if (view.cut < 2) view.cut++; else if (view.quality > 0.55) view.quality -= 0.15; else return;
+  } else if (pace < 20 && tries < 3 && now - since > 4000) {
+    if (view.quality < 1) view.quality = Math.min(1, view.quality + 0.15); else if (view.cut) view.cut--; else return;
+    if (view.quality === 1 && !view.cut) tries++;
+  } else return;
+  pace = 25;
+  since = now;
+}
+
 function frame(now) {
   if (!running || !view) return;
   requestAnimationFrame(frame);
@@ -680,13 +698,7 @@ function frame(now) {
   const busy = now - lastInput < 1500 || view.loading || keys.size || stick.x || stick.y || lift || following || view.onScreen?.some(m => m.now?.moving);
   if (!busy && now - last < 180) return;
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-  if (busy && last) {   // too slow for this device: draw fewer pixels
-    slow = slow * 0.95 + (now - last) * 0.05;
-    if (slow > 40 && now - lastInput < 1500) {
-      if (view.cut < 2) view.cut++; else if (view.quality > 0.55) view.quality -= 0.15;
-      slow = 0;
-    }
-  }
+  adapt(now, busy);
   last = now;
   const t = (clock + (online && !asleep ? (now - clockAt) * 0.02 : 0)) % 24000;
   view.day = show.day ? 1 : clamp(Math.cos((t - 6000) / 24000 * Math.PI * 2) * 2 + 0.55, 0, 1);
