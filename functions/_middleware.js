@@ -8,6 +8,8 @@ export async function onRequest({ request, env, next }) {
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (url.hostname.startsWith('2fa.')) return codesSite(url, request, env, next);
   if (/^\/2fa\/?$/.test(url.pathname)) return codesPage(url, request, env);   // preview deployments have no 2fa. address
+  if (url.hostname.startsWith('typetest.')) return typingSite(url, request, env, next);
+  if (/^\/typetest\/?$/.test(url.pathname)) return typingPage(url, request, env);   // the Tools page links here, and previews have no typetest. address
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();
@@ -42,6 +44,24 @@ async function codesPage(url, request, env) {
   res.headers.set('x-frame-options', 'DENY');
   res.headers.set('referrer-policy', 'no-referrer');
   res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  return res;
+}
+
+// typetest.neoragdoll.co.uk serves only the typing test (files in /typetest/) and its leaderboard.
+async function typingSite(url, request, env, next) {
+  if (url.pathname === '/' || url.pathname === '/index.html') return typingPage(url, request, env);
+  if (url.pathname === '/api/typetest') return next();
+  if (/^\/typetest\/[a-z]+\.(js|css)$/.test(url.pathname)) return next();
+  if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
+  if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
+  return Response.redirect(url.origin + '/', 302);
+}
+async function typingPage(url, request, env) {
+  const page = await env.ASSETS.fetch(new Request(new URL('/typetest/', url), request));
+  const res = new Response(page.body, page);
+  res.headers.set('cache-control', 'no-cache');
+  res.headers.set('x-frame-options', 'DENY');
+  res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   return res;
 }
 
