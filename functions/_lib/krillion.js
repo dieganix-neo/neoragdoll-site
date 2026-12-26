@@ -1,10 +1,10 @@
-// The rules of Kriilion: picks prompts, recognises answers however they are spelt, and says how rare they are.
+// The rules of Krillion: picks prompts, recognises answers however they are spelt, and says how rare they are.
 // Runs on the server, so the answers never reach the browser before they are given.
-import { LISTS, RULES, WORDS } from './kriilion-bank.js';
+import { LISTS, RULES, WORDS } from './krillion-bank.js';
 
 export const PROMPTS = 7;
 export const POINTS = [10, 30, 60, 85, 100];   // one point is ten metres
-const PLACES = [.4, .6, .8, .97];              // as in kriilion-src/build.py
+const PLACES = [.4, .6, .8, .97];              // as in krillion-src/build.py
 
 export const key = s => String(s).normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/&/g, ' and ').replace(/['’‘.]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(?:(?:its|it is) )?(?:the|a|an) (?=.)/, '');
@@ -26,7 +26,7 @@ const words = () => dictionary ||= (() => {
   for (const group of WORDS.split(',')) { const [z, ...list] = group.split(' '); for (const w of list) all.set(w, +z); }
   return all;
 })();
-// The same rules, by the same names, are in kriilion-src/build.py
+// The same rules, by the same names, are in krillion-src/build.py
 const NAMED = {
   palindrome: w => w === back(w),
   sorted: w => w.length > 3 && w === [...w].sort().join(''),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds /functions/_lib/kriilion-bank.js: every prompt, its answers and how common each one really is.
+"""Builds /functions/_lib/krillion-bank.js: every prompt, its answers and how common each one really is.
 
 How common an answer is comes from measured data, never from a guess:
   - Google Books "English One Million" n-grams, books printed since 1980, case-sensitive, so that
@@ -198,7 +198,7 @@ words = [w for w in json.load(open(pkg('an-array-of-english-words') + '/index.js
 freq = {w: common(w, False) for w in words}
 words = [w for w in words if freq[w] >= 1]
 have = set(words)
-# The same rules, by the same names, are in functions/_lib/kriilion.js
+# The same rules, by the same names, are in functions/_lib/krillion.js
 RULES = {
     'palindrome': lambda w: w == w[::-1],
     'sorted': lambda w: len(w) > 3 and list(w) == sorted(w),
@@ -263,10 +263,10 @@ for w in used:   # grouped by how common: "523 the of,522 and"
     z = round(freq[w] * 100)
     if z != last: dictionary.append(f'{z} {w}'); last = z
     else: dictionary[-1] += ' ' + w
-target = here.parent / 'functions' / '_lib' / 'kriilion-bank.js'
+target = here.parent / 'functions' / '_lib' / 'krillion-bank.js'
 target.parent.mkdir(exist_ok=True)
 j = lambda x: json.dumps(x, ensure_ascii=False, separators=(',', ':'))
-target.write_text('// Made by kriilion-src/build.py; do not edit by hand. "How common" is 100 x Zipf: 300 is once per million words.\n'
+target.write_text('// Made by krillion-src/build.py; do not edit by hand. "How common" is 100 x Zipf: 300 is once per million words.\n'
     '// [id, prompt, "Name~other names:how common|..."], most common first\nexport const LISTS = [\n' + ',\n'.join(map(j, lists)) + '\n];\n'
     '// [id, prompt, rule, number of answers, how common the last word of tiers 0-3 is, common, rare and rarest examples]\nexport const RULES = [\n' + ',\n'.join(map(j, rules)) + '\n];\n'
     '// every word that counts, grouped by how common it is\nexport const WORDS = ' + j(','.join(dictionary)) + ';\n')

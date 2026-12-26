@@ -1,6 +1,6 @@
 // The sea: a small canvas, drawn in big square pixels and stretched. One metre is two CSS pixels, the same
 // scale the HTML hanging in the water uses, so both move together.
-import { BOAT, KRILL, paint } from '/kriilion/art.js?v=20261226025414';
+import { BOAT, KRILL, paint } from '/krillion/art.js?v=20261226030443';
 
 export const SCALE = 2;
 const PX = 3;                                 // CSS pixels in one drawn pixel

@@ -21,7 +21,7 @@ Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 tes
 
 Tests: `node --test typetest/engine.test.mjs`.
 
-`kriilion/` is the rarest-answer game at kriilion.neoragdoll.co.uk (also `/kriilion/`). Prompts and answers are in `kriilion-src/lists.txt`; `kriilion-src/build.py` measures how common each answer is and writes `functions/_lib/kriilion-bank.js`. Finished dives are counted in KV under `kriilion:`; previews only read. Tests: `node --test kriilion/rules.test.mjs`.
+`krillion/` is the rarest-answer game at krillion.neoragdoll.co.uk (also `/krillion/`). Prompts and answers are in `krillion-src/lists.txt`; `krillion-src/build.py` measures how common each answer is and writes `functions/_lib/krillion-bank.js`. Finished dives are counted in KV under `kriilion:` (its first spelling); previews only read. Tests: `node --test krillion/rules.test.mjs`.
 
 ## The homepage sky
 

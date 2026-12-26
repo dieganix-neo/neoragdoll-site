@@ -1,11 +1,12 @@
-// The game at kriilion.neoragdoll.co.uk. Rules and answers are in /functions/_lib/kriilion.js.
+// The game at krillion.neoragdoll.co.uk. Rules and answers are in /functions/_lib/krillion.js.
 // What players answer is counted in the same KV namespace as the videos, without anything about who they are:
 //   kriilion:dive:<time>:<random>   one finished dive; its answers are in the key's metadata, so one list() reads them all
 //   kriilion:totals                 older dives added up, and the time up to which they are
 //   kriilion:secret                 signs each dive, so only prompts that were really dealt can be counted, once
+// (The keys keep the game's first spelling, kriilion, so that no counts were lost when it was renamed.)
 // Free KV allows 1,000 writes and 1,000 lists a day for the whole site (the password vault too), so a dive is one
 // write, the counts are reused for ten minutes, and there is a limit per visitor and per day.
-import { PROMPTS, check, choose, has, key, reveal, text } from '../_lib/kriilion.js';
+import { PROMPTS, check, choose, has, key, reveal, text } from '../_lib/krillion.js';
 
 const PER_HOUR = 20, PER_DAY = 250, FRESH = 600, DAY = 864e5;
 const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
@@ -32,7 +33,7 @@ const add = (counts, answers) => {
 let memory;
 async function load({ request, env, waitUntil }) {
   if (memory && Date.now() - memory.at < FRESH * 1000) return memory;
-  const kept = new Request(new URL('/api/kriilion?counts', request.url));
+  const kept = new Request(new URL('/api/krillion?counts', request.url));
   const cached = await caches.default.match(kept);
   if (cached) return memory = await cached.json();
 
@@ -63,7 +64,7 @@ async function load({ request, env, waitUntil }) {
 async function tooMany(context) {
   const { request, env, waitUntil } = context;
   const visitor = (await sign(env, `visitor ${request.headers.get('cf-connecting-ip') || ''}`)).slice(0, 24);
-  const kept = new Request(new URL(`/api/kriilion?visitor=${visitor}&hour=${Math.floor(Date.now() / 36e5)}`, request.url));
+  const kept = new Request(new URL(`/api/krillion?visitor=${visitor}&hour=${Math.floor(Date.now() / 36e5)}`, request.url));
   const used = Number(await (await caches.default.match(kept))?.text()) || 0;
   if (used >= PER_HOUR) return true;
   waitUntil(caches.default.put(kept, new Response(String(used + 1), { headers: { 'cache-control': 'max-age=3600' } })));

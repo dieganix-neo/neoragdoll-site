@@ -23,7 +23,7 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
-    kriilion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
+    krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
@@ -215,7 +215,7 @@
       });
       text(c, String(30 - Math.floor(t) % 30), Math.round(w / 2 - c.measureText(lines[0]).width / 2), 16, '#e2b714');
     },
-    kriilion(c, t, w, h) {
+    krillion(c, t, w, h) {
       // An answer sinks past the lines, over and over, and the sea scrolls up behind it
       const said = pick(['CAT', 'AXOLOTL', 'QUOKKA', 'FERRET'], t, 6), deep = [100, 1000, 850, 600][Math.floor(t / 6) % 4], f = clamp((t % 6) / 3.6), e = 1 - (1 - f) ** 2.4, at = deep * e, y = 30;
       for (let j = 0; j < h; j += 2) { const d = at + (j - y) * 3; box(c, 0, j, w, 2, d < 0 ? '#bfe4f2' : d < 150 ? '#1f6aa0' : d < 330 ? '#1a4f80' : d < 560 ? '#113459' : '#081226'); }
@@ -223,7 +223,7 @@
       for (let i = 0; i < 6; i++) box(c, (hash(i, 1) * w + t * 3) % w, ((hash(i, 2) * h - at / 3 - t * 4) % h + h) % h, 1, 1, '#cfe6f7');
       c.font = `8px ${FONT}`; const wide = c.measureText(said).width, x = w / 2 + Math.sin(t * 5) * 2 * (1 - f);
       box(c, x - wide / 2 - 5, y - 9, wide + 10, 13, '#101b33'); text(c, said, x, y + 1, '#ff6a5c', 8, 'center');
-      picture(c, rows(ICONS.kriilion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
+      picture(c, rows(ICONS.krillion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
       if (f === 1) text(c, `+${deep / 10}`, w / 2, y + 17, '#ffd84d', 8, 'center');
     },
     clicker(c, t, w, h) {
@@ -279,8 +279,8 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
     } },
-    'kriilion-open': { art: 'kriilion', note: 'Say the rarest answer', live() {
-      const s = read('neo-kriilion');
+    'krillion-open': { art: 'krillion', note: 'Say the rarest answer', live() {
+      const s = read('neo-krillion') || read('neo-kriilion');
       if (!s?.best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };

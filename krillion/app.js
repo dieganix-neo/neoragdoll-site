@@ -1,6 +1,6 @@
-import { badge } from '/kriilion/art.js?v=20261226025414';
-import { makeScene, SCALE } from '/kriilion/scene.js?v=20261226025414';
-import { setSound, sounds, wake } from '/kriilion/sound.js?v=20261226025414';
+import { badge } from '/krillion/art.js?v=20261226030443';
+import { makeScene, SCALE } from '/krillion/scene.js?v=20261226030443';
+import { setSound, sounds, wake } from '/krillion/sound.js?v=20261226030443';
 
 const $ = id => document.getElementById(id), body = document.body;
 const SECONDS = 25, PROMPTS = 7;
@@ -9,7 +9,7 @@ const TIERS = [
   { name: 'SHOAL', short: 'SHOAL', points: 30, colour: '#4fe0ff', says: ['Swimming with the others.', 'Sensible. A bit too sensible.', 'You’ve got company down here.'] },
   { name: 'RARE', short: 'RARE', points: 60, colour: '#ff8a3d', says: ['Now that’s a proper answer.', 'Not many people get this far.', 'Nicely dug up.'] },
   { name: 'DEEP CUT', short: 'DEEP CUT', points: 85, colour: '#a987ff', says: ['Where did you pull that from?', 'It’s dark down here, and quiet.', 'Hardly anyone would say that.'] },
-  { name: 'ONE IN A KRIILION', short: 'KRIILION', points: 100, colour: '#ffcf5c', says: ['As rare as it gets.', 'The krill are bowing to you.', 'Nobody says that. You did.'] },
+  { name: 'ONE IN A KRILLION', short: 'KRILLION', points: 100, colour: '#ffcf5c', says: ['As rare as it gets.', 'The krill are bowing to you.', 'Nobody says that. You did.'] },
 ];
 const FACTS = [[90, 'swimming pool sharks: none'], [200, 'sunlight is running out'], [332, 'deepest scuba dive: 332m'], [450, 'red looks black from here'], [560, 'emperor penguins turn back'], [830, 'the Burj Khalifa would just fit'], [1000, 'THE MIDNIGHT ZONE'], [1280, 'leatherback turtles stop here'], [1500, 'most things here make their own light'], [1850, 'Grand Canyon: this deep'], [2250, 'sperm whales hold their breath to here'], [2990, 'the deepest a whale has gone: 2,992m'], [3400, 'it is 2°C, all year'], [3800, 'the Titanic lies here'], [4000, 'THE ABYSS'], [4400, 'sea cucumbers rule this floor'], [5000, 'the pressure of a car on your thumb'], [5550, 'half the planet looks like this'], [6000, 'THE TRENCHES'], [6500, 'only a few submarines come this far'], [6850, 'snailfish live here, somehow'], [7000, 'a perfect dive ends here']];
 const ZONES = [[0, 'still on the boat'], [300, 'the sunny shallows'], [1000, 'the twilight zone'], [2000, 'the midnight zone'], [3000, 'the long dark'], [4000, 'the abyss'], [5000, 'the abyssal plain'], [6000, 'the trenches'], [7000, 'the very bottom']];
@@ -20,8 +20,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 const saved = { best: 0, bestAt: 0, dives: 0, seen: [], sound: true };
-try { Object.assign(saved, JSON.parse(localStorage.getItem('neo-kriilion'))); } catch {}
-const remember = () => { try { localStorage.setItem('neo-kriilion', JSON.stringify(saved)); } catch {} };
+try { Object.assign(saved, JSON.parse(localStorage.getItem('neo-krillion') || localStorage.getItem('neo-kriilion'))); } catch {}   // it was first spelt with two i's
+const remember = () => { try { localStorage.setItem('neo-krillion', JSON.stringify(saved)); } catch {} };
 
 // ---------- the sea and what hangs in it ----------
 const scene = makeScene($('sea'));
@@ -68,7 +68,7 @@ const moveTo = (to, time, ease = smooth) => new Promise(done => { moving = { fro
 async function ask(data) {
   for (let go = 0; ; go++) {
     try {
-      const r = await fetch('/api/kriilion', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout?.(9000) });
+      const r = await fetch('/api/krillion', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout?.(9000) });
       const out = await r.json();
       if (!r.ok) throw new Error(out.error);
       return out;
@@ -264,7 +264,7 @@ $('again').addEventListener('click', async () => {
 });
 $('share').addEventListener('click', async () => {
   const squares = dive.log.map(l => ['⚪', '🔵', '🟠', '🟣', '🟡'][l.tier] || '⚫').join('');
-  const says = `Kriilion: I sank ${metres(dive.depth)}\n${squares}\n${location.origin}${location.hostname.startsWith('kriilion.') ? '' : '/kriilion/'}`;
+  const says = `Krillion: I sank ${metres(dive.depth)}\n${squares}\n${location.origin}${location.hostname.startsWith('krillion.') ? '' : '/krillion/'}`;
   try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text: says }); else { await navigator.clipboard.writeText(says); $('share').textContent = 'COPIED'; setTimeout(() => $('share').textContent = 'SHARE', 1500); } } catch {}
 });
 
