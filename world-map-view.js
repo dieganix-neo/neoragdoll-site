@@ -1,6 +1,6 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261226005354';
+import { looksOf } from '/world-map-mobs.js?v=20261226010407';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es
@@ -605,9 +605,14 @@ export class WorldView {
         if (icon) icons.push(w.x - e.x, w.y + (m.type === 'item' ? 0.35 : 0.9) - e.y, w.z - e.z, m.type === 'item' ? clamp(s.scale * 0.35, 6, 40) * this.ratio : clamp(s.scale * 0.9, 9, 17) * this.ratio, ...icon);
         if (!big || !m.looks.parts.length) continue;
       }
-      for (const part of m.looks.parts) {
-        const shape = this.mobData.shapes[part.shape], skin = part.skin && this.skin(part.skin);
-        if (!shape || (skin && !skin.texture)) continue;
+      for (let part of m.looks.parts) {
+        const shape = this.mobData.shapes[part.shape];
+        let skin = part.skin && this.skin(part.skin);
+        if (!shape) continue;
+        if (skin && !skin.texture) {   // still loading, or it could not be fetched
+          part = { ...part, skin: null, picture: 'player/wide/steve' };
+          skin = null;
+        }
         const key = `${part.shape}|${part.skin || part.picture}|${part.clear || 0}`;
         let g = groups.get(key);
         if (!g) groups.set(key, g = { shape, part, texture: skin?.texture, list: [] });
