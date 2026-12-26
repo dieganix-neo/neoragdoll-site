@@ -1,5 +1,5 @@
 /* Krillion. The sea is a canvas (scene.js); everything readable is HTML on top. */
-@font-face{font-family:VT323;src:url("/font/vt323.woff2?v=20261226033717") format("woff2");font-display:block}
+@font-face{font-family:VT323;src:url("/font/vt323.woff2?v=20261226034055") format("woff2");font-display:block}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{--cyan:#4fe0ff;--pink:#ff5c8f;--gold:#ffcf5c;--ink:#101b33;--deep:#060b18;--text:#eaf1ff;--soft:#8fa3c8;color-scheme:dark;font-synthesis:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}

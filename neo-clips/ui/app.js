@@ -160,7 +160,7 @@ function drawStatus() {
   const s = status, live = s.state === 'running';
   let text = !settings.replay ? 'Off'
     : live ? `Ready to save ${clock(Math.min(s.buffered, settings.buffer))}`
-    : s.state === 'waiting' ? 'Waiting for the window to open' : s.state === 'failed' ? PROBLEMS[s.problem] ?? `Windows refused (${s.problem})` : 'Starting';
+    : s.state === 'waiting' ? 'Waiting for the window to open' : s.state === 'failed' ? PROBLEMS[s.problem] ?? (settings.source.startsWith('window:') ? 'This window can not be recorded, pick the screen' : `Windows refused (${s.problem})`) : 'Starting';
   if (live && s.problem) text = PROBLEMS[s.problem] ?? s.problem;
   if ($('says-state').textContent !== text) $('says-state').textContent = text;
   $('state').classList.toggle('live', live && settings.replay && !s.problem); $('state').classList.toggle('warned', !!settings.replay && (!!s.problem || s.state === 'waiting'));

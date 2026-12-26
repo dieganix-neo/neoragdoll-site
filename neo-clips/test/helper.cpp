@@ -35,7 +35,8 @@ int wmain(int argc, wchar_t** argv) {
   if (!wcscmp(command, L"scene")) {           // scene x y w h [sound]
     g_sound = number(6) != 0; MakeBeep(); timeBeginPeriod(1);
     WNDCLASSEXW c{}; c.cbSize = sizeof(c); c.lpfnWndProc = Scene; c.hInstance = GetModuleHandleW(nullptr); c.lpszClassName = L"FlashScene"; RegisterClassExW(&c);
-    HWND window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE, c.lpszClassName, L"Flash scene", WS_POPUP | WS_VISIBLE, number(2), number(3), number(4), number(5), nullptr, nullptr, c.hInstance, nullptr);
+    HWND window = CreateWindowExW(WS_EX_TOPMOST, c.lpszClassName, L"Flash scene", WS_POPUP, number(2), number(3), number(4), number(5), nullptr, nullptr, c.hInstance, nullptr);
+    ShowWindow(window, SW_SHOWNOACTIVATE);
     const ULONGLONG start = GetTickCount64();
     for (;;) {
       MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) return 0; DispatchMessageW(&m); }

@@ -57,7 +57,8 @@ class ScreenCapture final : public Capture {
     const wchar_t name[] = L"Windows.Graphics.Capture.GraphicsCaptureSession";
     if (ApiInformation::IsPropertyPresent(name, L"IsCursorCaptureEnabled")) session_.IsCursorCaptureEnabled(cursor);
     if (ApiInformation::IsPropertyPresent(name, L"IsBorderRequired")) {     // no yellow frame around the screen (Windows 11)
-      try { wgc::GraphicsCaptureAccess::RequestAccessAsync(wgc::GraphicsCaptureAccessKind::Borderless).get(); session_.IsBorderRequired(false); } catch (const winrt::hresult_error&) {}
+      try { wgc::GraphicsCaptureAccess::RequestAccessAsync(wgc::GraphicsCaptureAccessKind::Borderless).get(); } catch (const winrt::hresult_error&) {}
+      try { session_.IsBorderRequired(false); } catch (const winrt::hresult_error&) {}      // often works even when asking didn't
     }
     if (ApiInformation::IsPropertyPresent(name, L"MinUpdateInterval")) {    // otherwise newer versions stop at 60 a second
       try { session_.MinUpdateInterval(std::chrono::milliseconds(1)); } catch (const winrt::hresult_error&) {}

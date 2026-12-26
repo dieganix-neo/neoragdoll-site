@@ -42,6 +42,7 @@ jobs:
           path: neo-clips/build/NEOClips.exe
           if-no-files-found: error
       - name: Add a sound card
+        if: success() || failure()
         shell: pwsh
         run: |
           # Runners have none. Scream is a driver that acts like one. The exe above was stored before this.
@@ -55,6 +56,7 @@ jobs:
           scream/Install/helpers/devcon-x64.exe install scream/Install/driver/x64/Scream.inf *Scream
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: Try the sound
+        if: success() || failure()
         working-directory: neo-clips
         run: node test/test.mjs sound
       - uses: actions/upload-artifact@v7
