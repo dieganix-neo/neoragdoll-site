@@ -9,8 +9,7 @@ export async function onRequest({ request, env, next }) {
   if (url.hostname.startsWith('2fa.')) return codesSite(url, request, env, next);
   if (/^\/2fa\/?$/.test(url.pathname)) return codesPage(url, request, env);   // preview deployments have no 2fa. address
   if (url.hostname.startsWith('typetest.')) return typingSite(url, request, env, next);
-  if (/^\/typetest\/?$/.test(url.pathname) && url.hostname === 'neoragdoll.co.uk') return Response.redirect('https://typetest.neoragdoll.co.uk/', 302);
-  if (/^\/typetest\/?$/.test(url.pathname)) return typingPage(url, request, env);   // previews
+  if (/^\/typetest\/?$/.test(url.pathname)) return typingPage(url, request, env);   // the Tools page links here, and previews have no typetest. address
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();

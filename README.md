@@ -17,7 +17,7 @@ Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 tes
 
 ## Typing test
 
-`typetest/` is the typing test at typetest.neoragdoll.co.uk (`/typetest/` on preview deployments). `functions/api/typetest.js` keeps its leaderboard in the same KV namespace: one key per name and test length, `typetest:score:<seconds>:<name>`. Delete a key to remove a score. Previews share the live leaderboard.
+`typetest/` is the typing test at typetest.neoragdoll.co.uk (also `/typetest/` on the main site and previews). `functions/api/typetest.js` keeps its leaderboard in the same KV namespace: one key per name and test length, `typetest:score:<seconds>:<name>`. Delete a key to remove a score. Previews share the live leaderboard.
 
 Tests: `node --test typetest/engine.test.mjs`.
 
