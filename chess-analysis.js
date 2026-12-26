@@ -2,8 +2,8 @@
 // and classifying each move (Brilliant, Great, Best, Excellent, Good, Book,
 // Inaccuracy, Mistake, Miss, Blunder) with Lichess's open accuracy formula.
 
-import { Chess } from '/vendor/chessjs.js?v=20261226012538';
-import { winPct } from '/chess-engine.js?v=20261226012538';
+import { Chess } from '/vendor/chessjs.js?v=20261226030908';
+import { winPct } from '/chess-engine.js?v=20261226030908';
 
 export const CLASSES = [
   ['brilliant', 'Brilliant'], ['great', 'Great'], ['best', 'Best'], ['excellent', 'Excellent'], ['good', 'Good'],
@@ -40,7 +40,7 @@ export function parseGame(pgn) {
 }
 
 // What the engine says about a position that may be game over.
-function terminal(fen) {
+export function terminal(fen) {
   const c = new Chess(fen);
   if (c.isCheckmate()) return { mate: c.turn() === 'w' ? -0.5 : 0.5, cp: null, pv: [], over: 'mate' };
   if (c.isDraw() || c.isStalemate()) return { cp: 0, mate: null, pv: [], over: 'draw' };
@@ -103,50 +103,60 @@ export function pvToSan(fen, pv, max = 8) {
   return out;
 }
 
+// Grades one move. `before` holds the engine's lines for the position it was
+// played in, `after` its line for the position it led to, `prev` the graded
+// move before it, and `op` the opening it belongs to, if any.
+export function classifyMove(p, before, after, prev, op, ply = 0) {
+  const [top, second] = before;
+  const wpBefore = moverWp(top, p.color);
+  const wpAfter = moverWp(after, p.color);
+  const loss = Math.max(0, wpBefore - wpAfter);
+  const bestUci = top.pv?.[0];
+  const isBest = bestUci === p.uci || loss < 0.3;
+  const wpSecond = second ? moverWp(second, p.color) : null;
+  const m = {
+    ...p, ply, loss, wpBefore, wpAfter, accuracy: moveAccuracy(loss),
+    bestUci, bestSan: bestUci ? uciToSan(p.before, bestUci) : null, evalAfter: after, evalBefore: top,
+    prev: prev ? { captured: prev.captured, to: prev.to } : null,
+    second: second?.pv?.[0] ? { ...second, san: uciToSan(p.before, second.pv[0]), wp: wpSecond } : null,
+  };
+  if (op) { m.cls = 'book'; m.opening = op[1]; return m; }
+  const legal = new Chess(p.before).moves().length;
+  const sacValue = (VALUE[p.promotion || p.piece] || 0) - (VALUE[p.captured] || 0);
+  const isSac = p.piece !== 'p' && p.piece !== 'k' && sacValue >= 2 && hanging(p.after, p.to);
+  // Taking a piece that was simply left hanging is good, but nobody calls it great.
+  const freebie = VALUE[p.captured] >= 3 && !hanging(p.after, p.to);
+  const recapture = prev && prev.captured && prev.to === p.to;
+
+  if (loss < 2 && isSac && wpAfter >= 50 && wpBefore < 97 && legal > 1) m.cls = 'brilliant';
+  else if (isBest && legal > 1 && wpSecond != null && wpBefore - wpSecond >= 15 && wpBefore > 25 && wpBefore < 96 && !recapture && !freebie) m.cls = 'great';
+  else if (isBest) m.cls = 'best';
+  else if (prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && loss >= 10 && wpAfter >= 100 - prev.wpBefore - 10) m.cls = 'miss';
+  else if (loss <= 2) m.cls = 'excellent';
+  else if (loss <= 5) m.cls = 'good';
+  else if (loss <= 10) m.cls = 'inaccuracy';
+  else if (loss <= 20) m.cls = 'mistake';
+  else m.cls = 'blunder';
+  return m;
+}
+// The opening a position belongs to: [code, name], or nothing.
+export const openingOf = (book, fen) => book[posKey(fen)];
+
 export async function classify(game, evals) {
   const book = await loadOpenings();
   let inBook = true;
   let opening = null;
   const moves = [];
-  for (let i = 0; i < game.plies.length; i++) {
-    const p = game.plies[i];
-    const before = evals[i][0], second = evals[i][1], after = evals[i + 1][0];
-    const wpBefore = moverWp(before, p.color);
-    const wpAfter = moverWp(after, p.color);
-    const loss = Math.max(0, wpBefore - wpAfter);
-    const bestUci = before.pv?.[0];
-    const isBest = bestUci === p.uci || loss < 0.3;
-    const m = {
-      ...p, ply: i, loss, wpBefore, wpAfter, accuracy: moveAccuracy(loss),
-      bestUci, bestSan: bestUci ? uciToSan(p.before, bestUci) : null, evalAfter: after, evalBefore: before,
-    };
-    const op = book[posKey(p.after)];
-    if (inBook && op) { opening = op; m.cls = 'book'; moves.push(m); continue; }
-    inBook = false;
-
-    const prev = moves[i - 1];
-    const legal = new Chess(p.before).moves().length;
-    const sacValue = (VALUE[p.promotion || p.piece] || 0) - (VALUE[p.captured] || 0);
-    const isSac = p.piece !== 'p' && p.piece !== 'k' && sacValue >= 2 && hanging(p.after, p.to);
-    const recapture = prev && prev.captured && prev.to === p.to;
-    const wpSecond = second ? moverWp(second, p.color) : null;
-
-    if (loss < 2 && isSac && wpAfter >= 50 && wpBefore < 97 && legal > 1) m.cls = 'brilliant';
-    else if (isBest && legal > 1 && wpSecond != null && wpBefore - wpSecond >= 15 && wpBefore > 25 && wpBefore < 96 && !recapture) m.cls = 'great';
-    else if (isBest) m.cls = 'best';
-    else if (prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && loss >= 10 && wpAfter >= 100 - prev.wpBefore - 10) m.cls = 'miss';
-    else if (loss <= 2) m.cls = 'excellent';
-    else if (loss <= 5) m.cls = 'good';
-    else if (loss <= 10) m.cls = 'inaccuracy';
-    else if (loss <= 20) m.cls = 'mistake';
-    else m.cls = 'blunder';
-    moves.push(m);
-  }
+  game.plies.forEach((p, i) => {
+    const op = inBook ? openingOf(book, p.after) : null;
+    if (op) opening = op; else inBook = false;
+    moves.push(classifyMove(p, evals[i], evals[i + 1][0], moves[i - 1], op, i));
+  });
   return { moves, opening, accuracy: { w: gameAccuracy(moves, 'w', evals), b: gameAccuracy(moves, 'b', evals) }, counts: counts(moves) };
 }
 
 // Lichess-style game accuracy: the mean of a volatility-weighted mean and a harmonic mean.
-function gameAccuracy(moves, color, evals) {
+export function gameAccuracy(moves, color, evals) {
   const wps = evals.map(e => winPct(e[0]));
   const win = Math.max(2, Math.min(8, Math.floor(moves.length / 10)));
   const mine = moves.filter(m => m.color === color);
@@ -184,10 +194,10 @@ export function describe(m) {
     case 'brilliant': return `${m.san} is brilliant! A great sacrifice.`;
     case 'great': return `${m.san} is a great move. It was the only good one.`;
     case 'best': return mateFor ? `${m.san} is best. Mate in ${Math.abs(e.mate)} is coming.` : `${m.san} is the best move.`;
-    case 'miss': return `${m.san} is a miss. You had a chance to punish your opponent's mistake.`;
+    case 'miss': return `${m.san} is a miss. There was a chance to punish the last mistake.`;
     default: {
-      let s = `${m.san} is ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name.toLowerCase()}.`;
-      if (mateAgainst) s += ` It allows mate in ${Math.abs(e.mate)}.`;
+      let s = `${m.san} is ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name.toLowerCase()}${['excellent', 'good'].includes(m.cls) ? ' move' : ''}.`;
+      if (mateAgainst && ['inaccuracy', 'mistake', 'blunder'].includes(m.cls)) s += ` It allows mate in ${Math.abs(e.mate)}.`;
       return s;
     }
   }

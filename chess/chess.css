@@ -224,3 +224,101 @@ body #chess-dialog .dialog-head{margin-bottom:0;background:linear-gradient(#1b1a
 .ch-app:not(.wide) .ch-panel{height:auto}
 .ch-app:not(.wide) .ch-movelist{max-height:240px}
 .ch-app:not(.wide) .ch-games{max-height:none;overflow:visible}
+
+/* Home screen */
+.ch-home{display:none}
+.ch-app[data-mode=home]{grid-template-columns:minmax(0,1fr)!important;justify-items:center;padding-top:32px}
+.ch-app[data-mode=home]>.ch-stage,.ch-app[data-mode=home]>.ch-panel{display:none}
+.ch-app[data-mode=home]>.ch-home{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:100%;max-width:1080px}
+#chess-dialog .ch-home button{display:flex;flex-direction:column;align-items:flex-start;gap:20px;width:auto;height:auto;padding:24px;border:0;border-radius:12px;background:#1f1e1c;color:#fff;text-align:left;box-shadow:0 4px 0 #161513,0 14px 30px #0005;transform:none;transition:background .15s,translate .1s}
+#chess-dialog .ch-home button:hover{background:#2b2927}
+#chess-dialog .ch-home button:active{translate:0 2px}
+.ch-home img,.ch-home-art{width:64px;height:64px;flex:none}
+.ch-home-art{background:center/contain no-repeat}
+.ch-home-art.review{background-image:url(/chess/pieces/wQ.svg)}.ch-home-art.puzzles{background-image:url(/chess/pieces/wN.svg)}
+.ch-home .t{display:grid;gap:10px;flex:1;grid-template-rows:auto 1fr auto}
+.ch-home b{font-size:24px}
+.ch-home .t span{font-size:16px;color:#ffffffb0}
+.ch-home small{font-size:16px;color:#9fd06a}
+@media(max-width:760px){
+  .ch-app[data-mode=home]{padding-top:16px}
+  .ch-app[data-mode=home]>.ch-home{grid-template-columns:minmax(0,1fr)}
+  #chess-dialog .ch-home button{flex-direction:row;gap:16px;padding:16px}
+}
+
+/* Tabs: a bar at the bottom on phones */
+#chess-dialog .ch-tabs .short{display:none}
+@media(max-width:700px){#chess-dialog .ch-tabs .short{display:inline}#chess-dialog .ch-tabs .long{display:none}}
+@media(max-width:560px){
+  #chess-dialog .dialog-head h2{display:block}
+  #chess-dialog .dialog-head{-webkit-backdrop-filter:none;backdrop-filter:none;background:#1b1a18}
+  #chess-dialog .ch-tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;margin:0;gap:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-radius:0;background:#1b1a18;border-top:1px solid #ffffff17}
+  #chess-dialog .ch-tabs button{flex:1;height:52px;flex-direction:column;justify-content:center;gap:4px;padding:4px;overflow:visible}
+  #chess-dialog .ch-tabs svg{display:block;flex:none;width:18px;height:18px}
+  .ch-app{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+
+/* Coach */
+.ch-moves-card .ch-coach{flex:0 1 auto;min-height:96px;overflow:auto;gap:8px;align-content:start}
+.ch-better{display:flex;gap:10px;padding-top:10px;border-top:1px solid #ffffff17}
+.ch-better>.cls-icon{font-size:22px}
+.ch-better>div{display:grid;gap:4px;min-width:0}
+.ch-coach .ch-better b{color:#9fd06a;font-size:16px}
+.ch-coach .ch-pv{color:#ffffff80}
+.ch-moves-card .ch-movelist{flex:1 0 96px}
+.ch-jump{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+#chess-dialog .ch-btn:disabled{opacity:.4;cursor:default}
+.ch-avatar.fish{background:none;width:32px;height:32px}
+.ch-avatar.fish img{border-radius:0}
+
+/* Trainer */
+.tr-foe{display:flex;align-items:center;gap:16px}
+.tr-foe h3{margin:0;font-size:24px}
+.tr-foe>div{display:grid;gap:8px;min-width:0}
+.tr-elo{font-size:32px;line-height:1;color:#9fd06a}
+.tr-level{font-size:16px;color:#ffffffb0}
+.tr-slide{display:flex;align-items:center;gap:10px}
+#chess-dialog .tr-slide .ch-btn{flex:none;width:44px;height:44px;padding:0;font-size:24px}
+#chess-dialog .tr-slide input{flex:1;min-width:0;width:auto;height:44px;margin:0;padding:0;border:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}
+.tr-slide input::-webkit-slider-runnable-track{height:12px;border-radius:2px;background:linear-gradient(90deg,#81b64c var(--fill),#00000066 var(--fill))}
+.tr-slide input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:32px;margin-top:-10px;border-radius:4px;background:#fff;box-shadow:0 3px 0 #a8a6a2}
+.tr-slide input::-moz-range-track{height:12px;border-radius:2px;background:linear-gradient(90deg,#81b64c var(--fill),#00000066 var(--fill))}
+.tr-slide input::-moz-range-thumb{width:24px;height:32px;border:0;border-radius:4px;background:#fff;box-shadow:0 3px 0 #a8a6a2}
+.tr-ends{display:flex;justify-content:space-between;margin:-8px 54px 0;font-size:16px;color:#ffffff80}
+#chess-dialog .tr-check{display:flex;align-items:center;gap:12px;margin:0;font-size:16px;color:#ffffffc0;cursor:pointer}
+#chess-dialog .tr-check input{width:24px;height:24px;flex:none;margin:0;accent-color:#81b64c}
+.tr-setup{gap:18px;overflow:auto}
+.tr-setup .ch-btn.big{margin-top:auto}
+#chess-dialog .tr-resume{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;border-radius:8px;background:#81b64c26;box-shadow:inset 0 0 0 2px #81b64c;color:#fff;text-align:left;transform:none}
+.tr-resume>span{display:grid;gap:4px}
+.tr-resume span span{font-size:16px;color:#ffffffb0}
+.tr-resume b{font-size:16px}
+.tr-say{display:flex;align-items:center;gap:12px;flex:none}
+.tr-say p{margin:0;padding:10px 12px;border-radius:0 8px 8px 8px;background:#3c3a37;font-size:16px;flex:1}
+.tr-actions{display:flex;gap:8px;flex:none}
+#chess-dialog .tr-actions .ch-btn{flex:1;padding:11px 8px}
+.tr-over{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:12px 14px;border-radius:8px;background:#7c7a7740;flex:none}
+.tr-over.won{background:#81b64c33}.tr-over.lost{background:#fa412d26}
+.tr-over b{font-size:24px}
+.tr-over span{font-size:16px;color:#ffffffb0}
+
+/* Stacked: the coach and the buttons come straight after the board */
+.ch-app:not(.wide) .ch-moves-card .ch-graph{order:3}
+.ch-app:not(.wide) .ch-moves-card .ch-controls{order:1}
+.ch-app:not(.wide) .ch-moves-card .ch-jump{order:2}
+.ch-app:not(.wide) .ch-moves-card .ch-movelist{order:4}
+.ch-app:not(.wide) .ch-moves-card .ch-coach{overflow:visible;flex:none}
+
+/* The board stays in view while you read what the coach says */
+@media(min-height:700px){
+  .ch-app:not(.wide):not([data-mode=puzzles])>.ch-stage{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:10;padding:6px 0;background:#262421;box-shadow:0 0 0 14px #262421}
+}
+@media(min-width:761px){.ch-app[data-mode=home]{min-height:calc(100dvh - 180px);align-content:center}}
+@media(max-width:560px){
+  .ch-app{gap:20px}
+  .ch-title{font-size:16px}
+  .ch-moves-card .ch-title .ch-title-icon{display:none}
+  .ch-app:not(.wide) .ch-moves-card .ch-title{order:9}
+  #chess-dialog .dialog-head .copy-link{margin-left:auto}
+  .ch-card{padding:12px}
+}

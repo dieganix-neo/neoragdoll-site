@@ -2,7 +2,7 @@
 // one line underneath. The line shows something real when there is something to show (typing record,
 // puzzle rating, players online), and a card glows while something is happening.
 //
-// Everything is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
+// Everything but the fancy letters is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
 // To keep it light, screens draw 10 times a second, only while they can be seen, and stop while a tool is open.
 // A button without an entry in CARDS still becomes a card, with its own svg as the icon.
 (() => {
@@ -15,7 +15,7 @@
     units: `............ .........yy. ........yyyy .......yyoyy ......yyoyy. .....yyyyy.. ....yyoyy... ...yyoyy.... ..yyyyy..... .yyoyy...... .yyyy....... ..yy........`,
     convert: `............ .......c.... .......cc... .cccccccccc. .cccccccccc. .......cc... ....p..c.... ...pp....... .pppppppppp. .pppppppppp. ...pp....... ....p.......`,
     compress: `.....gg..... .....gg..... ...gggggg... ....gggg.... .....gg..... .wwwwwwwwww. .wwwwwwwwww. .....gg..... ....gggg.... ...gggggg... .....gg..... .....gg.....`,
-    background: `wswswswswsws skswswswswks wkkswswswkkw skkkkkkkkkks wkkwwwwwwkkw skwwwwwwwwks wkwcwwwwcwkw swwwwwwwwwws wwwwwrrwwwww swwwwwwwwwws wswwwwwwwwsw swswswswswsw`,
+    background: `wswswsnswsws swswswnggwsw wswswsngwsws swrrrwnrrrsw wrrrrrrrrrrs srwwrrrrrrrw wrwrrrrrrrrs srrrrrrrrrrw wrrrrrrrrrrs swrrrrrrrrsw wsrrrrrrrrws swswrrsrrwsw`,
     video: `............ .rrrrrrrrrr. rrrrrrrrrrrr rrrrwrrrrrrr rrrrwwwrrrrr rrrrwwwwwrrr rrrrwwwwwrrr rrrrwwwrrrrr rrrrwrrrrrrr rrrrrrrrrrrr .rrrrrrrrrr. ............`,
     chess: `.....ww..... ....wwww.... ...wwkwww... ..wwwwwwww.. .wwwwwwwww.. .www.wwwww.. ....wwwww... ...wwwww.... ...wwwwww... ............ ..wwwwwwww.. .ssssssssss.`,
     rocket: `....bbbb.... ..bbwwwwbb.. .bwwwkkwwwb. .bwwkkkkwwb. bwwwkkkkwwwb bkwwwkkwwwkb okkwwwwwwkko okwwwwwwwwko .owwwkkwwwo. .owwkkkkwwo. ..oowwwwoo.. ....oooo....`,
@@ -23,6 +23,9 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
+    server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
+    codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
@@ -57,18 +60,28 @@
     return saved.get(key);
   };
 
-  const CAT = rows(`.k..........k. .kk........kk. .krk......krk. .kkkkkkkkkkkk. kkkkwwwwwwkkkk kkkwwwwwwwwkkk kwccwwwwwwccwk kwckwwwwwwckwk wwwwwwrrwwwwww wwwwwkwwkwwwww .wwwwwkkwwwww. ..wwwwwwwwww.. ..wwwwwwwwww.. .wwwwwwwwwwww. .wwwwwwwwwwww.`);
+  const APPLE = rows(`........nn.... .......nnggg.. .......nggggg. ..rrrr.nggrr.. .rrrrrrnrrrrr. rrwwrrrrrrrrrr rwwrrrrrrrrrrr rwwrrrrrrrrrrr rwrrrrrrrrrrrr rrrrrrrrrrrrrr rrrrrrrrrrrrrr .rrrrrrrrrrrr. .rrrrrrrrrrrr. ..rrrrrrrrrr.. ...rrr..rrr...`);
   const POINTER = rows(`w....... ww...... www..... wwww.... wwwww... wwwwww.. wwwwwww. wwww.... w..ww... ...ww...`);
-  const online = { count: null };   // players on the Minecraft server, once known
+  const online = { count: null, up: null, max: 20 };   // the Minecraft server: players, running or not, places. null until known
 
   // ---------- the screens: (context, seconds, width, height) ----------
   const SCREENS = {
+    // Not pixel art: these are the tool's own styles, in the normal font its list uses.
     letters(c, t, w, h) {
-      const s = pick(['★ NEO ★', 'N·E·O', '♥ neo ♥', '«NΞO»', '[ NEO ]', '♪ ПΣӨ ♪'], t, 2);
-      const colour = pick(['#ff3346', '#5fd8ff', '#ff8ac2', '#b48cff', '#ffd84d', '#4fd46b'], t, 2);
-      text(c, s, w / 2, h / 2 + 5, colour, 16, 'center');
-      const part = (t % 2) / 2;
-      box(c, w / 2 - 20, h - 12, 40, 2, '#ffffff1c'); box(c, w / 2 - 20, h - 12, 40 * part, 2, colour);
+      const all = window.coolLetters?.styles;
+      if (!all) return;
+      const pages = [['Cursive', 'Bold Old English', 'Bubbles', 'Sans bold'], ['Double-struck', 'Script', 'Upside down', 'Vaporwave'], ['Old English', 'Small caps', 'Hearts', 'Typewriter']];
+      const p = t % 3.5;
+      c.globalAlpha = still.matches ? 1 : clamp(Math.min(p, 3.5 - p) * 3);
+      c.fillStyle = '#f4f6ff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      pick(pages, t, 3.5).forEach((name, i) => {
+        const s = all.find(k => k.name === name).fn('Cool Letters');
+        c.font = '12px system-ui,sans-serif';
+        const size = Math.min(12, 12 * (w - 16) / c.measureText(s).width);
+        c.font = `${size}px system-ui,sans-serif`;
+        c.fillText(s, w / 2, 3 + (h - 6) / 4 * (i + .5));
+      });
+      c.globalAlpha = 1; c.textAlign = 'start'; c.textBaseline = 'alphabetic';
     },
     units(c, t, w, h) {
       const [a, b] = pick([['5 lb', '2.27 kg'], ['6 ft', '1.83 m'], ['70 mph', '113 km/h'], ['20 °C', '68 °F'], ['1 gal', '4.55 L']], t, 2.4);
@@ -103,7 +116,7 @@
       const squares = once('squares', w, h, r => { for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) box(r, x, y, 6, 6, (x + y) / 6 % 2 ? '#8b93ad' : '#6f7792'); });
       c.drawImage(room, 0, 0);
       if (cut) c.drawImage(squares, 0, 0, Math.round(cut), h, 0, 0, Math.round(cut), h);
-      picture(c, CAT, w / 2 - 28, h - 60, 4);
+      picture(c, APPLE, w / 2 - 28, h - 68, 4);
       if (cut && cut < w) box(c, cut, 0, 2, h, '#ff3346');
     },
     video(c, t, w, h) {
@@ -204,6 +217,55 @@
       });
       text(c, String(30 - Math.floor(t) % 30), Math.round(w / 2 - c.measureText(lines[0]).width / 2), 16, '#e2b714');
     },
+    krillion(c, t, w, h) {
+      // An answer sinks past the lines, over and over, and the sea scrolls up behind it
+      const said = pick(['CAT', 'AXOLOTL', 'QUOKKA', 'FERRET'], t, 6), deep = [100, 1000, 850, 600][Math.floor(t / 6) % 4], f = clamp((t % 6) / 3.6), e = 1 - (1 - f) ** 2.4, at = deep * e, y = 30;
+      for (let j = 0; j < h; j += 2) { const d = at + (j - y) * 3; box(c, 0, j, w, 2, d < 0 ? '#bfe4f2' : d < 150 ? '#1f6aa0' : d < 330 ? '#1a4f80' : d < 560 ? '#113459' : '#081226'); }
+      [[100, '#a9bdd6'], [300, '#5fd8ff'], [600, '#ff9a3d'], [850, '#b48cff'], [1000, '#ffd84d']].forEach(([d, colour]) => { const j = y + (d - at) / 3; if (j > 0 && j < h) for (let x = 6; x < w - 6; x += 6) box(c, x, j, 4, 1, at >= d - 1 ? colour : '#4a6f98'); });
+      for (let i = 0; i < 6; i++) box(c, (hash(i, 1) * w + t * 3) % w, ((hash(i, 2) * h - at / 3 - t * 4) % h + h) % h, 1, 1, '#cfe6f7');
+      c.font = `8px ${FONT}`; const wide = c.measureText(said).width, x = w / 2 + Math.sin(t * 5) * 2 * (1 - f);
+      box(c, x - wide / 2 - 5, y - 9, wide + 10, 13, '#101b33'); text(c, said, x, y + 1, '#ff6a5c', 8, 'center');
+      picture(c, rows(ICONS.krillion), x + wide / 2 + 8, y - 8 + Math.sin(t * 4) * 2);
+      if (f === 1) text(c, `+${deep / 10}`, w / 2, y + 17, '#ffd84d', 8, 'center');
+    },
+    server(c, t, w, h) {
+      // A small rack with working lights, and one square for every place on the server, filled by a face for each player.
+      const { up, count } = online, light = up ? '#4fd46b' : up === false ? '#ff3346' : '#ffd84d', left = Math.round(w / 2 - 65);
+      for (let i = 0; i < 3; i++) {
+        const y = 10 + i * 20;
+        box(c, left, y, 42, 17, '#39415c'); box(c, left + 1, y + 1, 40, 15, '#1a2033'); box(c, left, y + 17, 42, 1, '#05060d');
+        box(c, left + 4, y + 4, 3, 3, up === null && Math.floor(t * 2) % 2 ? '#2b3147' : light);
+        for (let k = 0; k < 6; k++) box(c, left + 12 + k * 4, y + 4, 2, 9, '#0a0d18');
+        for (let k = 0; k < 2; k++) box(c, left + 4 + k * 4, y + 10, 2, 2, up && hash(Math.floor(t * 6) + k * 9, i) > .5 ? '#5fd8ff' : '#2b3147');
+      }
+      const x = left + 52;
+      text(c, up ? 'ONLINE' : up === false ? 'OFFLINE' : 'CHECKING', x, 18, light);
+      if (up) { const n = text(c, String(count), x, 39, '#f4f6ff', 16); text(c, `/ ${online.max}`, x + n + 4, 39, '#8b93ad'); }
+      else text(c, '-', x, 39, '#8b93ad', 16);
+      for (let i = 0; i < Math.min(20, online.max); i++) {
+        const X = x + i % 10 * 8, Y = 48 + Math.floor(i / 10) * 11, here = up && i < count;
+        if (!here) { box(c, X, Y, 6, 6, '#1a2033'); continue; }
+        const y = Y - (Math.floor(t * 3 + i * .7) % 4 ? 0 : 1);
+        box(c, X, y, 6, 6, '#ffd1a1'); box(c, X, y, 6, 2, ['#5c3c20', '#ff3346', '#ffd84d', '#b48cff'][i % 4]); box(c, X + 1, y + 3, 1, 1, '#05060d'); box(c, X + 4, y + 3, 1, 1, '#05060d');
+      }
+    },
+    codes(c, t, w, h) {
+      // Made-up numbers only. This card never reads anything from the real app.
+      const every = 10, turn = Math.floor(t / every), p = t % every, left = every - p, colour = left <= 3 ? '#ff6a5c' : '#a8c7fa';
+      const digit = i => Math.floor(hash(turn + i * 7.3, p < .5 ? Math.floor(t * 10) + i : 3) * 10);   // a new code tumbles in
+      const code = [0, 1, 2].map(digit).join('') + ' ' + [3, 4, 5].map(digit).join('');
+      const x = Math.round(w / 2 - 42), y = 40;
+      for (let b = -18; b < 18; b += 2) for (let a = -18; a < 18; a += 2) {
+        const r = Math.hypot(a + 1, b + 1);
+        if (r < 13 || r > 18) continue;
+        const at = (Math.atan2(a + 1, -b - 1) / (Math.PI * 2) + 1) % 1;
+        box(c, x + a, y + b, 2, 2, at < left / every ? colour : '#232a40');
+      }
+      text(c, String(Math.ceil(left)), x + 1, y + 4, colour, 8, 'center');
+      text(c, 'Demo code', x + 28, 27, '#8b93ad');
+      text(c, code, x + 28, 48, colour, 16);
+      for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
+    },
     clicker(c, t, w, h) {
       const x = w / 2 - 26, y = 34, press = Math.floor(t * 10) % 2;
       for (let i = 0; i < 3; i++) { const p = (t * 1.5 + i / 3) % 1, r = Math.round(4 + p * 22); c.globalAlpha = 1 - p; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0], [.7, -.7], [.7, .7], [-.7, .7], [-.7, -.7]]) box(c, x + a * r - 1, y + b * r - 1, 3, 3, '#ffd84d'); }
@@ -236,7 +298,7 @@
     'compress-open': { art: 'compress', note: 'Make files smaller' },
     'background-open': { art: 'background', note: 'Cut out any photo' },
     'video-open': { art: 'video', note: 'A link for 7 days' },
-    'chess-open': { art: 'chess', note: 'Review and puzzles', live() {
+    'chess-open': { art: 'chess', note: 'Coach, review, puzzles', live() {
       const streak = read('neo-chess-puzzle-streak', 0);
       if (streak >= 5) return { text: `${streak} puzzles in a row`, glow: 'gold' };
       if (read('neo-chess-puzzle-solved', 0)) return { text: `Puzzle rating ${Math.round(read('neo-chess-puzzle-rating', 600))}` };
@@ -257,9 +319,19 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
     } },
+    'krillion-open': { art: 'krillion', note: 'Say the rarest answer', live() {
+      const s = read('neo-krillion') || read('neo-kriilion');
+      if (!s?.best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
+      return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
+    } },
+    'server-open': { art: 'server', note: 'Minecraft dashboard', live() {
+      if (online.up) return playing() || { text: 'Online, nobody on' };
+      if (online.up === false) return { text: 'Offline right now' };
+    } },
+    'codes-open': { art: 'codes', note: 'Sign-in codes' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
-    // Until the world map is on the page, the launcher is the card that shows who is playing.
-    'launcher-open': { art: 'launcher', note: 'Windows app', live: () => document.getElementById('worldmap-open') ? null : playing() },
+    'launcher-open': { art: 'launcher', note: 'Windows app' },
   };
   function playing() {
     if (online.count > 0) return { text: `${online.count} playing now`, glow: 'green' };
@@ -332,9 +404,10 @@
     asked = Date.now();
     try {
       const s = await (await fetch('/api/mc/status')).json();
-      online.count = s.online ? s.players.online : 0;
-    } catch { online.count = null; }
+      online.up = !!s.online; online.count = s.online ? s.players.online : 0; online.max = s.players?.max || online.max;
+    } catch { online.up = online.count = null; }
     tell();
+    if (still.matches) for (const card of cards) draw(card, performance.now());
   }
   setInterval(askServer, 60e3);
 
@@ -347,5 +420,6 @@
     const dot = document.querySelector('.rl-dot');
     if (dot) new MutationObserver(tell).observe(dot, { attributes: true, attributeFilter: ['class'] });
     back();
+    if (still.matches) for (const card of cards) draw(card, performance.now());   // the tools' own scripts are ready now
   });
 })();
