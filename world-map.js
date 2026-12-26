@@ -62,7 +62,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226153432'), import('/world-map-mobs.js?v=20261226153432')]);
+    const [viewCode, mobCode] = await Promise.all([import('/world-map-view.js?v=20261226154247'), import('/world-map-mobs.js?v=20261226154247')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -682,9 +682,11 @@ function adapt(now, busy) {
   pace = pace * 0.95 + gap * 0.05;
   if (now - since < 1500) return;
   if (pace > 40) {
-    if (view.cut < 2) view.cut++; else if (view.quality > 0.55) view.quality -= 0.15; else return;
+    if (view.cut < 3) view.cut++;
+    else if (pace > 60 && view.quality === 1 && devicePixelRatio >= 2) view.quality = 0.75;   // the last way out: it makes the picture softer
+    else return;
   } else if (pace < 20 && tries < 3 && now - since > 4000) {
-    if (view.quality < 1) view.quality = Math.min(1, view.quality + 0.15); else if (view.cut) view.cut--; else return;
+    if (view.quality < 1) view.quality = 1; else if (view.cut) view.cut--; else return;
     if (view.quality === 1 && !view.cut) tries++;
   } else return;
   pace = 25;
