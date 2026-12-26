@@ -1,0 +1,351 @@
+// Turns the tool buttons into glass cards: a tiny live screen of the tool, a pixel icon, the name and
+// one line underneath. The line shows something real when there is something to show (typing record,
+// puzzle rating, players online), and a card glows while something is happening.
+//
+// Everything is drawn on a grid of 2px squares, so it stays sharp next to the pixel font.
+// To keep it light, screens draw 10 times a second, only while they can be seen, and stop while a tool is open.
+// A button without an entry in CARDS still becomes a card, with its own svg as the icon.
+(() => {
+  const read = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  const COLOURS = { w: '#f4f6ff', s: '#8b93ad', k: '#2b3147', r: '#ff3346', o: '#ff9a3d', y: '#ffd84d', g: '#4fd46b', d: '#23894a', c: '#5fd8ff', b: '#4f86ff', p: '#b48cff', n: '#9a6238' };
+
+  // ---------- icons, 12 by 12 ----------
+  const ICONS = {
+    letters: `............ ....rr...... ...rrrr..... ...r..r..... ..rr..rr.... ..rrrrrr.... .rr....rr... .rr....rr... ............ .ppp.ccc.yyy .ppp.ccc.yyy ............`,
+    units: `............ .........yy. ........yyyy .......yyoyy ......yyoyy. .....yyyyy.. ....yyoyy... ...yyoyy.... ..yyyyy..... .yyoyy...... .yyyy....... ..yy........`,
+    convert: `............ .......c.... .......cc... .cccccccccc. .cccccccccc. .......cc... ....p..c.... ...pp....... .pppppppppp. .pppppppppp. ...pp....... ....p.......`,
+    compress: `.....gg..... .....gg..... ...gggggg... ....gggg.... .....gg..... .wwwwwwwwww. .wwwwwwwwww. .....gg..... ....gggg.... ...gggggg... .....gg..... .....gg.....`,
+    background: `wswswswswsws skswswswswks wkkswswswkkw skkkkkkkkkks wkkwwwwwwkkw skwwwwwwwwks wkwcwwwwcwkw swwwwwwwwwws wwwwwrrwwwww swwwwwwwwwws wswwwwwwwwsw swswswswswsw`,
+    video: `............ .rrrrrrrrrr. rrrrrrrrrrrr rrrrwrrrrrrr rrrrwwwrrrrr rrrrwwwwwrrr rrrrwwwwwrrr rrrrwwwrrrrr rrrrwrrrrrrr rrrrrrrrrrrr .rrrrrrrrrr. ............`,
+    chess: `.....ww..... ....wwww.... ...wwkwww... ..wwwwwwww.. .wwwwwwwww.. .www.wwwww.. ....wwwww... ...wwwww.... ...wwwwww... ............ ..wwwwwwww.. .ssssssssss.`,
+    rocket: `....bbbb.... ..bbwwwwbb.. .bwwwkkwwwb. .bwwkkkkwwb. bwwwkkkkwwwb bkwwwkkwwwkb okkwwwwwwkko okwwwwwwwwko .owwwkkwwwo. .owwkkkkwwo. ..oowwwwoo.. ....oooo....`,
+    seed: `............ .ddggddggdd. .dggggggggd. .ggbbbbgggg. .gbbbbbbgrg. .gbbbbbrrrg. .ggbbbgyrgg. .gggggyyggg. .ggyyyyyggg. .dgyyygggnd. .ddgggggnnd. ............`,
+    xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
+    world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
+    type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
+    launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
+  };
+
+  // ---------- small drawing helpers ----------
+  const FONT = '"NEO Pixel 8",monospace';
+  const box = (c, x, y, w, h, colour) => { c.fillStyle = colour; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const text = (c, s, x, y, colour = '#f4f6ff', size = 8, align = 'left') => {
+    c.font = `${size}px ${FONT}`;
+    const wide = c.measureText(s).width;
+    c.fillStyle = colour;
+    c.fillText(s, Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x), Math.round(y));
+    return wide;
+  };
+  const picture = (c, rows, x, y, size = 1) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (COLOURS[row[i]]) box(c, x + i * size, y + j * size, size, size, COLOURS[row[i]]); });
+  const rows = s => s.trim().split(/\s+/);
+  const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const pick = (list, t, every) => list[Math.floor(t / every) % list.length];
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  // Rolling hills that repeat every `size` cells, so a map can drift forever.
+  const land = (x, y, size) => {
+    const a = x / size * Math.PI * 2, b = y / size * Math.PI * 2;
+    return .5 + .2 * Math.sin(a * 2 + Math.sin(b) * 1.7) + .17 * Math.sin(b * 2 - Math.cos(a) * 2) + .13 * Math.sin(a * 5 + b * 3) + .08 * Math.cos(b * 6 - a * 2);
+  };
+  const saved = new Map();   // pictures that never change are drawn once
+  const once = (name, w, h, paint) => {
+    const key = name + w + 'x' + h;
+    if (!saved.has(key)) {
+      const s = document.createElement('canvas'); s.width = w; s.height = h;
+      paint(s.getContext('2d')); saved.set(key, s);
+    }
+    return saved.get(key);
+  };
+
+  const CAT = rows(`.k..........k. .kk........kk. .krk......krk. .kkkkkkkkkkkk. kkkkwwwwwwkkkk kkkwwwwwwwwkkk kwccwwwwwwccwk kwckwwwwwwckwk wwwwwwrrwwwwww wwwwwkwwkwwwww .wwwwwkkwwwww. ..wwwwwwwwww.. ..wwwwwwwwww.. .wwwwwwwwwwww. .wwwwwwwwwwww.`);
+  const POINTER = rows(`w....... ww...... www..... wwww.... wwwww... wwwwww.. wwwwwww. wwww.... w..ww... ...ww...`);
+  const online = { count: null };   // players on the Minecraft server, once known
+
+  // ---------- the screens: (context, seconds, width, height) ----------
+  const SCREENS = {
+    letters(c, t, w, h) {
+      const s = pick(['★ NEO ★', 'N·E·O', '♥ neo ♥', '«NΞO»', '[ NEO ]', '♪ ПΣӨ ♪'], t, 2);
+      const colour = pick(['#ff3346', '#5fd8ff', '#ff8ac2', '#b48cff', '#ffd84d', '#4fd46b'], t, 2);
+      text(c, s, w / 2, h / 2 + 5, colour, 16, 'center');
+      const part = (t % 2) / 2;
+      box(c, w / 2 - 20, h - 12, 40, 2, '#ffffff1c'); box(c, w / 2 - 20, h - 12, 40 * part, 2, colour);
+    },
+    units(c, t, w, h) {
+      const [a, b] = pick([['5 lb', '2.27 kg'], ['6 ft', '1.83 m'], ['70 mph', '113 km/h'], ['20 °C', '68 °F'], ['1 gal', '4.55 L']], t, 2.4);
+      const show = clamp((t % 2.4) * 2.5);
+      text(c, a, w / 2, 20, '#aab3cf', 8, 'center');
+      text(c, b.slice(0, Math.ceil(b.length * show)), w / 2, 43, '#ffd84d', 16, 'center');
+      const slide = Math.floor(t * 8) % 20;
+      box(c, 0, h - 18, w, 18, '#3a2f12');
+      for (let x = -slide, i = 0; x < w; x += 4, i++) box(c, x, h - 18, 1, i % 5 ? 5 : 10, '#ffd84d');
+    },
+    convert(c, t, w, h) {
+      const [a, b] = pick([['PNG', 'JPG'], ['MOV', 'MP4'], ['WAV', 'MP3'], ['HEIC', 'PNG']], t, 3);
+      const page = (x, name, colour, on) => { box(c, x, 18, 34, 42, on ? colour : '#39415c'); box(c, x + 26, 18, 8, 8, '#0a0d18'); box(c, x + 26, 18, 2, 8, '#ffffff50'); box(c, x + 26, 24, 8, 2, '#ffffff50'); text(c, name, x + 17, 47, on ? '#071018' : '#8b93ad', 8, 'center'); };
+      const p = t % 3, mid = w / 2;
+      page(mid - 58, a, '#5fd8ff', true); page(mid + 24, b, '#b48cff', p > 1.4);
+      for (let i = 0; i < 5; i++) { const on = Math.floor(p * 6) % 5 >= i || p > 1.4; box(c, mid - 16 + i * 7, 37, 4, 4, on ? '#f4f6ff' : '#ffffff28'); }
+    },
+    compress(c, t, w, h) {
+      const p = clamp((t % 4 - .6) / 1.8), e = p * p * (3 - 2 * p), size = 44 - 26 * e, mid = w / 2 - 28;
+      box(c, mid - size / 2, h / 2 - size / 2, size, size, '#4fd46b'); box(c, mid - size / 2 + 3, h / 2 - size / 2 + 3, size - 6, size - 6, '#1d5a35');
+      const d = 27 - 11 * e;
+      for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { box(c, mid + x * d - 2, h / 2 + y * d - 2, 4, 4, '#f4f6ff'); }
+      text(c, (24 - 20.8 * e).toFixed(1), w / 2 + 8, 40, '#f4f6ff', 16); text(c, 'MB', w / 2 + 8, 54, '#8b93ad');
+    },
+    background(c, t, w, h) {
+      const p = t % 5, cut = p < 1 ? 0 : p < 3 ? (p - 1) / 2 * w : w;
+      const room = once('room', w, h, r => {
+        box(r, 0, 0, w, h, '#28477c'); box(r, 0, h - 26, w, 26, '#2c7a43');
+        for (let x = 0; x < w; x += 8) box(r, x, h - 28 - hash(x, 1) * 12, 8, 14, '#23894a');
+        box(r, w - 34, 9, 14, 14, '#ffd84d'); box(r, 14, 14, 22, 5, '#f4f6ff'); box(r, 19, 10, 11, 4, '#f4f6ff');
+      });
+      const squares = once('squares', w, h, r => { for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) box(r, x, y, 6, 6, (x + y) / 6 % 2 ? '#8b93ad' : '#6f7792'); });
+      c.drawImage(room, 0, 0);
+      if (cut) c.drawImage(squares, 0, 0, Math.round(cut), h, 0, 0, Math.round(cut), h);
+      picture(c, CAT, w / 2 - 28, h - 60, 4);
+      if (cut && cut < w) box(c, cut, 0, 2, h, '#ff3346');
+    },
+    video(c, t, w, h) {
+      const x = Math.abs((t * 26) % ((w - 16) * 2) - (w - 16)), y = Math.abs((t * 19) % 72 - 36);
+      const dusk = once('dusk', w, h, r => { ['#1c1440', '#38205a', '#6a2a62', '#a83a58', '#e0604a'].forEach((k, i) => box(r, 0, i * 12, w, 12, k)); box(r, 0, 52, w, h, '#0f0c1f'); for (let i = 0; i < w; i += 10) { const b = 8 + hash(i, 5) * 20; box(r, i, 56 - b, 9, b, '#0f0c1f'); } });
+      c.drawImage(dusk, 0, 0);
+      box(c, x, y, 16, 16, '#ffd84d'); box(c, x + 4, y + 5, 2, 3, '#1c1440'); box(c, x + 10, y + 5, 2, 3, '#1c1440'); box(c, x + 4, y + 10, 8, 2, '#1c1440');
+      box(c, 0, h - 16, w, 16, '#05060dcc'); box(c, 8, h - 11, 2, 6, '#f4f6ff'); box(c, 12, h - 11, 2, 6, '#f4f6ff');
+      box(c, 22, h - 9, w - 30, 2, '#ffffff40'); box(c, 22, h - 9, (w - 30) * ((t % 12) / 12), 2, '#ff3346'); box(c, 21 + (w - 30) * ((t % 12) / 12), h - 11, 3, 6, '#ff3346');
+    },
+    chess(c, t, w, h) {
+      // The Opera Game, Paul Morphy, Paris 1858.
+      const moves = 'e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8'.split(' ');
+      const n = Math.min(moves.length, Math.floor(t / 1.1) % (moves.length + 5));
+      const at = s => (8 - s[1]) * 8 + 'abcdefgh'.indexOf(s[0]);
+      const b = [...'rnbqkbnrpppppppp' + ' '.repeat(32) + 'PPPPPPPPRNBQKBNR'];
+      let from = -1, to = -1;
+      for (const m of moves.slice(0, n)) {
+        from = at(m.slice(0, 2)); to = at(m.slice(2)); b[to] = b[from]; b[from] = ' ';
+        if (m === 'e1c1') { b[59] = 'R'; b[56] = ' '; }
+      }
+      const left = Math.round(w / 2 - 40), glyph = { p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚' };
+      for (let i = 0; i < 64; i++) {
+        const x = left + i % 8 * 10, y = Math.floor(i / 8) * 10;
+        box(c, x, y, 10, 10, i === from || i === to ? '#c9a93a' : (i % 8 + (i >> 3)) % 2 ? '#3e5a8f' : '#9fb4dc');
+        if (b[i] !== ' ') text(c, glyph[b[i].toLowerCase()], x + 5, y + 8, b[i] < 'a' ? '#ffffff' : '#0b0f1d', 8, 'center');
+      }
+      const good = clamp(.5 + n * .013);
+      box(c, left - 8, 0, 4, h, '#1a2033'); box(c, left - 8, h * (1 - good), 4, h, '#f4f6ff');
+    },
+    rocket(c, t, w, h) {
+      const p = t % 4, floor = h - 14, goal = w - 18;
+      const pitch = once('pitch', w, h, r => { box(r, 0, 0, w, h, '#0c1634'); for (let i = 0; i < 40; i++) box(r, hash(i, 2) * w, hash(i, 3) * 40, 1, 1, '#5f78b8'); box(r, 0, floor, w, 14, '#1f6f43'); for (let x = 0; x < w; x += 24) box(r, x, floor, 12, 14, '#26834f'); box(r, goal, floor - 32, 18, 2, '#ff9a3d'); box(r, goal, floor - 32, 2, 32, '#ff9a3d'); for (let y = -28; y < 0; y += 5) for (let x = 4; x < 18; x += 5) box(r, goal + x, floor + y, 1, 1, '#ff9a3d90'); });
+      c.drawImage(pitch, 0, 0);
+      const hit = w * .46, car = p < 1.3 ? -22 + (hit + 4) * (p / 1.3) : hit - 18 + Math.min(14, (p - 1.3) * 20);
+      const q = clamp((p - 1.3) / 1.1), ball = p < 1.3 ? hit + 2 : hit + 2 + (goal - hit) * q, up = p < 1.3 ? 0 : Math.sin(q * Math.PI) * 30;
+      if (p < 1.5) for (let i = 0; i < 4; i++) box(c, car - 4 - i * 4, floor - 7 + (i + Math.floor(t * 10)) % 2, 3, 3, i < 2 ? '#ffd84d' : '#ff9a3d');
+      box(c, car, floor - 8, 20, 5, '#4f86ff'); box(c, car + 5, floor - 12, 9, 4, '#a9c6ff'); box(c, car + 2, floor - 4, 5, 4, '#05060d'); box(c, car + 13, floor - 4, 5, 4, '#05060d');
+      box(c, ball + 2, floor - 12 - up, 8, 12, '#e8ecf8'); box(c, ball, floor - 10 - up, 12, 8, '#e8ecf8'); box(c, ball + 4, floor - 8 - up, 4, 4, '#6d7894');
+      if (p > 2.4 && Math.floor(p * 5) % 2) text(c, 'GOAL!', w / 2, 27, '#ff9a3d', 16, 'center');
+    },
+    seed(c, t, w, h) {
+      const N = 128;
+      const map = once('seed', N * 2, N, r => {
+        for (let y = 0; y < N / 2; y++) for (let x = 0; x < N; x++) {
+          const v = land(x, y, 64), m = land(y + 20, x + 9, 64);
+          box(r, x * 2, y * 2, 2, 2, v < .34 ? '#243f8f' : v < .43 ? '#3563c4' : v < .47 ? '#e3d38a' : m > .66 ? '#d9b765' : m < .32 ? '#e9f1f7' : v > .74 ? '#7d8794' : m > .5 ? '#2f7a3a' : '#69ad4b');
+        }
+      });
+      const ox = Math.floor(t * 5) % N, oy = Math.floor(t * 2) % N;
+      for (let y = -oy; y < h; y += N) for (let x = -ox; x < w; x += N) c.drawImage(map, 0, 0, N, N, x, y, N, N);
+      [[24, 30, 'r'], [70, 74, 'y'], [104, 20, 'p'], [52, 112, 'c']].forEach(([x, y, k]) => { for (let a = x - ox - N; a < w; a += N) for (let b = y - oy - N; b < h; b += N) { box(c, a - 1, b - 1, 8, 8, '#05060d'); box(c, a, b, 6, 6, COLOURS[k]); box(c, a + 2, b + 2, 2, 2, '#ffffff'); } });
+      const x = Math.round(w / 2), y = h / 2; box(c, x - 5, y, 11, 1, '#fff'); box(c, x, y - 5, 1, 11, '#fff');
+    },
+    xray(c, t, w, h) {
+      const ore = ['c', 'g', 'y', 'r', 'o'];
+      const cell = (x, y) => hash(x + 3, y + 8) > .7 ? ore[Math.floor(hash(x, y + 40) * 5)] : '';
+      const paint = stone => r => { for (let y = 0; y < h / 16; y++) for (let x = 0; x < w / 16; x++) {
+        const k = cell(x, y), X = x * 16, Y = y * 16;
+        if (stone) { box(r, X, Y, 16, 16, '#5b6170'); for (let i = 0; i < 9; i++) box(r, X + Math.floor(hash(x + i, y) * 7) * 2, Y + Math.floor(hash(x, y + i * 3) * 7) * 2, 4, 2, i % 2 ? '#6d7484' : '#4b505e'); box(r, X, Y + 15, 16, 1, '#3f4450'); box(r, X + 15, Y, 1, 16, '#3f4450'); }
+        else if (k) { box(r, X, Y, 16, 16, COLOURS[k] + '30'); box(r, X, Y, 16, 1, COLOURS[k]); box(r, X, Y + 15, 16, 1, COLOURS[k]); box(r, X, Y, 1, 16, COLOURS[k]); box(r, X + 15, Y, 1, 16, COLOURS[k]); }
+        if (k && !stone) for (const [a, b] of [[4, 3], [9, 5], [3, 9], [8, 10]]) box(r, X + a, Y + b, 3, 3, COLOURS[k]);
+      } };
+      c.drawImage(once('ores', w, h, paint(false)), 0, 0);
+      const p = t % 6, cut = Math.round(w * (p < 2.4 ? p / 2.4 : p < 4 ? 1 : 1 - (p - 4) / 2));
+      if (cut < w) { c.drawImage(once('stone', w, h, paint(true)), cut, 0, w - cut, h, cut, 0, w - cut, h); box(c, cut, 0, 2, h, '#5fd8ff'); }
+    },
+    world(c, t, w, h) {
+      const pic = once('world', w, h, r => {
+        box(r, 0, 0, w, h, '#0c1634');
+        // Columns of blocks, back to front, each with a lit top and a darker side.
+        for (let y = 0; y < 14; y++) for (let x = -1; x < w / 6 + 1; x++) {
+          const v = land(x + 6, y * 2 + 5, 40), water = v < .42, up = Math.round((water ? .42 : v) * 9) * 3;
+          const X = x * 6 + (y % 2) * 3, Y = 24 + y * 5 - up;
+          box(r, X, Y + 5, 6, 50, water ? '#1d3f86' : '#5a3d26'); box(r, X, Y, 6, 5, water ? '#3d74d8' : v > .72 ? '#e9f1f7' : (x + y) % 2 ? '#5bb04a' : '#4fa041');
+        }
+      });
+      c.drawImage(pic, 0, 0);
+      const n = online.count == null ? 3 : Math.min(8, online.count);
+      for (let i = 0; i < 4; i++) box(c, w * (.12 + .22 * i) + Math.sin(t * .4 + i * 2) * 9, 38 + (i * 17) % 34 + Math.cos(t * .3 + i) * 3, 4, 3, '#f7f0e4');
+      for (let i = 0; i < n; i++) {
+        const x = w * (.5 + .4 * Math.sin(i * 2.4 + 1)) + Math.sin(t * .5 + i * 1.7) * 14, y = 40 + (i * 23) % 30 + Math.cos(t * .37 + i) * 6;
+        box(c, x - 1, y - 1, 6, 8, '#05060d'); box(c, x, y, 4, 3, '#ffd1a1'); box(c, x, y + 3, 4, 3, ['#ff3346', '#5fd8ff', '#ffd84d', '#b48cff'][i % 4]);
+        if (Math.floor(t * 2) % 2) box(c, x + 1, y - 5, 2, 2, '#ffffff');
+      }
+    },
+    type(c, t, w, h) {
+      box(c, 0, 0, w, h, '#323437');
+      const lines = ['the quick brown fox', 'jumps over the lazy', 'dog and types fast'];
+      const all = lines.join('').length, n = Math.floor(t * 7) % (all + 14);
+      c.font = `8px ${FONT}`;
+      let done = 0;
+      lines.forEach((line, j) => {
+        const k = clamp(n - done, 0, line.length), y = 34 + j * 15, part = c.measureText(line.slice(0, k)).width, x = Math.round(w / 2 - c.measureText(lines[0]).width / 2);
+        text(c, line, x, y, '#777a80'); text(c, line.slice(0, k), x, y, '#e9e6dc');
+        if (n >= done && (n < done + line.length || j === 2) && (n < all || Math.floor(t * 2) % 2)) box(c, x + part, y - 8, 1, 10, '#e2b714');
+        done += line.length;
+      });
+      text(c, String(30 - Math.floor(t) % 30), Math.round(w / 2 - c.measureText(lines[0]).width / 2), 16, '#e2b714');
+    },
+    clicker(c, t, w, h) {
+      const x = w / 2 - 26, y = 34, press = Math.floor(t * 10) % 2;
+      for (let i = 0; i < 3; i++) { const p = (t * 1.5 + i / 3) % 1, r = Math.round(4 + p * 22); c.globalAlpha = 1 - p; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0], [.7, -.7], [.7, .7], [-.7, .7], [-.7, -.7]]) box(c, x + a * r - 1, y + b * r - 1, 3, 3, '#ffd84d'); }
+      c.globalAlpha = 1;
+      picture(c, POINTER, x + press, y + press, 3);
+      text(c, String(Math.floor(t * 10) % 1000).padStart(3, '0'), w / 2 + 16, 42, '#f4f6ff', 16); text(c, 'clicks', w / 2 + 16, 56, '#8b93ad');
+    },
+    launcher(c, t, w, h) {
+      const step = Math.floor(t * 12) % 128;
+      const hills = once('hills', 256, h, r => { for (let i = 0; i < 32; i++) {
+        const y = h - 16 - Math.round((1.5 + Math.sin(i / 16 * Math.PI * 2) + .6 * Math.sin(i / 16 * Math.PI * 6)) * 1.2) * 8;
+        box(r, i * 8, y, 8, h, '#7a5230'); box(r, i * 8, y, 8, 3, '#5bb04a'); box(r, i * 8 + (i % 2) * 4, y + 3, 4, 2, '#4fa041'); box(r, i * 8 + 2, y + 9, 2, 2, '#5c3c20');
+        if (i % 16 === 5 || i % 16 === 12) { box(r, i * 8 + 2, y - 14, 4, 14, '#5c3c20'); box(r, i * 8 - 6, y - 26, 20, 14, '#2f7a3a'); box(r, i * 8 - 2, y - 30, 12, 4, '#2f7a3a'); }
+      } });
+      box(c, 0, 0, w, h, '#6fb2f2'); box(c, w - 30, 8, 12, 12, '#fff3b0');
+      for (let i = 0; i < 3; i++) box(c, (i * 74 + 210 - t * 4 % 222 + 222) % 222 - 30, 10 + i * 7, 26, 4, '#ffffffd0');
+      for (let x = -step; x < w; x += 128) c.drawImage(hills, 0, 0, 128, h, x, 0, 128, h);
+      box(c, w / 2 - 28, 30, 56, 18, '#05060d'); box(c, w / 2 - 27, 31, 54, 16, Math.floor(t) % 2 ? '#4fd46b' : '#3fbf5b'); box(c, w / 2 - 27, 45, 54, 2, '#23894a');
+      text(c, 'PLAY', w / 2, 42, '#05210f', 8, 'center');
+    },
+  };
+
+  // ---------- which card is which, and what its line says ----------
+  // note: the line when there is nothing to report. live(): { text, glow } or nothing.
+  const DAY = 864e5;
+  const CARDS = {
+    'letters-open': { art: 'letters', note: 'Fancy text to copy' },
+    'units-open': { art: 'units', note: 'Any unit, instantly' },
+    'convert': { art: 'convert', note: 'Photos, audio, video' },
+    'compress-open': { art: 'compress', note: 'Make files smaller' },
+    'background-open': { art: 'background', note: 'Cut out any photo' },
+    'video-open': { art: 'video', note: 'A link for 7 days' },
+    'chess-open': { art: 'chess', note: 'Review and puzzles', live() {
+      const streak = read('neo-chess-puzzle-streak', 0);
+      if (streak >= 5) return { text: `${streak} puzzles in a row`, glow: 'gold' };
+      if (read('neo-chess-puzzle-solved', 0)) return { text: `Puzzle rating ${Math.round(read('neo-chess-puzzle-rating', 600))}` };
+    } },
+    'rank-open': { art: 'rocket', note: 'Matches and MMR', live() {
+      const dot = document.querySelector('.rl-dot');
+      if (dot?.classList.contains('match')) return { text: 'Match in progress', glow: 'red' };
+      const mmr = read('neo-rl-v1')?.mmr || {};
+      const [name, last] = Object.entries({ '2v2': mmr['2v2'], '3v3': mmr['3v3'], '1v1': mmr['1v1'] }).map(([k, v]) => [k, v?.at?.(-1)]).filter(([, v]) => v?.v != null).sort((a, b) => (b[1].t || 0) - (a[1].t || 0))[0] || [];
+      if (last) return { text: `${name} MMR ${last.v}` };
+    } },
+    'seedmap-open': { art: 'seed', note: 'Biomes and structures' },
+    'worldmap-open': { art: 'world', note: 'Fly over the server', live: () => playing() },
+    'xray-open': { art: 'xray', note: 'See ores through walls' },
+    'typetest-open': { art: 'type', note: 'How fast can you type?', live() {
+      const s = read('neo-typetest'), best = Math.max(0, ...Object.values(s?.best || {}));
+      if (!best) return;
+      if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
+      return { text: `Your best: ${Math.round(best)} wpm` };
+    } },
+    'clicker-open': { art: 'clicker', note: 'Windows app' },
+    // Until the world map is on the page, the launcher is the card that shows who is playing.
+    'launcher-open': { art: 'launcher', note: 'Windows app', live: () => document.getElementById('worldmap-open') ? null : playing() },
+  };
+  function playing() {
+    if (online.count > 0) return { text: `${online.count} playing now`, glow: 'green' };
+  }
+
+  // ---------- build the cards ----------
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = [...document.querySelectorAll('.tools-actions button')].map((button, i) => {
+    const card = CARDS[button.id] || {}, name = [...button.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
+    const make = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
+    const screen = make('canvas', 'card-screen'), label = make('span', 'card-label'), title = make('b', ''), line = make('small', ''), glow = make('i', 'card-glow');
+    let icon = button.querySelector('svg');
+    if (ICONS[card.art]) {
+      icon = make('canvas', ''); icon.width = icon.height = 12;
+      picture(icon.getContext('2d'), rows(ICONS[card.art]), 0, 0);
+    }
+    icon?.classList.add('card-icon');
+    for (const el of [screen, icon, glow]) el?.setAttribute('aria-hidden', 'true');
+    title.textContent = name; line.textContent = card.note || '';
+    label.append(title, line);
+    button.replaceChildren(glow, screen, ...(icon ? [icon] : []), label);
+    return { ...card, button, screen, line, ctx: screen.getContext('2d'), shift: i * 1.7, seen: false, w: 0, h: 0, r: 0 };
+  });
+
+  function draw(card, now) {
+    if (!card.w || !SCREENS[card.art]) return;
+    const c = card.ctx;
+    c.setTransform(card.r, 0, 0, card.r, 0, 0);
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = '#0a0d18'; c.fillRect(0, 0, card.w, card.h);
+    SCREENS[card.art](c, now / 1000 + card.shift, card.w, card.h);
+  }
+  function tell() {
+    for (const card of cards) {
+      const live = card.live?.() || {};
+      const says = live.text || card.note || '';
+      if (card.line.textContent !== says) card.line.textContent = says;
+      if (live.glow) card.button.dataset.glow = live.glow; else delete card.button.dataset.glow;
+    }
+  }
+
+  // ---------- keep the screens moving, cheaply ----------
+  const busy = () => document.hidden || document.querySelector('dialog[open]');
+  let timer = 0;
+  function tick() {
+    if (busy() || still.matches) { clearInterval(timer); timer = 0; return; }
+    const now = performance.now();
+    for (const card of cards) if (card.seen) draw(card, now);
+  }
+  function wake() {
+    if (!timer && !busy() && !still.matches) timer = setInterval(tick, 100);
+  }
+  const sizes = new ResizeObserver(list => {
+    for (const { target, contentRect } of list) {
+      const card = cards.find(k => k.screen === target), dpr = Math.min(3, window.devicePixelRatio || 1);
+      if (!contentRect.width) continue;
+      card.w = Math.ceil(contentRect.width / 2); card.h = Math.ceil(contentRect.height / 2); card.r = 2 * dpr;
+      target.width = Math.round(contentRect.width * dpr); target.height = Math.round(contentRect.height * dpr);
+      draw(card, performance.now());
+    }
+  });
+  const views = new IntersectionObserver(list => { for (const e of list) cards.find(k => k.button === e.target).seen = e.isIntersecting; });
+  for (const card of cards) { sizes.observe(card.screen); views.observe(card.button); }
+  document.fonts?.load(`8px ${FONT}`).then(() => cards.forEach(card => draw(card, performance.now()))).catch(() => {});
+
+  // ---------- players on the Minecraft server, checked once a minute while the list is showing ----------
+  let asked = 0;
+  async function askServer() {
+    if (busy() || Date.now() - asked < 55e3) return;
+    asked = Date.now();
+    try {
+      const s = await (await fetch('/api/mc/status')).json();
+      online.count = s.online ? s.players.online : 0;
+    } catch { online.count = null; }
+    tell();
+  }
+  setInterval(askServer, 60e3);
+
+  const back = () => { tell(); wake(); askServer(); };
+  document.addEventListener('visibilitychange', back);
+  addEventListener('pageshow', back);
+  still.addEventListener('change', wake);
+  addEventListener('DOMContentLoaded', () => {
+    for (const d of document.querySelectorAll('dialog')) new MutationObserver(back).observe(d, { attributes: true, attributeFilter: ['open'] });
+    const dot = document.querySelector('.rl-dot');
+    if (dot) new MutationObserver(tell).observe(dot, { attributes: true, attributeFilter: ['class'] });
+    back();
+  });
+})();
