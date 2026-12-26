@@ -30,6 +30,8 @@ import net.minecraft.world.level.ChunkPos;
  * connect to it, it only reads, and everything it tells is meant for anyone to see.
  *   /map/info?dim=            which parts of the world exist, and where spawn is
  *   /map/live?dim=&x=&z=&r=&boot=&since=&tiles=   players, mobs and changed pieces
+ *   /map/stream?dim=&x=&z=&r=   the same, told the moment it happens (server-sent events)
+ *   /map/look?id=&x=&z=&r=      where the camera of such an open line is now
  *   /map/near/DIM/X.Z.bin, /map/far/DIM/X.Z.bin   pieces of the world
  *   /map/skin/ID.png          the skin of someone who is online
  */
@@ -47,6 +49,7 @@ final class MapServer {
     private HttpClient client;
 
     MapServer(int port, WorldTiles tiles, LiveState live) throws IOException {
+        System.setProperty("sun.net.httpserver.nodelay", "true");   // or the system holds small messages back to send them together
         this.tiles = tiles;
         this.live = live;
         // not getLoopbackAddress(): Minecraft prefers IPv6, so on some computers that is ::1, where the tunnel doesn't look
@@ -74,6 +77,8 @@ final class MapServer {
             Matcher m;
             if (path.equals("/map/info")) info(x);
             else if (path.equals("/map/live")) live(x);
+            else if (path.equals("/map/stream")) stream(x);
+            else if (path.equals("/map/look")) look(x);
             else if ((m = PIECE.matcher(path)).matches()) piece(x, m);
             else if ((m = SKIN.matcher(path)).matches()) skin(x, m.group(1));
             else x.sendResponseHeaders(404, -1);
@@ -125,6 +130,7 @@ final class MapServer {
         }
         JsonObject o = new JsonObject();
         o.addProperty("boot", live.boot);
+        o.addProperty("stream", 1);
         var spawn = d.level.getServer().getRespawnData();
         o.addProperty("spawnDim", spawn.dimension().identifier().getPath());
         o.addProperty("x", spawn.pos().getX());
@@ -150,7 +156,42 @@ final class MapServer {
             return;
         }
         tiles.watch(d, (int) number(q, "x"), (int) number(q, "z"), (int) Math.clamp(number(q, "r"), 0, 512));
-        json(x, live.answer(d.name, q.get("boot"), number(q, "since"), number(q, "tiles"), tiles));
+        json(x, live.answer(d.name, q.get("boot"), number(q, "since"), number(q, "tiles")));
+    }
+
+    private void stream(HttpExchange x) throws Exception {
+        Map<String, String> q = query(x);
+        WorldTiles.Dim d = tiles.dim(q.getOrDefault("dim", "overworld"));
+        LiveState.Viewer v = d == null ? null : live.join(d, (int) number(q, "x"), (int) number(q, "z"), (int) number(q, "r"));
+        if (v == null) {
+            x.sendResponseHeaders(d == null ? 404 : 503, -1);
+            return;
+        }
+        try {
+            x.getResponseHeaders().set("Content-Type", "text/event-stream");
+            x.getResponseHeaders().set("Cache-Control", "no-store, no-transform");
+            x.sendResponseHeaders(200, 0);
+            var out = x.getResponseBody();
+            long watchedAt = 0;
+            for (String text; (text = live.next(v)) != null; ) {
+                out.write(("data: " + text + "\n\n").getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                long now = System.currentTimeMillis();
+                if (now < watchedAt + 200) continue;
+                watchedAt = now;
+                tiles.watch(d, v.x, v.z, v.r);
+            }
+        } finally {
+            live.viewers.remove(v.id);
+        }
+    }
+
+    /** Where the camera of an open line is now. */
+    private void look(HttpExchange x) throws IOException {
+        Map<String, String> q = query(x);
+        LiveState.Viewer v = live.viewers.get((int) number(q, "id"));
+        if (v != null) v.look((int) number(q, "x"), (int) number(q, "z"), (int) number(q, "r"));
+        x.sendResponseHeaders(v == null ? 404 : 204, -1);
     }
 
     private void piece(HttpExchange x, Matcher m) throws Exception {
@@ -166,6 +207,8 @@ final class MapServer {
         Headers h = x.getResponseHeaders();
         h.set("Cache-Control", KEEP);
         h.set("ETag", tag);
+        h.set("X-As-Of", Long.toString(sent.asOf()));
+        h.set("Access-Control-Expose-Headers", "X-As-Of");
         if (theirs != null && theirs.contains(tag)) {
             x.sendResponseHeaders(304, -1);
             return;

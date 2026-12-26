@@ -16,6 +16,6 @@ public class LevelChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
     private void neoMapChanged(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> result) {
         if (result.getReturnValue() != null && ((LevelChunk) (Object) this).getLevel() instanceof ServerLevel level)
-            NeoMap.blockChanged(level, pos.getX(), pos.getZ());
+            NeoMap.blockChanged(level, pos.getX(), pos.getY(), pos.getZ());
     }
 }

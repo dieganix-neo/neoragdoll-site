@@ -1,4 +1,5 @@
 // How each mob looks: which shape and picture from /world-map/mobs.json it uses.
+import { worn } from '/world-map-gear.js?v=20261226161445';
 const DYES = { white: 'e6e6e6', orange: 'ba6015', magenta: '953a8d', light_blue: '2b86a3', yellow: 'bea229', lime: '609517', pink: 'b6687f', gray: '353b3d',
   light_gray: '757571', cyan: '107474', purple: '66258a', blue: '2d337f', brown: '623f25', green: '465d10', red: '84221c', black: '151518' };
 const tint = name => [0, 2, 4].map(i => parseInt((DYES[name] || 'ffffff').slice(i, i + 2), 16) / 255);
@@ -23,7 +24,8 @@ const RENAMED = { horse: { dark_brown: 'darkbrown' }, rabbit: { evil: 'caerbanno
 const BABY = new Set(('armadillo axolotl bee camel cat chicken cow dolphin donkey drowned fox frostbite glow_squid goat happy_ghast hoglin horse husk llama mooshroom mule nautilus ocelot panda pig piglin polar_bear rabbit sheep '
   + 'skeleton_horse sniffer squid strider trader_llama turtle villager wolf zoglin zombie zombie_horse zombie_villager zombified_piglin').split(' '));
 
-export function looksOf(m) {
+/** data: mobs.json, to dress it too */
+export function looksOf(m, data) {
   const more = m.more || {}, baby = more.baby ? '_baby' : '', kind = (RENAMED[m.type] || {})[more.kind] || more.kind || DEFAULTS[m.type];
   const shape = m.type + (baby && BABY.has(m.type) ? baby : ''), part = (picture, extra) => ({ shape, picture, ...extra });
   let scale = baby && !BABY.has(m.type) ? 0.5 : 1, parts = [];
@@ -31,8 +33,8 @@ export function looksOf(m) {
     case 'player':
       parts = [m.player?.skin ? { shape: m.player.slim ? 'player_slim' : 'player', skin: m.player.skin } : { shape: 'player', picture: 'player/wide/steve' }];
       scale = 0.9375;
-      if (m.player?.sleep) scale = 0.6;
       break;
+    case 'mannequin': parts = [{ shape: 'player', picture: 'player/wide/steve' }]; scale = 0.9375; break;
     case 'cow': case 'pig': case 'chicken': {
       const own = kind !== 'temperate' && !(m.type === 'pig' && (baby || kind === 'warm')) && !(m.type === 'chicken' && (baby || kind === 'warm'));
       parts = [{ shape: (own ? kind + '_' : '') + m.type + baby, picture: `${m.type}/${m.type}_${kind}${baby}` }];
@@ -80,6 +82,7 @@ export function looksOf(m) {
         if (m.type === 'bogged') parts.push({ shape: 'bogged#outer', picture: 'skeleton/bogged_overlay' });
       }
   }
+  if (data && parts.length) parts.push(...worn(m, parts[0].shape, data));
   return { parts, scale };
 }
 
