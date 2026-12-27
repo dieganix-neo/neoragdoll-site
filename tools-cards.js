@@ -477,9 +477,31 @@
     if (online.count > 0) return { text: `${online.count} playing now`, glow: 'green' };
   }
 
+  // ---------- for NEO OS, the homepage: the same icons and moving screens on its own canvases ----------
+  Object.assign(ICONS, {
+    pass: `............ ....yyyy.... ...yy..yy... ...yy..yy... ...yyyyyy... .....yy..... .....yy..... .....yy..... .....yyyy... .....yy..... .....yyyy... ............`,
+    find: `............ ...wwww..... ..w....w.... .w......w... .w......w... .w......w... .w......w... ..w....w.... ...wwwwww... ........ww.. .........ww. ............`,
+    gear: `............ .....ww..... ..w.ww.w.... ..wwwwwwww.. ...ww..ww... .www....www. .www....www. ...ww..ww... ..wwwwwwww.. ..w..ww..w.. .....ww..... ............`,
+    tiles: `............ .wwww..wwww. .w..w..w..w. .w..w..w..w. .wwww..wwww. ............ ............ .wwww..wwww. .w..w..w..w. .w..w..w..w. .wwww..wwww. ............`,
+    full: `............ .wwww..wwww. .w........w. .w........w. .w........w. ............ ............ .w........w. .w........w. .w........w. .wwww..wwww. ............`,
+  });
+  const drawn = {};
+  window.neoCards = {
+    icon: art => drawn[art] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 12; picture(c.getContext('2d'), rows(ICONS[art]), 0, 0); return c.toDataURL(); })(),
+    has: art => !!SCREENS[art] && art !== 'letters',   // that one needs the tool's own script
+    note: art => Object.values(CARDS).find(c => c.art === art)?.note || '',
+    paint(canvas, art, now, shift) {
+      const dpr = Math.min(3, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !SCREENS[art]) return;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+      const r = Math.max(1, Math.round((w < 260 ? 1.5 : 2) * dpr));   // whole screen pixels stay sharp
+      draw({ art, shift, ctx: canvas.getContext('2d'), w: Math.ceil(w * dpr / r), h: Math.ceil(h * dpr / r), r }, now);
+    },
+  };
+
   // ---------- build the cards ----------
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const cards = [...document.querySelectorAll('.tools-actions button')].map((button, i) => {
+  const cards = [...document.querySelectorAll(document.documentElement.classList.contains('in-os') ? 'no-cards' : '.tools-actions button')].map((button, i) => {
     const card = CARDS[button.id] || {}, name = [...button.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
     const make = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
     const screen = make('canvas', 'card-screen'), label = make('span', 'card-label'), title = make('b', ''), line = make('small', ''), glow = make('i', 'card-glow');
@@ -541,7 +563,7 @@
   // ---------- players on the Minecraft server, checked once a minute while the list is showing ----------
   let asked = 0;
   async function askServer() {
-    if (busy() || Date.now() - asked < 55e3) return;
+    if (!cards.length || busy() || Date.now() - asked < 55e3) return;
     asked = Date.now();
     try {
       const s = await (await fetch('/api/mc/status')).json();

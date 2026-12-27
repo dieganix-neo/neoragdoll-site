@@ -43,8 +43,16 @@
     return url.href;
   }
 
+  // In a window of NEO OS: tell the desktop when the tool is closed, and what a link to it is.
+  const inOS = document.documentElement.classList.contains('in-os');
+  if (inOS) window.neoToolLink = () => { const t = tools.find(t => t.el?.open); return t && linkFor(t); };
+
   for (const t of tools) {
     if (!t.el) continue;
+    if (inOS) {
+      t.el.addEventListener('cancel', e => e.preventDefault());
+      t.el.addEventListener('close', () => { if (!syncing) dispatchEvent(new Event('neo-closed')); });
+    }
     t.el.tabIndex = -1;
     // Opening a tool puts its address in the bar.
     new MutationObserver(() => {

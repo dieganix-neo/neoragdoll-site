@@ -65,8 +65,8 @@ async function typingPage(url, request, env) {
   const page = await env.ASSETS.fetch(new Request(new URL('/typetest/', url), request));
   const res = new Response(page.body, page);
   res.headers.set('cache-control', 'no-cache');
-  res.headers.set('x-frame-options', 'DENY');
-  res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.headers.set('x-frame-options', 'SAMEORIGIN');   // NEO OS, the homepage, opens it in a window
+  res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
   return res;
 }
 
@@ -83,8 +83,8 @@ async function divingPage(url, request, env) {
   const page = await env.ASSETS.fetch(new Request(new URL('/krillion/', url), request));
   const res = new Response(page.body, page);
   res.headers.set('cache-control', 'no-cache');
-  res.headers.set('x-frame-options', 'DENY');
-  res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.headers.set('x-frame-options', 'SAMEORIGIN');   // NEO OS, the homepage, opens it in a window
+  res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
   return res;
 }
 
