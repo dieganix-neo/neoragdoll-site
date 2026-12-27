@@ -1,6 +1,6 @@
 // The chat box on the live world map: read what players say and answer them, also while looking along with one.
 // Goes through the /neochat command of the neo-chat mod like the dashboard's Chat tab, so it needs the server password.
-import { lineOf } from '/server/chat.js?v=20261227210713';
+import { lineOf } from '/server/chat.js?v=20261227211303';
 
 const FAST = 1500, SLOW = 5000, KEEP = 200, FLOAT = 10000;
 const PASS = 'neo-mc-pw', NAME = 'neo-chat-name';

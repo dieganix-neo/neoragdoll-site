@@ -2,13 +2,13 @@
 // This file is the fight: the cat, the monsters, hits, the camera. The rest is next to it:
 // tower-rules.js (numbers and rooms), tower-art.js (pictures), tower-cape.js (the cloth),
 // tower-sound.js (sounds and the meow music), tower-camp.js (the shop and the cards), tower-bosses.js.
-import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261227210713';
-import * as A from '/games/tower-art.js?v=20261227210713';
-import { makeCape } from '/games/tower-cape.js?v=20261227210713';
-import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261227210713';
-import { sound } from '/games/tower-sound.js?v=20261227210713';
-import { bossMinds } from '/games/tower-bosses.js?v=20261227210713';
-import { camp } from '/games/tower-camp.js?v=20261227210713';
+import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261227211303';
+import * as A from '/games/tower-art.js?v=20261227211303';
+import { makeCape } from '/games/tower-cape.js?v=20261227211303';
+import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261227211303';
+import { sound } from '/games/tower-sound.js?v=20261227211303';
+import { bossMinds } from '/games/tower-bosses.js?v=20261227211303';
+import { camp } from '/games/tower-camp.js?v=20261227211303';
 
 const S = A.S, STEP = 1 / 120, GRAVITY = 800, LEAP = 292;
 const sign = v => v < 0 ? -1 : 1, rand = (a, b) => a + Math.random() * (b - a), near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
@@ -341,7 +341,7 @@ export default host => {
     if (stage === 'clear' && !run.over && stageFor > .4 && Math.abs(cat.x - room.door * S) < 11 && cat.ground && cat.y > (room.ground - 1) * S) { stage = 'leave'; stageFor = 0; for (const l of loot) if (l.kind === 'coin') { saved.coins += l.v; run.coins += l.v; } loot = []; snd.play('stairs'); }
     if (stage === 'leave' && stageFor > .75) { stage = 'cards'; heal(me.health * (room.boss ? .2 : .05), true); host.held.clear(); buffers = {}; saved.best = Math.max(saved.best, run.floor + 1); camp.cards(host, snd, saved, run, me, next); }
   }
-  function next(card) { if (card) { run.powers[card] = (run.powers[card] || 0) + 1; if (card === 'snack') { delete run.powers.snack; run.hp = Math.min(me.health, run.hp + me.health * .5); } } reckon(); cat.energy = me.energy; enter(run.floor + 1); }
+  function next(card) { if (card) { run.powers[card] = (run.powers[card] || 0) + 1; if (card === 'snack') { delete run.powers.snack; run.hp = Math.min(me.health, run.hp + me.health * .5); } } reckon(); cat.energy = me.energy; host.play(); enter(run.floor + 1); }
   // Things that keep moving while a hit is frozen, and on the camp screen
   function drift(dt) {
     shake = Math.max(0, shake - dt * 2.3); flash = Math.max(0, flash - dt); if (banner && (banner.t += dt) > 1.7) banner = null;
