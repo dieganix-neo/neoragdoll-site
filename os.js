@@ -21,6 +21,7 @@
   // and won't be framed (they hold passwords and controls), a get is a Windows app to download.
   const C = { green: '#4fd46b', red: '#ff5a4a', blue: '#5fb4ff', purple: '#c08bff', gold: '#ffd84d', orange: '#ffae4d', pink: '#ff7ab8', cyan: '#5fd8ff', lime: '#8fd14f' };
   const tool = (id, name, icon, c, w, h, words) => ({ id, name, icon, c: C[c], w, h, words, page: `/tools/${id}` });
+  const game = (id, name, c, w, h, words, does) => ({ id, name, icon: 'game-' + id, c: C[c], w, h, words: 'mini game ' + words, page: `/tools/games/${id}`, does, folder: 'games' });
   const get = (id, name, icon, c, words, does) => ({ id, name, icon, c: C[c], w: 560, h: 480, words: 'windows pc download ' + words, get: `/tools/${id}`, does });
   const apps = [
     tool('background-remover', 'Background remover', 'background', 'red', 800, 640, 'cut out photo image transparent png'),
@@ -49,13 +50,21 @@
     get('neo-macro-recorder', 'Macro Recorder', 'macro', 'cyan', 'keyboard mouse', 'Records your keyboard and mouse, then plays it back.'),
     get('neo-pin', 'Pin', 'pin', 'red', 'always on top', 'Keeps any window on top of the others.'),
     get('neo-timer', 'Timer', 'timer', 'cyan', 'stopwatch countdown', 'A stopwatch and countdown that float over your games.'),
+    // The Games folder, and what is in it
+    { id: 'games', name: 'Games', icon: 'games', c: C.orange, w: 720, h: 568, words: 'mini games folder play arcade', own: folder },
+    game('blocks', 'Blocks', 'purple', 640, 840, 'falling blocks puzzle', 'Fill rows, clear lines'),
+    game('snake', 'Snake', 'green', 760, 760, 'apple arcade', 'Eat, grow, don’t crash'),
+    game('2048', '2048', 'cyan', 600, 760, 'numbers tiles puzzle', 'Join gems up to 2048'),
+    game('minesweeper', 'Minesweeper', 'blue', 640, 800, 'mines bombs flags puzzle', 'Find every mine'),
+    game('flappy-cat', 'Flappy Cat', 'pink', 760, 720, 'bird ragdoll arcade', 'Tap to fly, mind the posts'),
+    game('deep-miner', 'Deep Miner', 'gold', 600, 840, 'minecraft creeper diamonds lava', 'Dig down, outrun the lava'),
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
-  const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
-  const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.own ? 'Pick your look' : art.note(a.icon);
+  const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Six quick pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');
 
@@ -104,8 +113,12 @@
     for (const w of wins.values()) w.el.classList.toggle('on', w === active);
     // Nobody can see the sky behind a window that fills the screen, so it rests (stars.js)
     root.classList.toggle('sky-rest', [...wins.values()].some(w => !w.el.hidden && !w.leaving && (w.snap === 'max' || small.matches) && !dock()));
+    // A game in another window waits, and the keys go to the one in front
+    for (const w of wins.values()) if (w !== active && w.app.folder) w.body.querySelector('iframe').contentWindow?.dispatchEvent(new Event('neo-rest'));
+    setTimeout(keys);
     showTasks();
   }
+  const keys = () => { if (active?.app.folder && !menuOpen()) active.body.querySelector('iframe').contentWindow?.focus(); };
   const next = () => [...wins.values()].filter(w => !w.el.hidden && !w.leaving).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
   const animate = (node, frames, ms, then) => {
     if (still.matches) { then?.(); return; }
@@ -346,6 +359,14 @@
       : '<path fill="#1c2642" d="M0 108h200v12H0z"/><path fill="#ff3346" d="M2 110h8v8H2z"/><path fill="#3a4666" d="M14 110h40v8H14z"/><path fill="#c9d2ea" d="M60 111h6v6h-6zM72 111h6v6h-6zM84 111h6v6h-6zM96 111h6v6h-6zM8 10h8v8H8zM8 28h8v8H8zM8 46h8v8H8zM8 64h8v8H8z"/><path fill="#ff3346" d="M136 27h5v4h-5z"/>'}</svg>`;
     win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every tool is also on <a href="/tools">one page</a>.</p></div>`));
     win.body.addEventListener('click', e => { const id = e.target.closest('[data-look-is]')?.dataset.lookIs; if (id) setLook(id); });
+  }
+  // A folder shows its apps as moving tiles; each opens in a window of its own
+  function folder(win) {
+    const all = apps.filter(a => a.folder === win.app.id);
+    win.body.append(el(`<div class="page scroll"><div class="folder">${all.map(a => `<button data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas>${pic(a, 24)}<span>${a.name}<br><span class="dim">${a.does}</span></span></button>`).join('')}</div></div>`));
+    const list = [...win.body.querySelectorAll('canvas')];
+    // They move only while the folder is the window in front
+    (function draw(now) { if (wins.get(win.app.id) !== win) return; if (!win.el.hidden && (!win.drawn || win === active && !still.matches)) { win.drawn = true; list.forEach((c, i) => art.paint(c, c.dataset.art, now, i * 1.7)); } requestAnimationFrame(draw); })(performance.now());
   }
   function setLook(look) {
     saved.look = root.dataset.look = look; save();
