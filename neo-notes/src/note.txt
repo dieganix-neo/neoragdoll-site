@@ -1,0 +1,20 @@
+r ff3346
+e a81c38
+w ffb3b0
+y ffd84d
+o ff9a3d
+n 8a6a1c
+
+......rr......
+.....rwrr.....
+.....rrre.....
+yyyyyyeeyyyyyy
+yyyyyyyyyyyyyy
+yynnnnnnnnnnyy
+yyyyyyyyyyyyyy
+yynnnnnnnyyyyy
+yyyyyyyyyyyyyy
+yynnnnnyyyyooo
+yyyyyyyyyyyooo
+yyyyyyyyyyyoo.
+yyyyyyyyyyyo..

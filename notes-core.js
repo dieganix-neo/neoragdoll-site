@@ -70,7 +70,7 @@ export function otherSide(c) {
 }
 
 // ---------- notes ----------
-// Everything is an item: { id, kind: 'note' | 'place', t: version, edited, ... } or, once deleted, { id, kind, t, gone: true }.
+// Everything is an item: { id, kind: 'note' | 'place' | 'pin', t: version, edited, ... } or, once deleted, { id, kind, t, gone: true }.
 export const titleOf = n => n.title.trim() || n.body.trim().split('\n')[0].trim().slice(0, 80) || 'Untitled';
 export function search(notes, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -85,8 +85,23 @@ export function snippet(n, q) {
   return at < 0 ? '' : (from ? '…' : '') + body.slice(from, at + 60).trim();
 }
 
+// ---------- pins ----------
+// A pin is text of its own, or follows a note or place (`of` is its id), so changing the note changes the pin.
+export const pinId = item => `pin-${item.id}`;   // the same on every device, so pinning a note twice is one pin
+// What each pin says, the oldest first: { id, title, text, of?, place? }. Pins of deleted notes stay out.
+export function pinsOf(items) {
+  return Object.values(items).filter(i => i.kind === 'pin' && !i.gone).sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : 1)).flatMap(p => {
+    if (!p.of) return p.text.trim() ? [{ id: p.id, title: '', text: p.text }] : [];
+    const of = items[p.of];
+    if (!of || of.gone) return [];
+    return [of.kind === 'place' ? { id: p.id, of, title: of.name || 'Unnamed place', text: say(of), place: of } : { id: p.id, of, title: of.title.trim(), text: of.body.trim() || (of.title.trim() ? '' : 'Untitled') }];
+  });
+}
+// F3 + C copies a whole teleport command. Only the coordinates are worth reading on a pin.
+export const tidyPin = text => String(text).replace(/\r\n?/g, '\n').replace(COMMAND, (m, dim, x, y, z) => `${/nether/.test(dim) ? 'Nether ' : /end/.test(dim) ? 'The End ' : ''}${block(x)} ${block(y)} ${block(z)}`).trim().slice(0, 5000);
+
 const OLD = 180 * 864e5;
-const same = (a, b) => ['title', 'body', 'name', 'x', 'y', 'z', 'dim', 'color', 'gone'].every(k => (a[k] ?? null) === (b[k] ?? null));
+const same = (a, b) => ['title', 'body', 'name', 'x', 'y', 'z', 'dim', 'color', 'text', 'of', 'gone'].every(k => (a[k] ?? null) === (b[k] ?? null));
 // Joins what this device has with what is stored online. `base` holds the version of each item at the last
 // sync, so a note changed on both sides since then is noticed, and the older text is kept as a second note.
 export function merge(mine, theirs, base = {}, now = Date.now()) {
@@ -113,9 +128,10 @@ export function clean(items) {
   for (const i of Object.values(items && typeof items === 'object' ? items : {})) {
     if (!i || typeof i.id !== 'string' || !/^[\w~-]{1,120}$/.test(i.id) || i.id === '__proto__' || !Number.isFinite(i.t)) continue;
     const at = { id: i.id, kind: i.kind, t: i.t, edited: Number.isFinite(i.edited) ? i.edited : i.t };
-    if (i.kind !== 'note' && i.kind !== 'place') continue;
+    if (!['note', 'place', 'pin'].includes(i.kind)) continue;
     if (i.gone) good[i.id] = { id: i.id, kind: i.kind, t: i.t, gone: true };
     else if (i.kind === 'note') good[i.id] = { ...at, title: text(i.title, 200), body: text(i.body, 100000) };
+    else if (i.kind === 'pin') good[i.id] = { ...at, made: Number.isFinite(i.made) ? i.made : i.t, text: text(i.text, 5000), of: typeof i.of === 'string' && /^[\w~-]{1,110}$/.test(i.of) ? i.of : '' };
     else if (whole(i.x) && whole(i.z) && Object.hasOwn(DIMENSIONS, i.dim)) good[i.id] = { ...at, name: text(i.name, 60), x: i.x, y: whole(i.y) ? i.y : null, z: i.z, dim: i.dim, color: /^[a-z]{3,6}$/.test(i.color) ? i.color : 'green' };
   }
   return good;
