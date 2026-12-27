@@ -52,7 +52,7 @@
     get('neo-timer', 'Timer', 'timer', 'cyan', 'stopwatch countdown', 'A stopwatch and countdown that float over your games.'),
     // The Games folder, and what is in it
     { id: 'games', name: 'Games', icon: 'games', c: C.orange, w: 940, h: 568, words: 'mini games folder play arcade', own: folder },
-    game('caped-cat', 'Caped Cat', 'red', 1080, 760, 'tower dungeon slayer sword bow zombies boss cape', 'Climb the tower, sword in paw'),
+    { ...game('caped-cat', 'Caped Cat', 'red', 1080, 760, 'tower dungeon slayer sword bow zombies boss cape', 'Climb the tower, sword in paw'), site: 'https://cat.neoragdoll.co.uk/' },
     game('blocks', 'Blocks', 'purple', 640, 840, 'falling blocks puzzle', 'Fill rows, clear lines'),
     game('snake', 'Snake', 'green', 760, 760, 'apple arcade', 'Eat, grow, don’t crash'),
     game('2048', '2048', 'cyan', 600, 760, 'numbers tiles puzzle', 'Join gems up to 2048'),
