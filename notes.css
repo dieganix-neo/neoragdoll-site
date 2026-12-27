@@ -1,0 +1,71 @@
+/* Notes: quiet on purpose. Text, thin lines, and colour only for coordinates and the one main button.
+   NEO Pixel 8 is only sharp at multiples of 8px, so text is 16, 24 or 32. */
+body #notes-dialog{--pad:max(20px,calc(50vw - 360px))}
+#notes-root button,#notes-root input,#notes-root textarea{font:inherit}
+#notes-root button{width:auto}
+.in-os #notes-root{padding-top:20px}
+.nt-bar,.nt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.nt-tabs{display:flex;gap:24px}
+.nt-tabs button{min-height:44px;padding:0;border:0;border-radius:0;background:none!important;color:#ffffff80;font-size:24px!important;line-height:32px}
+.nt-tabs [aria-selected=true]{color:#fff;box-shadow:inset 0 -2px 0 var(--c)}
+#notes-root .nt-new{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px 8px 12px;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
+.nt-search{display:block;min-height:48px;margin:20px 0 8px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff0c;-webkit-appearance:none;appearance:none}
+.nt-search:focus{outline:none;border-color:var(--c)}
+.nt-search::placeholder,.nt-title::placeholder,.nt-body::placeholder,.nt-form .box::placeholder{color:#ffffff60;opacity:1}
+
+.nt-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;border:0;border-bottom:1px solid #ffffff14;border-radius:0;background:none;content-visibility:auto;contain-intrinsic-size:auto 60px}
+#notes-root button.nt-row{width:100%;padding:12px 8px;text-align:left}
+#notes-root button.nt-row:hover{background:#ffffff0c;border-color:#ffffff14}
+#notes-root button.nt-row:active{transform:none;background:#ffffff14}
+.nt-row span{display:grid;min-width:0}
+.nt-row b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-row small,.nt-row time{font-size:16px;color:#ffffff80;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-row time{flex:none}
+.nt-none{margin:0;padding:48px 8px;text-align:center;color:#ffffff80}
+#notes-root .nt-foot{display:block;min-height:44px;margin:16px auto 0;padding:8px 16px;border:0;background:none;color:#ffffff80}
+#notes-root .nt-foot:hover{color:#fff}
+
+.nt-place{flex-wrap:wrap;padding:8px;gap:8px 16px}
+#notes-root .nt-place .nt-open{flex:1 1 160px;display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;padding:0;border:0;background:none;text-align:left}
+.nt-dot{flex:none;width:12px;height:12px;background:var(--c)}
+.nt-spots{display:flex;flex-wrap:wrap;gap:8px}
+#notes-root .nt-spot{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:10px;background:color-mix(in srgb,var(--c) 10%,transparent);white-space:nowrap}
+#notes-root .nt-spot:hover{border-color:var(--c)}
+.nt-spot i{font-style:normal;color:var(--c)}
+.nt-spot b{font-weight:400;font-variant-numeric:tabular-nums}
+#notes-root .done{border-color:#3fd18a;background:#1f7a4d}
+.nt-spot.done i{color:inherit}
+
+#notes-root .nt-back{display:flex;align-items:center;gap:4px;min-height:44px;margin-left:-8px;padding:8px 12px 8px 4px;border:0;background:none;color:#ffffffb0}
+#notes-root .nt-icon{display:grid;place-items:center;width:44px;height:44px;margin-right:-8px;padding:0;border:0;background:none;color:#ffffff80}
+#notes-root :is(.nt-back,.nt-icon):hover{color:#fff}
+#notes-root .nt-title{display:block;margin:8px 0 0;padding:8px 0;border:0;border-radius:0;background:none;font-size:24px;line-height:32px}
+.nt-title:focus,.nt-body:focus{outline:none}
+.nt-paper{min-height:50vh;cursor:text}
+/* The writing box is as tall as its text: a hidden copy of the text behind it sets the height */
+.nt-grow{display:grid}
+.nt-mirror,#notes-root .nt-body{grid-area:1/1;width:100%;min-width:0;margin:0;padding:8px 0;border:0;border-radius:0;font-size:16px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt-mirror{visibility:hidden;padding-right:8px;min-height:112px}
+#notes-root .nt-body{height:100%;background:none;color:inherit;resize:none;overflow:hidden}
+.nt-chips{display:grid;gap:12px;margin-top:12px;cursor:default}
+.nt-chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0 0;border-top:1px solid #ffffff14}
+.nt-chip>span{flex:1 1 64px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffffb0}
+#notes-root .nt-keep{min-width:52px;min-height:44px;padding:8px 0;border:0;background:none;color:var(--c);text-align:right}
+#notes-root .nt-keep:disabled{opacity:1;color:#ffffff60}
+
+.nt-form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.nt-form h3{margin:8px 0 0;font-size:24px;line-height:32px;font-weight:400}
+.nt-form p{margin:0;color:#ffffffb0}
+.nt-form .nt-title{margin:0}
+.nt-form .quiet{min-height:52px;border-radius:14px}
+.nt-swatches{display:flex;flex-wrap:wrap;gap:4px;margin-left:-8px}
+#notes-root .nt-swatch{width:44px;height:44px;padding:0;border:0;background:var(--c) content-box;padding:10px;border-radius:0;box-shadow:none}
+#notes-root .nt-swatch[aria-checked=true]{outline:2px solid #fff;outline-offset:-5px}
+.nt-preview{min-height:44px;display:flex;align-items:center}
+#notes-root .nt-code{font-size:24px;line-height:32px;color:var(--c);-webkit-user-select:all;user-select:all}
+.nt-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.nt-files{display:grid;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid #ffffff14}
+.nt-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:16px;max-width:calc(100% - 40px);min-height:48px;padding:0 20px;border:1px solid #ffffff38;border-radius:14px;background:#1a2233;transform:translateX(-50%)}
+.nt-toast[hidden]{display:none}
+#notes-root .nt-toast button{min-height:44px;padding:0;border:0;background:none;color:var(--c)}
+@media(max-width:480px){.nt-chip>.nt-spots{order:1;flex-basis:100%}.nt-spot[data-c=green] i{display:none}}

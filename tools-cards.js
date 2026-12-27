@@ -24,6 +24,7 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
+    notes: `............ ..yyyyyyyy.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnyyyy.. ..yyyyyooo.. ..yyyyyoo... ..yyyyyo.... ............`,
     reaction: `.......yyy.. ......yyy... .....yyy.... ....yyy..... ...yyy...... ..yyyyyyyy.. .yyyyyyyy... .....yyy.... ....yyy..... ...yyy...... ...yy....... ..yy........`,
     cps: `...yy....... y..yy..y.... .y.....y.... ...ww....... ...ww....... yy.wwww..... yy.wwwwww... ...wwwwwww.. .wwwwwwwww.. .wwwwwwwww.. ..wwwwwww... ...sssss....`,
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
@@ -295,6 +296,16 @@
       text(c, code, x + 28, 48, colour, 16);
       for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
     },
+    // A note writes itself, and its coordinates turn into a button.
+    notes(c, t, w, h) {
+      const p = still.matches ? 5 : t % 7, lines = ['Base', '120 64 -300'], n = Math.floor(p * 6), left = Math.round(w / 2 - 50);
+      box(c, left, 8, 100, h - 16, '#ffd84d'); box(c, left, 8, 100, 4, '#ff9a3d');
+      const a = lines[0].slice(0, n), b = lines[1].slice(0, Math.max(0, n - 6));
+      text(c, a, left + 8, 26, '#4a3410');
+      const end = text(c, b, left + 8, 40, '#4a3410');
+      if (n < 18 && Math.floor(t * 3) % 2) box(c, left + 9 + (n < 6 ? c.measureText(a).width : end), n < 6 ? 19 : 33, 2, 8, '#4a3410');
+      if (n > 19) { box(c, left + 8, 47, 84, 14, '#23894a'); text(c, 'Nether 15 -38', left + 50, 57, '#ffffff', 8, 'center'); }
+    },
     // Overworld on the left, Nether on the right, and a portal in between that turns one into the other.
     nether(c, t, w, h) {
       const mid = Math.round(w / 2), [a, b, d, e] = pick([[800, -240, 100, -30], [1600, 512, 200, 64], [-4000, 960, -500, 120]], t, 3.2);
@@ -442,6 +453,10 @@
       if (!best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${Math.round(s.bestWpm ?? best)} wpm`, glow: 'gold' };
       return { text: `Your best: ${Math.round(best)} wpm` };
+    } },
+    'notes-open': { art: 'notes', note: 'Write it down', live() {
+      const n = Object.values(read('neo-notes')?.items || {}).filter(i => i?.kind === 'note' && !i.gone).length;
+      if (n) return { text: n === 1 ? '1 note' : `${n} notes` };
     } },
     'reaction-open': { art: 'reaction', note: 'Tap when it turns green', live() {
       const s = read('neo-reaction');
