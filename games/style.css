@@ -69,7 +69,7 @@ h1,h2,p{margin:0;font-weight:400}
 .rows td:first-child{color:var(--dim);width:2.5em}.rows td:last-child{text-align:right;color:var(--gold);white-space:nowrap}
 .rows .me{background:#ffffff14}
 
-.toast{position:absolute;left:50%;top:16px;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:8px 16px;background:#060a16f0;box-shadow:inset 0 0 0 1px #ffffff50;text-align:center;opacity:0;pointer-events:none}
+.toast{position:absolute;z-index:2;left:50%;top:16px;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:8px 16px;background:#060a16f0;box-shadow:inset 0 0 0 1px #ffffff50;text-align:center;opacity:0;pointer-events:none}
 .toast.on{animation:toast 3.4s}
 @keyframes toast{0%,100%{opacity:0}8%,85%{opacity:1}}
 
@@ -80,6 +80,48 @@ h1,h2,p{margin:0;font-weight:400}
 .key{flex:1 1 0;max-width:104px;height:64px;padding:0;border:0;font-size:24px;touch-action:none;background:linear-gradient(135deg,#ffffff40 12px,#ffffff1c 12px);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
 .key[aria-label=Hold]{font-size:16px}
 .key.on{background:#ff3346a0}
+
+/* Caped Cat: the camp, the cards and two thumbs */
+.pix{display:block;image-rendering:pixelated;-webkit-user-drag:none}
+.tiny{display:inline-block;width:12px;height:12px;vertical-align:-1px}
+.over.camp{background:none;place-items:center end;padding-right:max(8px,env(safe-area-inset-right))}
+.camp .glass{width:min(100% - 16px,480px);max-height:calc(100% - 16px);gap:10px;grid-template-rows:auto auto minmax(96px,1fr) auto auto;overflow:hidden;text-align:left;padding:20px 24px}
+.camp h2{font-size:24px;line-height:32px}
+.purse{position:absolute;right:28px;top:24px;color:var(--gold)!important;font-size:16px;line-height:32px}
+.camp .title h2{padding-right:96px}
+.tabs{flex-wrap:wrap;justify-content:start}.glass .tabs button{flex:1;min-height:44px;padding:4px 6px}
+.glass .tabs [aria-pressed=true]{background:#ff334648;border-color:var(--red)}
+.goods{overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:4px;align-content:start}
+.good{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:6px 8px;background:#ffffff0c}
+.good>.pix{width:48px;height:48px;object-fit:contain}
+.what{display:grid;line-height:20px}.what b{font-weight:400}.what span{color:var(--dim)}
+.pips{display:flex;gap:2px;margin-top:4px}.pips i{width:10px;height:4px;background:#ffffff24}.pips i.on{background:var(--gold)}
+.acts{display:grid;gap:4px;justify-items:stretch}
+.good button{min-height:44px;min-width:72px;padding:4px 10px;white-space:nowrap}
+.buy{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--gold)}.glass .buy{border-color:#ffd84d80}.glass .poor{border-color:#ffffff24;color:var(--dim)}
+.state{color:var(--green);text-align:center;padding:4px 8px}
+.go{display:flex;gap:8px}.go button{flex:1;font-size:16px}.go .fill{flex:1.6}
+.glass .keys{font-size:16px;line-height:20px}
+.over.pick .glass{width:min(100% - 16px,720px)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.glass .card3{display:grid;justify-items:center;align-content:start;gap:8px;min-height:208px;padding:20px 12px;border-color:#ffffff50;animation:deal .32s calc(var(--i)*.07s) backwards cubic-bezier(.2,1.4,.4,1)}
+.card3 .pix{width:72px;height:72px}.card3 b{font-weight:400;font-size:16px;color:#fff}.card3 span{color:var(--dim)}.card3 em{font-style:normal;color:var(--gold)}
+.glass .card3:hover,.glass .card3:focus-visible{border-color:var(--gold);background:#ffd84d1c}.glass .rare{border-color:#b48cff;background:#b48cff1c}.rare em{color:#cfb2ff}
+.taken{animation:taken .26s steps(3)!important}
+@keyframes deal{from{opacity:0;transform:translateY(40px)}}
+@keyframes taken{50%{background:#fff}}
+.two-thumbs{position:relative}
+.thumbs{justify-content:space-between;align-items:end;-webkit-user-select:none;user-select:none;touch-action:none}
+.thumbs .key{flex:none;max-width:none;display:grid;place-items:center;cursor:pointer}
+.side{display:flex;gap:4px;padding:16px 16px 0 0;touch-action:none}.side .key{width:88px;height:80px;pointer-events:none}.side .key[data-key=down]{width:64px}
+.hand{display:grid;grid-template-columns:repeat(3,80px);gap:8px;touch-action:none}
+.hand .key{width:80px;height:72px}.hand svg{width:36px;height:36px;fill:currentColor;fill-rule:evenodd}
+.k-bow{grid-area:1/2;color:#8fe4ff}.k-dash{grid-area:2/1}.k-sword{grid-area:2/2;color:#ffb3b9}.k-jump{grid-area:1/3/3/4}.hand .k-jump{height:152px}
+.game:has(.over.camp) .thumbs,.game:has(.over.pick) .thumbs,.game:has(.over.end) .thumbs,.game:has(.over.board) .thumbs{display:none}
+@media(orientation:landscape){.thumbs{position:absolute;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));pointer-events:none;opacity:.78}.side,.hand{pointer-events:auto}}
+@media(orientation:portrait){.over.camp{place-items:end center;padding:0 0 8px}.camp .glass{max-height:62%}}
+@media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}.glass .card3{grid-template-columns:48px 1fr;justify-items:start;text-align:left;min-height:0;gap:2px 12px;padding:10px 12px}.card3 .pix{width:48px;height:48px;grid-row:1/4}.camp .glass{padding:16px}.good{gap:8px;padding:4px}.good>.pix{width:36px;height:36px}.good{grid-template-columns:36px minmax(0,1fr) auto}.side .key{width:60px;height:64px}.side .key[data-key=down]{width:44px}.side{padding:8px 8px 0 0}.hand{grid-template-columns:repeat(3,56px);gap:4px}.hand .key{width:56px;height:60px}.hand .k-jump{height:124px}.hand svg{width:24px;height:24px}}
+@media(max-height:480px){.camp .glass{padding:12px 20px;gap:6px}.glass .card3{min-height:0;padding:10px}.card3 .pix{width:48px;height:48px}.side .key{height:64px}.hand .key{height:60px}.hand .k-jump{height:128px}}
 @media(max-width:560px){.stats{gap:4px 14px}.stats b{font-size:16px;line-height:20px}.game{padding:8px;gap:8px}.icon{width:40px}.key{height:56px}.pad{gap:4px}}
 @media(max-height:480px){.key{height:48px}.glass{padding:12px 20px;gap:8px}}
 @media(prefers-reduced-motion:reduce){.blink,.glass{animation:none}}

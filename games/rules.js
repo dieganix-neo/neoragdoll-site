@@ -6,10 +6,11 @@ export const GAMES = {
   2048: { name: '2048', about: 'Slide matching gems together until you reach 2048.' },
   minesweeper: { name: 'Minesweeper', about: 'Clear the field without setting off a mine. The first tap is always safe.' },
   'flappy-cat': { name: 'Flappy Cat', about: 'Fly a ragdoll cat between the scratching posts.' },
+  'caped-cat': { name: 'Caped Cat', title: 'Tower of the Caped Cat', about: 'Fight up a tower of zombies with a sword, a bow and a very good cape.' },
   'deep-miner': { name: 'Deep Miner', about: 'Dig for diamonds, dodge creepers and stay ahead of the lava.' },
 };
 // low: the lowest score wins (a time, in tenths of a second). most: the points nobody can beat in one second.
-// min: the lowest score that can go on the board.
+// before: a word in front of the score. min: the lowest score that can go on the board.
 export const BOARDS = {
   blocks: { label: 'Blocks', most: 5000, min: 1 },
   snake: { label: 'Snake', most: 4, min: 1 },
@@ -18,10 +19,11 @@ export const BOARDS = {
   'mines-medium': { label: 'Medium', low: true, min: 80 },
   'mines-hard': { label: 'Hard', low: true, min: 250 },
   'flappy-cat': { label: 'Flappy Cat', most: 1.1, min: 1 },
+  'caped-cat': { label: 'Caped Cat', most: .25, min: 1, before: 'Floor ' },
   'deep-miner': { label: 'Deep Miner', most: 150, min: 1 },
 };
 export const better = (board, a, b) => BOARDS[board].low ? a < b : a > b;
-export const shown = (board, score) => BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : score.toLocaleString('en-GB');
+export const shown = (board, score) => BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : (BOARDS[board].before || '') + score.toLocaleString('en-GB');
 // Why a score can't go on a board, or nothing. ms: how long ago the server heard the game start.
 export function refuse(board, score, ms) {
   const b = BOARDS[board];

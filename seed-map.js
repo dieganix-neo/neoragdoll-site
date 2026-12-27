@@ -110,7 +110,7 @@ function startWorkers() {
   });
 }
 function makeWorker(onLoaded) {
-  const w = new Worker('/seed-map-worker.js?v=1');
+  const w = new Worker('/seed-map-worker.js?v=20261227210357');
   w.onmessage = ({ data }) => onWorker(w, data, onLoaded);
   w.postMessage({ type: 'load', url: WASM });
   return w;

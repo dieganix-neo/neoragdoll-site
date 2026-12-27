@@ -1,14 +1,15 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261227013232';
-import { forget } from '/games/kit.js?v=20261227013232';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261227210357';
+import { forget } from '/games/kit.js?v=20261227210357';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261227013232'), snake: () => import('/games/snake.js?v=20261227013232'), 2048: () => import('/games/2048.js?v=20261227013232'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261227013232'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261227013232'), 'deep-miner': () => import('/games/deep-miner.js?v=20261227013232'),
+  blocks: () => import('/games/blocks.js?v=20261227210357'), snake: () => import('/games/snake.js?v=20261227210357'), 2048: () => import('/games/2048.js?v=20261227210357'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261227210357'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261227210357'), 'deep-miner': () => import('/games/deep-miner.js?v=20261227210357'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20261227210357'),
 };
-const app = document.getElementById('app'), id = location.pathname.split('/')[3] || '';
+const app = document.getElementById('app'), own = document.documentElement.dataset.game, id = own || location.pathname.split('/')[3] || '';   // a game with an address of its own says its name on the page
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
 const saved = read('neo-games'); saved.best ||= {};
 const save = () => { try { localStorage.setItem('neo-games', JSON.stringify(saved)); } catch {} };
@@ -56,6 +57,12 @@ function sound(name) {
   } catch {}
 }
 
+// Pictures on the thumb buttons, 12 by 12
+const PADS = Object.fromEntries(Object.entries({
+  sword: 'M9 0h3v3h-1v1h-1v1H9v1H8v1H7v1H6v1H5v1h1v1H5v-1H4V9H3v1H2v1H1v1H0v-1h1v-1h1V9h1V8H2V7H1V6h1v1h1v1h1V7h1V6h1V5h1V4h1V3h1V2h-.0z', bow: 'M5 0h2v1h1v1h1v2h1v4H9v2H8v1H7v1H5v-1h1v-1h1V9h1V7H3v2H2V8H0V7h2V5H0V4h2V3h1v2h5V3H7V2H6V1H5z',
+  dash: 'M0 3h4v1H0zM1 6h3v1H1zM0 9h4v1H0zM6 1h2v1h1v1h1v1h1v1h1v2h-1v1h-1v1H9v1H8v1H6V9h1V8H5V4h2V3H6z', jump: 'M5 0h2v1h1v1h1v1h1v1h1v1H8v4H4V5H1V4h1V3h1V2h1V1h1zM1 10h2v1H1zm3 0h4v1H4zm5 0h2v1H9z',
+}).map(([k, d]) => [k, `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`]));
+
 async function api(data, query = '') {
   let r;
   try { r = await fetch('/api/games' + query, data && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); }
@@ -74,13 +81,14 @@ async function play() {
   const bar = el('div', 'bar'), stats = el('div', 'stats'), tools = el('div', 'tools'), stage = el('div', 'stage'), canvas = el('canvas'), over = el('div', 'over'), pad = el('div', 'pad'), toast = el('div', 'toast');
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', info.name); toast.setAttribute('role', 'status');
   stage.append(canvas, toast, over); bar.append(stats, tools); app.append(bar, stage, pad);
+  if (own) document.getElementById('back').href = 'https://neoragdoll.co.uk/tools/games';
   const c = canvas.getContext('2d', { alpha: false });
   let game, mode, state = 'load', board, token = null, asked = 0, last = 0, frame = 0, size = [1, 1], ended = 0, dirty = true;
 
   // The server notes when a game starts; without that note a score can't be saved
   function begin() { const mine = ++asked; token = null; api({ action: 'start', board }).then(r => { if (mine === asked) token = r.token; }, () => {}); }
   const host = {
-    touch, held: new Set(), sound, token: () => token, best: () => saved.best[board] || 0,
+    touch, held: new Set(), sound, el, button, quiet: () => !!saved.mute, token: () => token, best: () => saved.best[board] || 0,
     resume(old) { asked++; token = old || null; }, began: begin,
     buzz() { try { navigator.vibrate?.(15); } catch {} },
     toast(text) { toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on'); },
@@ -89,6 +97,12 @@ async function play() {
       if (stats.children.length !== all.length) stats.replaceChildren(...all.map(() => { const d = el('div'); d.append(el('span'), el('b')); return d; }));
       all.forEach(([name, value], i) => { const [n, v] = stats.children[i].children, s = typeof value === 'number' ? value.toLocaleString('en-GB') : value; if (n.textContent !== name) n.textContent = name; if (v.textContent !== s) v.textContent = s; });
     },
+    // For a game with screens of its own (Caped Cat): put one up, start playing, note a best score made before
+    menu(cls, ...parts) { state = 'menu'; host.held.clear(); cover(cls, ...parts); wake(); if (keyed) host.enter(over.querySelector('button')); },
+    enter(b) { act = null; if (keyed) b?.focus({ preventScroll: true }); },
+    start(old) { state = 'play'; uncover(); if (old) host.resume(old); else begin(); wake(); },
+    play() { state = 'play'; uncover(); wake(); },
+    known(score) { if (score > 0 && !(saved.best[id] >= score)) { saved.best[id] = score; save(); } },
     over(result) {
       if (state !== 'play') return;
       state = 'ending'; dirty = true; host.held.clear();
@@ -97,6 +111,7 @@ async function play() {
   };
 
   // ---------- the screens over the game ----------
+  let keyed = false;   // the last thing used was a key, so show where Enter goes
   let act = null;   // what Enter and Space do on this screen
   function cover(cls, ...parts) { over.className = 'over on ' + cls; const glass = el('div', 'glass'); glass.append(...parts.filter(Boolean)); over.replaceChildren(glass); glass.scrollTop = 0; }
   function uncover() { over.className = 'over'; over.replaceChildren(); act = null; }
@@ -105,7 +120,8 @@ async function play() {
     game.fresh?.(stage.clientWidth, stage.clientHeight);
     host.held.clear(); token = null; asked++;
     game.reset(mode, again); fit(); dirty = true; ended = 0;
-    if (game.instant) { state = 'play'; uncover(); if (!token && !game.board && !(game.once && !again && localStorage.getItem('neo-2048'))) begin(); hint(); }
+    if (game.home) { state = 'menu'; uncover(); game.home(); }
+    else if (game.instant) { state = 'play'; uncover(); if (!token && !game.board && !(game.once && !again && localStorage.getItem('neo-2048'))) begin(); hint(); }
     else { state = 'ready'; over.className = 'over on ready'; over.replaceChildren(el('p', '', game.how), el('p', 'blink', touch ? 'Tap to start' : 'Press a key to start')); act = null; }
     pauseButton.hidden = !!game.quiet;
     wake();
@@ -115,17 +131,17 @@ async function play() {
   function pause() {
     if (state !== 'play' || game.quiet) return;
     state = 'pause'; host.held.clear(); game.up?.({ x: -99, y: -99 });
-    cover('', el('h2', '', 'Paused'), button('Carry on', 'fill', carryOn), button('Start again', '', () => ready(true)));
-    act = carryOn;
+    cover('', el('h2', '', 'Paused'), button('Carry on', 'fill', carryOn), button(game.leave || 'Start again', '', () => { game.rest?.(false); ready(true); }));
+    act = carryOn; game.rest?.(true);
   }
-  function carryOn() { state = 'play'; uncover(); wake(); }
-  function finish({ board: on = board, score, title, say, won }) {
+  function carryOn() { state = 'play'; uncover(); game.rest?.(false); wake(); }
+  function finish({ board: on = board, score, title, say, again = 'Play again' }) {
     state = 'over'; ended = performance.now();
     const counts = score > 0, first = saved.best[on] === undefined, record = counts && (first || better(on, score, saved.best[on]));
     if (record) { saved.best[on] = score; saved.bestAt = Date.now(); saved.bestGame = id; save(); if (!first) sound('big'); }
     cover('end', el('h2', '', title || (record && !first ? 'New best!' : 'Game over')), counts ? el('p', 'big', shown(on, score)) : null, say ? el('p', '', say) : null,
       record && !first && title ? el('p', 'gold', 'New best!') : null, counts && !record ? el('p', '', `Your best is ${shown(on, saved.best[on])}`) : null,
-      button('Play again', 'fill', () => ready(true)), counts ? saveForm(on, score) : null);
+      button(again, 'fill', () => ready(true)), counts ? saveForm(on, score) : null);
     act = () => ready(true);
   }
   function saveForm(on, score) {
@@ -191,12 +207,35 @@ async function play() {
     frame = 0;
     const ms = Math.min(50, last ? now - last : 16); last = now;
     if (state === 'play') game.tick(ms);
-    else if (state === 'ready') game.hover?.(ms);
+    else if (state === 'ready' || state === 'menu') game.hover?.(ms);
     else if (state === 'ending') game.after ? game.after(ms) : game.quiet && game.tick(ms);
     paint();
-    if (state === 'play' || state === 'ready' || state === 'ending') frame = requestAnimationFrame(loop);
+    if (state === 'play' || state === 'ready' || state === 'menu' || state === 'ending') frame = requestAnimationFrame(loop);
   }
   function wake() { if (!frame) { last = 0; frame = requestAnimationFrame(loop); } }
+
+  // ---------- two thumbs ----------
+  // Left, down and right are one pad, so a thumb can slide from one to the next. Buttons on the right can be held together.
+  function thumbs({ left, right }) {
+    pad.classList.add('thumbs'); app.classList.add('two-thumbs');
+    const side = el('div', 'side'), keys = left.map(([key, face, label]) => { const b = el('div', 'key', face); b.dataset.key = key; b.setAttribute('aria-label', label); side.append(b); return b; });
+    let finger = null, on = null;
+    const slide = e => {
+      const r = side.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, k = keys[x < .36 ? 0 : x > .64 ? 2 : 1]; if (k === on) return;
+      if (on) { on.classList.remove('on'); host.held.delete(on.dataset.key); } on = k; k.classList.add('on'); if (state === 'play') { host.held.add(k.dataset.key); game.press?.(k.dataset.key); }
+    };
+    const lift = e => { if (e.pointerId !== finger) return; finger = null; on?.classList.remove('on'); if (on) host.held.delete(on.dataset.key); on = null; };
+    side.addEventListener('pointerdown', e => { if (finger !== null) return; e.preventDefault(); finger = e.pointerId; try { side.setPointerCapture(e.pointerId); } catch {} slide(e); });
+    side.addEventListener('pointermove', e => { if (e.pointerId === finger) slide(e); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) side.addEventListener(n, lift);
+    const hand = el('div', 'hand');
+    for (const [key, face, label] of right) {
+      const b = el('div', 'key round k-' + face); b.setAttribute('role', 'button'); b.setAttribute('aria-label', label); b.innerHTML = PADS[face]; hand.append(b);
+      b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); press(key); });
+      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); host.held.delete(key); });
+    }
+    pad.append(side, hand); for (const n of ['touchstart', 'touchmove', 'contextmenu']) pad.addEventListener(n, e => e.preventDefault(), { passive: false });
+  }
 
   // ---------- keys ----------
   const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'go' };
@@ -208,7 +247,13 @@ async function play() {
   };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input')) return;
-    const key = KEYS[e.code] || e.code, pressable = e.target.closest?.('button,a');
+    const key = KEYS[e.code] || e.code, pressable = e.target.closest?.('button,a'); keyed = true;
+    if (state === 'menu') {   // arrows walk through the buttons, 1 2 3 pick one
+      const all = [...over.querySelectorAll('button')], at = all.indexOf(document.activeElement), way = { left: -1, up: -1, right: 1, down: 1 }[key], n = /^Digit([1-9])$/.exec(e.code);
+      if (way && all.length) { e.preventDefault(); all[(at + way + all.length) % all.length].focus(); } else if (n && over.querySelector('.cards')) all[n[1] - 1]?.click(); else if (key === 'KeyM') mute.click();
+      if ((key === 'go' || key === 'Enter') && (!pressable || e.repeat)) e.preventDefault();
+      return;
+    }
     if (key === 'Escape' || key === 'KeyP') { if (state === 'board') leave(); else if (state === 'pause') carryOn(); else pause(); return; }
     if (key === 'KeyM') { mute.click(); return; }
     if ((key === 'go' || key === 'Enter') && (pressable && state !== 'play' && state !== 'ready')) return;   // that presses the button
@@ -221,6 +266,7 @@ async function play() {
 
   // ---------- fingers and the mouse ----------
   let finger = null, swipe = null;
+  addEventListener('pointerdown', () => { keyed = false; }, true);
   const spot = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * size[0] / r.width, y: (e.clientY - r.top) * size[1] / r.height }; };
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.glass') || e.button === 1) return;
@@ -247,20 +293,22 @@ async function play() {
   for (const name of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) stage.addEventListener(name, e => { if (!e.target.closest('.glass')) e.preventDefault(); }, { passive: false });
   // Out of sight, or another window on top: wait
   addEventListener('blur', () => { host.held.clear(); pause(); });
-  addEventListener('neo-rest', () => { host.held.clear(); pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('focus', () => { if (state !== 'pause' && !document.hidden) game?.rest?.(false); });
+  addEventListener('neo-rest', () => { host.held.clear(); pause(); game?.rest?.(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); if (document.hidden || state !== 'pause') game?.rest?.(document.hidden); });
 
   // ---------- the buttons ----------
   const icon = d => `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
   const pauseButton = button('', 'icon', () => state === 'pause' ? carryOn() : pause(), 'Pause'); pauseButton.innerHTML = icon('M2 1h3v10H2zM7 1h3v10H7z');
-  const again = button('', 'icon', () => { if (state !== 'load') { leave = null; ready(true); } }, 'New game'); again.innerHTML = icon('M4 1h4v1H4zM2 3V2h2v1zM1 4h1v4H1zm1 4h2v2H2zm2 2h4v1H4zm4-1h2v1H8zm2-2h1v2h-1zM8 2h1V0h1v5H6V4h2z');
-  const mute = button('', 'icon', () => { saved.mute = !saved.mute; save(); shownMute(); sound('point'); }, 'Sound');
+  const again = button('', 'icon', () => { if (state !== 'load') { leave = null; game.rest?.(false); ready(true); } }, 'New game'); again.innerHTML = icon('M4 1h4v1H4zM2 3V2h2v1zM1 4h1v4H1zm1 4h2v2H2zm2 2h4v1H4zm4-1h2v1H8zm2-2h1v2h-1zM8 2h1V0h1v5H6V4h2z');
+  const mute = button('', 'icon', () => { saved.mute = !saved.mute; save(); shownMute(); game?.muted?.(); sound('point'); }, 'Sound');
   const shownMute = () => { mute.innerHTML = icon('M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z' + (saved.mute ? 'M7 4h1v1h1v1h1V5h1V4h1v1h-1v1h-1v1h1v1h1v1h-1V8h-1V7H9v1H8v1H7V8h1V7h1V6H8V5H7z' : 'M7 4h1v4H7zM9 2h1v1h1v6h-1v1H9V9h1V3H9z')); mute.setAttribute('aria-pressed', !saved.mute); };
   const cup = button('', 'icon', () => leave ? leave() : scores(), 'Leaderboard'); cup.innerHTML = icon('M3 1h6v1h2v3h-1v1H9v1H8v1H7v1h1v1h1v1H3v-1h1V9h1V8H4V7H3V6H2V5H1V2h2zM2 3v2h1V3zm7 0v2h1V3z');
   for (const b of [pauseButton, again, mute, cup]) b.addEventListener('pointerdown', e => e.preventDefault());   // Space stays with the game
   tools.append(pauseButton, again, mute, cup); shownMute();
 
   game = (await LOAD[id]()).default(host);
+  canvas.game = game;   // the tests play through this
   if (game.modes) {
     mode = game.modes.some(([m]) => m === saved.mode) ? saved.mode : game.modes[0][0];
     const chips = el('div', 'chips');
@@ -275,6 +323,7 @@ async function play() {
     b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     pad.append(b);
   }
+  if (touch && game.thumbs) thumbs(game.thumbs);
   pad.hidden = !pad.children.length;
   await document.fonts.load('8px "NEO Pixel 8"').catch(() => {});
   ready(false);

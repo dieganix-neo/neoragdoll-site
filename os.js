@@ -51,7 +51,8 @@
     get('neo-pin', 'Pin', 'pin', 'red', 'always on top', 'Keeps any window on top of the others.'),
     get('neo-timer', 'Timer', 'timer', 'cyan', 'stopwatch countdown', 'A stopwatch and countdown that float over your games.'),
     // The Games folder, and what is in it
-    { id: 'games', name: 'Games', icon: 'games', c: C.orange, w: 720, h: 568, words: 'mini games folder play arcade', own: folder },
+    { id: 'games', name: 'Games', icon: 'games', c: C.orange, w: 940, h: 568, words: 'mini games folder play arcade', own: folder },
+    game('caped-cat', 'Caped Cat', 'red', 1080, 760, 'tower dungeon slayer sword bow zombies boss cape', 'Climb the tower, sword in paw'),
     game('blocks', 'Blocks', 'purple', 640, 840, 'falling blocks puzzle', 'Fill rows, clear lines'),
     game('snake', 'Snake', 'green', 760, 760, 'apple arcade', 'Eat, grow, don’t crash'),
     game('2048', '2048', 'cyan', 600, 760, 'numbers tiles puzzle', 'Join gems up to 2048'),
@@ -63,8 +64,8 @@
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
   const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
-  const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Six quick pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');
 
