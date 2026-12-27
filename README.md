@@ -38,6 +38,15 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 - 2FA, Passwords and the server dashboard refuse to be framed, on purpose, so they open in a new tab.
 - No `backdrop-filter` in `os.css`: blurring a moving sky makes an iPad lag. When a window fills the screen the sky stops drawing (`sky-rest`).
 
+## The Games folder
+
+`games/` holds the mini games behind the Games folder of NEO OS and `/tools/games/<name>`. `shell.js` is the frame around every game (size, start, pause, keys, fingers, sounds, leaderboard); each game is one file that only knows its own rules and drawing. `logic.js` has the rules that can be tested, `kit.js` the pixel and gem drawing.
+
+- Add a game: a file in `games/`, a line in `GAMES` and `BOARDS` (`rules.js`) and in `LOAD` (`shell.js`), a `game(...)` line in `os.js`, an icon and a small screen in `tools-cards.js` (both named `game-<name>`), and `sitemap.xml`.
+- `functions/api/games.js` keeps the leaderboards in KV: one key per name and board, `games:score:<board>:<name>`. Delete a key to remove a score. Previews share the live leaderboards.
+
+Tests: `node --test games/games.test.mjs`.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.

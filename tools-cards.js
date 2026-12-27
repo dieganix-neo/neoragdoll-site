@@ -36,6 +36,17 @@
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
   };
 
+  // The mini games are drawn like the tools
+  Object.assign(ICONS, {
+    games: `............ ............ .yyyy....... .yyyyyyyyyy. .yyyyyyyyyy. .oooooooooo. .okkooooroo. .kkkkoocoog. .okkooooyoo. .oooooooooo. .oooooooooo. ............`,
+    'game-blocks': `............ ....pppp.... ....pppp.... ..pppppppp.. ..pppppppp.. ............ yyyy....cccc yyyy....cccc yyyyrrrrcccc yyyyrrrrcccc rrrrrrrrcccc rrrrrrrrcccc`,
+    'game-snake': `............ .gggggggg... .gggggggg... .......gg... ..ggggggg... ..ggggggg... ..gg........ ..ggggggg.r. ..gggggkg.rr ............ ............ ............`,
+    'game-2048': `cccccc.bbbbb cccccc.bbbbb cccccc.bbbbb cccccc.bbbbb cccccc.bbbbb ............ yyyyyy.rrrrr yyyyyy.rrrrr yyyyyy.rrrrr yyyyyy.rrrrr yyyyyy.rrrrr yyyyyy.rrrrr`,
+    'game-minesweeper': `............ .....ww..... ..w.bbbb.w.. ...bbbbbb... ..bbwwbbbb.. .wbbwwbbbbw. .wbbbbbbbbw. ..bbbbbbbb.. ...bbbbbb... ..w.bbbb.w.. .....ww..... ............`,
+    'game-flappy-cat': `............ ..s......s.. ..ss....ss.. ..ssssssss.. ..ssssssss.. w.sbbssbbs.w wwsbbssbbsww wwwsskksswww .wwwsssswww. ...wwwwww... ....wwww.... ............`,
+    'game-deep-miner': `...cccccc... ..cc....cc.. .........cc. ........n.cc .......nn..c ......nn...c .....nn....c ....nn.....c ...nn....... ..nn........ .nn......... ............`,
+  });
+
   // ---------- small drawing helpers ----------
   const FONT = '"NEO Pixel 8",monospace';
   const box = (c, x, y, w, h, colour) => { c.fillStyle = colour; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -409,6 +420,69 @@
       box(c, w / 2 - 28, 30, 56, 18, '#05060d'); box(c, w / 2 - 27, 31, 54, 16, Math.floor(t) % 2 ? '#4fd46b' : '#3fbf5b'); box(c, w / 2 - 27, 45, 54, 2, '#23894a');
       text(c, 'PLAY', w / 2, 42, '#05210f', 8, 'center');
     },
+
+    // ---------- the mini games (/tools/games) ----------
+    'game-blocks'(c, t, w, h) {
+      // Two pieces drop into the gaps, the full rows flash and go.
+      const s = 8, cols = Math.floor(w / s), left = Math.floor((w - cols * s) / 2), top = h - 5 * s, p = t % 6, K = ['r', 'o', 'y', 'g', 'c', 'b', 'p'];
+      const cell = (x, y, k) => { const X = left + x * s, Y = top + y * s; box(c, X, Y, s, s, COLOURS[k]); box(c, X, Y, s, 2, '#ffffff70'); box(c, X, Y, 2, s, '#ffffff40'); box(c, X, Y + s - 2, s, 2, '#00000060'); box(c, X + s - 2, Y, 2, s, '#00000038'); };
+      const gone = p > 4.5, mid = cols >> 1, hole = (x, y) => y > 2 && y < 5 && (x === mid || x === mid + 1);
+      for (let x = 0; x < cols; x++) for (let y = 1; y < 5; y++) if ((y > 2 || hash(x, 7) > (y === 2 ? .35 : .75)) && !hole(x, y) && !(y < 3 && Math.abs(x - mid - .5) < 2)) { if (gone && y > 2) continue; cell(x, gone ? y + 2 : y, K[Math.floor(hash(x >> 1, y + 3) * 7)]); }
+      if (!gone) { const y = Math.min(3, Math.floor(p * 3.4) - 7); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) cell(mid + a, y + b, 'y'); if (p > 3.5 && Math.floor(p * 8) % 2) box(c, left, top + 3 * s, cols * s, 2 * s, '#f4f6ff'); }
+      if (p > 3.5) text(c, '+300', w / 2, 24, '#ffd84d', 16, 'center');
+    },
+    'game-snake'(c, t, w, h) {
+      const s = 6, cols = Math.floor(w / s) - 1, lines = Math.floor(h / s) - 1, X = Math.floor((w - cols * s) / 2), Y = Math.floor((h - lines * s) / 2);
+      for (let y = 0; y < lines; y++) for (let x = y % 2; x < cols; x += 2) box(c, X + x * s, Y + y * s, s, s, '#101b2e');
+      // round and round a rectangle, with an apple always ahead
+      const a = cols - 4, b = lines - 5, all = 2 * (a + b), at = n => { n = ((n % all) + all) % all; return n < a ? [2 + n, 2] : n < a + b ? [2 + a, 2 + n - a] : n < 2 * a + b ? [2 + a - (n - a - b), 2 + b] : [2, 2 + b - (n - 2 * a - b)]; };
+      const n = Math.floor(t * 9), turn = Math.floor(n / 16), size = 12;
+      const [fx, fy] = at(turn * 16 + 16); box(c, X + fx * s, Y + fy * s + 1, s, s - 1, '#ff3346'); box(c, X + fx * s + 1, Y + fy * s + 2, 1, 1, '#ffffff'); box(c, X + fx * s + 3, Y + fy * s - 1, 1, 2, '#4fd46b');
+      for (let i = size; i >= 0; i--) { const [x, y] = at(n - i); box(c, X + x * s, Y + y * s, s, s, i ? i % 2 ? '#4fd46b' : '#3fbf5b' : '#8af09c'); if (!i) { box(c, X + x * s + 1, Y + y * s + 1, 1, 2, '#0a0d18'); box(c, X + x * s + 4, Y + y * s + 1, 1, 2, '#0a0d18'); } }
+    },
+    'game-2048'(c, t, w, h) {
+      const p = t % 4, s = 24, y = Math.round(h / 2 - 12), mid = Math.round(w / 2), v = pick([[2, '#7f8cb5', '#5fd8ff'], [64, '#ff6a4d', '#ff9a3d'], [1024, '#2fd0b5', '#ff3346']], t, 4), e = clamp((p - .8) * 3.4), far = 34 * (1 - e * e);
+      const tile = (x, n, colour, grow = 0) => { box(c, x - grow, y - grow, s + grow * 2, s + grow * 2, colour); box(c, x - grow, y - grow, s + grow * 2, 3, '#ffffff80'); box(c, x - grow, y - grow, 3, s + grow * 2, '#ffffff50'); box(c, x - grow, y + s + grow - 3, s + grow * 2, 3, '#00000050'); text(c, String(n), x + s / 2 + 1, y + 16, '#071018', 8, 'center'); };
+      for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) box(c, mid - 12 + i * 28, y + j * 28, s, s, '#1a2138');
+      if (e < 1) { tile(mid - 12 - far, v[0], v[1]); tile(mid - 12 + far, v[0], v[1]); } else tile(mid - 12, v[0] * 2, v[2], p < 1.3 ? 2 : 0);
+    },
+    'game-minesweeper'(c, t, w, h) {
+      const s = 10, cols = Math.ceil(w / s), lines = Math.ceil(h / s), p = t % 6, wide = p < 4.6 ? p * 5 : 0, N = ['c', 'g', 'r', 'p'];
+      const mine = (x, y) => hash(x + 2, y + 6) > .86;
+      for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) {
+        const X = x * s, Y = y * s, near = Math.hypot(x - cols / 2, y - lines / 2) < wide;
+        if (near && !mine(x, y)) { box(c, X, Y, s - 1, s - 1, '#141f36'); let n = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (mine(x + a, y + b)) n++; if (n) text(c, String(n), X + 5, Y + 8, COLOURS[N[Math.min(3, n - 1)]], 8, 'center'); }
+        else { box(c, X, Y, s - 1, s - 1, '#3d6fd6'); box(c, X, Y, s - 1, 2, '#8fb2ff'); box(c, X, Y, 2, s - 1, '#6f9cff'); box(c, X, Y + s - 3, s - 1, 2, '#22458f'); if (near && p > 1.5) { box(c, X + 3, Y + 2, 1, 6, '#f4f6ff'); box(c, X + 4, Y + 2, 3, 3, '#ff3346'); } }
+      }
+    },
+    'game-flappy-cat'(c, t, w, h) {
+      ['#1d2359', '#33306f', '#523c80', '#7c4a88', '#ab5c86', '#d67a7c'].forEach((k, i) => box(c, 0, i * 14, w, 14, k));
+      for (let i = 0; i < 14; i++) box(c, hash(i, 2) * w, hash(i, 3) * 36, 1, 1, '#ffffffb0');
+      for (let x = -(t * 10 % 24); x < w; x += 24) box(c, x, h - 16 - hash(Math.round((x + t * 10) / 24), 8) * 12, 24, 40, '#201d47');
+      const every = 74, gone = t * 40, x0 = Math.round(w * .3), mid = i => 40 + Math.sin(i * 2.1) * 13;
+      for (let i = Math.floor(gone / every); i * every - gone < w; i++) { const X = i * every - gone + 20, m = mid(i); if (X < -16) continue; for (const [y, tall] of [[0, m - 19], [m + 19, h]]) { box(c, X + 2, y, 11, tall, '#c9a26a'); for (let j = y ? 0 : tall % 4; j < tall && y + j < h; j += 4) box(c, X + 2, y + j, 11, 1, '#8a6438'); } box(c, X, m - 23, 15, 5, '#ff3346'); box(c, X, m + 18, 15, 5, '#ff3346'); }
+      const u = (gone + x0 - 24) / every, i = Math.floor(u), f = u - i, y = mid(i) + (mid(i + 1) - mid(i)) * f * f * (3 - 2 * f) - 5 + Math.sin(t * 9) * 2;
+      picture(c, ['..........s...s.', 's.........ks.sk.', 'k.........kkkkkk', 'kk.wwwwwwwkbkkbk', '.kwwwwwwwwwkkkk.', '..wwwwwwwwwww...', '...wwwwwwww.....', '...ss.ss.ss.....'], x0, y);
+      picture(c, Math.floor(t * 6) % 2 ? ['.ww..', 'www..', '.www.', '..ww.'] : ['.....', '.....', '..ww.', 'wwww.', 'www..'], x0 + 4, y - (Math.floor(t * 6) % 2 ? 2 : -1));
+    },
+    'game-deep-miner'(c, t, w, h) {
+      // The shaft goes down, the ground scrolls up, and the lava follows.
+      const s = 10, cols = Math.ceil(w / s), deep = t * 12, shaft = cols >> 1;
+      for (let j = -1; j < h / s + 1; j++) for (let x = 0; x < cols; x++) {
+        const y = j + Math.floor(deep / s), Y = j * s - Math.floor(deep % s), X = x * s, n = hash(x + 4, y % 60 + 9);
+        if (x === shaft && Y < 32) { box(c, X, Y, s, s, '#161a28'); continue; }
+        box(c, X, Y, s, s, '#5d6371'); box(c, X + Math.floor(n * 5), Y + 2, 4, 2, '#7b8191'); box(c, X + 2, Y + 6, 3, 2, '#525867'); box(c, X, Y + s - 1, s, 1, '#3c414e');
+        if (n > .78) { const k = n > .96 ? 'g' : n > .9 ? 'c' : n > .84 ? 'y' : 'k'; for (const [a, b] of [[2, 2], [6, 4], [3, 6]]) box(c, X + a, Y + b, 2, 2, COLOURS[k]); }
+      }
+      const X = shaft * s, Y = 32 + (Math.floor(t * 6) % 2);
+      picture(c, ['.yyyyy..', '.yywyy..', 'ooooooo.', '.nkkkn..', '..rrr...', '.rrrrr..', '.nrrrn..', '..bbb...', '..k.k...'].map(r => r.replace(/kkk/, 'wkw')), X + 1, Y - 1);
+      picture(c, Math.floor(t * 6) % 2 ? ['..ss', '...s', '..n.', '.n..'] : ['....', 'n...', '.nss', '..s.'], X + 7, Y + 3);
+      box(c, 0, 0, w, 6, '#d8480f'); for (let x = 0; x < w; x += 4) box(c, x, 5, 4, 3 + Math.round(Math.sin(x * .3 + t * 4) * 1.5), x % 8 ? '#ff7a1f' : '#ffb02e');
+    },
+    games(c, t, w, h) {
+      SCREENS['game-' + pick(['blocks', 'snake', 'deep-miner', '2048', 'flappy-cat', 'minesweeper'], t, 5)](c, t, w, h);
+      const p = t % 5; if (p < .3 && !still.matches) for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) if (hash(x, y) > p / .3) box(c, x, y, 8, 8, '#0a0d18');
+    },
   };
 
   // ---------- which card is which, and what its line says ----------
@@ -460,6 +534,10 @@
       if (!s?.best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
+    } },
+    'games-open': { art: 'games', note: 'Six quick pixel games', live() {
+      const s = read('neo-games');
+      if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best score', glow: 'gold' };
     } },
     'server-open': { art: 'server', note: 'Minecraft dashboard', live() {
       if (online.up) return playing() || { text: 'Online, nobody on' };

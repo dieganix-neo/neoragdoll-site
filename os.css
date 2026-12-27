@@ -155,6 +155,13 @@
 #os .looks button{display:grid;align-content:start;padding:12px;text-align:left;background:#ffffff0c;box-shadow:inset 0 0 0 1px #ffffff40}
 #os .looks button[aria-checked=true]{background:#ff334622;box-shadow:inset 0 0 0 2px var(--red)}
 .looks svg{display:block;width:100%;margin-bottom:12px}
+.folder{display:grid;grid-template-columns:repeat(auto-fill,minmax(192px,1fr));gap:16px}
+#os .folder button{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 12px;align-content:start;align-items:center;padding:1px 1px 12px;text-align:left;background:linear-gradient(135deg,#ffffff1e 20px,#ffffff0a 20px 60%,#ffffff12 60%);box-shadow:inset 0 0 0 1px #ffffff40}
+#os .folder button:hover{box-shadow:inset 0 0 0 2px var(--c)}
+.folder canvas{grid-column:1/-1;display:block;width:100%;height:120px;background:#0a0d18;margin-bottom:12px}
+.folder .px{margin-left:12px}
+.folder button>span{padding:0 8px 0 12px}
+@media(max-width:480px){.folder{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 .get{display:grid;justify-items:center;text-align:center;gap:8px}
 .get canvas{width:min(100%,480px);height:200px;box-shadow:0 0 0 1px #ffffff40;margin-bottom:8px;background:#0a0d18}
 #os .get a{display:block;padding:12px 32px;margin:8px 0;background:color-mix(in srgb,var(--c) 30%,#0a0c12);box-shadow:inset 0 0 0 1px var(--c);color:#fff;text-decoration:none}
