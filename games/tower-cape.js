@@ -14,7 +14,7 @@ export const CAPES = {
 };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
-export function makeCape(length = 19, wide = 23) {
+export function makeCape(length = 20, wide = 16) {
   const pts = [], threads = [], down = length / (ROWS - 1);
   const across = r => wide * (.45 + .55 * r / (ROWS - 1)) / (COLS - 1);   // narrow at the neck, wide at the hem
   for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) pts.push({ x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 });
@@ -32,7 +32,7 @@ export function makeCape(length = 19, wide = 23) {
   // Where the collar holds the cloth. face is 1 or -1, turning passes through the middle.
   const pin = (q, n, neck) => {
     const u = q / (COLS - 1) - .5, w = across(0) * (COLS - 1);
-    n.x = neck.x + u * w * .8 * neck.face; n.y = neck.y + (.5 - u) * 1.6; n.z = u * w * .6;
+    n.x = neck.x + u * 2 * neck.face; n.y = neck.y + (u + .5) * w * .7; n.z = u * w * .6;
   };
   function put(neck) { pts.forEach((n, i) => { const r = Math.floor(i / COLS), q = i % COLS; pin(q, n, neck); n.x -= neck.face * r * .7; n.y += r * down * .96; n.px = n.x; n.py = n.y; n.pz = n.z; }); }
 
@@ -60,9 +60,11 @@ export function makeCape(length = 19, wide = 23) {
       }
       for (let i = COLS; i < pts.length; i++) {
         const n = pts[i], low = floor(n.x);
-        if (n.y > low) { n.y = low; n.px += (n.x - n.px) * .5; }
-        // it hangs behind the back, not through the belly
-        const front = neck.x + neck.face * 3 - n.x; if (front * neck.face < 0 && n.y > neck.y && n.y < neck.y + 11) n.x += front * .3;
+        if (n.y > low && n.y < low + 6) { n.y = low; n.px += (n.x - n.px) * .5; }
+        // it lies over the back: the far side on top, the near side down the flank
+        const along = (neck.x - n.x) * neck.face, side = i % COLS / (COLS - 1), top = neck.y + 1 + side * 6 + Math.max(0, along - 11) * .9;
+        if (along > -2 && along < 16 && n.y > top) { n.y += (top - n.y) * .6; n.px += (n.x - n.px) * .06; }
+        if (along < -1) n.x += (along + 1) * neck.face * .3;
       }
     }
     // Knocked across the room (a new floor): don't stretch

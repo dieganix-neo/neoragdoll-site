@@ -484,10 +484,12 @@
       for (let i = -1; i < w / 64 + 1; i++) { const x = i * 64 - gone * .4 % 64 + 30; box(c, x - 9, 14, 21, 22, '#ff9a3d1c'); box(c, x - 5, 10, 13, 30, '#ff9a3d1c'); box(c, x, 26, 3, 8, '#8a5530'); box(c, x - 1, 20, 5, 6, '#ff9a3d'); box(c, x, 21 - Math.floor(t * 8 + i) % 2, 3, 4, '#fff2a8'); }
       for (let x = -(gone % 16); x < w; x += 16) { box(c, x, floor, 16, 14, '#3a4060'); box(c, x, floor, 15, 3, '#7680a6'); box(c, x, floor + 7, 16, 1, '#22263c'); }
       const zx = x0 + 78 - p * 130, hit = p > .44; if (zx > x0 + 14 || !hit) { picture(c, ['.gggggg.', '.gggggg.', '.ggrgrg.', '.gggggg.', '..pppp..', 'ggpppp..', 'ggpppp..', '..pppp..', '..b..b..', '..b..b..'], zx, floor - 20, 2); } else for (let i = 0; i < 9; i++) box(c, x0 + 26 + (p - .44) * 90 * (hash(i, 1) + .2), floor - 14 - Math.sin((p - .44) * 6) * 26 * hash(i, 2), 3, 3, i % 3 ? '#4fd46b' : '#b48cff');
-      const y = floor - 24 - Math.round(Math.abs(Math.sin(t * 11)) * 2); for (let i = 0; i < 12; i++) { const s = Math.round(Math.sin(t * 9 - i * .6) * i * .3); box(c, x0 - 2 - i * 2, y + 12 + s + Math.floor(i * .2), 2, 5 + Math.floor(i * .6), i > 10 ? '#ffd84d' : i % 4 > 1 ? '#a81c38' : '#ff3346'); }
-      box(c, x0 + 1, y + 13, 12, 8, '#fdf4e6'); const l = Math.round(Math.sin(t * 18) * 3); box(c, x0 + 3 + l, y + 20, 4, 4, '#4b4444'); box(c, x0 + 8 - l, y + 20, 4, 4, '#6a605d');
-      picture(c, ['M.....M', 'MM...MM', 'MMMMMMM', 'CMCMCMC', 'CbMMMbC', 'CCMsMCC', '.CCCCC.'], x0 + 1, y, 2);
-      if (swing) for (let i = 0; i < 12; i++) { const a = -1.9 + i * .24, r = 22; if (i / 12 < (p - .36) * 6) box(c, x0 + 8 + Math.cos(a) * r, y + 14 + Math.sin(a) * r, 4, 4, i > 7 ? '#ffffff' : '#c3cfe8'); } else { for (let i = 0; i < 7; i++) box(c, x0 + 13 + i * 2, y + 14 - i * 2, 3, 3, i ? '#f4f6ff' : '#ffd84d'); }
+      const y = floor - 25 - Math.round(Math.abs(Math.sin(t * 9)) * 2), step = (x, n, k) => box(c, x + Math.round(Math.sin(t * 18 + n) * 3), y + 21, 4, 4, k);
+      for (let i = 0; i < 6; i++) box(c, x0 - 22 - i, y + 12 - i * 2 + Math.round(Math.sin(t * 6 - i * .5)), 4, 4, i > 3 ? '#4b4444' : '#6a605d');
+      step(x0 - 14, 1, '#4b4444'); step(x0 + 1, 3, '#4b4444'); step(x0 - 18, 0, '#6a605d'); step(x0 - 3, 2.4, '#6a605d'); box(c, x0 - 18, y + 11, 22, 8, '#fdf4e6'); box(c, x0 - 17, y + 19, 19, 2, '#e6dcc0');
+      for (let i = 0; i < 13; i++) { const s = Math.round(Math.sin(t * 9 - i * .6) * i * .2); box(c, x0 - i * 2, y + 10 + s, 2, 5 + Math.floor(i * .4), i > 11 ? '#ffd84d' : i % 4 > 1 ? '#a81c38' : '#ff3346'); }
+      picture(c, ['M.....M', 'MM...MM', 'MMMMMMM', 'CMbMbMC', 'CMbMbMC', 'CMMsMMC', '.CCCCC.'], x0 + 1, y, 2);
+      if (swing) for (let i = 0; i < 12; i++) { const a = -1.9 + i * .24, r = 22; if (i / 12 < (p - .36) * 6) box(c, x0 + 8 + Math.cos(a) * r, y + 14 + Math.sin(a) * r, 4, 4, i > 7 ? '#ffffff' : '#c3cfe8'); } else { for (let i = 0; i < 7; i++) box(c, x0 + 12 + i * 2, y + 12 - (i >> 1), 3, 3, i ? '#f4f6ff' : '#ffd84d'); }
     },
     'game-deep-miner'(c, t, w, h) {
       // The shaft goes down, the ground scrolls up, and the lava follows.

@@ -1,5 +1,5 @@
 // Every picture in the tower, painted pixel by pixel in small pixels (1 here = one square on the screen).
-// The cat is built from parts each frame, so it can run, lean, blink and swing; monsters are kept as poses.
+// The cat is built from parts each frame, so it can run, lean and blink; monsters are kept as poses.
 const kept = new Map();
 
 // ---------- a small paint box: whole pixels only, never a soft edge ----------
@@ -43,68 +43,56 @@ export function turned(name, s, angle, px, py, hit) {
   return t;
 }
 
-// ---------- the cat: Uthman's ragdoll, on two legs ----------
-const FUR = { k: '#2b2a2e', m: '#6a605d', d: '#4b4444', l: '#867b77', f: '#e6dcc0', c: '#fdf4e6', w: '#ffffff', b: '#74bdf2', B: '#3a7fb8', s: '#343a4a', p: '#8f767c', n: '#a9a6ab', t: '#cbbd9d' };
-const HEADS = {
-  open: `
-  .kk...........kk. .kmkk.......kkmk. .kpmmk.....kmmpk. .kppmmkkkkkmmppk. .kpmffmmdmmffmpk. .kffccmdddmccffk. kfcccmmdddmmcccfk kccmmmmmdmmmmmcck kcmkkkmmdmmkkkmck kcmwbBmmnmmwbBmck kfmbbBmnnnmbbBmfk kccfmmmnnnmmmfcck
-  .kccfmmsssmmfcck. ..kcffmmsmmffck.. ...kkcccccccckk..`,
-  blink: `
-  .kk...........kk. .kmkk.......kkmk. .kpmmk.....kmmpk. .kppmmkkkkkmmppk. .kpmffmmdmmffmpk. .kffccmdddmccffk. kfcccmmdddmmcccfk kccmmmmmdmmmmmcck kcmmmmmmdmmmmmmck kcmmmmmmnmmmmmmck kfmkkkmnnnmkkkmfk kccfmmmnnnmmmfcck
-  .kccfmmsssmmfcck. ..kcffmmsmmffck.. ...kkcccccccckk..`,
-  fierce: `
-  .kk...........kk. .kmkk.......kkmk. .kpmmk.....kmmpk. .kppmmkkkkkmmppk. .kpmffmmdmmffmpk. .kffccmdddmccffk. kfcccmmdddmmcccfk kccmmmmmdmmmmmcck kcmkkmmmdmmmkkmck kcmbbkkmnmkkwbmck kfmmbBmnnnmbBmmfk kccfmmmnnnmmmfcck
-  .kccfmmsssmmfcck. ..kcffmkkmmffck.. ...kkcccccccckk..`,
-  hurt: `
-  .kk...........kk. .kmkk.......kkmk. .kpmmk.....kmmpk. .kppmmkkkkkmmppk. .kpmffmmdmmffmpk. .kffccmdddmccffk. kfcccmmdddmmcccfk kccmmmmmdmmmmmcck kcmkmmmmdmmmmkmck kcmmkkmmnmmkkmmck kfmkmmmnnnmmmkmfk kccfmmmnnnmmmfcck
-  .kccfmmsssmmfcck. ..kcffmpppmffck.. ...kkcccccccckk..`,
-};
+// ---------- the cat: Uthman's ragdoll, drawn like the one in Flappy Cat ----------
+// (a touch lighter, for the dark). On four legs, flat colours, no outline, a small grey face and plain blue eyes. The sword goes in its mouth.
+const FUR = { k: '#3a3538', m: '#7b706c', d: '#5a504f', f: '#e6dcc0', c: '#fdf4e6', b: '#6fb6ea', w: '#ffffff', s: '#343a4a', t: '#cbbd9d', e: '#5a504f', i: '#a98b91' };
+const FACE = (a, b, mouth = '.fmmssmmmf.') => `.e......e.. .ee....eie. .eimmmmeie. .mmmmmmmmm. fmm${a[0]}mmm${a[1]}mf. fmm${b[0]}mmm${b[1]}mf. fmmmmmmmmf. ${mouth} ..ffmmmff.. ....fff....`;
+const HEADS = { open: FACE('bb', 'bb'), blink: FACE('mm', 'dd'), fierce: FACE('dd', 'bb'), hurt: FACE('dd', 'mm') };
 export const ARMOUR = {
   none: { name: 'Just fur', price: 0, defence: 0, about: 'Soft, but brave' },
   leather: { name: 'Leather', price: 80, defence: 8, about: '8% less damage', tones: ['#5a3420', '#8a5530', '#b87b48'] },
   iron: { name: 'Iron', price: 250, defence: 16, about: '16% less damage', tones: ['#5d6780', '#98a3bd', '#dfe6f7'] },
   diamond: { name: 'Diamond', price: 700, defence: 26, about: '26% less damage', tones: ['#1f7d92', '#3fc3d8', '#b6f4ff'] },
 };
-const head = look => pic('head-' + look, 17, 14, p => p.rows(0, 0, HEADS[look], FUR));
-const body = armour => pic('body-' + armour, 11, 10, p => {
-  p.rows(0, 0, `...kkkkk... ..kfcccck.. .kfccccwck. .kfccccwwk. kffccccwwck kffccccwwck ktfccccwck. ktffccccck. .ktffffck.. ..kkkkkk...`, FUR);
-  const a = ARMOUR[armour]; if (a?.tones) { const [d, m, l] = a.tones; p.rows(1, 2, `.dmmmml. dmmmmmll dmmmmmll dmmmmmll .dmmmml. .dddddd.`, { d, m, l }); p.set(6, 4, '#ffd84d'); }
+const head = look => pic('head-' + look, 11, 10, p => p.rows(0, 0, HEADS[look], FUR));
+const body = armour => pic('body-' + armour, 17, 9, p => {
+  p.rows(0, 0, `...ccccccccc..... .cccccccccccccc.. ccccccccccccccccc ccccccccccccccccc ccccccccccccccccf cccccccccccccccff cffccccccccccfff. cfffccccccccfff.. .fff.ffffff.ff...`, FUR);
+  const a = ARMOUR[armour]; if (a?.tones) { const [d, m, l] = a.tones; p.rows(5, 1, `..llllll.. .lmmmmmml. .mmmmmmmmm .mmmmmmmmm .dmmmmmmmd ..dmmmmmd. ...ddddd..`, { d, m, l }); }
 });
-const arm = pic('arm', 5, 5, p => p.rows(0, 0, `.kkk. kcmlk kfmmk kddmk .kkk.`, FUR));
 
-// s: { x, y, face, run (how far through a stride), air, vy, lean, look, squash, tail, hand: {x, y}, armour, hit, sit }
+// s: { x, y, face, run (how far through a stride), air, vy, lean, look, squash, tail, armour, hit, t }
 export function drawCat(c, s, cape, camX, camY) {
-  const x = Math.round(s.x - camX), y = Math.round(s.y - camY), f = s.face, bob = s.air ? 0 : s.run === null ? Math.round(Math.sin(s.t * 2.6) * .5 + .5) : Math.round(Math.abs(Math.sin(s.run)) * -1.6);
-  const sq = Math.round(s.squash), px = (dx, dy, w, h, k) => { c.fillStyle = s.hit ? '#ffffff' : k; c.fillRect(f > 0 ? x + dx : x - dx - w, y + dy, w, h); };
-  // the tail is a line of fluff that trails behind
-  for (const [grow, k] of [[1, FUR.k], [0, null]]) s.tail.forEach((q, i) => { const r = [3, 4, 4, 5, 5, 4, 3][i] + grow * 2, a = Math.round(q.x - camX - r / 2), b = Math.round(q.y - camY - r / 2); c.fillStyle = s.hit ? '#ffffff' : k || (i > 3 ? FUR.d : FUR.m); c.fillRect(a, b, r, r); if (!grow && !s.hit) { c.fillStyle = i > 3 ? FUR.m : FUR.l; c.fillRect(a, b, r - 1, 1); } });
-  cape?.draw(c, camX, camY);
-  // legs
-  const foot = (ph, back) => {
-    let dx, dy;
-    if (s.air) { dx = back ? -4 : 2; dy = s.vy < 0 ? back ? 1 : -2 : back ? -1 : 0; }
-    else if (s.run === null) { dx = back ? -4 : 1; dy = 0; }
-    else { dx = Math.round(-1.5 + Math.cos(ph) * 4.2); dy = -Math.round(Math.max(0, -Math.sin(ph)) * 3); }
-    px(dx - 1, dy - 5, 5, 5, FUR.k); px(dx, dy - 5, 3, 3, back ? FUR.t : FUR.f); px(dx, dy - 3, 4, 2, back ? FUR.d : FUR.m); if (!back) px(dx, dy - 3, 3, 1, FUR.l); px(dx + 4, dy - 3, 1, 2, FUR.k); px(dx, dy - 1, 4, 1, FUR.k);
+  const x = Math.round(s.x - camX), y = Math.round(s.y - camY), f = s.face, still = s.run === null, bob = s.air ? 0 : still ? 0 : -Math.round(Math.abs(Math.sin(s.run)) * 1.4), breath = !s.air && still && Math.sin(s.t * 2.6) > .2 ? 1 : 0;
+  const sq = Math.round(s.squash), low = Math.max(0, -sq), px = (dx, dy, w, h, k) => { c.fillStyle = s.hit ? '#ffffff' : k; c.fillRect(f > 0 ? x + dx : x - dx - w, y + dy, w, h); };
+  // the tail follows behind, dark at the tip
+  s.tail.forEach((q, i) => { const r = i < 5 ? 3 : 2; c.fillStyle = s.hit ? '#ffffff' : i > 3 ? FUR.d : FUR.m; c.fillRect(Math.round(q.x - camX - r / 2), Math.round(q.y - camY - r / 2), r, r); });
+  // four legs, the far two behind and darker
+  const leg = (at, front, far) => {
+    let dx = 0, up = 0;
+    if (s.air) { dx = front ? s.vy < 0 ? 3 : 2 : s.vy < 0 ? -3 : -1; up = s.vy < 0 ? front ? 3 : 1 : front ? 0 : 2; }
+    else if (!still) { const ph = s.run + (front ? 2.4 : 0) + (far ? .8 : 0); dx = Math.round(Math.cos(ph) * 3); up = Math.round(Math.max(0, -Math.sin(ph)) * 2); }
+    px(at + Math.round(dx / 2), -6 - up, 3, 3, far ? FUR.t : FUR.f); px(at + dx, -4 - up, 3, 2, far ? FUR.d : FUR.m); px(at + dx, -2 - up, 3, 2, far ? FUR.k : FUR.d);
   };
-  const crouch = Math.max(0, -sq);
-  foot(s.run + Math.PI, true); foot(s.run, false);
-  const lean = Math.round(s.lean), B = body(s.armour), by = y - 3 + bob + crouch * .5;
-  show(c, B, x, by, f, { hit: s.hit, wide: crouch ? 2 : 0, tall: sq > 0 ? 1 : 0 });
-  const hx = x + f * (2 + lean), hy = by - 6 - sq + (s.air ? s.vy < 0 ? 0 : -1 : 0);
-  const H = head(s.look); show(c, H, hx, hy, f, { hit: s.hit });
+  leg(-8, false, true); leg(2, true, true);
+  const B = body(s.armour), by = y - 3 + bob + low;
+  leg(-12, false, false); leg(-2, true, false);
+  show(c, B, x - f * 4.5, by, f, { hit: s.hit, tall: sq > 0 ? 1 : 0 });
+  cape?.draw(c, camX, camY);
+  const lean = Math.round(s.lean), hx = x + f * (4.5 + lean + (s.reach || 0)), hy = by - 6 + breath - sq * .5 + (s.air ? s.vy < 0 ? -1 : 1 : 0);
+  show(c, head(s.look), hx, hy, f, { hit: s.hit });
   // a gold clasp where the cape is tied
-  px(1 + lean, by - y - 7, 3, 2, '#b67c16'); px(1 + lean, by - y - 7, 2, 1, '#ffd84d');
+  px(1 + lean, by - y - 6 + breath, 2, 2, '#ffd84d');
 }
-// Out cold: lying on its side, the cape settling over it
+// Out cold: flat on its belly, the cape settling over it
 export function drawFallen(c, s, armour, cape, camX, camY) {
-  const x = Math.round(s.x - camX), y = Math.round(s.y - camY), f = s.face, B = body(armour), t = turned('body-' + armour, B, f > 0 ? 1.571 : -1.571, 5.5, 5);
-  c.fillStyle = FUR.k; c.fillRect(x - f * 12 - 6, y - 5, 12, 5); c.fillStyle = FUR.m; c.fillRect(x - f * 12 - 5, y - 4, 10, 3);
-  c.drawImage(t.c, x - t.r - f * 2, y - 6 - t.r); show(c, head('hurt'), x + f * 8, y + 1, f); cape.draw(c, camX, camY);
+  const x = Math.round(s.x - camX), y = Math.round(s.y - camY), f = s.face, px = (dx, dy, w, h, k) => { c.fillStyle = k; c.fillRect(f > 0 ? x + dx : x - dx - w, y + dy, w, h); };
+  px(-19, -2, 7, 2, FUR.d); show(c, body(armour), x - f * 4.5, y, f, { tall: -1 }); px(-15, -2, 5, 2, FUR.m); px(2, -2, 10, 2, FUR.m); px(10, -2, 2, 2, FUR.d);
+  cape.draw(c, camX, camY); show(c, head('hurt'), x + f * 6.5, y, f);
 }
 // The shape a dash leaves behind
-export const shade = pic('shade', 21, 26, p => { const k = '#9fd8ff'; p.disc(10, 8, 8, 6.5, k); p.rect(3, 0, 3, 6, k); p.rect(15, 0, 3, 6, k); p.disc(9, 17, 5.5, 5.5, k); p.rect(5, 20, 4, 6, k); p.rect(11, 20, 4, 6, k); p.disc(3, 19, 3.5, 3.5, k); });
-export function drawPaw(c, x, y, face, hit) { show(c, arm, Math.round(x), Math.round(y) + 3, face, { hit }); }
+export const shade = pic('shade', 28, 19, p => { const k = '#9fd8ff'; p.disc(10, 11, 9, 4.5, k); p.rect(16, 3, 10, 7, k); p.rect(16, 0, 2, 3, k); p.rect(23, 0, 2, 3, k); p.rect(0, 13, 3, 6, k); p.rect(18, 14, 5, 3, k); });
+// The jaw closes over whatever it holds
+export function drawBite(c, x, y, face, hit) { c.fillStyle = hit ? '#ffffff' : FUR.m; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 3, 2); c.fillStyle = hit ? '#ffffff' : FUR.f; c.fillRect(Math.round(x) - 1, Math.round(y) + 1, 3, 1); }
 
 // ---------- weapons, pointing right, held at (grip, middle) ----------
 export const LEVEL_TINT = [null, null, null, '#5fd8ff', null, '#b48cff', null, '#ff9a3d'];
