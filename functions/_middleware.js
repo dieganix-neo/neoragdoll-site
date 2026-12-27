@@ -1,3 +1,5 @@
+import { gamePage } from './_lib/game-page.js';
+
 // passwords.neoragdoll.co.uk serves only the password manager and its API.
 // tag.neoragdoll.co.uk used to host a game; it now answers 404.
 export async function onRequest({ request, env, next }) {
@@ -15,6 +17,7 @@ export async function onRequest({ request, env, next }) {
   if (/^\/kriilion\/?$/.test(url.pathname)) return Response.redirect(url.origin + '/krillion/', 302);
   if (url.hostname.startsWith('krillion.')) return divingSite(url, request, env, next);
   if (/^\/krillion\/?$/.test(url.pathname)) return divingPage(url, request, env);   // the Tools page links here, and previews have no krillion. address
+  if (url.hostname.startsWith('cat.')) return catSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) return next();
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();
@@ -85,6 +88,19 @@ async function divingPage(url, request, env) {
   res.headers.set('cache-control', 'no-cache');
   res.headers.set('x-frame-options', 'SAMEORIGIN');   // NEO OS, the homepage, opens it in a window
   res.headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+  return res;
+}
+
+// cat.neoragdoll.co.uk serves only Tower of the Caped Cat, which is also /tools/games/caped-cat, and its leaderboard.
+async function catSite(url, request, env, next) {
+  if (url.pathname === '/api/games' || url.pathname === '/tools-cards.js') return next();
+  if (/^\/games\/[a-z0-9-]+\.(js|css)$/.test(url.pathname)) return next();
+  if (url.pathname === '/favicon.ico' || url.pathname === '/og.jpg' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
+  if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
+  if (url.pathname !== '/' && url.pathname !== '/index.html') return Response.redirect(url.origin + '/', 302);
+  const page = gamePage(await env.ASSETS.fetch(new Request(new URL('/games/', url), request)), 'caped-cat', 'https://cat.neoragdoll.co.uk/', true), res = new Response(page.body, page);
+  res.headers.set('cache-control', 'no-cache');
+  res.headers.set('x-frame-options', 'SAMEORIGIN');
   return res;
 }
 

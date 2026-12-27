@@ -4,7 +4,7 @@ including iOS ones, always load the newest files after a deploy.
 Run before committing: python3 stamp.py"""
 import re, time, pathlib
 v = time.strftime('%Y%m%d%H%M%S')
-pat = re.compile(r"""((?:from\s+|import\s*\(\s*|src=)["'])(/[\w./-]+\.js)(?:\?v=\w+)?(["'])""")
+pat = re.compile(r"""((?:from\s+|import\s*\(\s*|new Worker\(|src=)["'])(/[\w./-]+\.js)(?:\?v=\w+)?(["'])""")
 # Stylesheets and the site font, plus the pages outside the top folder. /server/ keeps its own versions.
 assets = re.compile(r"""((?:href=|src=|data-worker=)["']|url\(["']?)(/[\w./-]+\.(?:css|woff2|js))(?:\?v=\w+)?""")
 extra = [pathlib.Path(f) for f in ('passwords/index.html', '2fa/index.html', '2fa/app.js', 'typetest/index.html', 'typetest/app.js', 'krillion/index.html', 'krillion/style.css', 'krillion/app.js', 'krillion/scene.js', 'functions/v/[id].js', 'font/neo-pixel.css')]

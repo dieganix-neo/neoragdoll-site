@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slide, stuck, field, opens, around, LEVELS, emptyWell, fullRows, fits, turned, cellsOf, PIECES, groundRow, GROUND, WIDE } from './logic.js';
+import { makeRoom, waves, deal, strengthOf, CARDS, KINDS, BOSSES, JUMP } from './tower-rules.js';
+import { SONGS, hz, meow, RATE } from './tower-meow.js';
 import { BOARDS, refuse, better, shown } from './rules.js';
 
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -65,5 +67,31 @@ test('scores: impossible ones are refused, times go the other way', () => {
   assert.ok(refuse('mines-easy', 200, 40000) === undefined && refuse('mines-easy', 200, 5000));
   assert.ok(better('mines-easy', 90, 100) && better('snake', 11, 10));
   assert.equal(shown('mines-easy', 123), '12.3s');
-  assert.equal(Object.keys(BOARDS).length, 8);
+  assert.equal(Object.keys(BOARDS).length, 9);
+});
+
+test('Caped Cat: every plank can be reached, spikes can be jumped, and the way to the stairs is open', () => {
+  for (let floor = 1; floor < 61; floor++) for (let s = 1; s < 12; s++) {
+    const room = makeRoom(floor, seeded(s * 7919 + floor)), { w, h, ground } = room, stand = (x, y) => '#='.includes(room.at(x, y)) && room.at(x, y - 1) === '.';
+    const start = Math.floor(room.start); assert.ok(stand(start, ground) && stand(room.door, ground), `floor ${floor}`);
+    // walk and jump: up to three tiles up, and three across
+    const seen = new Set([`${start},${ground}`]), todo = [[start, ground]];
+    while (todo.length) { const [x, y] = todo.pop(); for (let b = 2; b < h; b++) for (let a = Math.max(1, x - 4); a <= Math.min(w - 2, x + 4); a++) if (b >= y - JUMP && stand(a, b) && !seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); todo.push([a, b]); } }
+    assert.ok(seen.has(`${room.door},${ground}`));
+    for (let y = 2; y <= ground; y++) for (let x = 1; x < w - 1; x++) if (stand(x, y)) assert.ok(seen.has(`${x},${y}`), `floor ${floor} seed ${s}: ${x},${y} is out of reach`);
+    assert.ok(room.rows.every(r => !r.includes('^^^^')));
+    for (const kind of waves(floor, seeded(s)).flat()) assert.ok(BOSSES[kind] ? floor % 5 === 0 : KINDS[kind].from <= floor);
+  }
+});
+test('Caped Cat: three different cards, never one you have enough of, and defence never reaches everything', () => {
+  for (let s = 1; s < 200; s++) { const hand = deal({ jump: 1, frost: 1 }, s, s % 30, seeded(s)); assert.equal(new Set(hand).size, 3); assert.ok(!hand.includes('jump') && !hand.includes('frost') && !hand.includes('snack')); }
+  const all = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, c.most])), best = strengthOf({ stats: { strength: 10, speed: 10, health: 10, defence: 10, luck: 10 } }, all, 26);
+  assert.ok(best.shield < .75 && best.speed < 2);
+});
+test('Caped Cat: every bar of every song is full, and the meows are in tune', () => {
+  for (const [name, song] of Object.entries(SONGS)) { assert.equal(song.bars.length, song.chords.length); song.bars.forEach((bar, i) => assert.equal(bar.reduce((n, [, long]) => n + long, 0), 16, `${name}, bar ${i + 1}`)); }
+  for (const note of ['A4', 'D5', 'A5']) {
+    const f = hz(note), m = meow(f, .6, { wobble: 0 }), from = Math.floor(m.length * .35), n = 6000, power = q => { let a = 0, b = 0; for (let i = 0; i < n; i++) { a += m[from + i] * Math.cos(6.28319 * q * i / RATE); b += m[from + i] * Math.sin(6.28319 * q * i / RATE); } return Math.hypot(a, b); };
+    assert.ok(power(f) > power(f * 1.03) * 2 && power(f) > power(f * .97) * 2, note);
+  }
 });
