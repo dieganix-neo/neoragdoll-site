@@ -1,0 +1,175 @@
+/* NEO OS: the homepage as a desktop. The sky (stars.js) is the wallpaper, everything here sits on top.
+   data-look on <html> is classic (a full-width taskbar) or dock (a floating one).
+   No backdrop-filter anywhere in here: blurring a sky that moves on every frame makes an iPad lag. */
+:root{--red:#ff3346;--dim:#aab3cf;--bar:56px;--room:56px}
+[data-look=dock]{--bar:112px;--room:112px}
+#os{position:fixed;inset:0;z-index:3;pointer-events:none;color:#fff;font:16px/24px var(--font);color-scheme:dark}
+#os button,#os input{font:inherit;color:inherit;border:0;border-radius:0;background:none;padding:0;margin:0}
+#os button{cursor:pointer;touch-action:manipulation}
+#os :focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+#os .dim{color:var(--dim)}
+#os .px{display:block;image-rendering:pixelated;flex:none}
+#os .smooth{image-rendering:auto}
+
+/* Cut glass: .bg is the pane with its corners cut and hard facets, .ring its one pixel bright edge.
+   Neither ever holds a tool's frame, so cutting them costs nothing while a window moves. */
+.glass{--k:0px;--q:calc(var(--k) + .41px);--cut:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k));pointer-events:auto}
+.glass>.bg,.glass>.ring,.glass>.shade{position:absolute;inset:0;pointer-events:none}
+.glass>.bg{clip-path:var(--cut);background:linear-gradient(135deg,#ffffff2e calc(var(--k)*1.6),#ffffff0c calc(var(--k)*1.6) 30%,#ffffff04 30% 62%,#ffffff0e 62% 86%,#ffffff04 86%),var(--tint,#0a1022e6)}
+.glass>.ring{background:linear-gradient(135deg,#fffffff0,#ffffff70 22%,#ffffff38 50%,#ffffff30 75%,#ffffffb0);clip-path:polygon(evenodd,var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k),var(--k) 0,var(--q) 1px,1px var(--q),1px calc(100% - var(--q)),var(--q) calc(100% - 1px),calc(100% - var(--q)) calc(100% - 1px),calc(100% - 1px) calc(100% - var(--q)),calc(100% - 1px) var(--q),calc(100% - var(--q)) 1px,var(--q) 1px)}
+.glass>.shade{inset:24px;box-shadow:0 16px 44px 20px #000a}
+
+/* Icons on the desktop */
+.icons{position:absolute;inset:16px auto calc(var(--room) + 16px) 8px;display:flex;flex-flow:column wrap;align-content:flex-start;gap:8px}
+.icons button{width:112px;min-height:104px;padding:12px 4px 4px!important;text-align:center;pointer-events:auto;text-shadow:0 1px 0 #000,0 0 6px #000,0 0 2px #000}
+.icons button:hover{background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff40}
+.icons .px{margin:0 auto 8px;filter:drop-shadow(0 3px 6px #0009)}
+[data-look=dock] .icons{display:none}
+
+/* Windows */
+.win{position:absolute;left:0;top:0;--k:20px;--tint:#0b1120;display:flex;flex-direction:column;touch-action:none}
+.win.max{--k:0px}
+.win:not(.on)>.shade{opacity:.5}.win.max>.shade,.win.max>.grip{display:none}
+.win[hidden]{display:none}
+.win-bar{position:relative;flex:none;display:flex;align-items:center;height:52px;gap:10px;padding-left:24px;box-shadow:inset 0 0 0 0 transparent;cursor:default}
+.win-edge{position:absolute;left:var(--k);right:var(--k);top:0;height:4px;background:var(--c);opacity:.4}
+.win.on .win-edge{opacity:1}
+.win-name{flex:1;display:flex;align-items:center;gap:10px;min-width:0;white-space:nowrap;overflow:hidden;color:var(--dim)}
+.win.on .win-name{color:#fff}
+.win-body{position:relative;flex:1;min-height:0;margin:0 1px 20px}
+.win.max .win-body{margin:0}
+.win-body iframe{display:block;width:100%;height:100%;border:0;background:#0b1120;opacity:1;transition:opacity .2s}
+.win-body.wait iframe{opacity:0}
+.win-wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;color:var(--dim)}
+.win-body:not(.wait) .win-wait{display:none}
+.busy iframe{pointer-events:none}
+.win-btns{flex:none;display:flex;align-items:center}
+.win-btns button{display:grid;place-items:center}
+.win-btns svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.2}
+.win-link{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--dim)!important}
+.win-link:hover{color:#fff!important}
+.win-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.win-link.done{color:#4fd46b!important}
+/* Classic: Windows' three buttons on the right */
+.win-btns button{width:48px;height:44px}
+.win-btns button:hover{background:#ffffff22}
+.win-btns [data-do=close]:hover{background:#e01f35}
+[data-look=classic] .win-btns{margin-right:var(--k)}
+/* Dock: cut gems on the left, name in the middle */
+[data-look=dock] .win-btns{order:-1;margin-left:-10px}
+[data-look=dock] .win-btns button{width:44px;background:none!important;color:#000c}
+[data-look=dock] .win-btns [data-do=close]{order:-1;--g:#ff3346}
+[data-look=dock] .win-btns [data-do=min]{--g:#ffd84d}
+[data-look=dock] .win-btns [data-do=max]{--g:#4fd46b}
+[data-look=dock] .win-btns button{margin-right:-8px}
+[data-look=dock] .win-btns svg{box-sizing:content-box;padding:7px;width:10px;height:10px;clip-path:polygon(7px 0,17px 0,100% 7px,100% 17px,17px 100%,7px 100%,0 17px,0 7px);background:linear-gradient(135deg,#ffffffa0 28%,transparent 28%),#5a637e}
+[data-look=dock] .win.on .win-btns svg{background:linear-gradient(135deg,#ffffffa0 28%,transparent 28%),var(--g)}
+[data-look=dock] .win-name{justify-content:center}
+[data-look=dock] .win-bar{padding-right:16px}
+[data-look=dock] .win-link{margin-left:78px}
+.grip{position:absolute;touch-action:none}
+.grip[data-e=n]{inset:-6px 20px auto;height:12px;cursor:ns-resize}.grip[data-e=s]{inset:auto 20px -6px;height:20px;cursor:ns-resize}
+.grip[data-e=w]{inset:20px auto 20px -8px;width:12px;cursor:ew-resize}.grip[data-e=e]{inset:20px -8px 20px auto;width:12px;cursor:ew-resize}
+.grip[data-e=nw],.grip[data-e=ne],.grip[data-e=sw],.grip[data-e=se]{width:28px;height:28px}
+.grip[data-e=nw]{left:-8px;top:-8px;cursor:nwse-resize}.grip[data-e=ne]{right:-8px;top:-8px;cursor:nesw-resize}
+.grip[data-e=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}.grip[data-e=se]{right:-8px;bottom:-8px;width:36px;height:36px;cursor:nwse-resize}
+.ghost{position:absolute;background:#ffffff1c;box-shadow:inset 0 0 0 2px #ffffff90;opacity:0;transition:opacity .15s}
+.ghost.on{opacity:1}
+
+/* The taskbar */
+.bar{position:absolute;left:0;right:0;bottom:0;height:56px;z-index:100000;--tint:#070b18f2}
+.bar-in{position:relative;display:flex;height:100%;align-items:center}
+.gem{flex:none;width:56px;height:56px;display:grid;place-items:center}
+.gem:hover,.gem[aria-expanded=true],.task:hover{background:#ffffff20!important}
+.gem svg{display:block;width:32px;height:32px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.gem:hover svg{transform:rotate(45deg)}
+.find{display:flex;align-items:center;gap:12px;height:56px;width:296px;padding:0 16px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff2c;cursor:text}
+.find:focus-within{background:#ffffff22;box-shadow:inset 0 0 0 1px var(--red)}
+#os .find input{flex:1;min-width:0;width:0;height:48px;outline:none;-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text}
+.find input::placeholder{color:var(--dim);opacity:1}.find input::-webkit-search-cancel-button{display:none}
+.tasks{display:flex;align-items:center;min-width:0;overflow:auto hidden;scrollbar-width:none;touch-action:pan-x}
+.tasks::-webkit-scrollbar{display:none}
+.task{position:relative;flex:none;width:56px;height:56px;display:grid;place-items:center}
+.task.open::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:var(--c)}
+.task.on{background:#ffffff1c!important}.task.on::after{left:0;right:0}
+.clock{margin-left:auto;padding:0 20px;text-align:right;line-height:20px;white-space:nowrap}
+.only-dock{display:none!important}
+[data-look=dock] .only-dock{display:flex!important}
+[data-look=dock] .bar{left:50%;right:auto;bottom:24px;height:88px;transform:translateX(-50%);max-width:calc(100% - 24px);--k:22px;--tint:#0a1022e0}
+[data-look=dock] .bar-in{padding:0 20px}
+[data-look=dock] .gem{width:72px;height:72px}[data-look=dock] .gem svg{width:56px;height:56px}
+[data-look=dock] .gem:hover,[data-look=dock] .task:hover,[data-look=dock] .task.on{background:none!important}
+[data-look=dock] .tasks{border-left:1px solid #ffffff50;margin-left:12px;padding-left:12px;height:72px}
+[data-look=dock] .task{width:72px;height:72px}
+[data-look=dock] .task .px{width:48px;height:48px;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+[data-look=dock] .task:hover .px{transform:translateY(-6px)}[data-look=dock] .task:active .px{transform:scale(.9)}
+[data-look=dock] .task.open::after,[data-look=dock] .task.on::after{left:28px;right:28px;height:4px}
+[data-look=dock] .task.on::after{left:20px;right:20px}
+[data-look=dock] .bar .clock{display:none}
+.chip{position:absolute;bottom:24px;height:64px;--k:16px;--tint:#0a1022e0;align-items:center;justify-content:center;z-index:99999}
+.chip>*{position:relative}
+.chip.time{right:24px;padding:0 24px;font-size:24px;line-height:32px}.chip.look{left:24px;width:64px;cursor:pointer}
+
+/* The start menu */
+.menu{position:absolute;z-index:99998;touch-action:pan-y}
+.menu[hidden]{display:none}
+.menu-in{position:relative;height:100%;display:flex}
+.scroll{overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+[data-look=classic] .menu{left:0;bottom:56px;width:min(900px,100%);height:min(704px,calc(var(--tall,100dvh) - 56px));--tint:#080c18}
+.rail{flex:none;width:56px;display:flex;flex-direction:column;justify-content:flex-end;border-right:1px solid #ffffff1c;padding-bottom:8px}
+.rail button,.rail a{width:56px;height:56px;display:grid;place-items:center}
+.rail :is(button,a):hover,.row:hover,.cell:hover{background:#ffffff18!important}
+.list{flex:none;width:296px;padding:16px 12px}
+.list h2,.tiles h2,.launch h2{font:inherit;color:var(--dim);margin:0 8px 8px}
+.list h3{font:inherit;color:#ff5a68;margin:4px 8px 0;height:28px}
+#os .row{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;padding:0 8px;text-align:left}
+#os .hit{display:flex;align-items:center;gap:16px;width:100%;min-height:80px;padding:12px 16px;text-align:left;background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent);margin-bottom:8px}
+#os .hit.first{background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:inset 0 0 0 2px var(--c)}
+.hit canvas{flex:none;width:144px;height:80px;box-shadow:0 0 0 1px #ffffff40;background:#0a0d18}
+.hit mark,.row mark{background:none;color:var(--c)}
+.hit span{min-width:0}
+.tiles{flex:1;min-width:0;padding:16px 20px}
+.tiles h2{color:#fff;margin:0 0 12px}.tiles h2:not(:first-child){margin-top:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#os .tile{position:relative;height:156px;overflow:hidden;text-align:left;box-shadow:inset 0 0 0 1px #ffffff40;background:#0a0d18}
+.tile canvas{position:absolute;left:1px;right:1px;top:1px;width:calc(100% - 2px);height:126px}
+.tile span{position:absolute;inset:auto 1px 1px;height:28px;line-height:28px;padding:0 8px;background:#23283a;white-space:nowrap;overflow:hidden}
+#os .tile:hover{box-shadow:inset 0 0 0 2px var(--c)}
+[data-look=dock] .menu{left:50%;margin-left:max(-460px,calc(-50vw + 12px));bottom:136px;width:min(920px,calc(100% - 24px));height:min(816px,calc(var(--tall,100dvh) - 160px));--k:28px;--tint:#0a1022}
+.launch{flex:1;padding:32px 32px 16px;display:flex;flex-direction:column;min-width:0}
+.launch .find{width:100%;height:64px;flex:none;background:#0006;box-shadow:inset 0 0 0 1px #ffffff50;font-size:24px}
+.launch .scroll{flex:1;min-height:0;margin-top:20px}
+.hits2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.hits2 .hit b{font-size:24px;line-height:32px;font-weight:400}
+.launch h2{margin:8px 0 12px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+#os .cell{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:112px;padding:14px 4px 6px;text-align:center;line-height:20px}
+#os .none{margin:16px 8px;color:var(--dim)}
+
+/* Pages of its own: settings and the Windows apps */
+.page{position:absolute;inset:0;padding:12px 24px 24px;user-select:text;-webkit-user-select:text}
+.page h2{font:24px/32px var(--font);margin:16px 0 12px}
+.page p{margin:0 0 16px;color:var(--dim)}
+.page a{color:#5fd8ff}
+.looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+#os .looks button{display:grid;align-content:start;padding:12px;text-align:left;background:#ffffff0c;box-shadow:inset 0 0 0 1px #ffffff40}
+#os .looks button[aria-checked=true]{background:#ff334622;box-shadow:inset 0 0 0 2px var(--red)}
+.looks svg{display:block;width:100%;margin-bottom:12px}
+.get{display:grid;justify-items:center;text-align:center;gap:8px}
+.get canvas{width:min(100%,480px);height:200px;box-shadow:0 0 0 1px #ffffff40;margin-bottom:8px;background:#0a0d18}
+#os .get a{display:block;padding:12px 32px;margin:8px 0;background:color-mix(in srgb,var(--c) 30%,#0a0c12);box-shadow:inset 0 0 0 1px var(--c);color:#fff;text-decoration:none}
+
+@media(max-width:860px){.tiles{display:none}[data-look=classic] .menu{width:min(400px,100%)}.list{flex:1}}
+@media(max-width:700px){
+  .bar .find{display:none}
+  [data-look=classic] .menu{width:100%}
+  [data-look=dock]{--bar:88px;--room:88px}
+  [data-look=dock] .bar{bottom:12px;height:72px;--k:16px}[data-look=dock] .bar-in{padding:0 8px}
+  [data-look=dock] .gem,[data-look=dock] .task{width:56px;height:56px}[data-look=dock] .gem svg{width:40px;height:40px}[data-look=dock] .task .px{width:36px;height:36px}
+  [data-look=dock] .tasks{height:56px;margin-left:4px;padding-left:4px}[data-look=dock] .task.open::after{left:20px;right:20px}
+  [data-look=dock] .chip.only-dock{display:none!important}
+  [data-look=dock] .menu{bottom:96px;height:calc(var(--tall,100dvh) - 108px);--k:20px}
+  .launch{padding:20px 16px 12px}.hits2{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .clock{padding:0 12px}.grip,.win-btns [data-do=max]{display:none!important}.win-bar{padding-left:16px}
+}
+@media(prefers-reduced-motion:reduce){#os *{transition:none!important}}

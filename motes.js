@@ -7,6 +7,7 @@
 // glass is clear, bent at the rim). Everything moves on every frame. A canvas inside each card would be
 // simpler, but turns every card into a pile of layers, which is slow in Safari.
 (() => {
+  if (document.documentElement.classList.contains('in-os')) return;   // a window of NEO OS has no sky of its own
   const canvas = document.getElementById('motes'), ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const tones = ['214,226,255', '196,181,255', '255,255,255', '150,200,255'];

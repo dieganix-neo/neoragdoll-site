@@ -29,6 +29,15 @@ Tests: `node --test typetest/engine.test.mjs`.
 
 Tests: `node --test speed-rules.test.mjs`.
 
+## NEO OS, the homepage
+
+The homepage is a desktop: the sky is its wallpaper and every tool is an app that opens in a window. It lives in `os.js` and `os.css`; add an app to the `apps` list in `os.js`.
+
+- Two looks, Classic (taskbar) and Dock, picked in Settings and kept in `localStorage['neo-os']` with each window's place.
+- A window frames the tool's own page. The frame is named `neo-os`; `tools.html` then sets the class `in-os` and leaves out its sky and top bar (end of `tool-look.css`). `/tools` and every direct link work as before. `/?app=chess` opens the desktop with an app open.
+- 2FA, Passwords and the server dashboard refuse to be framed, on purpose, so they open in a new tab.
+- No `backdrop-filter` in `os.css`: blurring a moving sky makes an iPad lag. When a window fills the screen the sky stops drawing (`sky-rest`).
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.

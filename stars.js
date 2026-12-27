@@ -1,13 +1,13 @@
-import { createSkyEvents } from '/sky-events.js?v=20261226233611';
-import { createFx, sprite } from '/fx.js?v=20261226233611';
-import { createAuroras } from '/aurora.js?v=20261226233611';
-import { createDaylight } from '/daylight.js?v=20261226233611';
-import { createWeather } from '/weather.js?v=20261226233611';
-import { createAir } from '/air.js?v=20261226233611';
-import { createLens } from '/lens.js?v=20261226233611';
-import { createLandscape } from '/landscape.js?v=20261226233611';
-import { createGlassLayer } from '/glass-layer.js?v=20261226233611';
-import { liquidGlass } from '/liquid-glass.js?v=20261226233611';
+import { createSkyEvents } from '/sky-events.js?v=20261227000912';
+import { createFx, sprite } from '/fx.js?v=20261227000912';
+import { createAuroras } from '/aurora.js?v=20261227000912';
+import { createDaylight } from '/daylight.js?v=20261227000912';
+import { createWeather } from '/weather.js?v=20261227000912';
+import { createAir } from '/air.js?v=20261227000912';
+import { createLens } from '/lens.js?v=20261227000912';
+import { createLandscape } from '/landscape.js?v=20261227000912';
+import { createGlassLayer } from '/glass-layer.js?v=20261227000912';
+import { liquidGlass } from '/liquid-glass.js?v=20261227000912';
 
 const types = [
   ['Pip','Common',55,13,'#ffe56a','A pocket sun with a very big grin.'],
@@ -205,7 +205,7 @@ function dismissHint(){
   try{localStorage.setItem('neo-thrown','1');}catch{}
 }
 addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button>0||e.target.closest('a,button,input'))return;
+  if(!e.isPrimary||e.button>0||e.target.closest('a,button,input,#os'))return;
   const s=pickStar(e.clientX,e.clientY,e.pointerType!=='mouse',true);
   if(!s)return;
   e.preventDefault();
@@ -223,7 +223,7 @@ addEventListener('pointermove',e=>{
     const cutoff=e.timeStamp-120;
     while(grab.samples.length>2&&grab.samples[0].t<cutoff)grab.samples.shift();
   }else if(!grab&&e.pointerType==='mouse'){
-    root.classList.toggle('can-grab',!!(!e.target.closest('a')&&pickStar(e.clientX,e.clientY,false)));
+    root.classList.toggle('can-grab',!!(!e.target.closest('a,#os')&&pickStar(e.clientX,e.clientY,false)));
   }
 });
 function release(e){
@@ -470,6 +470,8 @@ function rideCloud(dt){
   toolsLink.style.opacity=shown===1?'':shown;
 }
 function frame(now){
+  // NEO OS (os.js) has a window over the whole screen: nothing of the sky can be seen, so leave it as it is.
+  if(root.classList.contains('sky-rest')){last=now;requestAnimationFrame(frame);return;}
   const dt=Math.min(.25,(now-last)/1000);
   last=now;
   const paused=document.hidden;
