@@ -16,6 +16,7 @@
     { slug: 'nether-calculator', button: 'nether-open', dialog: '#nether-dialog' },
     { slug: 'world-map', button: 'worldmap-open', dialog: '#worldmap-dialog' },
     { slug: 'xray-pack', button: 'xray-open', dialog: '#xray-dialog' },
+    { slug: 'notes', button: 'notes-open', dialog: '#notes-dialog' },
     { slug: 'reaction-test', button: 'reaction-open', dialog: '#reaction-dialog' },
     { slug: 'cps-test', button: 'cps-open', dialog: '#cps-dialog' },
   ];

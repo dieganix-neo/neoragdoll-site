@@ -33,6 +33,7 @@
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },
     tool('world-map', 'Live World Map', 'world', 'green', 960, 760, 'minecraft server chat 3d players mobs'),
     tool('nether-calculator', 'Nether calculator', 'nether', 'purple', 760, 552, 'minecraft portal coordinates'),
+    tool('notes', 'Notes', 'notes', 'gold', 680, 720, 'write text notepad list places coordinates minecraft'),
     tool('reaction-test', 'Reaction time', 'reaction', 'gold', 760, 720, 'speed reflex test'),
     tool('rocket-league', 'Rocket League Tracker', 'rank', 'blue', 760, 800, 'rl mmr rank'),
     tool('seed-map', 'Seed Map', 'seed', 'green', 960, 760, 'minecraft biomes villages structures'),
@@ -60,9 +61,9 @@
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
-  const pinned = ['chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
-  const onDesktop = ['passwords', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'blocks', 'deep-miner'], Everyday: ['unit-converter', 'file-converter', 'share-a-video'] };
+  const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
+  const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
   const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Six quick pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');

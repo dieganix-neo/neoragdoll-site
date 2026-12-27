@@ -1,12 +1,12 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261227013210';
-import { forget } from '/games/kit.js?v=20261227013210';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261227013232';
+import { forget } from '/games/kit.js?v=20261227013232';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261227013210'), snake: () => import('/games/snake.js?v=20261227013210'), 2048: () => import('/games/2048.js?v=20261227013210'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261227013210'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261227013210'), 'deep-miner': () => import('/games/deep-miner.js?v=20261227013210'),
+  blocks: () => import('/games/blocks.js?v=20261227013232'), snake: () => import('/games/snake.js?v=20261227013232'), 2048: () => import('/games/2048.js?v=20261227013232'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261227013232'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261227013232'), 'deep-miner': () => import('/games/deep-miner.js?v=20261227013232'),
 };
 const app = document.getElementById('app'), id = location.pathname.split('/')[3] || '';
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };

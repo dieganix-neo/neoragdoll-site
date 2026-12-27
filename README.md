@@ -29,6 +29,12 @@ Tests: `node --test typetest/engine.test.mjs`.
 
 Tests: `node --test speed-rules.test.mjs`.
 
+## Notes
+
+`notes.js` is Notes (`/tools/notes`, and an app in NEO OS); `notes-core.js` finds coordinates in text and joins the notes of two devices. Notes live in `localStorage['neo-notes']`. Syncing is by a code made on the first device: it gives the address the notes are stored under and the key they are locked with, so `functions/api/notes.js` only ever holds ciphertext, in the same KV namespace (`notes:<address>`, gone after a year unused). Every device keeps everything and joins what it finds, so a save lost to KV's one-minute lag comes back on the next sync. Previews share the live data.
+
+Tests: `node --test notes-core.test.mjs`.
+
 ## NEO OS, the homepage
 
 The homepage is a desktop: the sky is its wallpaper and every tool is an app that opens in a window. It lives in `os.js` and `os.css`; add an app to the `apps` list in `os.js`.

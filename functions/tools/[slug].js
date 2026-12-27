@@ -13,6 +13,7 @@ export const TOOLS = {
   'nether-calculator': ['Nether Calculator', 'Turn Minecraft Overworld coordinates into Nether coordinates and back, to link portals exactly. Type on either side or paste straight from the game.'],
   'world-map': ['Live World Map', 'Fly over the NEO Minecraft world from above, live in your browser: every player, every mob and every block as it is right now.'],
   'xray-pack': ['Xray Pack Maker', 'Pick any Minecraft blocks, from diamond ore to chests, and get a free resource pack that shows just those blocks through walls. For Java 26.4, with or without Sodium.'],
+  'notes': ['Notes', 'A clean, simple notepad that saves as you type, syncs between your devices with a code, and turns Minecraft coordinates into buttons you tap to copy, with the Nether side worked out.'],
   'reaction-test': ['Reaction Time Test', 'How fast are your reflexes? Tap when the screen turns green, get your average over five rounds in milliseconds, and take on the leaderboard.'],
   'cps-test': ['CPS Test', 'Count your clicks per second over 1, 5, 10, 30 or 60 seconds, with a graph of your speed and a leaderboard. Works with a mouse or with several fingers on a touch screen.'],
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
