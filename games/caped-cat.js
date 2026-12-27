@@ -2,13 +2,13 @@
 // This file is the fight: the cat, the monsters, hits, the camera. The rest is next to it:
 // tower-rules.js (numbers and rooms), tower-art.js (pictures), tower-cape.js (the cloth),
 // tower-sound.js (sounds and the meow music), tower-camp.js (the shop and the cards), tower-bosses.js.
-import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261227211303';
-import * as A from '/games/tower-art.js?v=20261227211303';
-import { makeCape } from '/games/tower-cape.js?v=20261227211303';
-import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261227211303';
-import { sound } from '/games/tower-sound.js?v=20261227211303';
-import { bossMinds } from '/games/tower-bosses.js?v=20261227211303';
-import { camp } from '/games/tower-camp.js?v=20261227211303';
+import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261227211620';
+import * as A from '/games/tower-art.js?v=20261227211620';
+import { makeCape } from '/games/tower-cape.js?v=20261227211620';
+import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261227211620';
+import { sound } from '/games/tower-sound.js?v=20261227211620';
+import { bossMinds } from '/games/tower-bosses.js?v=20261227211620';
+import { camp } from '/games/tower-camp.js?v=20261227211620';
 
 const S = A.S, STEP = 1 / 120, GRAVITY = 800, LEAP = 292;
 const sign = v => v < 0 ? -1 : 1, rand = (a, b) => a + Math.random() * (b - a), near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
@@ -82,8 +82,8 @@ export default host => {
   }
 
   // ---------- the cat ----------
-  const neck = () => cat.down && cat.ground ? { x: cat.x + cat.face * 2, y: cat.y - 7, face: cat.turn, vx: 0, vy: 0 } : ({ x: cat.x - cat.face * 5 + cat.lean, y: cat.y - 14 + (cat.squash < 0 ? 1 : 0), face: cat.turn, vx: cat.vx, vy: cat.vy });
-  const newCat = () => ({ x: 60, y: 192, vx: 0, vy: 0, w: 10, h: 18, face: 1, turn: 1, ground: true, coyote: 0, jumps: 0, dash: 0, dashWait: 0, dashHit: null, swing: null, combo: 0, comboFor: 0, shoot: 0, shootWait: 0, safe: 0, hold: 0, squash: 0, squashV: 0, lean: 0, stride: 0, drop: 0, energy: 5, t: 0, blink: 2, hits: 0, down: 0, hurt: 0, tail: Array.from({ length: 7 }, () => ({ x: 60, y: 186 })), armour: 'none' });
+  const neck = () => cat.down && cat.ground ? { x: cat.x + cat.face * 2, y: cat.y - 8, face: cat.turn, vx: 0, vy: 0 } : ({ x: cat.x + cat.turn * (1 + cat.lean), y: cat.y - 12 - Math.min(0, cat.squash), face: cat.turn, vx: cat.vx, vy: cat.vy });
+  const newCat = () => ({ x: 60, y: 192, vx: 0, vy: 0, w: 14, h: 18, face: 1, turn: 1, ground: true, coyote: 0, jumps: 0, dash: 0, dashWait: 0, dashHit: null, swing: null, combo: 0, comboFor: 0, shoot: 0, shootWait: 0, safe: 0, hold: 0, squash: 0, squashV: 0, lean: 0, stride: 0, drop: 0, energy: 5, t: 0, blink: 2, hits: 0, down: 0, hurt: 0, tail: Array.from({ length: 7 }, () => ({ x: 60, y: 186 })), armour: 'none' });
   const wants = key => { if (time - (buffers[key] ?? -9) < .14) { buffers[key] = -9; return true; } return false; };
   const holding = (...keys) => keys.some(k => host.held.has(k));
   const JUMPS = ['go', 'up'], HITS = ['KeyJ', 'KeyZ', 'mouse', 'hit'], SHOTS = ['KeyK', 'KeyX', 'shoot'], DASHES = ['ShiftLeft', 'ShiftRight', 'KeyL', 'KeyC', 'dash'];
@@ -134,7 +134,7 @@ export default host => {
     cat.lean = near(cat.lean, clamp(cat.vx / 80, -1.4, 1.4) * cat.face * (cat.dash > 0 ? 2 : 1), 14 * dt); cat.turn = near(cat.turn, cat.face, 14 * dt) || .01;
     if ((cat.blink -= dt) < -.12) cat.blink = rand(1.6, 4.5);
     cat.tail.forEach((q, i) => {
-      const curl = Math.sin(cat.t * 3.4 - i * .55) * (1 + i * .35), X = cat.x - cat.face * (4 + i * 1.75), Y = cat.y - 5 - Math.max(0, i - 3) * 1.1 + curl * (cat.ground ? .6 : .4) - clamp(cat.vy / 60, -3, 4) * i * .35, f = Math.min(1, dt * (30 - i * 2.8));
+      const curl = Math.sin(cat.t * 3.4 - i * .55) * (1 + i * .35), X = cat.x - cat.face * (12 + Math.min(i, 4) * 1.5), Y = cat.y - 8 - i * 1.3 + curl * (cat.ground ? .6 : .4) - clamp(cat.vy / 60, -3, 4) * i * .35, f = Math.min(1, dt * (30 - i * 2.8));
       q.x += (X - q.x) * f; q.y += (Math.min(Y, floorAt(cat.x, cat.y - 4) - 3) - q.y) * f;
     });
     const n = neck(); cape.step(n, wind, x => { const y = floorAt(x, cat.y - 8); return Math.abs(y - cat.y) < 40 || y > cat.y ? y : 999; });
@@ -399,16 +399,19 @@ export default host => {
     for (const g of ghosts) { c.globalAlpha = .4 * (1 - g.t / .2); A.show(c, A.shade, g.x - X, g.y - Y, g.face); c.globalAlpha = 1; }
     if (cat.down && cat.ground) { A.drawFallen(c, cat, saved.armour, cape, X, Y); c.globalAlpha = 1; return; }
     const s = cat.swing, moving = cat.ground && Math.abs(cat.vx) > 8 || stage === 'leave';
-    A.drawCat(c, { x: cat.x, y: cat.y, face: cat.face, run: moving ? cat.stride : null, air: !cat.ground && stage !== 'leave' && stage !== 'camp', vy: cat.vy, lean: cat.lean, look: cat.hurt || cat.down ? 'hurt' : s || cat.dash > 0 || cat.shoot ? 'fierce' : cat.blink < 0 ? 'blink' : 'open', squash: cat.squash, tail: cat.tail, armour: saved.armour, hit: cat.hurt > .2 && !run.over, t: cat.t }, cape, X, Y);
-    const bob = moving ? Math.abs(Math.sin(cat.stride)) * -1.6 : Math.sin(cat.t * 2.6) * .5, hx = cat.x - X, hy = cat.y - Y - 7 + bob;
+    A.drawCat(c, { x: cat.x, y: cat.y, face: cat.face, run: moving ? cat.stride : null, air: !cat.ground && stage !== 'leave' && stage !== 'camp', vy: cat.vy, lean: cat.lean, look: cat.hurt || cat.down ? 'hurt' : s || cat.dash > 0 || cat.shoot ? 'fierce' : cat.blink < 0 ? 'blink' : 'open', squash: cat.squash, reach: s && !s.plunge ? 1 : 0, tail: cat.tail, armour: saved.armour, hit: cat.hurt > .2 && !run.over, t: cat.t }, cape, X, Y);
     if (cat.down) { c.globalAlpha = 1; return; }
-    if (cat.shoot > 0) { const w = A.weapon(saved.side, levelOf(saved.side)), m = target(), a = m ? clamp(Math.atan2(m.y - m.h / 2 - cat.y + 11, Math.abs(m.x - cat.x)), -.6, .6) : 0, kick = cat.shoot < cat.shootAt ? -2 : 0; A.drawWeapon(c, w, hx + cat.face * (9 + kick), hy - 1, saved.side === 'staff' ? a - .3 * (cat.shoot > cat.shootAt ? 1 : 0) : a, cat.face); if (saved.side === 'bow' && cat.shoot > cat.shootAt) A.show(c, A.small.arrow, hx + cat.face * 9, hy + 1.5, cat.face); A.drawPaw(c, hx + cat.face * 7, hy - 1, cat.face); }
-    else {
-      const w = A.weapon(saved.main, levelOf(saved.main)); let a, r = 6, up = 0;
-      if (s) { a = angleOf(s); const spear = saved.main === 'spear' && !s.third && !s.plunge, u = s.t / s.time; r = spear ? 4 + Math.sin(clamp(u * 1.5) * Math.PI) * 17 : 8; if (spear) up = 0; }
-      else { a = saved.main === 'spear' ? -1.05 : moving ? 2.65 : cat.ground ? -.62 : -1.2; if (saved.main !== 'spear' && moving) a = -2.72 + Math.sin(cat.stride) * .08; }
-      const px = hx + cat.face * (s ? Math.cos(a) * r + 1 : moving && saved.main !== 'spear' ? 3 : r), py = hy + (s ? Math.sin(a) * r * .8 : 0) + up; A.drawWeapon(c, w, px, py, a, cat.face); A.drawPaw(c, px, py, cat.face, cat.hurt > .2);
+    // The mouth: everything the cat fights with is held here
+    const mx = Math.round(cat.x - X + cat.face * (8 + Math.round(cat.lean) + (s && !s.plunge ? 1 : 0))), my = Math.round(cat.y - Y - 9 - (moving ? Math.round(Math.abs(Math.sin(cat.stride)) * 1.4) : 0) + (cat.squash < -.5 ? 1 : 0)), hit = cat.hurt > .2 && !run.over;
+    if (cat.shoot > 0) {
+      const w = A.weapon(saved.side, levelOf(saved.side)), m = target(), a = m ? clamp(Math.atan2(m.y - m.h / 2 - cat.y + 11, Math.abs(m.x - cat.x)), -.6, .6) : 0, kick = cat.shoot < cat.shootAt ? -2 : 0, bow = saved.side === 'bow', ready = cat.shoot > cat.shootAt;
+      A.drawWeapon(c, w, mx + cat.face * ((bow ? 5 : 1) + kick), my, bow ? a : a - (ready ? .3 : 0), cat.face); if (bow && ready) A.show(c, A.small.arrow, mx + cat.face * 6, my + 2.5, cat.face);
+    } else {
+      const w = A.weapon(saved.main, levelOf(saved.main)), spear = saved.main === 'spear' && s && !s.third && !s.plunge;
+      const a = s ? angleOf(s) : moving ? -.08 + Math.sin(cat.stride * 2) * .06 : cat.ground ? -.16 : clamp(cat.vy / 400, -.5, .4), out = spear ? Math.sin(clamp(s.t / s.time * 1.5) * Math.PI) * 13 - 3 : s ? 2 : 0;
+      A.drawWeapon(c, w, mx + cat.face * Math.cos(a) * out, my + Math.sin(a) * out, a, cat.face);
     }
+    A.drawBite(c, mx, my, cat.face, hit);
     c.globalAlpha = 1;
   }
   function draw(c) {
@@ -479,7 +482,7 @@ export default host => {
     // The camp, with the cat by the fire: it breathes, looks around and tries out what you buy
     hover(ms) {
       const dt = Math.min(.05, ms / 1000); if (stage !== 'camp') return drift(dt); left += dt;
-      while (left >= STEP) { left -= STEP; time += STEP; wind.x = -14 + Math.sin(time * 1.1) * 26 + Math.sin(time * 2.7) * 12; const held = host.held; host.held = new Set(); control(STEP); host.held = held; cat.x = near(cat.x, 7.6 * S, 30 * STEP); cat.face = 1; for (const q of shots) fly(q, STEP); shots = shots.filter(q => !q.end); } drift(dt); age(dt);
+      while (left >= STEP) { left -= STEP; time += STEP; wind.x = -34 + Math.sin(time * 1.1) * 22 + Math.sin(time * 2.7) * 12; const held = host.held; host.held = new Set(); control(STEP); host.held = held; cat.x = near(cat.x, 7.6 * S, 30 * STEP); cat.face = 1; for (const q of shots) fly(q, STEP); shots = shots.filter(q => !q.end); } drift(dt); age(dt);
     },
     after(ms) { game.tick(ms); },
     muted() { snd.mute(); }, rest(on) { snd.rest(on); },

@@ -56,6 +56,7 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 `/tools/games/caped-cat`, and on its own at cat.neoragdoll.co.uk (`catSite` in `functions/_middleware.js`). `caped-cat.js` is the fight. Next to it: `tower-rules.js` (every number, the rooms, the cards), `tower-art.js` (all pictures), `tower-cape.js` (the cloth), `tower-camp.js` (shop, cards, saved progress), `tower-bosses.js`, `tower-sound.js` (effects and the band) and `tower-meow.js` (the cat voice and the songs, made in `tower-meow-worker.js`).
 
 - Everything is drawn on one small canvas in whole pixels, then enlarged. The fight runs in steps of 1/120 s, so it plays the same on every screen.
+- The cat is the Flappy Cat one, a little bigger: four legs, flat colours, no outline, plain eyes. It holds its weapon in its mouth, and the cape lies over its back.
 - Every instrument in the music is a cat: meows are the tune, oohs the chords, a fast purr the bass, hisses and paws the drums. A song is written as notes in `SONGS`.
 - Progress is in localStorage (`neo-caped-cat`). The small part, without the climb in progress, is also in a cookie for `neoragdoll.co.uk`, so both addresses share it.
 - `document.querySelector('.stage canvas').game` has `peek()` and `jumpTo(floor, cards)` for trying a floor.
