@@ -32,6 +32,7 @@
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
+    pinnednote: `.....rr..... ....rwrr.... ....rrre.... yyyyyeeyyyyy yyyyyyyyyyyy yynnnnnnnnyy yyyyyyyyyyyy yynnnnnnyyyy yyyyyyyyyooo yynnnyyyyooo yyyyyyyyyoo. yyyyyyyyyo..`,
     pin: `..wrrrree... ..wrrrree... ...wrree.... ...wrree.... ...wrree.... ..wrrrree... .wrrrrrree.. .eeeeeeeee.. .....s...... .....s...... .....s...... .....s......`,
     macro: `............ ...cccccc.c. ..c......cc. .c......ccc. .c...rr..... c...rrrr...c c...rrrr...c c....rr....c .c........c. .c........c. ..c......c.. ...cccccc...`,
     launcher: `gggggggggggg gdgggdggggdg ggdgdggdgggg dngndnddngnd nnnnnnnnnnnn nnsnnnnnnnnn nnnnnnnsnnnn nnnnnnnnnsnn nnsnnnnnnnnn nnnnnnnsnnnn nsnnnnnnnnnn nnnnnnsnnnnn`,
@@ -393,6 +394,18 @@
       text(c, up ? 'Time is up' : 'Countdown', x + 38, y + 34, up ? '#ffd84d' : '#8b93ad', 8, 'center');
       box(c, x, y + 38, 76 * clamp(1 - p / 7), 2, left <= 3 ? '#ffd84d' : '#a8c7fa');
     },
+    // You walk through a world while two pins stay put on top, and a third one gets added.
+    pinnednote(c, t, w, h) {
+      const p = still.matches ? 4 : t % 6, far = once('walk', 256, h, r => { for (let i = 0; i < 32; i++) {
+        const y = h - 18 - Math.round((1.5 + Math.sin(i / 16 * Math.PI * 2) + .5 * Math.sin(i / 16 * Math.PI * 6)) * 1.3) * 6;
+        box(r, i * 8, y, 8, h, '#6b4526'); box(r, i * 8, y, 8, 4, '#4fa041'); box(r, i * 8 + 3, y + 9, 2, 2, '#543419');
+      } });
+      box(c, 0, 0, w, h, '#5a9be0'); box(c, w - 26, 8, 12, 12, '#fff3b0');
+      for (let x = -(Math.floor(t * 14) % 128); x < w; x += 128) c.drawImage(far, 0, 0, 128, h, x, 0, 128, h);
+      const pin = (s, y, colour) => { c.font = `8px ${FONT}`; const wide = Math.ceil(c.measureText(s).width); box(c, 7, y, 2, 13, colour); box(c, 9, y, wide + 9, 13, '#080b16d0'); text(c, s, 14, y + 10, '#000000'); text(c, s, 13, y + 9, '#f4f6ff'); };
+      pin('Base 120 64 -300', 7, '#4fd46b'); pin('Wheat x64', 22, '#ffd84d');
+      if (p > 2) pin('Ask Sam', 37 - Math.round((1 - clamp((p - 2) * 5)) * 4), '#ffd84d');
+    },
     pin(c, t, w, h) {
       // A window gets pinned, then the other one slides behind it instead of over it.
       const p = still.matches ? 3 : t % 5, x = Math.round(w / 2 - 34), put = p > 1.2, side = clamp(p < 1.2 ? 1 - p * 2 : p < 4.3 ? (p - 1.8) * .8 : 1 - (p - 4.3) * 2);
@@ -577,6 +590,7 @@
     'clips-open': { art: 'clips', note: 'Save the last 30 sec' },
     'clicker-open': { art: 'clicker', note: 'Windows app' },
     'timer-open': { art: 'timer', note: 'Windows app' },
+    'neonotes-open': { art: 'pinnednote', note: 'Pins over your game' },
     'pin-open': { art: 'pin', note: 'Windows app' },
     'macro-open': { art: 'macro', note: 'Windows app' },
     'launcher-open': { art: 'launcher', note: 'Windows app' },

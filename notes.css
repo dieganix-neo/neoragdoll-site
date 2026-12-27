@@ -1,4 +1,4 @@
-/* Notes: quiet on purpose. Text, thin lines, and colour only for coordinates and the one main button.
+/* Notes: quiet on purpose. Text, thin lines, and colour only for coordinates, pins and the one main button.
    NEO Pixel 8 is only sharp at multiples of 8px, so text is 16, 24 or 32. */
 body #notes-dialog{--pad:max(20px,calc(50vw - 360px))}
 #notes-root button,#notes-root input,#notes-root textarea{font:inherit}
@@ -53,6 +53,27 @@ body #notes-dialog{--pad:max(20px,calc(50vw - 360px))}
 #notes-root .nt-keep{min-width:52px;min-height:44px;padding:8px 0;border:0;background:none;color:var(--c);text-align:right}
 #notes-root .nt-keep:disabled{opacity:1;color:#ffffff60}
 
+/* Pins */
+.nt-tools{display:flex;gap:4px}
+#notes-root :is(.nt-icon.on,.nt-icon[aria-pressed=true],.nt-pin .nt-icon){color:var(--c)}
+#notes-root .nt-pin{align-items:flex-start;padding:8px}
+#notes-root .nt-pin .nt-open{flex:1;display:grid;gap:4px;min-width:0;min-height:44px;align-content:center;padding:4px 0;border:0;background:none;text-align:left}
+.nt-pin b{color:var(--c)}
+.nt-pin span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:24px}
+.nt-get{margin:0;padding:24px 8px 8px;color:#ffffff80;line-height:24px}
+.nt-get a{color:var(--c)}
+.nt-none+.nt-get{padding-top:0;text-align:center}
+.nt-top{position:relative}
+.nt-menu{position:absolute;right:0;top:48px;z-index:20;display:grid;width:min(340px,100%);padding:4px;border:1px solid #ffffff38;border-radius:14px;background:#1a2233}
+.nt-menu[hidden]{display:none}
+#notes-root .nt-menu button{display:grid;gap:4px;min-width:0;min-height:52px;align-content:center;padding:8px 12px;border:0;border-radius:10px;background:none;text-align:left}
+#notes-root .nt-menu button:hover{background:#ffffff14}
+.nt-menu b{font-weight:400}
+.nt-menu small{overflow:hidden;font-size:16px;color:#ffffff80;text-overflow:ellipsis;white-space:nowrap}
+#notes-root .nt-pintext{min-height:160px;padding:12px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff0c;overflow:auto}
+#notes-root .nt-pintext:focus{border-color:var(--c)}
+.nt-new i{font-style:normal}
+
 .nt-form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .nt-form h3{margin:8px 0 0;font-size:24px;line-height:32px;font-weight:400}
 .nt-form p{margin:0;color:#ffffffb0}
@@ -68,4 +89,4 @@ body #notes-dialog{--pad:max(20px,calc(50vw - 360px))}
 .nt-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:16px;max-width:calc(100% - 40px);min-height:48px;padding:0 20px;border:1px solid #ffffff38;border-radius:14px;background:#1a2233;transform:translateX(-50%)}
 .nt-toast[hidden]{display:none}
 #notes-root .nt-toast button{min-height:44px;padding:0;border:0;background:none;color:var(--c)}
-@media(max-width:480px){.nt-chip>.nt-spots{order:1;flex-basis:100%}.nt-spot[data-c=green] i{display:none}}
+@media(max-width:480px){.nt-new i{display:none}.nt-tabs{gap:16px}.nt-chip>.nt-spots{order:1;flex-basis:100%}.nt-spot[data-c=green] i{display:none}}

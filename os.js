@@ -48,6 +48,7 @@
     get('neo-clips', 'Clips', 'clips', 'red', 'record screen replay', 'Records your screen and saves the last 30 seconds.'),
     get('neo-launcher', 'Launcher', 'launcher', 'green', 'minecraft mods play', 'Starts Minecraft, any version, with your mods.'),
     get('neo-macro-recorder', 'Macro Recorder', 'macro', 'cyan', 'keyboard mouse', 'Records your keyboard and mouse, then plays it back.'),
+    get('neo-notes', 'NEO Notes', 'pinnednote', 'gold', 'overlay pins pinned text minecraft coordinates on top', 'Your notes, with pins that float over your games.'),
     get('neo-pin', 'Pin', 'pin', 'red', 'always on top', 'Keeps any window on top of the others.'),
     get('neo-timer', 'Timer', 'timer', 'cyan', 'stopwatch countdown', 'A stopwatch and countdown that float over your games.'),
     // The Games folder, and what is in it

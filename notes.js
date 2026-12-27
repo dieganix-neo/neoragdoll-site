@@ -1,7 +1,7 @@
 // Notes: a list of notes, a page to write one, and places in Minecraft worth remembering.
 // Everything is kept on this device (localStorage), and saved as you type. With a sync code the same notes
 // are on every device that has the code: they are locked here first, so functions/api/notes.js can't read them.
-import { findCoords, readCoords, otherSide, placeKey, say, DIMENSIONS, titleOf, search, snippet, merge, clean, newCode, tidyCode, keysFor, lock, unlock } from '/notes-core.js?v=20261227211620';
+import { findCoords, readCoords, otherSide, placeKey, say, DIMENSIONS, titleOf, search, snippet, pinsOf, pinId, tidyPin, merge, clean, newCode, tidyCode, keysFor, lock, unlock } from '/notes-core.js?v=20261227231803';
 
 const dialog = document.getElementById('notes-dialog'), app = document.getElementById('notes-root');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,17 +23,20 @@ function icon(d) {
   t.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return t.content.firstChild;
 }
-const BACK = 'M15 5l-7 7 7 7', PLUS = 'M12 5v14M5 12h14', BIN = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+const BACK = 'M15 5l-7 7 7 7', PLUS = 'M12 5v14M5 12h14', PIN = 'M8 3h8M10 3v7l-3 4h10l-3-4V3M12 14v7', BIN = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
 
 // ---------- what is stored ----------
 const KEY = 'neo-notes', SYNC = 'neo-notes-sync';
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 let items = clean(read(KEY)?.items), full = false;
+// NEO Notes for Windows (neo-notes/) runs this same file and draws the pins over other windows
+const outside = window.neoNotes = { pins: () => pinsOf(items), pin: text => pinText(text), sync: () => syncNow(), waiting: () => !!sync && changed(), changed: null };
 function store() {
   // Another window may have saved in the meantime: the newer version of each item stays
   for (const [id, i] of Object.entries(clean(read(KEY)?.items))) if (!items[id] || i.t > items[id].t) items[id] = i;
   try { localStorage.setItem(KEY, JSON.stringify({ v: 1, items })); full = false; }
   catch { if (!full) toast('This device is out of room, so that wasn’t saved.'); full = true; }
+  outside.changed?.();
 }
 const every = kind => Object.values(items).filter(i => i.kind === kind && !i.gone);
 const newest = (a, b) => b.edited - a.edited || (a.id < b.id ? 1 : -1);
@@ -52,6 +55,22 @@ function removeWithUndo(item, what) {
   remove(item);
   toast(`${what} deleted`, 'Undo', () => { items[item.id] = { ...item, t: items[item.id].t + 1 }; store(); syncSoon(); refresh(); });
 }
+
+// Pins are what NEO Notes shows over a game: any text, or a note or place that the pin then follows
+const isPinned = item => { const p = items[pinId(item)]; return !!p && !p.gone; };
+const makePin = pin => { put({ kind: 'pin', t: 0, made: Date.now(), text: '', of: '', ...pin }); syncSoon(500); };
+function togglePin(item) {
+  if (isPinned(item)) { remove(items[pinId(item)]); syncSoon(500); } else makePin({ id: pinId(item), of: item.id });
+  return isPinned(item);
+}
+function pinText(raw) {
+  const text = tidyPin(raw);
+  if (!text) return false;
+  if (!every('pin').some(p => !p.of && p.text === text)) makePin({ id: makeId(), text });
+  refresh();
+  return true;
+}
+const pinned = () => toast('Pinned', 'See pins', () => { tab = 'pins'; go(home, false); });
 
 // ---------- small things ----------
 let toastTimer = 0;
@@ -96,30 +115,43 @@ function go(next, forward = true) {
 const refresh = () => page?.refresh?.();
 const top = (label, back, ...more) => h('div', { class: 'nt-top' }, h('button', { type: 'button', class: 'nt-back', onclick: back }, icon(BACK), label), ...more);
 
-// The main menu: every note by its title, newest first, or the places
+const pinButton = (item, what) => {
+  const b = h('button', { type: 'button', class: 'nt-icon', onclick: () => { togglePin(item); show(); if (isPinned(item)) pinned(); } }, icon(PIN));
+  const show = () => { const on = isPinned(item); b.setAttribute('aria-pressed', on); b.title = `${on ? 'Unpin' : 'Pin'} this ${what}`; b.setAttribute('aria-label', b.title); };
+  show();
+  return b;
+};
+
+// The main menu: every note by its title, newest first, or the places, or the pins
 let tab = 'notes', query = '';
 function home() {
   const list = h('div', { class: 'nt-list' }), foot = h('button', { type: 'button', class: 'nt-foot', onclick: () => go(syncPage()) });
   const box = h('input', { type: 'search', class: 'nt-search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: query });
-  const add = h('button', { type: 'button', class: 'nt-new', onclick: () => go(tab === 'notes' ? editor() : placeForm()) });
-  const tabs = [['notes', 'Notes'], ['places', 'Places']].map(([id, name]) => h('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => { tab = id; draw(); } }, name));
+  const add = h('button', { type: 'button', class: 'nt-new', onclick: () => go(tab === 'notes' ? editor() : tab === 'pins' ? pinForm() : placeForm()) });
+  const tabs = [['notes', 'Notes'], ['places', 'Places'], ['pins', 'Pins']].map(([id, name]) => h('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => { tab = id; draw(); } }, name));
   box.addEventListener('input', () => { query = box.value.trim(); draw(); });
   box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (query) list.querySelector('.nt-open')?.click(); } });
   function draw() {
     for (const b of tabs) b.setAttribute('aria-selected', b.dataset.tab === tab);
-    add.replaceChildren(icon(PLUS), tab === 'notes' ? 'New note' : 'New place');
+    add.replaceChildren(icon(PLUS), h('span', {}, 'New', h('i', {}, tab === 'notes' ? ' note' : tab === 'pins' ? ' pin' : ' place')));
+    add.setAttribute('aria-label', tab === 'notes' ? 'New note' : tab === 'pins' ? 'New pin' : 'New place');
     let rows;
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (tab === 'notes') {
       rows = search(every('note').sort(newest), query).map(n => {
         const why = query && snippet(n, query);
         return h('button', { type: 'button', class: 'nt-row nt-open', onclick: () => go(editor(n)) }, h('span', {}, h('b', {}, titleOf(n)), why && h('small', {}, why)), h('time', {}, when(n.edited)));
       });
+    } else if (tab === 'pins') {
+      rows = pinsOf(items).filter(p => words.every(w => `${p.title}\n${p.text}`.toLowerCase().includes(w))).map(p => h('div', { class: 'nt-row nt-pin', 'data-c': p.place?.color },
+        h('button', { type: 'button', class: 'nt-open', onclick: () => go(p.place ? placeForm(p.of) : p.of ? editor(p.of) : pinForm(items[p.id])) }, p.title && h('b', {}, p.title), p.text && h('span', {}, p.text.slice(0, 400))),
+        h('button', { type: 'button', class: 'nt-icon', 'aria-label': 'Unpin', title: 'Unpin', onclick: () => { removeWithUndo(items[p.id], 'Pin'); syncSoon(500); draw(); } }, icon(PIN))));
+      if (!window.chrome?.webview) rows.push(h('p', { class: 'nt-get' }, h('a', { href: '/tools/neo-notes' }, 'Get NEO Notes for Windows'), ' to see your pins on top of your games.', sync ? '' : ' Set up sync below so it has them.'));
     } else {
-      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
       rows = every('place').sort(newest).filter(p => words.every(w => `${p.name} ${say(p)} ${DIMENSIONS[p.dim]}`.toLowerCase().includes(w)))
-        .map(p => h('div', { class: 'nt-row nt-place', 'data-c': p.color }, h('button', { type: 'button', class: 'nt-open', 'aria-label': `Edit ${p.name || 'this place'}`, onclick: () => go(placeForm(p)) }, h('i', { class: 'nt-dot' }), h('b', {}, p.name || 'Unnamed place')), spots(p)));
+        .map(p => h('div', { class: 'nt-row nt-place', 'data-c': p.color }, h('button', { type: 'button', class: 'nt-open', 'aria-label': `Edit ${p.name || 'this place'}`, onclick: () => go(placeForm(p)) }, h('i', { class: 'nt-dot' }), h('b', {}, p.name || 'Unnamed place')), spots(p), pinButton(p, 'place')));
     }
-    if (!rows.length) rows = [h('p', { class: 'nt-none' }, query ? `Nothing found for “${query}”.` : tab === 'notes' ? 'No notes yet.' : 'No places yet.')];
+    if (!rows.some(r => r.matches('.nt-row'))) rows.unshift(h('p', { class: 'nt-none' }, query ? `Nothing found for “${query}”.` : tab === 'notes' ? 'No notes yet.' : tab === 'pins' ? 'Nothing pinned yet. Pin any text here, or from a note.' : 'No places yet.'));
     list.replaceChildren(...rows);
     foot.textContent = syncLine();
   }
@@ -160,6 +192,26 @@ function editor(note) {
   body.addEventListener('input', () => { typed(); draw(); });
   draw();
   const back = () => go(home, false);
+  // What can be pinned from here: the selected text, else the line being written, and the whole note
+  let wrote = false;
+  body.addEventListener('focus', () => { wrote = true; });
+  const menu = h('div', { class: 'nt-menu', hidden: true });
+  const pin = h('button', { type: 'button', class: 'nt-icon', 'aria-label': 'Pin', title: 'Pin', 'aria-expanded': 'false', onclick: () => {
+    if (!menu.hidden) { closeMenu(); return; }
+    save();
+    const text = body.value, a = body.selectionStart, b = body.selectionEnd, picked = text.slice(a, b).trim();
+    const line = text.slice(text.lastIndexOf('\n', a - 1) + 1, (text + '\n').indexOf('\n', a)).trim(), note = items[now.id];
+    const some = [];
+    if (picked) some.push(['Pin the selected text', picked, () => { pinText(picked); pinned(); }]);
+    else if (wrote && line && line !== text.trim()) some.push(['Pin this line', line, () => { pinText(line); pinned(); }]);
+    if (note && !note.gone) some.push([isPinned(note) ? 'Unpin the whole note' : 'Pin the whole note', isPinned(note) ? '' : 'Follows what you write in it', () => { if (togglePin(note)) pinned(); showPin(); }]);
+    if (!some.length) { toast('Write something first, then pin it.'); return; }
+    menu.replaceChildren(...some.map(([name, why, does]) => h('button', { type: 'button', onclick: () => { closeMenu(); does(); } }, h('b', {}, name), why && h('small', {}, why.slice(0, 120)))));
+    menu.hidden = false; pin.setAttribute('aria-expanded', 'true');
+  } }, icon(PIN));
+  const closeMenu = () => { menu.hidden = true; pin.setAttribute('aria-expanded', 'false'); };
+  const showPin = () => { const n = items[now.id]; pin.classList.toggle('on', !!n && isPinned(n)); };
+  showPin();
   const bin = h('button', { type: 'button', class: 'nt-icon', 'aria-label': 'Delete this note', onclick: () => {
     save(); gone = true;
     const old = items[now.id];
@@ -182,9 +234,9 @@ function editor(note) {
         if (title.value !== now.title) title.value = now.title;
         if (body.value !== now.body) { const at = body.selectionStart; body.value = now.body; if (document.activeElement === body) body.setSelectionRange(at, at); }
       }
-      draw();
+      draw(); showPin();
     },
-    el: h('div', { class: 'nt-page' }, top('Notes', back, bin), title, h('div', { class: 'nt-paper', onclick: e => { if (e.target === e.currentTarget) body.focus(); } }, h('div', { class: 'nt-grow' }, mirror, body), chips)),
+    el: h('div', { class: 'nt-page', onpointerdown: e => { if (!menu.hidden && !e.target.closest('.nt-menu') && !pin.contains(e.target)) closeMenu(); } }, top(tab === 'pins' ? 'Pins' : 'Notes', back, h('div', { class: 'nt-tools' }, pin, bin), menu), title, h('div', { class: 'nt-paper', onclick: e => { if (e.target === e.currentTarget) body.focus(); } }, h('div', { class: 'nt-grow' }, mirror, body), chips)),
   };
 }
 
@@ -214,13 +266,31 @@ function placeForm(place) {
   where.addEventListener('input', () => { const c = readCoords(where.value); if (c && c.dim !== 'overworld') setDim(c.dim); else draw(); });
   name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); where.focus(); } });
   where.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
-  const back = () => { tab = 'places'; go(home, false); };
+  const from = tab === 'pins' ? 'pins' : 'places', back = () => { tab = from; go(home, false); };
   draw();
   return {
     name: 'place', back, focus: () => { if (!place) name.focus({ preventScroll: true }); },
-    el: h('div', { class: 'nt-page nt-form' }, top('Places', back, place && h('button', { type: 'button', class: 'nt-icon', 'aria-label': 'Delete this place', onclick: () => { const old = items[place.id]; back(); if (old && !old.gone) { removeWithUndo(old, 'Place'); refresh(); } } }, icon(BIN))),
+    el: h('div', { class: 'nt-page nt-form' }, top(from === 'pins' ? 'Pins' : 'Places', back, place && h('button', { type: 'button', class: 'nt-icon', 'aria-label': 'Delete this place', onclick: () => { const old = items[place.id]; back(); if (old && !old.gone) { removeWithUndo(old, 'Place'); refresh(); } } }, icon(BIN))),
       name, where, h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Dimension' }, dims), h('div', { class: 'nt-swatches', role: 'radiogroup', 'aria-label': 'Colour' }, swatches), preview, done),
   };
+}
+
+// A pin with text of its own
+function pinForm(pin) {
+  const text = h('textarea', { class: 'nt-body nt-pintext', placeholder: 'Any text', 'aria-label': 'Text to pin', maxlength: 5000, rows: 6 });
+  const done = h('button', { type: 'button', class: 'go', onclick: save }, pin ? 'Save' : 'Pin it');
+  text.value = pin?.text || '';
+  const draw = () => { done.disabled = !text.value.trim(); };
+  const back = () => { tab = 'pins'; go(home, false); };
+  function save() {
+    if (!text.value.trim()) return;
+    if (pin) { put({ ...items[pin.id], gone: undefined, text: tidyPin(text.value) }); syncSoon(500); } else pinText(text.value);
+    back();
+  }
+  text.addEventListener('input', draw);
+  text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } });
+  draw();
+  return { name: 'pin', back, focus: () => text.focus({ preventScroll: true }), el: h('div', { class: 'nt-page nt-form' }, top('Pins', back), text, done) };
 }
 
 // ---------- sync ----------

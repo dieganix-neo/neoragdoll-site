@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCoords, readCoords, otherSide, say, merge, clean, search, snippet, newCode, tidyCode, keysFor, lock, unlock } from './notes-core.js';
+import { findCoords, readCoords, otherSide, say, merge, clean, search, snippet, pinsOf, pinId, tidyPin, newCode, tidyCode, keysFor, lock, unlock } from './notes-core.js';
 
 const one = t => { const f = findCoords(t); assert.equal(f.length, 1, `${t} -> ${JSON.stringify(f)}`); return f[0]; };
 const is = (t, name, x, y, z, dim = 'overworld') => assert.deepEqual(one(t), { name, x, y, z, dim }, t);
@@ -68,4 +68,19 @@ test('the sync code locks and unlocks', async () => {
   assert.match(id, /^[0-9a-f]{64}$/);
   assert.deepEqual(await unlock(key, await lock(key, items)), items);
   await assert.rejects(unlock((await keysFor(newCode())).key, await lock(key, items)));
+});
+test('pins', () => {
+  const place = { id: 'p', kind: 'place', t: 1, edited: 1, name: 'Base', x: 120, y: 64, z: -300, dim: 'overworld', color: 'blue' };
+  const pin = (id, made, more) => ({ id, kind: 'pin', t: made, edited: made, made, text: '', of: '', ...more });
+  const n = note('a', 1, 'wheat\nbread', { title: 'Shop' });
+  const all = clean({ a: n, p: place, x: pin('x', 3, { text: 'any text' }), [pinId(n)]: pin(pinId(n), 1, { of: 'a' }), [pinId(place)]: pin(pinId(place), 2, { of: 'p' }), lost: pin('lost', 4, { of: 'nope' }), bad: pin('bad', 5, { text: 7, of: '<b>' }) });
+  assert.deepEqual(pinsOf(all).map(p => [p.title, p.text]), [['Shop', 'wheat\nbread'], ['Base', '120 64 -300'], ['', 'any text']]);
+  // follows its note, and goes when the note goes
+  assert.equal(pinsOf({ ...all, a: { ...n, body: 'carrots' } })[0].text, 'carrots');
+  assert.equal(pinsOf({ ...all, a: { id: 'a', kind: 'note', t: 9, gone: true } }).length, 2);
+  // an unpin travels to the other device
+  const off = merge(all, { x: { id: 'x', kind: 'pin', t: 9, gone: true } }, { x: 3 }, 100);
+  assert.equal(pinsOf(off).length, 2);
+  assert.equal(tidyPin('/execute in minecraft:the_nether run tp @s 15.50 64.00 -37.50 90.00 0.00'), 'Nether 15 64 -38');
+  assert.equal(tidyPin(' buy 3 apples\r\n'), 'buy 3 apples');
 });

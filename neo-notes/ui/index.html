@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NEO Notes</title>
+<link rel="stylesheet" href="/tool-look.css">
+<link rel="stylesheet" href="/notes.css">
+<style>
+/* The window around Notes. Notes itself is the site's own /notes.js and /notes.css, built into the app. */
+@font-face{font-family:"NEO Pixel 8";src:url("/neo-pixel-8.ttf");font-display:block}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070f;color:#fafafa;color-scheme:dark;font:16px/24px "NEO Pixel 8","Segoe UI",system-ui,sans-serif;font-synthesis:none;cursor:default;user-select:none}
+body{display:grid;grid-template-rows:40px minmax(0,1fr);--c:var(--gold);background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645 0%,#0b0f1d 45%,transparent 75%),radial-gradient(ellipse 60% 45% at 8% 100%,#141a33 0%,transparent 70%),#05070f}
+button,input{font:inherit;color:inherit;border:1px solid var(--panel-line);border-radius:12px;background:#171719;padding:12px 16px;width:100%;min-width:0}
+button{cursor:pointer;transition:background .2s,border-color .2s}
+button:hover:enabled{background:#ffffff26;border-color:#ffffff70}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid #a8c7fa;outline-offset:2px}
+[hidden]{display:none!important}
+svg{display:block;flex:none}
+input,textarea{user-select:text}
+
+#bar{display:flex;align-items:center;padding-left:12px;color:#d7d9dd}
+#bar b{flex:1;margin-left:8px;font-weight:400}
+#bar button{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:0;background:none;color:#9aa0a6}
+#bar button:hover{background:#ffffff14;color:#fff}
+#bar button:focus-visible{outline-offset:-4px}
+#bar #close:hover{background:#c42b1c}
+#bar #eye[aria-pressed=true]{color:var(--gold)}
+#eye[aria-pressed=true] .off,#eye[aria-pressed=false] .on{display:none}
+
+body #notes-dialog{--pad:20px;--c:var(--gold);position:static;display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:8px var(--pad) 24px;border:0;background:none;color:inherit;overflow-y:auto;scrollbar-color:#ffffff30 transparent}
+.dialog-head,.settings #notes-dialog{display:none!important}
+#settings{display:none;align-content:start;gap:16px;padding:8px 20px 24px;overflow-y:auto}
+.settings #settings{display:grid}
+#settings .nt-back{display:flex;align-items:center;justify-self:start;gap:4px;width:auto;min-height:44px;margin-left:-8px;padding:8px 12px 8px 4px;border:0;background:none;color:#ffffffb0}
+#settings .nt-back:hover{color:#fff}
+.set{display:flex;align-items:center;gap:8px;min-height:44px}
+.set>span:first-child{flex:1}
+.set .seg{width:224px}
+.set .key{width:176px;min-height:44px;padding:8px;background:var(--quiet)}
+.set .key.listening{border-color:var(--c);color:var(--c)}
+.set .x{width:40px;height:44px;padding:0;background:none;border:0;color:var(--dim)}
+.set input[type=range]{width:224px;padding:0;accent-color:var(--gold)}
+.switch{position:relative;width:48px;height:28px;padding:0;border-radius:9px;background:#ffffff0d}
+.switch:after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:5px;background:#8e918f;transition:transform .2s,background .2s}
+.switch[aria-checked=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 30%,transparent)}
+.switch[aria-checked=true]:after{transform:translateX(20px);background:var(--c)}
+#settings p{margin:0;color:var(--dim)}
+#settings p.bad{color:var(--orange)}
+
+/* The window has no frame of its own, so its edges are here */
+.edge{position:fixed;z-index:50}
+.edge[data-at="10"],.edge[data-at="11"]{top:0;bottom:0;width:4px;cursor:ew-resize}.edge[data-at="10"]{left:0}.edge[data-at="11"]{right:0}
+.edge[data-at="12"],.edge[data-at="15"]{left:0;right:0;height:4px;cursor:ns-resize}.edge[data-at="12"]{top:0}.edge[data-at="15"]{bottom:0}
+.edge[data-at="16"],.edge[data-at="17"]{bottom:0;width:12px;height:12px}.edge[data-at="16"]{left:0;cursor:nesw-resize}.edge[data-at="17"]{right:0;cursor:nwse-resize}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bar">
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#ffd84d" d="M2 2h14v9l-5 5H2z"/><path fill="#ff9a3d" d="M11 11h5l-5 5z"/><path fill="#7a5a14" d="M5 5h8v1H5zM5 8h8v1H5zM5 11h4v1H5z"/></svg>
+  <b id="title">NEO Notes</b>
+  <button id="eye"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle class="on" cx="12" cy="12" r="3"/><path class="off" d="M4 20 20 4"/></svg></button>
+  <button id="gear" aria-label="Pin settings" title="Pin settings"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M0 3.5h7M11 3.5h3M0 10.5h3M7 10.5h7"/><circle cx="9" cy="3.5" r="2"/><circle cx="5" cy="10.5" r="2"/></svg></button>
+  <button id="min" aria-label="Minimise" title="Minimise. Your pins stay on screen"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" aria-hidden="true"><path d="M1 6.5h10"/></svg></button>
+  <button id="close" aria-label="Close" title="Close. Takes the pins off the screen too"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M1 1l10 10M11 1 1 11"/></svg></button>
+</div>
+
+<dialog id="notes-dialog" aria-label="Notes" tabindex="-1"><div class="dialog-head"><button class="dismiss" tabindex="-1"></button></div><div id="notes-root"></div></dialog>
+<button id="notes-open" hidden></button>
+
+<main id="settings">
+  <button class="nt-back" id="back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Notes</button>
+  <div class="set"><span>Pin size</span><div class="seg" id="sizes" role="radiogroup" aria-label="Pin size"><button role="radio" data-size="16">S</button><button role="radio" data-size="24">M</button><button role="radio" data-size="32">L</button><button role="radio" data-size="48">XL</button></div></div>
+  <div class="set"><span id="back-name">Background</span><input type="range" id="shade" min="0" max="100" step="5" aria-labelledby="back-name"></div>
+  <div class="set"><span id="through-name">Clicks go through pins</span><button class="switch" id="through" role="switch" aria-labelledby="through-name"></button></div>
+  <div class="set"><span>Show or hide pins</span><button class="key" id="key0"></button><button class="x" id="clear0" aria-label="Remove the show or hide hotkey" title="Remove">✕</button></div>
+  <div class="set"><span>Pin copied text</span><button class="key" id="key1"></button><button class="x" id="clear1" aria-label="Remove the pin copied text hotkey" title="Remove">✕</button></div>
+  <p id="note" role="status"></p>
+  <p>Drag the pins anywhere while this window is in front. In Minecraft, F3 + C copies where you are, and the second hotkey pins it.</p>
+  <p>Pins don't show? Some games hide other windows in fullscreen. Use borderless or windowed.</p>
+</main>
+<i class="edge" data-at="10"></i><i class="edge" data-at="11"></i><i class="edge" data-at="12"></i><i class="edge" data-at="15"></i><i class="edge" data-at="16"></i><i class="edge" data-at="17"></i>
+<script>document.getElementById('notes-dialog').showModal = HTMLDialogElement.prototype.show;   // it is the window here, so nothing around it goes dead</script>
+<script type="module" src="/notes.js"></script>
+<script type="module" src="/neo-notes-app.js"></script>
+</body>
+</html>
