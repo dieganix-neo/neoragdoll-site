@@ -1,7 +1,7 @@
 // Heat: how badly the police want you, and what they do about it. Patrol cars use the same car and the same roads as you.
-import { turn } from '/game-city/crowd.js?v=20261228211146';
-import { height } from '/game-city/data.js?v=20261228211146';
-import { ARMS } from '/game-city/arms.js?v=20261228211146';
+import { turn } from '/game-city/crowd.js?v=20261228215037';
+import { height } from '/game-city/data.js?v=20261228215037';
+import { ARMS } from '/game-city/arms.js?v=20261228215037';
 const LEVEL = [0, 18, 60, 140, 260, 420], CARS = [0, 1, 2, 3, 4, 5], R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export class Law {
   constructor(G) { this.G = G; this.points = 0; this.level = 0; this.lost = 0; this.wait = 0; this.units = []; this.seenAt = null; this.grab = 0; this.on = true; }
@@ -42,7 +42,7 @@ export class Law {
     if (!this.level) { q.aim = Math.max(0, q.aim - dt * 3); q.v *= Math.exp(-dt * 5); if (q.v < .1) q.v = 0; if (q.home === undefined) q.home = 6; if ((q.home -= dt) < 0) { q.cop = false; q.gun = null; q.mode = 'free'; q.dir = q.a; } return; }
     if (h.down && !h.dead && d < 1.7 || !G.play.inside && d < 1.15 && !h.hit && h.aim < .3 && this.level < 3) { this.grab += dt; q.v = 0; q.face(to, dt); if (this.grab > 1.1 && !h.dead) { G.play.taken(); } return; } if (this.grab > 0) this.grab = Math.max(0, this.grab - dt * .5);
     const shoot = q.gun && q.sight && d < 42 && (this.level >= 3 || h.gun && h.aim > .2 || G.play.inside || this.points > 90); if (shoot) {
-      q.face(to, dt, 10); q.aim = Math.min(1, q.aim + dt * 3.5); q.pitch = Math.atan2(G.eye.y + 1.15 - q.y - 1.42, d); const keep = q.gun.hold === 'long' ? 16 : 11, v = d > keep + 4 ? 2.6 : d < 6 ? -1.6 : 0; if (v) { q.dir = v > 0 ? to : to + Math.PI; q.v = Math.abs(v); q.move(dt, Math.cos(q.dir) * q.v, Math.sin(q.dir) * q.v); } else q.v = 0; if (q.aim > .95 && q.cool < 0) { q.pose(0); const mv = G.play.inside ? Math.abs(G.me.v) : h.v; G.arms.shoot(q, q.gun, tx, G.eye.y + (G.play.inside ? .9 : 1.15), tz, .02 + mv * .006 + d * .0006); q.burst = (q.burst ?? 3) - 1; q.cool = q.burst > 0 ? 1 / Math.min(6, q.gun.rate) + .08 : 1.1 + R() * 1.3; if (q.burst <= 0) q.burst = 1 + (R() * this.level | 0); } return; }
+      q.face(to, dt, 10); q.aim = Math.min(1, q.aim + dt * 3.5); q.pitch = Math.atan2(G.eye.y + 1.15 - q.y - 1.13, d); const keep = q.gun.hold === 'long' ? 16 : 11, v = d > keep + 4 ? 2.6 : d < 6 ? -1.6 : 0; if (v) { q.dir = v > 0 ? to : to + Math.PI; q.v = Math.abs(v); q.move(dt, Math.cos(q.dir) * q.v, Math.sin(q.dir) * q.v); } else q.v = 0; if (q.aim > .95 && q.cool < 0) { q.pose(0); const mv = G.play.inside ? Math.abs(G.me.v) : h.v; G.arms.shoot(q, q.gun, tx, G.eye.y + (G.play.inside ? .9 : 1.15), tz, .02 + mv * .006 + d * .0006); q.burst = (q.burst ?? 3) - 1; q.cool = q.burst > 0 ? 1 / Math.min(6, q.gun.rate) + .08 : 1.1 + R() * 1.3; if (q.burst <= 0) q.burst = 1 + (R() * this.level | 0); } return; }
     q.aim = Math.max(0, q.aim - dt * 3); if (G.play.inside && d > 34 && u.car && !u.car.dead && !u.car.wreck && !u.car.tip && Math.hypot(u.car.x - q.x, u.car.z - q.z) < 60 && u.car !== G.mine) { const cx = u.car.x - q.x, cz = u.car.z - q.z; if (Math.hypot(cx, cz) < 2) { u.men.splice(u.men.indexOf(q), 1); G.crowd.remove(q); u.crew++; if (!u.car.driver) { u.car.take(u.D); u.car.driver = { hurt: 0 }; u.car.siren = 1; u.jam = 0; } } else go(Math.atan2(cz, cx) + (q.round > 0 ? q.rs * 1.25 : 0), 4.6); q.a = q.dir; return; }
     if (d < 1.3 && !G.play.inside && q.cool < 0 && !q.hit && !h.down && this.level > 1) { q.hitWith('bat'); q.hit.move = 'cross'; q.cool = 1.4; } if (G.play.inside && d < 2.8 && Math.abs(G.me.v) < 1.5) { this.grab += dt * .8; if (this.grab > 1.8) G.play.taken(); q.v = 0; q.face(to, dt); return; } go(steer, d > 1.1 ? 4.7 : 0); q.a = q.dir;
   }

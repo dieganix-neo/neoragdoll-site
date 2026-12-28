@@ -1,9 +1,9 @@
 // Things you hold, and what comes out of them: the weapons, where a shot lands, and every flash, spark and puff of smoke.
-import * as THREE from '/vendor/three.js?v=20261228211146';
-import { geometry } from '/game-city/material.js?v=20261228211146';
-import { Kit, T } from '/game-city/kit.js?v=20261228211146';
-import { J, NJ } from '/game-city/body.js?v=20261228211146';
-import { roofline } from '/game-city/physics.js?v=20261228211146';
+import * as THREE from '/vendor/three.js?v=20261228215037';
+import { geometry } from '/game-city/material.js?v=20261228215037';
+import { Kit, T } from '/game-city/kit.js?v=20261228215037';
+import { J, NJ } from '/game-city/body.js?v=20261228215037';
+import { roofline } from '/game-city/physics.js?v=20261228215037';
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // rate: shots a second. spread in radians. kick: how far the view jumps. tip: from the hand to the muzzle.
 export const ARMS = [
@@ -22,7 +22,7 @@ const MODEL = {      // x forward, y up, z right, from the right hand
   longmere(k) { k.box(-.018, .018, -.045, .045, -.30, -.04, T.plain, 0x4a5244, 'fblrtd'); k.box(-.013, .013, -.075, .02, -.03, .015, T.plain, 0x26282e, 'fblrtd'); k.box(-.023, .023, .01, .08, -.05, .26, T.plain, 0x4a5244, 'fblrtd'); k.box(-.013, .013, -.13, .01, .08, .13, T.plain, 0x22242a, 'fblrtd'); k.box(-.022, .022, .018, .066, .26, .46, T.plain, 0x3a4038, 'fblrtd'); k.box(-.009, .009, .034, .052, .46, .66, T.metal, 0x3a3e44, 'fblrtd'); k.box(-.011, .011, .09, .12, .02, .14, T.plain, 0x1c1e22, 'fblrtd'); },
 };
 // Which parts of a body a bullet can strike: bone ends and thickness.
-const PARTS = [[J.head, J.head, .125, 2.6], [J.chest, J.head, .09, 1.6], [J.pelvis, J.chest, .17, 1], [J.shL, J.shR, .1, 1], [J.shL, J.elL, .06, .5], [J.elL, J.haL, .05, .4], [J.shR, J.elR, .06, .5], [J.elR, J.haR, .05, .4], [J.hipL, J.knL, .085, .55], [J.knL, J.anL, .065, .45], [J.hipR, J.knR, .085, .55], [J.knR, J.anR, .065, .45]];
+const PARTS = [[J.head, J.head, .22, 2.6], [J.pelvis, J.chest, .21, 1], [J.shL, J.shR, .1, 1], [J.shL, J.elL, .07, .5], [J.elL, J.haL, .07, .4], [J.shR, J.elR, .07, .5], [J.elR, J.haR, .07, .4], [J.hipL, J.anL, .09, .5], [J.hipR, J.anR, .09, .5]];
 
 export class Arms {
   constructor(G, scene) {
@@ -46,7 +46,8 @@ export class Arms {
     }
     out.x = x + dx * out.d; out.y = y + dy * out.d; out.z = z + dz * out.d; return out;
   }
-  muzzle(q, w = q.gun) { const h = J.haR * 3, c = Math.cos(q.pitch); return [q.J[h] + Math.cos(q.a) * c * w.tip, q.J[h + 1] + .05 + Math.sin(q.pitch) * w.tip, q.J[h + 2] + Math.sin(q.a) * c * w.tip]; }
+  // The gun hangs from the hand (Puppet.dangle), so the shot leaves from wherever the muzzle has flopped to.
+  muzzle(q, w = q.gun) { const h = J.haR * 3, d = q.body.gd; return [q.J[h] + d[0] * w.tip, q.J[h + 1] + d[1] * w.tip, q.J[h + 2] + d[2] * w.tip]; }
   // One pull of the trigger by q, aimed at a point.
   shoot(q, w, tx, ty, tz, loose = 0, from) {
     const G = this.G, [mx, my, mz] = from || this.muzzle(q, w); let dx = tx - mx, dy = ty - my, dz = tz - mz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; G.fx.flash(mx, my, mz, w.pellets ? 1.5 : 1); G.noise.shot(w.id, mx, mz); q.kick = 1; const not = from ? G.mine : q; if (q === G.hero && !from) q.recoil(w, dx, dy, dz);
@@ -67,7 +68,7 @@ export class Arms {
   ready() { const w = this.weapon, b = this.bag[this.now]; if (!b || this.wait > 0 || this.loading > 0) return false; if (b.load <= 0) { if (b.left) this.reload(); else { this.G.noise.click(); this.wait = .3; } return false; } b.load--; this.wait = 1 / w.rate; this.bloom = Math.min(.05, this.bloom + (w.auto ? .006 : .004)); return true; }
   draw(list) {
     const { M, X, Y, Z, G } = this; for (const id in this.mesh) this.mesh[id].count = 0; const put = (id, x, y, z, fx, fy, fz) => { const m = this.mesh[id]; if (!m || m.count >= 40) return; X.set(fx, fy, fz).normalize(); Z.set(-X.z, 0, X.x); if (Z.lengthSq() < .01) Z.set(1, 0, 0); Z.normalize(); Y.crossVectors(Z, X); M.set(X.x, Y.x, Z.x, x, X.y, Y.y, Z.y, y, X.z, Y.z, Z.z, z, 0, 0, 0, 1); m.setMatrixAt(m.count++, M); };
-    for (const q of list) { if (q.far > 60) break; const id = q === G.hero ? ARMS[this.now].id : q.gun?.id; if (!id || id === 'fists' || q.rag || q.mode === 'rise' || q.mode === 'board') continue; const h = J.haR * 3, e = J.elR * 3, P = q.J, x = P[h], y = P[h + 1], z = P[h + 2]; if (id === 'bat') { if (q.hit) { const cx = x - P[J.chest * 3], cz = z - P[J.chest * 3 + 2], l = Math.hypot(cx, cz) || 1; put(id, x, y, z, cx / l, .12, cz / l); } else put(id, x, y, z, (x - P[e]) + Math.cos(q.a) * .12, (y - P[e + 1]) * .9, (z - P[e + 2]) + Math.sin(q.a) * .12); } else { const p = q.pitch * q.aim - (1 - q.aim) * .95, c = Math.cos(p); put(id, x, y, z, Math.cos(q.a) * c, Math.sin(p), Math.sin(q.a) * c); } }
+    for (const q of list) { if (q.far > 60) break; const id = q === G.hero ? ARMS[this.now].id : q.gun?.id; if (!id || id === 'fists' || q.mode === 'board') continue; const h = J.haR * 3, d = q.body.gd; put(id, q.J[h], q.J[h + 1], q.J[h + 2], d[0], d[1], d[2]); }
     for (const d of G.crowd.drops) put(d.kind, d.x, d.y + .18 + Math.sin(d.t * 2.5) * .05, d.z, Math.cos(d.t * 1.5), 0, Math.sin(d.t * 1.5)); for (const id in this.mesh) { const m = this.mesh[id]; m.visible = m.count > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
   }
 }

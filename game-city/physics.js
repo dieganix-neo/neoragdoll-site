@@ -1,7 +1,7 @@
-// The physical world: what you stand on, what stops you, what a bullet hits; people whose muscles fight to stay up; and cars that can be knocked over.
+// The physical world: what you stand on, what stops you, what a bullet hits; what holds a body together; and cars that can be knocked over.
 // No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { height } from '/game-city/data.js?v=20261228211146';
-import { J, NJ, BODY, frames, toWorld, rise, reach } from '/game-city/body.js?v=20261228211146';
+import { height } from '/game-city/data.js?v=20261228215037';
+import { J, NJ, BODY, frames } from '/game-city/body.js?v=20261228215037';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 
 // The height of a solid thing's top above its own base, over the point (f, l) in its own frame: flat, or a pitched roof along its width.
@@ -64,82 +64,28 @@ export function roofline(k, f) { const q = k.shape; if (!q) return k.bus ? 4.3 :
 // ---------- people as physics ----------
 const { pelvis, chest, head, nose, shL, elL, haL, shR, elR, haR, hipL, knL, anL, toL, hipR, knR, anR, toR } = J;
 export const INV = new Float32Array(NJ); [[pelvis, .09], [chest, .09], [head, .2], [nose, .9], [shL, .16], [shR, .16], [elL, .42], [elR, .42], [haL, .7], [haR, .7], [hipL, .13], [hipR, .13], [knL, .24], [knR, .24], [anL, .4], [anR, .4], [toL, .9], [toR, .9]].forEach(([i, v]) => INV[i] = v);
-const RAD = new Float32Array(NJ).fill(.06); RAD[pelvis] = .12; RAD[chest] = .12; RAD[head] = .11; RAD[nose] = .02; RAD[shL] = RAD[shR] = .075; RAD[hipL] = RAD[hipR] = .095; RAD[haL] = RAD[haR] = .045; RAD[toL] = RAD[toR] = .03; RAD[anL] = RAD[anR] = .055;
+const RAD = new Float32Array(NJ).fill(.07); RAD[pelvis] = .18; RAD[chest] = .17; RAD[head] = .2; RAD[nose] = .04; RAD[shL] = RAD[shR] = .09; RAD[hipL] = RAD[hipR] = .1; RAD[haL] = RAD[haR] = .07; RAD[toL] = RAD[toR] = .03; RAD[anL] = RAD[anR] = .08;
 const BONES = [[shL, elL], [elL, haL], [shR, elR], [elR, haR], [hipL, knL], [knL, anL], [hipR, knR], [knR, anR], [anL, toL], [anR, toR], [knL, toL], [knR, toR], [chest, head], [head, nose]];
 const TRUNK = [[pelvis, chest], [pelvis, hipL], [pelvis, hipR], [hipL, hipR], [chest, shL], [chest, shR], [shL, shR], [pelvis, shL], [pelvis, shR], [chest, hipL], [chest, hipR]];
-const LIMIT = [[shL, hipR, .8, 1.1], [shR, hipL, .8, 1.1], [shL, hipL, .78, 1.08], [shR, hipR, .78, 1.08], [nose, chest, .9, 1.28], [nose, shL, .72, 1.4], [nose, shR, .72, 1.4], [head, pelvis, .88, 1.02], [knL, chest, .42, 1.06], [knR, chest, .42, 1.06], [anL, hipL, .38, 1], [anR, hipR, .38, 1], [haL, shL, .3, 1], [haR, shR, .3, 1], [toL, hipL, .4, 1.02], [toR, hipR, .4, 1.02]];
-export const APART = [[knL, knR, .13], [anL, anR, .1], [haL, chest, .17], [haR, chest, .17], [haL, pelvis, .16], [haR, pelvis, .16], [elL, chest, .2], [elR, chest, .2], [haL, head, .14], [haR, head, .14], [knL, pelvis, .26], [knR, pelvis, .26]];
+const LIMIT = [[nose, chest, .8, 1.2], [nose, shL, .78, 1.24], [nose, shR, .78, 1.24], [head, pelvis, .84, 1.02], [head, shL, .8, 1.16], [head, shR, .8, 1.16], [knL, chest, .5, 1.04], [knR, chest, .5, 1.04], [anL, hipL, .45, 1], [anR, hipR, .45, 1], [haL, shL, .3, 1.01], [haR, shR, .3, 1.01], [toL, hipL, .4, 1.05], [toR, hipR, .4, 1.05]];
+export const APART = [[knL, knR, .2], [anL, anR, .16], [haL, chest, .25], [haR, chest, .25], [haL, pelvis, .26], [haR, pelvis, .26], [elL, chest, .29], [elR, chest, .29], [elL, pelvis, .26], [elR, pelvis, .26], [haL, head, .24], [haR, head, .24], [elL, head, .24], [elR, head, .24], [knL, pelvis, .24], [knR, pelvis, .24]];
 export const SPECS = BODY.map(b => { const L = (i, j) => Math.hypot(b.rest[i * 3] - b.rest[j * 3], b.rest[i * 3 + 1] - b.rest[j * 3 + 1], b.rest[i * 3 + 2] - b.rest[j * 3 + 2]); return { bones: [...BONES, ...TRUNK].map(([i, j]) => [i, j, L(i, j)]), limit: LIMIT.map(([i, j, a, c]) => [i, j, L(i, j) * a, L(i, j) * c]) }; });
-const T = new Float32Array(NJ * 3), LP = new Float32Array(NJ * 3), FR = new Float32Array(180);
+const FR = new Float32Array(180);
 
 export class Rag {
-  constructor(sex, scale = 1) { this.sex = sex; this.s = scale; this.p = new Float32Array(NJ * 3); this.q = new Float32Array(NJ * 3); this.state = 'off'; this.t = 0; this.touch = new Uint8Array(NJ); this.snap = new Float32Array(NJ * 3); }
-  // Hand the body over to physics, exactly where the animation had it. kind 'stumble' tries to stay on its feet, 'fall' goes down.
+  constructor(sex, scale = 1) { this.sex = sex; this.s = scale; this.p = new Float32Array(NJ * 3); this.q = new Float32Array(NJ * 3); this.state = 'off'; this.t = 0; this.touch = new Uint8Array(NJ); }
+  // Put the body somewhere, with a speed.
   start(joints, vx, vy, vz, kind, heading, strength = 1) {
     this.p.set(joints); const d = 1 / 120; for (let i = 0; i < NJ; i++) { this.q[i * 3] = joints[i * 3] - vx * d; this.q[i * 3 + 1] = joints[i * 3 + 1] - vy * d; this.q[i * 3 + 2] = joints[i * 3 + 2] - vz * d; }
     this.state = kind; this.t = 0; this.still = 0; this.a = heading; this.power = strength; this.acc = 0; this.hitCar = 0; this.down = 0; this.steps = [null, null]; this.limp = 0; this.impact = 0; return this;
   }
   // A blow: metres per second given to one joint, and less to its neighbours.
   hit(i, vx, vy, vz, spread = .35) { const d = 1 / 120, ix = i * 3; for (let j = 0; j < NJ; j++) { const o = j * 3, r = Math.hypot(this.p[o] - this.p[ix], this.p[o + 1] - this.p[ix + 1], this.p[o + 2] - this.p[ix + 2]), k = j === i ? 1 : spread * Math.exp(-r * 2.2); this.q[o] -= vx * d * k; this.q[o + 1] -= vy * d * k; this.q[o + 2] -= vz * d * k; } }
-  fall() { if (this.state === 'stumble') { this.state = 'fall'; this.t = 0; } }
   vel(out) { let x = 0, y = 0, z = 0, m = 0; for (const i of [pelvis, chest, hipL, hipR, shL, shR]) { const w = 1 / INV[i]; x += (this.p[i * 3] - this.q[i * 3]) * w; y += (this.p[i * 3 + 1] - this.q[i * 3 + 1]) * w; z += (this.p[i * 3 + 2] - this.q[i * 3 + 2]) * w; m += w; } out[0] = x / m * 120; out[1] = y / m * 120; out[2] = z / m * 120; return out; }
-  step(dt, space, cars, dead) { this.acc = Math.min(this.acc + dt, .06); while (this.acc > 1 / 120) { this.acc -= 1 / 120; this.tick(1 / 120, space, cars, dead); } }
-  tick(dt, space, cars, dead) {
-    const p = this.p, q = this.q, B = BODY[this.sex], S = SPECS[this.sex], s = this.s; this.t += dt; if (dead) this.limp = Math.min(1, this.limp + dt * 2.5);
-    const V = this._v ||= [0, 0, 0]; this.vel(V); const speed = Math.hypot(V[0], V[2]);
-    // 1. move on, pulled down
-    const air = Math.exp(-dt * .12); for (let i = 0; i < NJ; i++) { const o = i * 3; let vx = (p[o] - q[o]) * air, vy = (p[o + 1] - q[o + 1]) * air - G * dt * dt, vz = (p[o + 2] - q[o + 2]) * air; const l = Math.hypot(vx, vy, vz); if (l > .3) { vx *= .3 / l; vy *= .3 / l; vz *= .3 / l; } q[o] = p[o]; q[o + 1] = p[o + 1]; q[o + 2] = p[o + 2]; p[o] += vx; p[o + 1] += vy; p[o + 2] += vz; }
-    // 2. muscles
-    if (this.state === 'stumble') this.balance(dt, space, V, speed, B, s); else this.brace(dt, V, B, s, dead);
-    // 3. the body holds together, and bends only the way bodies do
-    const n = 7; for (let k = 0; k < n; k++) {
-      for (const [i, j, l] of S.bones) this.link(i, j, l * s, 0); for (const [i, j, a, b] of S.limit) this.link(i, j, a * s, b * s, 1); for (const [i, j, l] of APART) this.link(i, j, l * s, 1e9, 1);
-      if (k % 3 === 0) this.hinges(s);
-    }
-    // 4. the ground, walls and cars
-    this.contacts(dt, space, cars);
-    // 5. is it over?
-    if (this.state !== 'stumble') { const low = p[1] - this.gy < .6; if (low) this.down += dt; this.still = low && speed < .5 && Math.abs(V[1]) < .6 ? this.still + dt : 0; }
-  }
   link(i, j, a, b, range) { const p = this.p, u = i * 3, v = j * 3; let dx = p[v] - p[u], dy = p[v + 1] - p[u + 1], dz = p[v + 2] - p[u + 2]; const d = Math.hypot(dx, dy, dz) || 1e-6, want = range ? (d < a ? a : d > b ? b : d) : a; if (want === d) return; const w = INV[i] + INV[j], k = (d - want) / d / w, x = k * INV[i], y = k * INV[j]; p[u] += dx * x; p[u + 1] += dy * x; p[u + 2] += dz * x; p[v] -= dx * y; p[v + 1] -= dy * y; p[v + 2] -= dz * y; }
   hinges(s) {      // knees only bend back, elbows only forward, seen from the hips and the shoulders
     const p = this.p; frames(p, FR); for (const [a, b, c, f, dir] of [[hipL, knL, anL, 0, 1], [hipR, knR, anR, 0, 1], [shL, elL, haL, 12, -1], [shR, elR, haR, 12, -1]]) {
       const fx = FR[f], fy = FR[f + 1], fz = FR[f + 2], mx = (p[a * 3] + p[c * 3]) / 2, my = (p[a * 3 + 1] + p[c * 3 + 1]) / 2, mz = (p[a * 3 + 2] + p[c * 3 + 2]) / 2, d = ((p[b * 3] - mx) * fx + (p[b * 3 + 1] - my) * fy + (p[b * 3 + 2] - mz) * fz) * dir; if (d >= .004) continue; const k = (.004 - d) * dir * .5; p[b * 3] += fx * k; p[b * 3 + 1] += fy * k; p[b * 3 + 2] += fz * k; for (const e of [a, c]) { p[e * 3] -= fx * k * .5; p[e * 3 + 1] -= fy * k * .5; p[e * 3 + 2] -= fz * k * .5; } }
-  }
-  // Staying up: hold the body over the feet, and throw a foot out where it is falling to.
-  balance(dt, space, V, speed, B, s) {
-    const p = this.p, q = this.q, gy = this.gy = space.ground(p[0], p[2], p[1], .2), c = Math.cos(this.a), n = Math.sin(this.a), pw = this.power * Math.max(.25, 1 - this.t * .22);
-    const pull = (i, x, y, z, k) => { const o = i * 3, w = 1 - Math.exp(-dt * k); p[o] += (x - p[o]) * w; p[o + 1] += (y - p[o + 1]) * w; p[o + 2] += (z - p[o + 2]) * w; };
-    const lx = clamp(-V[0] * .018, -.16, .16), lz = clamp(-V[2] * .018, -.16, .16), X = p[0], Z = p[2], sway = Math.sin(this.t * 9) * .02;
-    pull(pelvis, X, gy + (.90 - Math.min(.16, speed * .035)) * s, Z, 26 * pw); pull(chest, X + lx, p[1] + .455 * s, Z + lz, 17 * pw); pull(head, p[chest * 3] + c * .02, p[chest * 3 + 1] + .22 * s, p[chest * 3 + 2] + n * .02, 9 * pw); pull(nose, p[head * 3] + c * .113, p[head * 3 + 1], p[head * 3 + 2] + n * .113, 8 * pw);
-    for (const [L, R, w] of [[shL, shR, B.sw], [hipL, hipR, B.hw]]) { const at = L === shL ? chest : pelvis; pull(L, p[at * 3] + n * w * s, p[L * 3 + 1], p[at * 3 + 2] - c * w * s, 7 * pw); pull(R, p[at * 3] - n * w * s, p[R * 3 + 1], p[at * 3 + 2] + c * w * s, 7 * pw); }
-    // arms out for balance
-    for (const [h, e, sh, side] of [[haL, elL, shL, -1], [haR, elR, shR, 1]]) { const o = sh * 3, wave = Math.sin(this.t * 8 + side) * .12, out = .3 + Math.min(.2, speed * .06); pull(h, p[o] - n * side * out + c * (.22 + wave), p[o + 1] - .18 + wave * side, p[o + 2] + c * side * out + n * (.22 + wave), 9 * pw); }
-    // feet: one swings while the other holds
-    const foot = [[anL, toL, -1], [anR, toR, 1]]; let busy = this.steps[0]?.up || this.steps[1]?.up;
-    foot.forEach(([an, to, side], i) => {
-      let f = this.steps[i]; if (!f) { f = this.steps[i] = { x: p[an * 3], z: p[an * 3 + 2], up: 0, k: 0 }; } const wx = X + V[0] * .24 - n * side * .13 * s, wz = Z + V[2] * .24 + c * side * .13 * s, far = Math.hypot(f.x - wx, f.z - wz);
-      if (!f.up && !busy && far > .22 + (this.t < .1 ? 0 : .02)) { f.up = 1; f.k = 0; f.x0 = f.x; f.z0 = f.z; busy = true; } let y = gy + .085 * s;
-      if (f.up) { f.k += dt / clamp(.26 - speed * .02, .13, .26); const k = Math.min(1, f.k), e = k * k * (3 - 2 * k), tx = X + V[0] * .27 - n * side * .13 * s, tz = Z + V[2] * .27 + c * side * .13 * s; f.x = f.x0 + (tx - f.x0) * e; f.z = f.z0 + (tz - f.z0) * e; y += Math.sin(k * Math.PI) * .14; if (k >= 1) f.up = 0; }
-      pull(an, f.x, y, f.z, 60); pull(to, f.x + c * .15, y - .05, f.z + n * .15, 40);
-      // a planted foot takes speed out of the body
-      if (!f.up) { const k = 1 - Math.exp(-dt * 2.7 * pw); for (let j = 0; j < 12; j++) if (j < 10) { q[j * 3] += (p[j * 3] - q[j * 3]) * k * .5; q[j * 3 + 2] += (p[j * 3 + 2] - q[j * 3 + 2]) * k * .5; } }
-    });
-    const tilt = (p[chest * 3 + 1] - p[1]) / (.46 * s); if (speed > 4.6 || tilt < .62 || p[1] - gy < .55 * s || p[1] - gy > 1.35 || this.t > 1.2 && speed > 2.2) { this.state = 'fall'; this.t = 0; } else if (this.t > .45 && speed < .55) this.state = 'ok';
-  }
-  // Falling and lying: arms go out to break the fall, legs kick in the air, then everything lets go.
-  brace(dt, V, B, s, dead) {
-    const p = this.p, k0 = (1 - this.limp) * (this.down < .25 ? 1 : Math.max(.12, 1 - (this.down - .25) * .9)) * this.power; if (k0 < .02) return; frames(p, FR); const up = FR[4], fdown = FR[1], air = this.touch[pelvis] ? 0 : 1, w = this.t * 11;
-    const t = LP, set = (i, x, y, z) => { t[i * 3] = x; t[i * 3 + 1] = y; t[i * 3 + 2] = z; }, L = B.ua + B.fa; let sx = 0, sy = 0, sz = 0, m = 0; const mv = [];
-    for (const [side, h, e, kn, an, to, sh, hp] of [[-1, haL, elL, knL, anL, toL, shL, hipL], [1, haR, elR, knR, anR, toR, shR, hipR]]) {
-      const c = Math.sin(w + side * 1.5) * .3 * air, belly = fdown < -.15; set(h, belly ? .34 : -.16 + c, belly ? .16 : -.12 + c * .5, side * (belly ? .16 : .40)); set(e, belly ? .16 : -.04, -.1, side * .3); mv.push([h, sh, 9], [e, sh, 5]);
-      const g = Math.sin(w * .8 + side * 1.57) * .28 * air; set(kn, .26 + g * .6, -.33, side * .05); set(an, -.02 + g, -.70 + Math.abs(g) * .2, side * .07); mv.push([kn, hp, 6], [an, hp, 6]);
-    }
-    for (const [i, base, k] of mv) { const b = i === haL || i === haR || i === elL || i === elR ? 12 : 0, X = t[i * 3] * s, Y = t[i * 3 + 1] * s, Z = t[i * 3 + 2] * s, o = i * 3, f = 1 - Math.exp(-dt * k * k0), dx = (p[base * 3] + FR[b] * X + FR[b + 3] * Y + FR[b + 6] * Z - p[o]) * f, dy = (p[base * 3 + 1] + FR[b + 1] * X + FR[b + 4] * Y + FR[b + 7] * Z - p[o + 1]) * f, dz = (p[base * 3 + 2] + FR[b + 2] * X + FR[b + 5] * Y + FR[b + 8] * Z - p[o + 2]) * f; p[o] += dx; p[o + 1] += dy; p[o + 2] += dz; const M = 1 / INV[i]; sx += dx * M; sy += dy * M; sz += dz * M; }
-    // muscles cannot push the whole person through the air: what the limbs gain the trunk gives back
-    for (const i of [pelvis, chest, hipL, hipR, shL, shR]) m += 1 / INV[i]; for (const i of [pelvis, chest, hipL, hipR, shL, shR]) { p[i * 3] -= sx / m; p[i * 3 + 1] -= sy / m; p[i * 3 + 2] -= sz / m; }
-    // the back stays fairly straight and the head comes along
-    const nk = 1 - Math.exp(-dt * 10 * k0), hx = p[3] + (FR[15] * .22 + FR[12] * .03) * s, hy = p[4] + (FR[16] * .22 + FR[13] * .03) * s, hz = p[5] + (FR[17] * .22 + FR[14] * .03) * s; p[6] += (hx - p[6]) * nk; p[7] += (hy - p[7]) * nk; p[8] += (hz - p[8]) * nk; p[9] += (p[6] + FR[12] * .113 - p[9]) * nk; p[10] += (p[7] + FR[13] * .113 - p[10]) * nk; p[11] += (p[8] + FR[14] * .113 - p[11]) * nk;
   }
   push(i, nx, ny, nz, D, vx, vy, vz, mu) {        // out of something moving at (vx, vy, vz) metres per tick
     const p = this.p, q = this.q, o = i * 3; p[o] += nx * D; p[o + 1] += ny * D; p[o + 2] += nz * D; let rx = p[o] - q[o] - vx, ry = p[o + 1] - q[o + 1] - vy, rz = p[o + 2] - q[o + 2] - vz; const n = rx * nx + ry * ny + rz * nz; let tx = rx - n * nx, ty = ry - n * ny, tz = rz - n * nz; const l = Math.hypot(tx, ty, tz), k = l > 1e-7 ? Math.max(0, 1 - mu * (Math.abs(n) + .0009) / l) : 0; const out = Math.max(0, Math.min(n, .012)) * .35; q[o] = p[o] - vx - tx * k - nx * out; q[o + 1] = p[o + 1] - vy - ty * k - ny * out; q[o + 2] = p[o + 2] - vz - tz * k - nz * out; return -n * 120;
@@ -161,11 +107,6 @@ export class Rag {
         this.touch[i] = 1; if (v > 1.5) { this.hitCar = Math.max(this.hitCar, v); this.car = k; }
       }
     }
-  }
-  // Getting up again: from wherever the body lies to standing. Returns true when done.
-  getUp(dt, x, y, z, out) {
-    if (this.state !== 'rise') { this.state = 'rise'; this.t = 0; this.snap.set(this.p); const p = this.p, dx = p[chest * 3] - p[0], dz = p[chest * 3 + 2] - p[2]; this.a = Math.hypot(dx, dz) > .1 ? Math.atan2(dz, dx) : this.a; this.rx = p[0]; this.rz = p[2]; }
-    this.t += dt; const k = clamp(this.t / .55, 0, 1), e = k * k * (3 - 2 * k), r = clamp((this.t - .45) / .65, 0, 1); rise(LP, BODY[this.sex], r); toWorld(LP, this.rx, y, this.rz, this.a, this.s, T); for (let i = 0; i < NJ * 3; i++) out[i] = this.snap[i] + (T[i] - this.snap[i]) * e; for (let i = 0; i < NJ; i++) out[i * 3 + 1] += Math.sin(k * Math.PI) * .05; this.p.set(out); return r >= 1;
   }
 }
 

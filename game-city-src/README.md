@@ -2,7 +2,7 @@
 
 A web-swinging ragdoll game at `/tools/game-city`, set in Eastmere, a made-up city of about 6 by 6 km. High-rise downtown, villas, terraces, estates, flyovers, a beach and a pier: every street, place, person, vehicle, weapon and sound is original. No map data, Street View, photos, recordings or anything from another game was used, and it should stay that way.
 
-The hero is an original character (hooded indigo and teal suit, yellow gloves and boots), and so is the gang, the Magpies. Keep it that way: no characters, suits, logos or models from films, comics or other games. There are no children in the crowd and no gore.
+Everybody in the city is the same guy: the owner's own model (`guy.json`, made from his `character-rig.fbx`), with and without the cap. The hero wears an original costume: purple jumper with a wonky web, an N with eight noodle legs, eight googly eyes, stripy leggings, yellow gloves and boots. Keep it original: no characters, suits, logos or models from films, comics or other games. There are no children in the crowd and no gore.
 
 ## How it is made
 
@@ -15,12 +15,12 @@ Python lays out and builds everything once; the browser only draws it.
 | `geo.py` | Shapes on the ground: carriageways, kerbs, markings, water, embankments |
 | `place.py`, `props.py` | Districts, buildings, landmarks, trees, lamps, signs, parked cars |
 | `people.py` | Pavement loops and where people cross |
-| `cast.mjs` | Models the people (`game-city/cast.bin`): soft shapes melted into smooth meshes, three levels of detail |
+| `cast.mjs`, `guy.json` | The guy: sorts out which way his surface faces, cuts him into head, top, hands, trousers, shoes and cap, and writes `game-city/cast.bin` |
 | `bake.py`, `build.py` | Writes `game-city/data/`: 256 m squares, the big map, traffic and people |
 
     pip install numpy scipy shapely mapbox_earcut pillow
     python3 game-city-src/build.py      # about four minutes; `build.py 2` redoes only what stands on the roads
-    node game-city-src/cast.mjs         # only when the people change
+    node game-city-src/cast.mjs         # only when the guy's shape changes
     python3 stamp.py
 
 The data gets a version from its own contents (`v` in `city.json`), so browsers keep it for a year and fetch it again only when the city changes.
@@ -34,14 +34,14 @@ The data gets a version from its own contents (`v` in `city.json`), so browsers 
 | File | What it does |
 | --- | --- |
 | `play.js` | The player: walking, camera, keys, mouse, touch and gamepad, getting in and out, HUD, settings (saved as `spider-neo`) |
-| `physics.js` | Ragdolls that try to keep their balance, loose cars and street furniture, and the walls and ground they hit |
-| `puppet.js` | The active ragdoll: a physics body whose muscles pull it towards a pose. The hero is always one; people near you become one |
+| `physics.js` | What holds a body together, loose cars and street furniture, and the walls and ground they hit |
+| `puppet.js` | Everybody's body. Each person is two characters: a stiff, hidden, animated guide, and the limp one you see, dragged towards it by weak forces. Also the googly eyes and the floppy guns |
 | `hero.js` | The hero: running, jumping, webs as real ropes, reeling, zips, wall climbing, recoil |
 | `webs.js` | Drawing webs, and people stuck to walls with them |
 | `talk.js` | Everything anybody says, speech bubbles and choices |
 | `gang.js` | The Magpies: where they gather, when they lose patience, how they fight |
 | `missions.js` | The six jobs, their hosts and markers, small troubles in between (progress saved as `spider-neo-jobs`) |
-| `body.js`, `cast.js` | The skeleton, poses and walking; drawing every person in a few draw calls |
+| `body.js`, `cast.js` | His skeleton and measures; drawing every person in a few draw calls, with clothes and faces painted in the shader |
 | `crowd.js` | Everyone on foot near you: walking, chatting, running away, filming, fighting back |
 | `garage.js` | Every car that is not in traffic: dents, smoke, fire, explosions, theft |
 | `arms.js` | Weapons, shots and effects |

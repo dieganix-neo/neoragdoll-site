@@ -1,7 +1,7 @@
 // The places you can recognise from across the city. Each is drawn in its own frame, inside the footprint the plan reserved for it.
-import { T, rng, pick, shade, SIZE } from '/game-city/kit.js?v=20261228211146';
-import { height } from '/game-city/data.js?v=20261228211146';
-import { buildingHeight } from '/game-city/houses.js?v=20261228211146';
+import { T, rng, pick, shade, SIZE } from '/game-city/kit.js?v=20261228215037';
+import { height } from '/game-city/data.js?v=20261228215037';
+import { buildingHeight } from '/game-city/houses.js?v=20261228215037';
 export const hillAt = (l, x, z) => { const d = Math.hypot(x - l.x, z - l.z) / l.r; return d >= 1 ? 0 : l.h * (.5 + .5 * Math.cos(d * Math.PI)); };
 const ringWall = (k, rad, y0, y1, a, b, n, layer, col, out = 1, lit = 0, rep = 1, a0 = 0, a1 = Math.PI * 2, top) => { for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n, P = (t, r, y) => [Math.sin(t) * r * b, y, Math.cos(t) * r * a], m = (p + q) / 2, nn = [Math.sin(m) * a, 0, Math.cos(m) * b], l = Math.hypot(...nn); k.face([P(p, rad, y0), P(q, rad, y0), P(q, top ?? rad, y1), P(p, top ?? rad, y1)], nn.map(v => v / l * out), layer, col, [[0, 0], [rep, 0], [rep, (y1 - y0) / SIZE[layer]], [0, (y1 - y0) / SIZE[layer]]], lit); } };
 const ringFlat = (k, r0, y0, r1, y1, a, b, n, layer, col, up = 1, a0 = 0, a1 = Math.PI * 2) => { for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n, P = (t, r, y) => [Math.sin(t) * r * b, y, Math.cos(t) * r * a]; const A = [P(p, r0, y0), P(q, r0, y0), P(q, r1, y1), P(p, r1, y1)], sl = (y1 - y0), w = Math.abs(r1 - r0) * a, m = (p + q) / 2, s = r1 > r0 ? -1 : 1, nn = [Math.sin(m) * sl * s, w, Math.cos(m) * sl * s], l = Math.hypot(...nn); k.face(A, nn.map(v => v / l * up), layer, col, [[0, 0], [2, 0], [2, w / 4], [0, w / 4]]); } };
