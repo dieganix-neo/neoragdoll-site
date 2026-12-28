@@ -23,7 +23,7 @@ def one(p):
         return t if len(t) else None
     except OSError as e: err=e; time.sleep(1)
   raise err
-for th in ['transportation/type=segment','base/type=water','base/type=land_use','base/type=land','base/type=infrastructure','buildings/type=building_part','buildings/type=building']:
+for th in ['transportation/type=segment','base/type=water','base/type=land_use','base/type=land','base/type=infrastructure','buildings/type=building_part','buildings/type=building','places/type=place']:
   t0=time.time()
   L=[i.path for i in s.get_file_info(fs.FileSelector('overturemaps-us-west-2/release/2026-12-16.0/theme='+th))]
   with ThreadPoolExecutor(24) as ex: R=[r for r in ex.map(one,L) if r]

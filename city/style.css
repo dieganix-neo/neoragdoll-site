@@ -31,3 +31,6 @@ footer a{color:inherit}
   #places button{padding:0 10px;min-height:44px}
   h1{visibility:hidden}
 }
+/* The whole city: more places to jump to, in smaller buttons */
+.full #places{gap:4px 8px}
+.full #places button{padding:0 12px;min-height:44px}
