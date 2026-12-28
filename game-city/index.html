@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Eastmere, a city to drive in · NEO Tools</title>
+<meta name="description" content="Drive around Eastmere, an invented 3D city in the style of east London: working traffic lights, 76,000 buildings, day and night, right in your browser.">
+<meta name="theme-color" content="#0f3d2a">
+<link rel="canonical" href="https://neoragdoll.co.uk/tools/game-city">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/game-city/style.css?v=20261228022632">
+</head>
+<body>
+<canvas id="view" aria-label="3D city. Drive with the wheel and pedals on screen, or with the arrow keys."></canvas>
+<div id="hud" hidden>
+  <header><a class="b" href="/tools" aria-label="Back to Tools"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><div id="plate" role="status"><b></b><span></span></div></header>
+  <button id="mini" aria-label="Open the map"><canvas></canvas></button>
+  <nav aria-label="Game">
+    <button class="b" id="clock" aria-label="Change the time of day"></button>
+    <button class="b" id="cam" aria-label="Change the camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+    <button class="b" id="sound" aria-pressed="false" aria-label="Engine sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16 9.5a4 4 0 010 5M18.5 7a8 8 0 010 10"/></svg></button>
+    <button class="b" id="reset" aria-label="Back onto the road"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 11-2.2-5.1M19 4v4h-4"/></svg></button>
+  </nav>
+  <div id="speed" aria-live="off"><i id="limit">20</i><b>0</b><span>mph</span></div>
+  <div id="wheel" class="touch" aria-hidden="true"><i><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><path d="M50 50V90M50 50L12 40M50 50L88 40"/><circle cx="50" cy="50" r="10" class="f"/></svg></i></div>
+  <div id="pedals" class="touch" aria-hidden="true"><button id="hand" tabindex="-1">Slide</button><button id="brake" tabindex="-1">Brake</button><button id="gas" tabindex="-1">Go</button></div>
+</div>
+<section id="map" hidden aria-label="Map of Eastmere"><canvas></canvas><button class="b" id="shut" aria-label="Close the map"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="go" hidden><b></b><span></span><div><button id="way">Show the way</button><button id="jump">Take me there</button></div></div><p id="tip">Tap a place or a street</p></section>
+<div id="load"><h1>Eastmere</h1><p role="status">Building the streets</p><div><i></i></div></div>
+<script type="module" src="/game-city/main.js?v=20261228022632"></script>
+</body>
+</html>

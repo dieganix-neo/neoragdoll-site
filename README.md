@@ -65,6 +65,10 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 
 Tests: `node --test games/games.test.mjs`.
 
+## Eastmere, the city game
+
+`/tools/game-city` is an invented city to drive around. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
