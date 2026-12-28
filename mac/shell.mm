@@ -31,7 +31,7 @@ NSString* Text(const std::string& s) { return [[NSString alloc] initWithBytes:s.
 // ---------------------------------------------------------------- keys
 
 namespace {
-struct Key { int code, vk; bool extended; };
+struct Key { int code, vk; bool extended = false; };
 constexpr Key kKeys[] = {
   {18, '1'}, {19, '2'}, {20, '3'}, {21, '4'}, {23, '5'}, {22, '6'}, {26, '7'}, {28, '8'}, {25, '9'}, {29, '0'},
   {0, 'A'}, {11, 'B'}, {8, 'C'}, {2, 'D'}, {14, 'E'}, {3, 'F'}, {5, 'G'}, {4, 'H'}, {34, 'I'}, {38, 'J'}, {40, 'K'}, {37, 'L'}, {46, 'M'},

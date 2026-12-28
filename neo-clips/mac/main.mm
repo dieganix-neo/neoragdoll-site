@@ -143,7 +143,7 @@ NSData* ChimeWave(bool up) {
 
 - (void)drawItem {
   const bool recording = _engine && _engine->Recording();
-  NSImage* image = [NSImage imageWithSystemSymbolName:recording ? @"record.circle.fill" : @"gobackward" accessibilityDescription:@"NEO Clips"]; image.template = YES;
+  NSImage* image = [NSImage imageWithSystemSymbolName:recording ? @"record.circle.fill" : @"gobackward" accessibilityDescription:@"NEO Clips"]; [image setTemplate:YES];
   _item.button.image = image; _item.button.contentTintColor = recording ? NSColor.systemRedColor : nil;
   _item.button.toolTip = recording ? @"NEO Clips: recording" : _engine && _engine->Replay() ? @"NEO Clips: replay is on" : @"NEO Clips";
 }

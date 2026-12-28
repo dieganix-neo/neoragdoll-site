@@ -1,5 +1,6 @@
 // NEO Notes on a Mac: the pins that float over everything, their hotkeys and the sync's clock. The window itself
 // is ui/ and the site's own Notes, the same as on Windows, and what every app shares is in mac/shell.mm.
+#import <QuartzCore/QuartzCore.h>
 #include <algorithm>
 #include "../../mac/shell.h"
 
