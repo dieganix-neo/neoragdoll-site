@@ -1,6 +1,6 @@
 // People on foot. Everyone walks a loop of pavement that is known to be clear (game-city-src/people.py), one way round, so nobody walks through anybody.
 // At a zebra or a set of lights some of them wait, cross when it is safe, and join the loop on the other side. No drawing here.
-import { line, at } from '/game-city/traffic.js?v=20261228022632';
+import { line, at } from '/game-city/traffic.js?v=20261228033018';
 export class People {
   constructor(D, meta, traffic) {
     this.meta = meta; this.traffic = traffic; this.rnd = traffic.rnd; this.all = []; this.id = 0; this.on = new Map(); let o = 0; this.loops = Array.from(D.loop_n, n => { const l = line(D.loop_p.subarray(o * 2, (o + n) * 2)); o += n; l.links = []; return l; });
@@ -9,7 +9,7 @@ export class People {
   }
   crowd(i) { let l = this.on.get(i); if (!l) this.on.set(i, l = []); return l; }
   room(i, s, gap = 1.6) { const L = this.loops[i].L; for (const p of this.on.get(i) || []) { const d = Math.abs(p.s - s); if (Math.min(d, L - d) < gap) return false; } return true; }
-  add(i, s) { if (!this.room(i, s, 2.4)) return null; const r = this.rnd, kid = r() < .13, p = { id: ++this.id, loop: i, dir: i & 1 ? 1 : -1, s, kid, pace: (kid ? 1.15 : 1.1) + r() * .42, v: 0, walk: r(), seed: r() * 65536 | 0, x: 0, z: 0, a: 0, st: 0, link: null, way: 0, t: 0, wait: 0, px: 0, pz: 0 }; at(this.loops[i], s, this._p ||= [0, 0]); p.x = this._p[0]; p.z = this._p[1]; this.crowd(i).push(p); this.all.push(p); return p; }
+  add(i, s) { if (!this.room(i, s, 2.4)) return null; const r = this.rnd, p = { id: ++this.id, loop: i, dir: i & 1 ? 1 : -1, s, pace: 1.1 + r() * .42, v: 0, walk: r(), seed: r() * 65536 | 0, x: 0, z: 0, a: 0, st: 0, link: null, way: 0, t: 0, wait: 0, px: 0, pz: 0 }; at(this.loops[i], s, this._p ||= [0, 0]); p.x = this._p[0]; p.z = this._p[1]; this.crowd(i).push(p); this.all.push(p); return p; }
   drop(p) { if (p.loop >= 0) { const l = this.on.get(p.loop); l.splice(l.indexOf(p), 1); } this.all.splice(this.all.indexOf(p), 1); }
   populate(x, z, want, near = 42, far = 118, tries = 4) {
     for (let i = this.all.length - 1; i >= 0; i--) { const p = this.all[i]; if (Math.hypot(p.x - x, p.z - z) > far + 25) this.drop(p); }
@@ -33,13 +33,14 @@ export class People {
         if (p.wait > .7 && (L.kind ? this.traffic.walkOpen(L.id) : this.safe(L, me))) { p.st = 2; p.t = 0; p.go = false; const to = w > 0 ? L.b : L.a, l = this.loops[to]; p.to = to; p.ts = ((w > 0 ? L.sb : L.sa) + (to & 1 ? 1.35 : -1.35) + l.L) % l.L; p.end = at(l, p.ts, [0, 0]); p.far = Math.hypot(p.end[0] - p.x, p.end[1] - p.z); p.from = [p.x, p.z]; const c = this.on.get(p.loop); c.splice(c.indexOf(p), 1); p.loop = -1; } else if (p.wait > 75) { p.st = 0; p.last = L; }
       } else {                                   // crossing, keeping to the left of anyone coming the other way
         const L = p.link, w = p.way, A = p.from, B = p.end, D = p.far, ex = (B[0] - A[0]) / D, ez = (B[1] - A[1]) / D; if (!L.kind) busy[L.id] = 1; let ok = p.t < D - .95 || p.go || (p.go = this.room(p.to, p.ts, 1.9)); for (const q of this.all) if (q !== p && q.st === 2 && q.link === L && q.way === w && q.t > p.t && q.t - p.t < 1.1) ok = false;
+        for (const c of this.traffic.cars) { const dx = p.x + ex * .75 - c.x, dz = p.z + ez * .75 - c.z; if (dx * dx + dz * dz > 49) continue; const co = Math.cos(c.a), si = Math.sin(c.a); if (Math.abs(dx * co + dz * si) < c.h + .45 && Math.abs(-dx * si + dz * co) < (c.bus ? 1.7 : 1.4)) ok = false; }      // a car has stopped on the crossing
         p.v = ok ? p.pace * (L.kind ? 1.3 : 1.12) : 0; p.t += p.v * dt; if (p.t >= D) { p.t = D; p.v = 0; if (this.room(p.to, p.ts, 1)) { p.st = 0; p.loop = p.to; p.s = p.ts; p.dir = p.to & 1 ? 1 : -1; p.last = L; p.link = null; this.crowd(p.to).push(p); } }
         const side = Math.min(1, p.t / 1.2, (D - p.t) / 1.2) * .75; p.x = A[0] + ex * p.t + ez * side; p.z = A[1] + ez * p.t - ex * side; this.face(p, ex, ez, dt);
       }
       // jump clear of a car that comes too close
-      let tx = 0, tz = 0; if (me) for (const m of me) { const dx = p.x + p.px - m.x, dz = p.z + p.pz - m.z, f = dx * m.c + dz * m.s, s = -dx * m.s + dz * m.c, ahead = m.hx + .5 + Math.max(0, m.v) * .35; if (f > -m.hx - .5 - Math.max(0, -m.v) * .35 && f < ahead && Math.abs(s) < m.hz + .5 && Math.abs(m.v) > .3) { const g = (s < 0 ? -1 : 1) * (m.hz + .75 - Math.abs(s)); tx = -m.s * g; tz = m.c * g; p.scare = 1.5; } }
+      let tx = 0, tz = 0; if (me && !this.solid) for (const m of me) { const dx = p.x + p.px - m.x, dz = p.z + p.pz - m.z, f = dx * m.c + dz * m.s, s = -dx * m.s + dz * m.c, ahead = m.hx + .5 + Math.max(0, m.v) * .35; if (f > -m.hx - .5 - Math.max(0, -m.v) * .35 && f < ahead && Math.abs(s) < m.hz + .5 && Math.abs(m.v) > .3) { const g = (s < 0 ? -1 : 1) * (m.hz + .75 - Math.abs(s)); tx = -m.s * g; tz = m.c * g; p.scare = 1.5; } }
       if (tx || tz) { p.px += tx * Math.min(1, dt * 14); p.pz += tz * Math.min(1, dt * 14); } else if (p.scare > 0) p.scare -= dt; else { const k = Math.exp(-dt * 1.2); p.px *= k; p.pz *= k; }
-      p.walk = (p.walk + p.v * dt / (p.kid ? 1.05 : 1.42)) % 1;
+      p.walk = (p.walk + p.v * dt / 1.42) % 1;
     }
   }
   face(p, dx, dz, dt) { const a = Math.atan2(dz, dx); let d = a - p.a; d = Math.atan2(Math.sin(d), Math.cos(d)); p.a += d * Math.min(1, dt * 8); }

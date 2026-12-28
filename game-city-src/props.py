@@ -8,12 +8,13 @@ from geo import polys, lines
 from net import offset_line, heading
 from place import rect, VIC, SEMI, SHOP, PUB
 import traffic
+from roads import style_at
 
 rnd = random.Random(5150)
 # name: (radius on the ground, height, solid for cars)
-KINDS = ['lamp', 'hwlamp', 'tree', 'bigtree', 'conifer', 'car', 'postbox', 'bin', 'bench', 'busstop', 'bikes', 'phone', 'bollard', 'signal', 'give', 'stopsign', 'speed', 'noentry', 'oneway', 'plate', 'beacon', 'stall', 'bush', 'reeds', 'gravestone', 'roundsign', 'skip', 'cone', 'picnic', 'charger', 'cabinet']
+KINDS = ['lamp', 'hwlamp', 'tree', 'bigtree', 'conifer', 'car', 'postbox', 'bin', 'bench', 'busstop', 'bikes', 'phone', 'bollard', 'signal', 'give', 'stopsign', 'speed', 'noentry', 'oneway', 'plate', 'beacon', 'stall', 'bush', 'reeds', 'gravestone', 'roundsign', 'skip', 'cone', 'picnic', 'charger', 'cabinet', 'palm', 'parasol', 'hut', 'kiosk', 'billboard']
 K = {k: i for i, k in enumerate(KINDS)}
-RAD = dict(lamp=.12, hwlamp=.2, tree=1.9, bigtree=3.4, conifer=1.9, postbox=.3, bin=.32, phone=.55, bollard=.12, signal=.14, give=.06, stopsign=.06, speed=.06, noentry=.06, oneway=.06, plate=.1, beacon=.08, bush=.7, reeds=.5, gravestone=.4, roundsign=.5, cone=.2, charger=.25, cabinet=.45)
+RAD = dict(lamp=.12, hwlamp=.2, tree=1.9, bigtree=3.4, conifer=1.9, postbox=.3, bin=.32, phone=.55, bollard=.12, signal=.14, give=.06, stopsign=.06, speed=.06, noentry=.06, oneway=.06, plate=.1, beacon=.08, bush=.7, reeds=.5, gravestone=.4, roundsign=.5, cone=.2, charger=.25, cabinet=.45, palm=1.6, parasol=1.1, hut=1.6, kiosk=1.5, billboard=.5)
 
 def furnish(R, G, W, lanes, C):
     net = R['net']; sp = W['space']; P = W['props']; carr = G['carr']; shapely.prepare(carr); road = G['road']; shapely.prepare(road)
@@ -22,10 +23,10 @@ def furnish(R, G, W, lanes, C):
     for id, d in zeb: zs[id].append(d)
     deck = G['deckzone'].buffer(2); shapely.prepare(deck)
     def put(kind, x, z, ang=0, var=None, foot=None, gap=0.05, onroad=False):
-        r = RAD.get(kind, .5); f = foot or Point(x, z).buffer(r, quad_segs=3); trunk = Point(x, z).buffer(.35 if 'tree' in kind or kind == 'conifer' else min(r, .5))
+        r = RAD.get(kind, .5); f = foot or Point(x, z).buffer(r, quad_segs=3); trunk = Point(x, z).buffer(.35 if 'tree' in kind or kind in ('conifer', 'palm') else min(r, .5))
         if not onroad and carr.intersects(trunk.buffer(.12)): return False
         if blocked.intersects(trunk) or not sp.free(f, ('body', 'prop'), gap): return False
-        if ('tree' in kind or kind in ('conifer', 'lamp', 'hwlamp')) and (rail.intersects(f) or deck.intersects(f)): return False
+        if ('tree' in kind or kind in ('conifer', 'palm', 'lamp', 'hwlamp')) and (rail.intersects(f) or deck.intersects(f)): return False
         P.append((kind, x, z, ang, rnd.randrange(256) if var is None else var)); sp.add(f, 'prop'); return True
     def along(e, off, d):
         """A point beside the road, and the direction facing the road."""
@@ -93,12 +94,12 @@ def furnish(R, G, W, lanes, C):
                 if all(abs(d + dd - q) > 4 for q in zs[e.id]) and put('lamp', x, z, a, 1 if e.cls in ('A', 'B', 'slip', 'ring2') else 0, gap=.15): ok = True; break
             d += gap / (1 if e.cls not in ('A',) else 1.4); k += 1
         if e.c['pave'] and e.tag != 'ring':
-            prob = dict(A=.8, B=.55).get(e.cls, .42 if (e.id * 7919) % 5 else .85); step = 13 if e.cls == 'A' else 17
+            sty = style_at(e.line.interpolate(.5, normalized=True))[0]; palms = sty in ('downtown', 'midtown', 'suburb') and (e.cls != 'L' or e.id % 3 == 0) or e.name in ('Strand Parade', 'Airport Way'); prob = dict(A=.8, B=.55).get(e.cls, .42 if (e.id * 7919) % 5 else .85); step = 13 if e.cls == 'A' else 17
             for s in (1, -1):
                 d = e.ta + 9 + rnd.random() * 6
                 while d < L - e.tb - 8:
                     if rnd.random() < prob and all(abs(d - q) > 9 for q in zs[e.id]):
-                        x, z, a, _ = along(e, s * (w + (.95 if e.cls == 'A' else .75)), d); put('tree', x, z, a, gap=.1)
+                        x, z, a, _ = along(e, s * (w + (.95 if e.cls == 'A' else .75)), d); put('palm' if palms else 'tree', x, z, a, gap=.1)
                     d += step + rnd.random() * 5
     # small things on the pavement
     boxes = []
@@ -131,7 +132,9 @@ def furnish(R, G, W, lanes, C):
                     fwd = off > 0 or e.cls == 'O'
                     if not fwd: an += math.pi
                     f = rect(x, z, an, -.93, .93, -2.35, 2.35)
-                    if sp.free(f, ('body', 'prop', 'car'), .12): W['cars'].append((x, z, an, rnd.randrange(65536))); sp.add(f, 'car')
+                    if sp.free(f, ('body', 'prop', 'car'), .12):
+                        look = rnd.randrange(65536)
+                        if e.ta + 13 <= d <= L - e.tb - 13: W['cars'].append((x, z, an, look)); sp.add(f, 'car')      # none right where cars come out of a turn
                 d += 5.5 + rnd.random() * .9
     # belisha beacons at zebras
     for id, d in zeb:
@@ -168,11 +171,20 @@ def furnish(R, G, W, lanes, C):
                 if m == 'park' and aero.contains(pt) or pitches.intersects(pt.buffer(2)): continue
                 r = rnd.random()
                 if math.hypot(x - hill['x'], z - hill['z']) < hill['r'] + 4: continue
-                k = 'reeds' if m == 'marsh' and r < .8 else 'tree' if m in ('plaza', 'yard') else ('bigtree' if r < .5 else 'tree' if r < .75 else 'conifer' if r < .85 else 'bush') if m in ('park', 'meadow') else 'tree' if r < .55 else 'bush'
+                warm = style_at(pt)[0] in ('downtown', 'midtown', 'suburb', 'villas'); k = 'palm' if warm and r < (.8 if m in ('plaza', 'yard') else .3) else 'reeds' if m == 'marsh' and r < .8 else 'tree' if m in ('plaza', 'yard') else ('bigtree' if r < .5 else 'tree' if r < .75 else 'conifer' if r < .85 else 'bush') if m in ('park', 'meadow') else 'tree' if r < .55 else 'bush'
                 f = Point(x, z).buffer(RAD[k], quad_segs=3)
                 if not sp.free(f, ('body', 'prop', 'car') + (('plot',) if m != 'garden' else ()), .4) or road.intersects(pt.buffer(.8)): continue
                 if m == 'garden' and not sp.free(pt.buffer(RAD[k] * .6), ('plot',)): continue       # house gardens grow their own
                 put(k, x, z, rnd.random() * 6.28, gap=.4)
+    # the beach: parasols on the sand, lifeguard huts, kiosks and palms along the promenade
+    for i in range(130):
+        x, z = -400 + rnd.random() * 1240, 2284 + rnd.random() * 130
+        if abs(x - 210) > 16: put('parasol', x, z, rnd.random() * 6.28, gap=2.4)
+    for x in range(-340, 860, 170): put('hut', x, 2404, math.pi / 2, gap=1)
+    for i, x in enumerate(range(-425, 870, 14)):
+        if i % 9 == 4: put('kiosk', x, 2266, -math.pi / 2, gap=.5)
+        elif i % 9 == 7: put('bench', x, 2269, math.pi / 2, None, rect(x, 2269, math.pi / 2, -.9, .9, -.35, .35))
+        else: put('palm', x, 2268.5, rnd.random() * 6.28)
     for path in [g for m, g in W['ground'] if m == 'path']:
         for p in polys(path):
             if p.area < 60: continue

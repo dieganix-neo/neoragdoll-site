@@ -10,10 +10,12 @@ from geo import polys, lines
 from net import CLASSES
 
 rnd = random.Random(20261228)
-VIC, SEMI, SHOP, PUB, SLAB, TOWER, FLATS, OFFICE, SHED, POSTWAR, GARAGE = range(11)
-STOREY = {VIC: 3.0, SEMI: 2.8, SHOP: 3.3, PUB: 3.6, SLAB: 2.8, TOWER: 2.8, FLATS: 3.0, OFFICE: 3.9, SHED: 7.0, POSTWAR: 2.7, GARAGE: 2.5}
+VIC, SEMI, SHOP, PUB, SLAB, TOWER, FLATS, OFFICE, SHED, POSTWAR, GARAGE, BUNGALOW, VILLA, SKY, DECO = range(15)
+STOREY = {VIC: 3.0, SEMI: 2.8, SHOP: 3.3, PUB: 3.6, SLAB: 2.8, TOWER: 2.8, FLATS: 3.0, OFFICE: 3.9, SHED: 7.0, POSTWAR: 2.7, GARAGE: 2.5, BUNGALOW: 3.2, VILLA: 3.3, SKY: 3.9, DECO: 3.4}
 
 SCHOOLS = 'Alder Kestrel Lantern Mallow Osprey Quarry Linden Heron Saffron Tidewell Rowan Bluebell Copperfield Lapwing Marlow Juniper Skylark Bramble Fernhill Kingfisher Larkspur Thistle Orchard Willowmere Hazel Primrose Starling Foxglove Cobbler Wren Meadowsweet Chandler'.split()
+
+SHORE0, SHORE1 = 2430, 2500           # where the beach starts to slope, and where it meets the sea
 
 def rect(x, z, ang, x0, x1, y0, y1):
     """Rectangle in a building's own frame: x to its right as you face the front, y outwards from the front wall."""
@@ -70,18 +72,19 @@ def place(R, G, solids):
     mat('water', lake); W['lakes'] = [lake]; mat('path', pathp); mat('park', P.difference(unary_union([lake, pathp]))); sp.add(lake, 'body')
     land('hill', **{k: hill[k] for k in ('x', 'z')}, r=hill['r'], h=hill['h'], name='Lookout Hill'); sp.add(disc(hill['x'], hill['z'], hill['r'] * .985), 'hill')
     land('bandstand', 850, -1010, 0, [disc(850, -1010, 5.5)], 'Fallow Park Bandstand'); land('cafe', 1262, -1012, .2, [rect(1262, -1012, .2, -9, 9, -7, 0)], 'Lakeside Cafe')
-    # docks: two basins, cranes, containers, warehouses, a big wheel
-    D = zone['docks'].union(ZONES['docks'].difference(unary_union([noroad.buffer(1.5), R['hwland']]))); D = unary_union([p for p in polys(D)]).difference(water)
-    dock_n = G['road'].intersection(box(-560, 2170, 700, 2300)).bounds[3] if False else 2262
-    basins = [box(-420, 2300, 20, 2380), box(180, 2300, 640, 2380)]; mouth = [box(-60, 2380, 0, 2520), box(560, 2380, 620, 2520)]
-    bas = unary_union(basins + mouth).difference(water); W['lakes'] += polys(bas); mat('water', bas); mat('yard', D.difference(bas)); sp.add(bas, 'body')
-    for i, x in enumerate((-380, -290, -200, 230, 330, 430)): land('crane', x, 2291, 0, [rect(x, 2291, math.pi / 2, -7, 7, -5, 5)], 'Quay cranes' if i == 0 else None)
-    for gx in (-420, 60, 90, 645, 675, 705):
-        for k in range(3 if gx > 600 or 0 < gx < 100 else 0):
-            z = 2300 + k * 28; f = rect(gx + 12, z + 6, 0, -10, 10, -12.4, 0)
-            if not noroad.intersects(f) and body(f, 1): land('containers', gx + 12, z + 6, 0, [f], None, seed=rnd.randrange(999))
-    for i, x in enumerate((-400, -330, -260, -190)): land('warehouse', x + 27, 2392, -math.pi / 2, [rect(x + 27, 2392, -math.pi / 2, -27, 27, -34, 0)], 'Old Tea Warehouses' if i == 0 else None, w=54, d=34, h=17)
-    land('wheel', 290, 2440, 0, [rect(290, 2440, 0, -22, 22, -8, 8)], 'Eastmere Eye', r=52)
+    # the port: cranes on the quay, containers and warehouses
+    D = zone['docks'].union(ZONES['docks'].difference(unary_union([noroad.buffer(1.5), R['hwland']]))); D = unary_union([p for p in polys(D)]).difference(water); mat('yard', D)
+    for i, x in enumerate((-860, -780, -700, -620, -540)): land('crane', x, 2487, 0, [rect(x, 2487, math.pi / 2, -7, 7, -5, 5)], 'Mere Port' if i == 2 else None)
+    for gx in range(-880, -470, 34):
+        for gz in range(2300, 2470, 24):
+            f = rect(gx + 12, gz + 6, 0, -10, 10, -12.4, 0)
+            if rnd.random() < .5 and D.contains(f.buffer(2)) and body(f, 1): land('containers', gx + 12, gz + 6, 0, [f], None, seed=rnd.randrange(999))
+    # the beach: a promenade, flat sand, then a slope into the sea; the pier; the big wheel
+    BZ = ZONES['beach'].difference(unary_union([noroad, R['hwland']])).difference(water); wet = box(-440, SHORE1, 880, 2620)
+    prom, flat, slope = BZ.intersection(box(-440, 2085, 880, 2272)), BZ.intersection(box(-440, 2272, 880, SHORE0)), box(-440, SHORE0, 880, SHORE1)
+    wheel_pad = box(560, 2272, 680, 2330); mat('plaza', prom.union(wheel_pad)); mat('sand', flat.difference(wheel_pad)); mat('shoreline', slope); W['wet'] = wet
+    land('wheel', 620, 2301, 0, [rect(620, 2301, 0, -22, 22, -8, 8)], 'Eastmere Wheel', r=52)
+    land('pier', 210, 2425, 0, None, 'Strand Pier', w=26, d=190); land('beach', -120, 2340, 0, None, 'Strand Beach'); land('beach', 420, 2350, 0, None, None)
     # airport
     A = zone['airport'].difference(G['water']); run = box(1010, 2368, 2700, 2412); taxi = unary_union([box(1060, 2322, 2650, 2338), box(1060, 2322, 1080, 2370), box(2630, 2322, 2650, 2370), box(1840, 2322, 1860, 2370)]); apron = box(1330, 2205, 2180, 2322)
     hard = unary_union([taxi, apron]).difference(run); mat('runway', run); mat('yard', hard.intersection(A)); mat('park', A.difference(unary_union([run, hard]))); sp.add(run, 'body'); sp.add(taxi, 'body')
@@ -139,13 +142,13 @@ def place(R, G, solids):
         if B.area < 900: mat('park', B); blockinfo.append((B, 'pocket')); continue
         roll = rnd.random()
         # some blocks are something else entirely
-        if style in ('terrace', 'semis', 'estate') and 4500 < B.area < 16000 and roll < .05:
+        if style in ('terrace', 'semis', 'estate', 'suburb') and 4500 < B.area < 16000 and roll < .05:
             path = LineString([B.centroid, B.exterior.interpolate(0)]).buffer(1.4).intersection(B); mat('path', path); mat('park', B.difference(path)); blockinfo.append((B, 'park')); continue
-        if style in ('terrace', 'semis', 'estate') and 7000 < B.area and roll > .965:
+        if style in ('terrace', 'estate', 'suburb') and 7000 < B.area and roll > .965:
             mr = B.minimum_rotated_rectangle; co = list(mr.exterior.coords); a = max(((math.dist(co[i], co[i + 1]), i) for i in range(2)))[1]; th = math.atan2(co[a + 1][1] - co[a][1], co[a + 1][0] - co[a][0])
             cp = B.centroid; f = rect(cp.x, cp.y, th + math.pi / 2, -24, 24, -9, 9)
             if inner.buffer(-3).contains(f) and body(f, 2):
-                land('school', cp.x, cp.y, th + math.pi / 2, [f], SCHOOLS[sum(l['kind'] == 'school' for l in W['land']) % len(SCHOOLS)] + ' Primary School' if rnd.choice('abcdef') else '', w=48, d=18); mat('yard', B); blockinfo.append((B, 'school')); W['walls'].append(('rail', [tuple(p) for p in B.buffer(-.4).exterior.simplify(.1).coords])); continue
+                land('school', cp.x, cp.y, th + math.pi / 2, [f], SCHOOLS[sum(l['kind'] == 'school' for l in W['land']) % len(SCHOOLS)] + ' Community Hall' if rnd.choice('abcdef') else '', w=48, d=18); mat('yard', B); blockinfo.append((B, 'school')); W['walls'].append(('rail', [tuple(p) for p in B.buffer(-.4).exterior.simplify(.1).coords])); continue
         ext = B.exterior.simplify(.22); pts = list(ext.coords)
         if ext.is_ccw: pts = pts[::-1]                # now the inside is always on the same hand
         segs = []
@@ -193,7 +196,7 @@ def place(R, G, solids):
         G1 = (13, 11, 9, 7.5, 6, 4.5, 3)
         segs.sort(key=lambda g: ({'A': 0, 'B': 1}.get(g['cls'], 2), -g['L']))
         ground_m = 'garden'; wallkind = 'brick'
-        if style in ('terrace', 'semis', 'mixed', 'estate', 'newbuild'):
+        if style in ('terrace', 'semis', 'mixed', 'estate', 'newbuild', 'suburb'):
             for g in segs:
                 if g['cls'] == 'A' and rnd.random() < .78 or g['cls'] == 'B' and rnd.random() < .26 or style == 'mixed' and g['cls'] and rnd.random() < .5:
                     row(g, SHOP, lambda r: 5.6 + (r * 37 % 10) * .13, 11, 0, lambda: 3 if rnd.random() < .75 else 2, (6, 4, 2.5), lambda: rnd.randint(6, 14), lambda: rnd.choice([1.6, 2.4, 3.4])); g['done'] = True
@@ -207,7 +210,13 @@ def place(R, G, solids):
             for g in segs:
                 if g.get('done') or g['cls'] is None: continue
                 row(g, SEMI, lambda r: 6.4, 8.8, 5.6, lambda: 2, G1 + (2,), lambda: 2, lambda: 2.9)
-        elif style in ('estate', 'newbuild', 'industrial', 'downtown'):
+        elif style in ('suburb', 'villas'):
+            wallkind = 'hedge' if style == 'villas' or rnd.random() < .4 else None
+            for g in segs:
+                if g.get('done') or g['cls'] is None: continue
+                if style == 'villas': row(g, VILLA, lambda r: 13.5 + r % 4, 11, 7.0, lambda: 2, (14, 11, 8, 5, 3), lambda: 1, lambda: rnd.uniform(4, 8))
+                else: row(g, BUNGALOW, lambda r: 9.5 + r % 4 * .8, 9.5, 5.6, lambda: 1 if rnd.random() < .72 else 2, (13, 10, 7, 5, 3), lambda: 1, lambda: rnd.uniform(2.6, 4.4))
+        elif style in ('estate', 'newbuild', 'industrial', 'downtown', 'midtown'):
             mr = B.minimum_rotated_rectangle; co = list(mr.exterior.coords); a = max(((math.dist(co[i], co[i + 1]), i) for i in range(2)))[1]; th = math.atan2(co[a + 1][1] - co[a][1], co[a + 1][0] - co[a][0]); cp = B.centroid
             R2 = B.length / 2
             def scatter(kind, w, d, stf, margin, gap, tries, most, turn=0):
@@ -237,9 +246,17 @@ def place(R, G, solids):
                 for k, (kd, nm, r, h) in enumerate(towers_left):
                     x, z = cp.x, cp.y; f = rect(x, z, th, -r, r, -r, r)
                     if B.contains(f.buffer(5)) and body(f, 6): land(kd, x, z, th, [f], nm, r=r, h=h); plots.append(f); towers_left.pop(k); break
-                for w, d in ((32, 24), (24, 20)): scatter(OFFICE, w, d, lambda: rnd.choice([7, 9, 11, 14, 18, 24]), 4, 9, 45, 3, .4)
-                for g in segs:
-                    if g['cls'] and g['L'] > 30: row(g, OFFICE, lambda r: 22 + r % 5 * 2, 18, 2.5, lambda: rnd.choice([5, 6, 8, 9]), (0,), lambda: 1, lambda: rnd.uniform(5, 9), gap=5)
+                # the closer to the middle, the taller
+                near = 1 - min(1, math.hypot(cp.x - 640, cp.y - 1560) / 820) if style == 'downtown' else 0
+                tall = lambda: int(8 + near * 40 * (.35 + .65 * rnd.random() ** .7) + rnd.randint(0, 6))
+                if style == 'downtown':
+                    for w, d in ((36, 32), (30, 28), (26, 24)): scatter(SKY, w, d, tall, 3.5, 7, 60, 4, .3)
+                    for g in segs:
+                        if g['cls'] and g['L'] > 26: row(g, SKY if near > .3 and rnd.random() < .5 else DECO, lambda r: 20 + r % 6 * 2, 18, 1.2, lambda: rnd.randint(4, 9) if near < .3 or rnd.random() < .6 else tall(), (0,), lambda: 1, lambda: rnd.uniform(3, 7), gap=2.5)
+                else:
+                    scatter(SKY, 26, 24, lambda: rnd.randint(9, 17), 4, 9, 30, 1, .4)
+                    for g in segs:
+                        if g['cls'] and g['L'] > 20: row(g, DECO if rnd.random() < .8 else OFFICE, lambda r: 16 + r % 6 * 2, 15, .8, lambda: rnd.randint(2, 6), (0,), lambda: rnd.randint(1, 3), lambda: rnd.uniform(3, 7), gap=0)
         # what is left behind the houses, if it is big, becomes a playing field, allotments or a green
         if ground_m == 'garden' and B.area > 9000:
             hollow = B.buffer(-5).difference(unary_union(plots).buffer(16) if plots else Point(0, 0)).buffer(-13).buffer(13)

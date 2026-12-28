@@ -28,7 +28,7 @@
     tool('chess', 'Chess', 'chess', 'lime', 640, 880, 'puzzles review trainer coach stockfish'),
     tool('cool-letters', 'Cool Letters', 'letters', 'purple', 760, 720, 'fancy text font cursive'),
     tool('cps-test', 'CPS test', 'cps', 'cyan', 760, 720, 'clicks per second speed'),
-    tool('game-city', 'Eastmere', 'city', 'green', 1180, 820, 'game city drive car driving 3d map streets london'),
+    tool('game-city', 'Eastmere', 'city', 'green', 1180, 820, 'game city drive car driving 3d map streets open world shooting ragdoll police'),
     tool('file-compressor', 'File compressor', 'compress', 'orange', 760, 520, 'smaller shrink size zip'),
     tool('file-converter', 'File converter', 'convert', 'cyan', 760, 520, 'png jpg mp3 mp4 image audio video'),
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },

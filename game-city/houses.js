@@ -1,8 +1,8 @@
 // Turns one line of the city's data (a plot, a size, a kind, a seed) into a building.
 // lod 0: everything, for the street you are in. lod 1: walls, windows, doors, roofs. lod 2: a painted box with the right roof, for the distance.
-import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228022632';
-export const VIC = 0, SEMI = 1, SHOP = 2, PUB = 3, SLAB = 4, TOWER = 5, FLATS = 6, OFFICE = 7, SHED = 8, POSTWAR = 9, GARAGE = 10;
-export const STOREY = [3.0, 2.8, 3.3, 3.6, 2.8, 2.8, 3.0, 3.9, 7.0, 2.7, 2.5];
+import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228033018';
+export const VIC = 0, SEMI = 1, SHOP = 2, PUB = 3, SLAB = 4, TOWER = 5, FLATS = 6, OFFICE = 7, SHED = 8, POSTWAR = 9, GARAGE = 10, BUNGALOW = 11, VILLA = 12, SKY = 13, DECO = 14;
+export const STOREY = [3.0, 2.8, 3.3, 3.6, 2.8, 2.8, 3.0, 3.9, 7.0, 2.7, 2.5, 3.2, 3.3, 3.9, 3.4];
 const DOORS = [0x1f3a5f, 0x7a1c22, 0x1e5a3a, 0x2b2b30, 0xd8a92a, 0x5a2a6a, 0x2f7f8f, 0xe9e6dc, 0xb5482a, 0x8fb3c4, 0x4a5a3a, 0xc24a6a, 0x3a3f8a, 0xf0c4b4];
 const PAINT = [0xf2efe6, 0xe6d9b8, 0xc9d6d9, 0xe8c9b8, 0xd9e2c8, 0xf0dc9a, 0xb9cbe0, 0xd9b8c4, 0xffffff, 0xe0e0dc];
 const STOCK = [0xfff4dc, 0xf0dfc0, 0xe6d2b0, 0xd8c6a8, 0xfae6c6, 0xcdbb9e], RED = [0xffffff, 0xf0d8cc, 0xe6c6b8, 0xd8b8aa];
@@ -13,10 +13,10 @@ const roof = (k, P, layer, c, lod) => { k.slope(P, layer, c); if (!lod) k.slope(
 export function building(k, b, lod, extra) {
   const r = rng(b.seed + 1), run = rng(b.run * 31 + 7); k.at(b.x, b.y, b.z, b.a);
   const h = b.st * STOREY[b.kind];
-  if (lod === 2) return far(k, b, h, run, r);
-  [vic, semi, shop, pub, slab, tower, flats, office, shed, postwar, garage][b.kind](k, b, lod, r, run, extra);
+  if (lod === 2) return b.kind === SKY ? sky(k, b, 2, r, run) : far(k, b, h, run, r);
+  [vic, semi, shop, pub, slab, tower, flats, office, shed, postwar, garage, bungalow, villa, sky, deco][b.kind](k, b, lod, r, run, extra);
 }
-export function buildingHeight(b) { const h = b.st * STOREY[b.kind]; return h + ({ 0: 2.7, 1: 3, 2: .9, 3: 3, 8: 1.8, 9: 2 }[b.kind] || 1); }
+export function buildingHeight(b) { const h = b.st * STOREY[b.kind]; return h + ({ 0: 2.7, 1: 3, 2: .9, 3: 3, 8: 1.8, 9: 2, 11: 1.9, 12: .6, 13: 2, 14: 1.1 }[b.kind] || 1); }
 
 // ---------- shared parts ----------
 function win(k, u, y, w, h, v, lod, r, o = {}) {
@@ -233,10 +233,70 @@ function garage(k, b, lod, r) {
   for (let i = 0; i < n; i++) { const u = -hu + (i + .5) * w / n; k.wall(u - 1.2, u + 1.2, .05, 2.1, .02, T.shutter, pick(r, [0x4a7aa8, 0x3a7a5a, 0xa84a3a, 0xffffff, 0xd8b040])); if (!lod && r() < .35) { const g = r() * 16 | 0, x = g % 4 / 4, y = 1 - (g >> 2) / 4; k.wall(u - 1, u + 1, .3, 1.8, .035, T.graffiti, 0xffffff, 1, true, 0, [x, y - .25, x + .25, y]); } }
 }
 
+// ---------- the sunny side: bungalows, hillside villas, the towers of downtown and the painted blocks round it ----------
+const SUNNY = [0xf6e3c0, 0xf2c9a8, 0xf0b8a0, 0xcfe4dc, 0xf7efd8, 0xf3d58c, 0xd8e2ee, 0xe9c4c4, 0xfaf6ec, 0xc9dcb8], ROOFS = [0xf0b090, 0xd89878, 0xb8a8a0, 0xe8c0a0, 0xa89890], VILLAS = [0xfaf8f2, 0xf2ede2, 0xe6e2da, 0xd9d2c6], NEON = [0xff4f8a, 0x3fd8ff, 0xffb43a, 0x7a5cff, 0x4affa0, 0xff6a3a];
+const drive = (k, u, w, f) => k.box(u - w / 2, u + w / 2, -.12, .035, .05, f, T.concrete, 0xe0dcd2, 'flrt');
+function bungalow(k, b, lod, r, run, extra) {
+  const { w, d } = b, hu = w / 2, two = b.st > 1, h = two ? 5.7 : 3.0, c = pick(r, SUNNY), wood = r() < .3, wl = wood ? T.wood : T.render, rc = pick(r, ROOFS), s = r() < .5 ? 1 : -1, gu = s * (hu - 1.75), trim = r() < .5 ? 0xffffff : shade(c, .62), f = b.f || 5;
+  for (const [v, o] of [[0, 1], [-d, -1]]) k.wall(-hu, hu, -1.4, h, v, wl, c, o); for (const q of [-1, 1]) k.side(-d, 0, -1.4, h, q * hu, wl, c, q); gable(k, w, d, h, 1.7, T.tile, rc, wl, c, { ...b, fl: 0 }, { eave: .45 }, lod);
+  // garage, door, windows
+  k.wall(gu - 1.35, gu + 1.35, .04, 2.3, .03, T.shutter, pick(r, [0xffffff, 0xf0ece0, 0xc8d4dc, 0xb89878]));
+  const du = gu - s * 2.55; k.wall(du - .5, du + .5, .06, 2.15, .03, T.door, pick(r, DOORS), 1, true); const wu = -s * (hu - 1.9), o = { trim, depth: .06, lintel: .1 }; win(k, wu, .85, 2.3, 1.35, 0, lod, r, o); if (w > 11) win(k, wu + s * 2.7, .85, 1.3, 1.35, 0, lod, r, o);
+  if (two) for (const u of [-hu * .6, 0, hu * .6]) win(k, u, 3.75, 1.7, 1.25, 0, lod, r, o); for (const u of [-hu * .55, hu * .1, hu * .6]) win(k, u, .85, 1.8, 1.3, -d, lod, r, { ...o, out: -1 }); for (const q of [-1, 1]) for (const v of [-d * .3, -d * .7]) k.side(v - .7, v + .7, 1, 2.2, q * (hu + .02), pick(r, WINS), 0xffffff, q, true, 1 + r() * 125 | 0);
+  if (lod) return; drive(k, gu, 3, f); k.box(du - .55, du + .55, -.12, .04, .05, f, T.paving, 0xe8e0d0, 'flrt');
+  // porch over the door
+  const p0 = Math.min(du - .9, wu - 1.4), p1 = Math.max(du + .9, wu + 1.4); k.box(p0, p1, 2.55, 2.72, .02, 1.9, T.plain, trim); for (const u of [p0 + .12, p1 - .12]) k.box(u - .09, u + .09, 0, 2.55, 1.65, 1.83, T.plain, trim, 'fblr'); k.box(p0, p1, -.3, .05, .02, 1.9, T.concrete, 0xd8d0c0, 'flrt');
+  if (r() < .5 && extra) extra.push([b, gu, f - 2.75, r() * 65535 | 0]); for (let i = 0; i < 3; i++) k.blob(wu - 1.2 + i * 1.2, .35, 2.5, .5, .45, T.foliage, pick(r, [0x9ab86a, 0x7fa858, 0xc8a0b0]), i + 3, 7, 4); if (r() < .6) { k.box(-s * hu + s * .4 - .06, -s * hu + s * .4 + .06, 0, 1.05, f - .5, f - .38, T.plain, 0xf0f0ea, 'fblr'); k.box(-s * hu + s * .4 - .12, -s * hu + s * .4 + .12, 1.05, 1.32, f - .7, f - .2, T.plain, pick(r, NEON.slice(2))); }
+  if (b.g > 7 && r() < .4) { k.box(-2.8, 2.8, -.12, .06, -d - 6.6, -d - 2, T.paving, 0xf0ece2, 'fblrt'); k.flat(-2.3, 2.3, -d - 6.1, -d - 2.5, .075, T.sheen, 0x4fc0d0); }
+}
+function villa(k, b, lod, r, run, extra) {
+  const { w, d } = b, hu = w / 2, S = STOREY[VILLA], c = pick(r, VILLAS), s = r() < .5 ? 1 : -1, warm = pick(r, [0xc89868, 0xa87848, 0x8a8a8a]), f = b.f || 6, g = (u0, u1, y0, y1, v, o = 1) => { k.wall(u0, u1, y0, y1, v + .02 * o, T.office, 0xe8f4f8, o, true, 1 + r() * 125 | 0, [0, 0, Math.max(1, Math.round((u1 - u0) / 1.8)), 1]); };
+  // two boxes, the upper one pushed sideways, with a wooden wall and long panes of glass
+  const a0 = -hu, a1 = hu, t0 = s > 0 ? -hu + w * .3 : -hu, t1 = s > 0 ? hu : hu - w * .3; const box = (u0, u1, y0, y1, v0, v1, L, col) => k.box(u0, u1, y0, y1, v0, v1, L, col, 'fblrt');
+  box(a0, a1, -1.8, S, -d, -1.4, T.render, c); box(t0, t1, S, S * 2, -d + .8, 0, T.render, c); k.flat(t0, t1, -1.4, 0, S, T.render, shade(c, .85), -1); box(a0 - .15, a1 + .15, S - .1, S + .18, -d - .1, -1.2, T.plain, 0xffffff); box(t0 - .3, t1 + .3, S * 2, S * 2 + .26, -d + .5, .4, T.plain, 0xffffff); k.flat(t0 - .3, t1 + .3, -d + .5, .4, S * 2, T.plain, 0xe0dcd4, -1);
+  const gu = -s * (hu - 2.9); k.wall(gu - 2.4, gu + 2.4, .04, 2.6, -1.37, T.wood, warm); g(s > 0 ? -hu + 6.2 : -hu + .5, s > 0 ? hu - .5 : hu - 6.2, .15, S - .45, -1.4); g(t0 + .5, t1 - .5, S + .35, S * 2 - .4, 0); g(-hu + .6, hu - .6, .1, S - .4, -d, -1); g(t0 + .6, t1 - .6, S + .4, S * 2 - .4, -d + .8, -1);
+  for (const q of [-1, 1]) k.box(q * (hu - .12) - .1, q * (hu - .12) + .1, 0, S, -.35, -.15, T.plain, 0xffffff, 'fblr'); if (lod) return; drive(k, gu, 5, f); if (extra && r() < .7) extra.push([b, gu + (r() < .5 ? 1.2 : -1.2), f - 3.4, r() * 65535 | 0]); for (let i = 0; i < 5; i++) k.blob(s * (1 + i * 1.1), .4, 1.2, .55, .5, T.foliage, 0x8fb070, i + 2, 7, 4);
+  k.box(t0, t1, S * 2 + .26, S * 2 + .3, -d + .6, .3, T.plain, 0xffffff, 't'); if (b.g > 6) { k.box(-hu + .6, hu - .6, -.6, .08, -d - b.g + .8, -d - .1, T.wood, 0xd8b890, 'fblrt'); k.flat(-hu + 1.6, hu - 1.6, -d - Math.min(b.g - 1.4, 7), -d - 2, .095, T.sheen, 0x46b8cc); }
+}
+// Glass or stone from the pavement to the clouds. Every floor band has its own lights at night.
+function sky(k, b, lod, r, run) {
+  const { w, d } = b, hu = w / 2, S = STOREY[SKY], n = b.st, H = n * S, style = b.seed % 6, step = lod === 2 ? 6 : lod ? 2 : 1, tint = pick(r, [0xbfe0f0, 0x9cc4dc, 0xc8e8e0, 0xe8d8c0, 0x88a8c0, 0xd8e4f0]), stone = pick(r, [0xe8dcc8, 0xd8c4a8, 0xc8bcb0, 0xf0e8dc]), V = -d / 2;
+  const tier = (hw, hd, f0, f1, solid) => { const nu = Math.max(1, Math.round(hw * 2 / 3)), nd = Math.max(1, Math.round(hd * 2 / 3));
+    if (solid && lod < 2) { for (const [v, o] of [[V + hd, 1], [V - hd, -1]]) k.wall(-hw, hw, f0 * S, f1 * S + 1, v, T.concrete, stone, o); for (const s of [-1, 1]) k.side(V - hd, V + hd, f0 * S, f1 * S + 1, s * hw, T.concrete, stone, s); }
+    for (let f = f0; f < f1; f += step) { const g = Math.min(f1, f + step), y0 = f * S, y1 = g * S, m = g - f;
+      if (solid && lod < 2) { const bw = hw * 2 / nu, bd = hd * 2 / nd; for (const [v, o] of [[V + hd + .03, 1], [V - hd - .03, -1]]) for (let i = 0; i < nu; i += lod ? nu : 1) { const e = lod ? nu : 1; k.wall(-hw + i * bw + bw * .2, -hw + (i + e) * bw - bw * .2, y0 + .5, y1 - .3, v, T.office, tint, o, true, 1 + r() * 125 | 0, [0, 0, e, m]); } for (const s of [-1, 1]) k.face([[s * (hw + .03), y0 + .5, V - hd + bd * .2], [s * (hw + .03), y0 + .5, V + hd - bd * .2], [s * (hw + .03), y1 - .3, V + hd - bd * .2], [s * (hw + .03), y1 - .3, V - hd + bd * .2]], [s, 0, 0], T.office, tint, [[0, 0], [nd, 0], [nd, m], [0, m]], 1 + r() * 125 | 0); }
+      else { const c = solid ? stone : tint; for (const [v, o] of [[V + hd, 1], [V - hd, -1]]) k.wall(-hw, hw, y0, y1, v, T.office, c, o, true, 1 + r() * 125 | 0, [0, 0, nu, m]); for (const s of [-1, 1]) k.face([[s * hw, y0, V - hd], [s * hw, y0, V + hd], [s * hw, y1, V + hd], [s * hw, y1, V - hd]], [s, 0, 0], T.office, c, [[0, 0], [nd, 0], [nd, m], [0, m]], 1 + r() * 125 | 0); } }
+    k.flat(-hw, hw, V - hd, V + hd, f1 * S, T.concrete, 0xa8a8a8); if (!lod || solid) for (const [v, o] of [[V + hd, 1], [V - hd, -1]]) k.box(-hw, hw, f1 * S - .3, f1 * S + 1, Math.min(v, v - o * .3), Math.max(v, v - o * .3), T.plain, solid ? stone : 0xd0d8dc, 'fbt'); };
+  const top = (y, hw) => { if (lod === 2) return; k.box(-hw * .5, hw * .5, y, y + 3.4, V - hw * .4, V + hw * .4, T.metal, 0xb0b8bc); };
+  const glow = pick(run, [...NEON, 0xfff0d0, 0xfff0d0]);
+  if (style === 0 || n < 12) { tier(hu, d / 2, 1, n); top(H, hu); if (lod < 2) for (let i = 0; i <= 4; i++) { const u = -hu + i * w / 4; for (const [v0, v1] of [[0, .5], [-d - .5, -d]]) k.box(u - .14, u + .14, S, H + 1.4, v0, v1, T.plain, 0xe4eaee, 'fblrt'); } }
+  else if (style === 1) { const a = Math.round(n * .55), c = Math.round(n * .82); tier(hu, d / 2, 1, a, true); tier(hu * .76, d * .38, a, c, true); tier(hu * .5, d * .25, c, n, true); k.tube(0, V, H, H + 14, .5, .05, T.plain, 0xe8e0d0, 6); if (lod < 2) for (const q of [0, 1, 2]) k.box(-hu * .5 - .1, hu * .5 + .1, H - 2 - q * 3, H - 1.6 - q * 3, V - d * .25 - .1, V + d * .25 + .1, T.plain, glow, 'fblr', 1); }
+  else if (style === 2) { const a = Math.round(n * .7); tier(hu, d / 2, 1, a); tier(hu * .8, d * .4, a, n); top(H, hu * .8); k.box(-hu * .8 - .15, hu * .8 + .15, H - .5, H + .5, V - d * .4 - .15, V + d * .4 + .15, T.plain, glow, 'fblr', 1); }
+  else if (style === 3) { tier(hu, d / 2, 1, n, true); top(H, hu); }
+  else if (style === 4) { const a = Math.round(n * .9); for (const s of [-1, 1]) if (lod < 2) for (const q of [-1, 1]) k.box(s * hu - .5, s * hu + .5, 0, H, V + q * d / 2 - .5, V + q * d / 2 + .5, T.plain, 0x4a545c, 'fblrt'); tier(hu, d / 2, 1, a); tier(hu * .6, d * .3, a, n); k.slope([[-hu * .6, H, V + d * .3], [hu * .6, H, V + d * .3], [hu * .6, H + 7, V - d * .3], [-hu * .6, H + 7, V - d * .3]], T.office, tint); for (const s of [-1, 1]) k.face([[s * hu * .6, H, V + d * .3], [s * hu * .6, H, V - d * .3], [s * hu * .6, H + 7, V - d * .3]], [s, 0, 0], T.plain, 0x8a9aa4, [[0, 0], [1, 0], [1, 1]]); k.wall(-hu * .6, hu * .6, H, H + 7, V - d * .3, T.plain, 0x8a9aa4, -1); }
+  else { let f = 1, i = 0; while (f < n) { const g = Math.min(n, f + 5), q = i++ % 2 ? .93 : 1; tier(hu * q, d / 2 * q, f, g); f = g; } top(H, hu); }
+  // street level: tall lobby glass, dark columns, a canopy
+  for (const [v, o] of [[0, 1], [-d, -1]]) { k.wall(-hu, hu, -1, .3, v, T.concrete, 0x9a9a9a, o); k.wall(-hu, hu, .3, S, v, T.office, 0xe8f0f2, o, true, 8, [0, 0, Math.round(w / 2.4), 1]); } for (const s of [-1, 1]) { k.side(-d, 0, -1, .3, s * hu, T.concrete, 0x9a9a9a, s); k.face([[s * hu, .3, -d], [s * hu, .3, 0], [s * hu, S, 0], [s * hu, S, -d]], [s, 0, 0], T.office, 0xe8f0f2, [[0, 0], [Math.round(d / 2.4), 0], [Math.round(d / 2.4), 1], [0, 1]], 8); }
+  if (lod === 2) return; k.flat(-hu, hu, -d, 0, S, T.concrete, 0x888888); for (let i = 0; i <= 4; i++) { const u = -hu + .4 + i * (w - .8) / 4; for (const v of [-.2, -d + .2]) k.box(u - .35, u + .35, -.5, S, v - .3, v + .3, T.plain, 0x3a4046, 'fblr'); } k.box(-3.2, 3.2, 3.3, 3.55, 0, 2.6, T.plain, 0x30363c, 'fblrtd'); k.box(-3.1, 3.1, 3.36, 3.48, 2.6, 2.64, T.plain, glow, 'f', 1);
+}
+// Two to six floors, painted, shops below, a neon line that comes on at night.
+function deco(k, b, lod, r, run) {
+  const { w, d } = b, hu = w / 2, S = STOREY[DECO], n = b.st, h = S * n + .8, c = pick(r, SUNNY), c2 = r() < .5 ? 0xffffff : shade(c, .72), brick = r() < .2, wl = brick ? T.red : T.render, neon = pick(r, NEON), arch = r() < .4, bay = 3.2;
+  for (const [v, o] of [[0, 1], [-d, -1]]) k.wall(-hu, hu, -1.2, h, v, wl, c, o); for (const s of [-1, 1]) k.side(-d, 0, -1.2, h, s * hu, wl, c, s); k.flat(-hu, hu, -d, 0, h - .7, T.concrete, 0xb0aca4);
+  for (const [v, o] of [[0, 1], [-d, -1]]) facade(k, -hu + .4, hu - .4, S, S, n - 1, v, o, lod, r, bay, (k, u, y, bw, f, i) => { const wd = arch && i % 3 === 1 ? .55 : .95; k.wall(u - wd, u + wd, y + .7, y + 2.6, v + .025 * o, pick(r, WINS), 0xffffff, o, true, 1 + r() * 125 | 0); if (!lod && o > 0) { k.box(u - wd - .1, u + wd + .1, y + .58, y + .7, 0, .14, T.plain, c2); if (!arch && i % 2 === 0) balcony(k, u, y + .12, 2.4, v, o, .95, 0x40484e, lod); } });
+  for (const s of [-1, 1]) for (let f = 1; f < n; f++) for (const q of [.25, .5, .75]) k.side(-d * q - .7, -d * q + .7, f * S + .8, f * S + 2.4, s * (hu + .02), pick(r, WINS), 0xffffff, s, true, 1 + r() * 125 | 0);
+  // shops
+  const m = Math.max(1, Math.round(w / 6.5)), sw = w / m; for (let i = 0; i < m; i++) { const u = -hu + (i + .5) * sw, a = pick(r, [0xd04a4a, 0x2f8a7a, 0x2a5a9a, 0xe0a030, 0xf0ece0, 0x6a3a7a]), [sl, suv] = signUV(r() * 30 | 0); k.wall(u - sw * .43, u + sw * .43, .25, 2.75, .03, T.shop, 0xffffff, 1, true, 4 + r() * 20 | 0); k.wall(u - sw * .43, u + sw * .43, 2.78, 3.32, .05, sl, 0xffffff, 1, true, 12, suv); if (!lod && r() < .6) { k.slope([[u - sw * .42, 2.35, 1.35], [u + sw * .42, 2.35, 1.35], [u + sw * .42, 2.8, .06], [u - sw * .42, 2.8, .06]], T.plain, a); k.slope([[u - sw * .42, 2.34, 1.35], [u + sw * .42, 2.34, 1.35], [u + sw * .42, 2.79, .06], [u - sw * .42, 2.79, .06]], T.plain, shade(a, .7), true); k.wall(u - sw * .42, u + sw * .42, 2.15, 2.35, 1.35, T.plain, a); } }
+  for (const [y, t] of [[S - .02, .12], [h - .7, .25], [h - .25, .3]]) { k.box(-hu - .04, hu + .04, y, y + t, 0, .12, T.plain, c2, 'fblrt'); if (lod < 1) k.box(-hu - .04, hu + .04, y, y + t, -d - .12, -d, T.plain, c2, 'fblrt'); }
+  if (n > 2 && r() < .6) { k.box(-.55, .55, S + .6, h + 2.6, .1, .55, T.plain, c2, 'fblrt'); for (const s of [-1, 1]) k.box(s * .5 - .05, s * .5 + .05, S + .8, h + 2.4, .55, .6, T.plain, neon, 'f', 1); k.box(-hu, -.6, h + .05, h + .12, 0, .06, T.plain, neon, 'f', 1); k.box(.6, hu, h + .05, h + .12, 0, .06, T.plain, neon, 'f', 1); }
+  if (!lod) { k.tube(hu * .5, -d * .6, h - .7, h + 1.6, 1.1, 1.1, T.wood, 0xb89878, 10); k.box(-hu * .5 - 1, -hu * .5 + 1, h - .7, h + .4, -d * .7, -d * .5, T.metal, 0xc8ccd0); }
+}
+
 // ---------- far away ----------
 function far(k, b, h, run, r) {
   const { w, d, kind } = b, hu = w / 2, lit = 1 + r() * 125 | 0; let L = T.farhouse, nu = 1, ny = b.st / 2, c = 0xffffff, roof = [T.slate, 0xffffff], rise = 0;
   if (kind === VIC) { const st = run() < .62; c = st ? shade(pick(run, STOCK), .8) : shade(0xd08068, .95); if (st) c = 0xd8bd92; if (r() < .13) c = pick(r, PAINT); rise = d / 2 * .66; h += .25; } else if (kind === SEMI) { c = pick(r, [0xf4ead4, 0xf0f0ea, 0xd89a80]); roof = [T.tile, 0xf0dcd0]; rise = 3; ny = 1; } else if (kind === POSTWAR) { c = 0xd8b898; roof = [T.tile, 0xc8b0a4]; rise = 1.9; } else if (kind === SHOP) { L = T.farshop; c = run() < .55 ? 0xdcc49c : 0xd09078; roof = [T.concrete, 0x9a9a9c]; h += .9; } else if (kind === PUB) { L = T.farshop; c = 0xc88870; rise = 2.8; }
+  else if (kind === BUNGALOW) { c = pick(run, SUNNY); roof = [T.tile, pick(r, ROOFS)]; rise = 1.9; ny = 1; } else if (kind === VILLA) { c = pick(r, VILLAS); L = T.farflat; nu = 3; ny = 2; roof = [T.concrete, 0xe8e4dc]; } else if (kind === DECO) { c = pick(r, SUNNY); L = T.farflat; nu = Math.round(w / 3.4); ny = b.st; roof = [T.concrete, 0xb0aca4]; h += .8; }
   else if (kind === OFFICE) { L = T.office; nu = Math.round(w / 3); ny = b.st; roof = [T.concrete, 0xa8a8a8]; h += 1; } else if (kind === SHED) { L = T.metal; c = 0xb8c4cc; nu = w / 2; ny = 3; roof = [T.metal, 0xa8b0b4]; rise = 1.7; } else if (kind === GARAGE) { L = T.shutter; c = 0x9ab0b8; nu = 5; ny = 1; roof = [T.concrete, 0x8a8a8c]; }
   else { L = T.farflat; nu = Math.round(w / 4); ny = b.st; c = kind === TOWER ? 0xf0ece0 : kind === SLAB ? 0xd8bd92 : pick(run, [0xe0ccb0, 0xb8a898, 0xf0e8d8, 0xd0a088]); roof = [T.concrete, 0xa8a8a8]; h += .5; }
   const nd = Math.max(1, Math.round(d / (w / nu))), plain = L === T.farhouse || L === T.farshop;

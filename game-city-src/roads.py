@@ -212,7 +212,7 @@ def build():
         A, B = net.nodes[a], net.nodes[b]; t = {0: ta} if ta else {}
         if tb: t[len(via) + 1] = tb
         net.edge(a, b, cls, spline([(A['x'], A['z'])] + via + [(B['x'], B['z'])], t), name=name, tag='main')
-    link(dn, N['E6'], [(-520, 2180), (-440, 2235), (-100, 2240), (350, 2235), (600, 2200), (665, 2130)], 'B', 'Quayside', (0, 1), (0, -1))
+    link(dn, N['E6'], [(-520, 2180), (-440, 2235), (-100, 2240), (350, 2235), (600, 2200), (665, 2130)], 'B', 'Strand Parade', (0, 1), (0, -1))
     link(N['A6'], N['C6'], [(-2735, 2200), (-2640, 2330), (-2450, 2375), (-2000, 2370), (-1650, 2375), (-1500, 2300), (-1458, 2180)], 'B', 'Tidewater Road', (0, 1), (0, -1))
     link(N['F6'], N['G6'], [(1335, 2090), (1420, 2135), (1700, 2145), (1960, 2135), (2060, 2095)], 'B', 'Airport Way', (0, 1), (0, -1))
     for r in rings: close_ring(r)
@@ -235,20 +235,20 @@ def build():
 EDGE = 2905            # outside this square is open country
 def water_polys(R):
     river = R['river'].buffer(23, cap_style='flat'); canal = R['canal'].buffer(8, cap_style='flat')
-    shore = Polygon([(-3300, 2500), (-2200, 2470), (-1300, 2520), (-960, 2490), (-300, 2505), (700, 2500), (1500, 2520), (2400, 2505), (3300, 2530), (3300, 3400), (-3300, 3400)])
+    shore = Polygon([(-3300, 2500), (-2200, 2470), (-1300, 2520), (-960, 2495), (-440, 2500), (880, 2500), (1500, 2520), (2400, 2505), (3300, 2530), (3300, 3400), (-3300, 3400)])
     return river, canal, shore
 
 ZONES = {   # places drawn by hand; local streets keep out
-    'stadium': box(-610, -745, -100, -120), 'park': box(700, -1445, 1995, -835), 'docks': box(-900, 2085, 800, 2520),
+    'stadium': box(-610, -745, -100, -120), 'park': box(700, -1445, 1995, -835), 'docks': box(-900, 2085, -440, 2520), 'beach': box(-440, 2085, 880, 2520),
     'airport': box(900, 2160, 2760, 2470), 'market': box(170, 95, 470, 270), 'green': box(-2560, 1400, -2230, 1620), 'gasworks': box(-1420, -760, -1130, -500),
     'common': box(1420, 420, 1960, 560), 'marsh': box(-900, -2130, -640, -1640),
 }
 STYLE = [   # (box, style, spacing between streets, spacing of cross streets, warp)
-    (box(-60, -800, 680, -100), 'downtown', 104, 150, 0), (box(-60, 0, 680, 620), 'mixed', 84, 150, 0),
+    (box(-60, 700, 1400, 2160), 'downtown', 112, 150, 0), (box(-60, -800, 680, -100), 'midtown', 104, 150, 0), (box(-60, 0, 1400, 700), 'midtown', 92, 150, 0),
     (box(-2900, 1350, -1100, 2520), 'industrial', 118, 210, 0), (box(-1100, -2900, -650, 2500), 'newbuild', 84, 170, 0),
-    (box(-2100, 0, -1400, 1000), 'estate', 92, 170, 0), (box(1330, 0, 2070, 1000), 'estate', 92, 180, 0),
-    (box(1300, -2900, 2900, -1500), 'semis', 72, 200, 16), (box(2050, -1500, 2900, 1350), 'semis', 72, 200, 16), (box(-2900, -2900, -2000, -1500), 'semis', 72, 200, 14),
-    (box(-3000, -3000, 3000, 3000), 'terrace', 62, 190, 0),
+    (box(-2100, 0, -1400, 1000), 'estate', 92, 170, 0), (box(1400, 0, 2070, 1000), 'estate', 92, 180, 0),
+    (box(300, -2900, 2900, -1500), 'villas', 84, 210, 16), (box(2050, -1500, 2900, 1350), 'semis', 72, 200, 16), (box(-2900, -2900, -2000, -1500), 'villas', 84, 200, 14),
+    (box(-2900, -1500, -1100, 1000), 'terrace', 62, 190, 0), (box(-3000, -3000, 3000, 3000), 'suburb', 72, 190, 6),
 ]
 def style_at(p):
     for b, *s in STYLE:
@@ -279,7 +279,7 @@ def fill(R):
             mains = [e for e in net.near(f.buffer(2)) if e.tag in ('main', 'spine') and e.line.distance(f) < 1]
             mainl = unary_union([e.line for e in mains]) if mains else None
             # a big area is first cut in two by a bending road, so the city isn't one grid
-            if part.area > 105000 * (1.6 if style in ('estate', 'industrial', 'downtown') else 1):
+            if part.area > 105000 * (1.6 if style in ('estate', 'industrial', 'downtown', 'midtown') else 1):
                 done = False
                 for _ in range(26):
                     t = .5 + (rnd.random() - .5) * .3; ca, sa = math.cos(th), math.sin(th); lo, hi = max(s1, s2), min(s1, s2); O = mr.centroid
@@ -300,7 +300,7 @@ def fill(R):
                         break
                 if done: continue
             if min(s1, s2) > .75 * max(s1, s2) and rnd.random() < .5: th += math.pi / 2
-            th += (rnd.random() - .5) * .3 * (0 if style in ('downtown', 'industrial') else 1)
+            th += (rnd.random() - .5) * .3 * (0 if style in ('downtown', 'midtown', 'industrial') else 1)
             ca, sa = math.cos(th), math.sin(th); O = part.centroid
             uv = lambda x, z: ((x - O.x) * ca + (z - O.y) * sa, -(x - O.x) * sa + (z - O.y) * ca)
             ph = rnd.random() * 6; wp = warp * (.6 + rnd.random() * .6) if warp else (rnd.random() - .5) * 9
@@ -353,7 +353,7 @@ def fill(R):
             core = f.difference(keep).buffer(-50)
             core = max((p for p in ([core] if core.geom_type == 'Polygon' else core.geoms)), key=lambda p: p.area, default=None) if not core.is_empty else None
             if core is None or core.area < 60: continue
-            if style_at(core.representative_point())[0] in ('estate', 'industrial', 'downtown') and core.area < 4000: continue
+            if style_at(core.representative_point())[0] in ('estate', 'industrial', 'downtown', 'midtown') and core.area < 4000: continue
             mr = f.minimum_rotated_rectangle; c = list(mr.exterior.coords); th = math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]); mainl = unary_union([e.line for e in net.near(f, 1)])
             free = f.difference(keep.buffer(9)).buffer(2.5, join_style='mitre')
             for _t in range(22):
