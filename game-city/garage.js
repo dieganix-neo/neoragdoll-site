@@ -1,13 +1,13 @@
 // Every car that is more than a dot in the traffic: yours, the ones you have hit, stolen or left behind, and the police.
 // They bend where they are struck, smoke, burn and blow up. Knocked-over lamp posts and bins live here too.
-import * as THREE from '/vendor/three.js?v=20261228160354';
-import { geometry } from '/game-city/material.js?v=20261228160354';
-import { car, CARS } from '/game-city/models.js?v=20261228160354';
-import { Kit, T } from '/game-city/kit.js?v=20261228160354';
-import { height } from '/game-city/data.js?v=20261228160354';
-import { PAINTS } from '/game-city/world.js?v=20261228160354';
-import { Loose, boxOf } from '/game-city/physics.js?v=20261228160354';
-import { pose, typeOf, TYPES } from '/game-city/life.js?v=20261228160354';
+import * as THREE from '/vendor/three.js?v=20261228163705';
+import { geometry } from '/game-city/material.js?v=20261228163705';
+import { car, CARS } from '/game-city/models.js?v=20261228163705';
+import { Kit, T } from '/game-city/kit.js?v=20261228163705';
+import { height } from '/game-city/data.js?v=20261228163705';
+import { PAINTS } from '/game-city/world.js?v=20261228163705';
+import { Loose, boxOf } from '/game-city/physics.js?v=20261228163705';
+import { pose, typeOf, TYPES } from '/game-city/life.js?v=20261228163705';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, MASS = 1350, MOST = 18;
 const LOOSE = { lamp: [5.6, .1, 110], bin: [1.1, .3, 25], postbox: [1.6, .25, 160], phone: [2.4, .45, 260], signal: [3.4, .1, 100], beacon: [2.8, .08, 50], cabinet: [1.3, .4, 90], charger: [1.4, .18, 70], bench: [.9, .5, 60], roundsign: [2.4, .2, 40], kiosk: [2.6, 1.2, 420], parasol: [2.3, .15, 14], palm: [7, .2, 300], stall: [2.6, 1.1, 120] };
 export const plain = k => ({ x: k.x, y: k.y, z: k.z, a: k.a });

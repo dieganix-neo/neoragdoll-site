@@ -1,6 +1,6 @@
 // One material draws the whole city: a stack of textures, tints, lit windows at night and a cheap reflection of the sky.
-import * as THREE from '/vendor/three.js?v=20261228160354';
-import { paint } from '/game-city/textures.js?v=20261228160354';
+import * as THREE from '/vendor/three.js?v=20261228163705';
+import { paint } from '/game-city/textures.js?v=20261228163705';
 export const shared = { uTex: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uWet: { value: 0 } };
 export function loadTextures(aniso) {
   const p = paint(), t = new THREE.DataArrayTexture(p.data, p.size, p.size, p.layers);

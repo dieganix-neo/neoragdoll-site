@@ -24,12 +24,12 @@ export const TOOLS = {
 // [Windows, Mac]. An app with a Mac version is also listed in MAC in tools-cards.js.
 const release = (tag, ...files) => files.map(f => `https://github.com/dieganix-neo/neoragdoll-site/releases/download/${tag}/${f}`);
 export const DOWNLOADS = {
-  'neo-auto-clicker': release('neo-auto-clicker', 'NeoAutoClicker.exe'),
-  'neo-timer': release('neo-timer', 'NeoTimer.exe'),
-  'neo-pin': release('neo-pin', 'NeoPin.exe'),
-  'neo-notes': release('neo-notes', 'NeoNotes.exe'),
-  'neo-macro-recorder': release('neo-macro-recorder', 'NeoMacroRecorder.exe'),
-  'neo-clips': release('neo-clips', 'NEOClips.exe'),
+  'neo-auto-clicker': release('neo-auto-clicker', 'NeoAutoClicker.exe', 'NeoAutoClicker.dmg'),
+  'neo-timer': release('neo-timer', 'NeoTimer.exe', 'NeoTimer.dmg'),
+  'neo-pin': release('neo-pin', 'NeoPin.exe', 'NeoPin.dmg'),
+  'neo-notes': release('neo-notes', 'NeoNotes.exe', 'NeoNotes.dmg'),
+  'neo-macro-recorder': release('neo-macro-recorder', 'NeoMacroRecorder.exe', 'NeoMacroRecorder.dmg'),
+  'neo-clips': release('neo-clips', 'NEOClips.exe', 'NEOClips.dmg'),
   'neo-launcher': release('neo-launcher', 'NEO-Launcher-Setup.exe', 'NEO-Launcher-Mac.zip'),
 };
 // ?os=mac or ?os=windows picks one, otherwise it is the one for the visitor's computer.

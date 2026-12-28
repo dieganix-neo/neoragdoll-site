@@ -1,8 +1,8 @@
 // Draws all the people. Each body type is one mesh drawn many times; the bones and clothes of everybody sit in one small texture,
 // so a crowd costs a handful of draw calls. The bodies come from game-city-src/cast.mjs.
-import * as THREE from '/vendor/three.js?v=20261228160354';
-import { parse } from '/game-city/data.js?v=20261228160354';
-import { skin, NB } from '/game-city/body.js?v=20261228160354';
+import * as THREE from '/vendor/three.js?v=20261228163705';
+import { parse } from '/game-city/data.js?v=20261228163705';
+import { skin, NB } from '/game-city/body.js?v=20261228163705';
 export const MOST = 192;
 const W = NB * 3 + 9, FLOAT = 1015, lin = c => { const f = v => Math.pow(v / 255, 2.2); return [f(c >> 16 & 255), f(c >> 8 & 255), f(c & 255)]; };
 // colour slots: skin, hair, top, bottom, shoe, dark, extra, white, lips
