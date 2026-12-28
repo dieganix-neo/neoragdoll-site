@@ -39,7 +39,7 @@ jobs:
           if-no-files-found: error
 
   build-mac:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: [macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [macos-15]
         game: ['26.4.1', '1.21.11', '1.17.1', '1.12.2', 'b1.7.3', '26.4.1:fabric:fabric-api:sodium', '1.20.1:forge', '1.12.2:forge', '1.21.1:neoforge']
         include: [{ os: macos-15-intel, game: '1.21.11' }, { os: macos-15-intel, game: '1.12.2' }]
     runs-on: ${{ matrix.os }}

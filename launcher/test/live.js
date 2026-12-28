@@ -15,6 +15,8 @@ const { offlineAccount } = require('../src/main/core/auth');
 const root = process.env.NEO_HOME || path.join(os.tmpdir(), 'neo-live');
 const shots = process.env.NEO_SHOTS || path.join(root, 'shots');
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// GitHub's Intel Macs have no graphics card, and old versions refuse to start without one unless told.
+const SOFTWARE = process.platform === 'darwin' ? '-Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true' : '';
 const READY = /Sound engine started|OpenAL initialized|Starting up SoundSystem|Created: \d+x\d+.*atlas/;
 
 function screenshot(file) {
@@ -50,7 +52,7 @@ async function one(neo, spec) {
     for (const f of ['opengl32.dll', 'libgallium_wgl.dll']) fs.copyFileSync(path.join(process.env.NEO_TEST_MESA, f), path.join(path.dirname(java), f));
   }
   const child = await neo.play({
-    mc, loader, loaderVersion: p.loaderVersion, pack: p, gameDir: neo.pk.gameDir(p.id), account: offlineAccount('NeoTest'), settings: { memory: 2048 },
+    mc, loader, loaderVersion: p.loaderVersion, pack: p, gameDir: neo.pk.gameDir(p.id), account: offlineAccount('NeoTest'), settings: { memory: 2048, javaArgs: SOFTWARE },
     onStep: s => { if (s !== step) { step = s; console.log(`  ${s} (${Math.round((Date.now() - t0) / 1000)} s)`); } },
     onLog: l => { log.push(...l.map(x => x.text)); if (!ready && l.some(x => READY.test(x.text))) ready = Date.now(); }, onExit: c => { exited = c; },
   });
@@ -58,6 +60,11 @@ async function one(neo, spec) {
   // Versions before 1.6 print almost nothing, so for them staying open counts.
   const quiet = /^(rd|c0|inf|in-|a1|b1|1\.[0-5](\.|$))/.test(mc);
   while (exited === null && Date.now() - t0 < (quiet ? 45000 : 240000) && !(ready && Date.now() - ready > 15000)) await wait(500);
+  if (process.platform === 'darwin') {
+    console.log(log.filter(l => /OpenGL|Vulkan|Metal|backend|renderer|GPU|LWJGL|GLFW|SDL/i.test(l)).slice(0, 12).join('\n'));
+    try { execFileSync('osascript', ['-e', `tell application "System Events" to set frontmost of (first process whose unix id is ${child.pid}) to true`], { timeout: 10000 }); } catch (e) { console.log('not in front:', e.message.split('\n')[1]); }
+    await wait(15000);
+  }
   screenshot(path.join(shots, `${spec.replace(/[^\w.-]/g, '_')}.png`));
   const ok = exited === null && (quiet || ready > 0);
   child.kill(); for (let i = 0; exited === null && i < 40; i++) await wait(250);
