@@ -1,7 +1,7 @@
 // The window's behaviour. Pinning, fading and the hotkey are done by src/main.cpp;
 // the two sides talk in plain strings: "name|value|value".
 const $ = id => document.getElementById(id);
-const host = window.chrome?.webview;
+const host = window.chrome?.webview, MAC = !!window.neoMac;
 const send = (...parts) => host?.postMessage(parts.join('|'));
 
 const DEFAULT_KEY = { mods: 3, vk: 80, label: 'Ctrl+Alt+P' };
@@ -14,6 +14,7 @@ const NOTES = {
   hung: ['That window is not responding', true],
   refused: ['Run NEO Pin as admin for that app', true],
   taken: ['Another app uses that hotkey', true],
+  screen: ['Allow Screen Recording first', true],   // Mac
 };
 let key = DEFAULT_KEY, listening = false, carrying = false;
 
@@ -86,7 +87,7 @@ function keyLabel(e) {
   const named = { ' ': 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
   const key = e.code.startsWith('Numpad') ? 'Num ' + (e.code.slice(6).length === 1 ? e.code.slice(6) : ({ Add: '+', Subtract: '-', Multiply: '*', Divide: '/', Decimal: '.' })[e.code.slice(6)] ?? e.code.slice(6))
     : /^(Key|Digit)/.test(e.code) ? (e.keyCode >= 48 && e.keyCode <= 90 ? String.fromCharCode(e.keyCode) : e.code.replace(/^(Key|Digit)/, '')) : named[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key);
-  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', key].filter(Boolean).join('+');
+  return [e.ctrlKey && (MAC ? 'Control' : 'Ctrl'), e.altKey && (MAC ? 'Option' : 'Alt'), e.shiftKey && 'Shift', key].filter(Boolean).join('+');
 }
 addEventListener('keydown', e => {
   if (!listening) return;
@@ -123,6 +124,7 @@ const HANDLERS = {
   },
   pins: showPins,
   note,
+  hotkeyfailed() { note('taken'); },   // Mac
   active(on) { motes(on === '1'); document.body.classList.toggle('asleep', on !== '1'); },
   leave,
 };

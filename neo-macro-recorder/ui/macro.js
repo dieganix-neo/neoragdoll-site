@@ -16,7 +16,8 @@ const KEY_NAMES = {
   106: 'Num *', 107: 'Num +', 109: 'Num -', 110: 'Num .', 111: 'Num /', 144: 'Num Lock', 145: 'Scroll Lock', 160: 'Shift', 161: 'Right Shift', 162: 'Ctrl', 163: 'Right Ctrl', 164: 'Alt', 165: 'Right Alt',
   173: 'Mute', 174: 'Volume down', 175: 'Volume up', 176: 'Next track', 177: 'Previous track', 178: 'Stop media', 179: 'Play / Pause', 231: 'Letter',
 };
-let layoutKeys = {};         // symbols on this keyboard's layout, from Windows
+if (globalThis.neoMac) Object.assign(KEY_NAMES, { 8: 'Delete', 13: 'Return', 17: 'Control', 18: 'Option', 46: 'Forward Delete', 91: 'Command', 92: 'Right Command', 93: 'Right Command', 162: 'Control', 163: 'Right Control', 164: 'Option', 165: 'Right Option' });
+let layoutKeys = {};         // symbols on this keyboard's layout, from Windows or the Mac
 function keyName(vk, ext, sc) {
   if (vk === 231 && sc) return String.fromCharCode(sc);
   if (vk === 13 && ext) return 'Num Enter';
