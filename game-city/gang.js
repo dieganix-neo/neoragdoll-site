@@ -1,6 +1,6 @@
 // The Magpies: hoods up, white scarves, fond of shiny things. They hang about in alleys, warn you once, and then come at you together.
-import { LINES } from '/game-city/talk.js?v=20261228211146';
-import { turn } from '/game-city/crowd.js?v=20261228211146';
+import { LINES } from '/game-city/talk.js?v=20261228214635';
+import { turn } from '/game-city/crowd.js?v=20261228214635';
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, BLOW = ['jab', 'cross', 'hookL', 'hookR', 'upper'];
 export class Gang {
   constructor(G) { this.G = G; this.packs = []; this.t = 0; this.quiet = 4; this.beaten = 0; }

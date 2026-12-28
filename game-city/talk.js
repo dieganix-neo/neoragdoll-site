@@ -9,7 +9,7 @@ export const LINES = {
   thanks: ['Finally! They took my sandwich last week.', 'About time somebody stood up to them.', 'Neo! Neo! Neo!', 'You are all right, you are.'],
   chat: ['So I said to him, that is not a lasagne.', 'Rent went up again.', 'Did you lock the door? I did not lock the door.', 'It was sunny when we left.', 'He proposed at the car wash. At the CAR WASH.', 'I am not lost. The map is lost.', 'They say the Magpies took a whole bus stop.', 'If I walk slowly I burn more, honest.'],
   idle: ['Twitch says the bakery leaves its back door open.', 'Shiny. All I am saying is, shiny.', 'Rook wants forty phones by Friday.', 'Who ate my chips? Somebody ate my chips.', 'You call that a lookout? You were looking IN.', 'I nicked a trophy once. Third place. Still counts.', 'My mum thinks I work in retail.'],
-  warn: ['Alley is closed, sunshine.', 'You lost, banana boots?', 'That is close enough.', 'Nice visor. I will have that.', 'Keep swinging, string boy.', 'Private meeting. Hop it.'],
+  warn: ['Alley is closed, sunshine.', 'You lost, banana boots?', 'That is close enough.', 'Nice cap. I will have that.', 'Keep swinging, string boy.', 'Private meeting. Hop it.'],
   attack: ['Right, that is it!', 'Get him!', 'Pluck him!', 'Shiny things first, teeth second!', 'You should have stayed on the roof!', 'All together, like we practised!'],
   taunt: ['Is that all you have got?', 'Hold still!', 'My gran hits harder!', 'Stop wobbling and fight!', 'Oof. Lucky.'],
   chicken: ['Yeah, swing away!', 'And stay off our bins!', 'He is scared of us! Tell Rook!', 'Same time tomorrow?'],

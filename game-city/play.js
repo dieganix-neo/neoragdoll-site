@@ -1,13 +1,13 @@
 // You: on foot or at the wheel, the camera that follows, every way of giving orders (keys, mouse, touch, gamepad) and the signs on the screen.
-import * as THREE from '/vendor/three.js?v=20261228211146';
-import { Car } from '/game-city/garage.js?v=20261228211146';
-import { ARMS } from '/game-city/arms.js?v=20261228211146';
-import { turn, BLOWS } from '/game-city/crowd.js?v=20261228211146';
-import { Loose } from '/game-city/physics.js?v=20261228211146';
-import { height } from '/game-city/data.js?v=20261228211146';
-import { at } from '/game-city/traffic.js?v=20261228211146';
-import { REACH } from '/game-city/hero.js?v=20261228211146';
-import { J } from '/game-city/body.js?v=20261228211146';
+import * as THREE from '/vendor/three.js?v=20261228214635';
+import { Car } from '/game-city/garage.js?v=20261228214635';
+import { ARMS } from '/game-city/arms.js?v=20261228214635';
+import { turn, BLOWS } from '/game-city/crowd.js?v=20261228214635';
+import { Loose } from '/game-city/physics.js?v=20261228214635';
+import { height } from '/game-city/data.js?v=20261228214635';
+import { at } from '/game-city/traffic.js?v=20261228214635';
+import { REACH } from '/game-city/hero.js?v=20261228214635';
+import { J } from '/game-city/body.js?v=20261228214635';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, $ = q => document.querySelector(q), R = Math.random, KEY = 'spider-neo', still = () => ({ steer: 0, gas: 0, brake: 0, hand: 0 });
 export class Play {
   constructor(G) {
@@ -99,10 +99,10 @@ export class Play {
       const c = G.mine; if (this.mode === 2 && c.drive) { const co = Math.cos(me.a), s = Math.sin(me.a), a = me.a + this.look; cam.position.set(me.x + co * .25, me.y + 1.28 + .25 * Math.sin(me.pitch), me.z + s * .25); P.set(cam.position.x + Math.cos(a) * 20, cam.position.y + 20 * Math.sin(me.pitch) - .6, cam.position.z + Math.sin(a) * 20); cam.lookAt(P); this.camA = me.a; }
       else { const loose = !c.drive, v = loose ? Math.hypot(c.vx, c.vz) : me.v, want = loose ? v > 3 ? Math.atan2(c.vz, c.vx) : this.camA : me.v < -1.5 ? me.a : me.m, d = turn(this.camA, want); if (this.snap) this.camA = me.a; else this.camA += d * Math.min(1, dt * (2.2 + Math.abs(v) * .12) * (loose ? .5 : 1)); const m = Math.min(1, this.mode), back = [6.6, 13][m] + Math.abs(v) * .045, up = [2.7, 6.2][m], a = this.camA + this.look, dx = -Math.cos(a), dz = -Math.sin(a); me.x = c.x; me.z = c.z; const free = me.sight(dx, dz, back + .6); this.cd = this.snap ? Math.min(back, free) : free < this.cd ? free : this.cd + (Math.min(back, free) - this.cd) * Math.min(1, dt * 2.4); const cd = this.cd, x = c.x + dx * cd, z = c.z + dz * cd, f = me.deck !== null && G.roads.one(me.deck, x, z); let y = Math.max(height(x, z) + (f ? f.h : me.floor(x, z) - .1), c.y - 2) + up * (.55 + .45 * cd / back) - this.tilt * 2.2; if (me.deck !== null && f && f.covered) y = Math.min(y, height(x, z) - 1.6); y = Math.max(y, G.space.ground(x, z, y + .3, 1.2) + .25); this.cy = this.snap ? y : this.cy + (y - this.cy) * Math.min(1, dt * 7); cam.position.set(x, this.cy, z); P.set(c.x - dx * 3.2, c.y + 1.25, c.z - dz * 3.2); cam.lookAt(P); fov = 60 + Math.min(12, Math.max(0, Math.abs(v) - 16) * .5); }
     } else {
-      const S = G.space, p = h.J, z = h.aim, sp = h.speed, down = h.down, hx = p[0], hy = p[1] + .55, hz = p[2]; if (this.snap || this.fx === undefined) { this.fx = hx; this.fy = hy; this.fz = hz; } const e1 = this.snap ? 1 : 1 - Math.exp(-dt * 24), e2 = this.snap ? 1 : 1 - Math.exp(-dt * (h.on ? 11 : 20)); this.fx += (hx - this.fx) * e1; this.fz += (hz - this.fz) * e1; this.fy += (hy - this.fy) * e2; if (Math.hypot(hx - this.fx, hz - this.fz, hy - this.fy) > 6) { this.fx = hx; this.fy = hy; this.fz = hz; }
+      const S = G.space, p = h.J, z = h.aim, sp = h.speed, down = h.down, hx = p[0], hy = p[1] + .85, hz = p[2]; if (this.snap || this.fx === undefined) { this.fx = hx; this.fy = hy; this.fz = hz; } const e1 = this.snap ? 1 : 1 - Math.exp(-dt * 24), e2 = this.snap ? 1 : 1 - Math.exp(-dt * (h.on ? 11 : 20)); this.fx += (hx - this.fx) * e1; this.fz += (hz - this.fz) * e1; this.fy += (hy - this.fy) * e2; if (Math.hypot(hx - this.fx, hz - this.fz, hy - this.fy) > 6) { this.fx = hx; this.fy = hy; this.fz = hz; }
       this.idle = (this.idle || 0) + dt; if (this.idle > 1.6 && !h.on && !h.grip && h.v > 8 && z < .1) this.yaw += turn(this.yaw, Math.atan2(h.vel[2], h.vel[0])) * Math.min(1, dt * .9);
       const a = this.yaw, t = clamp(this.tilt + this.recoil, -1.25, 1.25), c = Math.cos(t), fx = Math.cos(a) * c, fy = Math.sin(t), fz = Math.sin(a) * c, rx = -Math.sin(a), rz = Math.cos(a);
-      if (this.eyes) { cam.position.set(p[6] + Math.cos(a) * .16, p[7] + .1, p[8] + Math.sin(a) * .16); P.set(cam.position.x + fx, cam.position.y + fy, cam.position.z + fz); cam.up.set(0, 1, 0); cam.lookAt(P); }
+      if (this.eyes) { cam.position.set(p[6] + Math.cos(a) * .3, p[7], p[8] + Math.sin(a) * .3); P.set(cam.position.x + fx, cam.position.y + fy, cam.position.z + fz); cam.up.set(0, 1, 0); cam.lookAt(P); }
       else { this.wide = (this.wide ?? 0) + (clamp((sp - 7) / 24, 0, 1) - (this.wide ?? 0)) * (1 - Math.exp(-dt * 2.6)); const side = down ? .1 : .5 + .16 * z, out = (this.mode === 1 ? 6.6 : 4.5) - 1.7 * z + this.wide * 2.6 + (down ? .6 : 0); let ox = this.fx, oz = this.fz, oy = this.fy + .12 + .16 * z; const r = S.ray(ox, oy, oz, rx, 0, rz, side + .3), sd = Math.max(0, Math.min(side, r - .3)); ox += rx * sd; oz += rz * sd; const free = Math.max(.6, S.ray(ox, oy, oz, -fx, -fy, -fz, out + .35) - .3); this.cd = this.snap ? Math.min(out, free) : free < this.cd ? free : this.cd + (Math.min(out, free) - this.cd) * Math.min(1, dt * 5); const tight = clamp((1.9 - this.cd) / 1.1, 0, 1); if (tight) oy += Math.max(0, Math.min(tight * .8, S.ray(ox, oy, oz, 0, 1, 0, 1.2) - .3)); /* a wall right behind: look over the head, not into it */ cam.position.set(ox - fx * this.cd, oy - fy * this.cd, oz - fz * this.cd); const g = S.ground(cam.position.x, cam.position.z, cam.position.y + .5, 1) + .25; if (cam.position.y < g) cam.position.y = g; P.set(cam.position.x + fx, cam.position.y + fy, cam.position.z + fz);
         const lean = h.on || h.grip ? 0 : clamp((h.up[0] * rx + h.up[2] * rz) * .22, -.16, .16); this.roll = (this.roll || 0) + (lean - (this.roll || 0)) * (1 - Math.exp(-dt * 4)); cam.up.set(rx * this.roll, 1, rz * this.roll); cam.lookAt(P); cam.up.set(0, 1, 0); }
       fov = 64 + (this.wide || 0) * 20 - 15 * z * (G.arms.weapon.hold === 'long' ? 1.2 : 1);

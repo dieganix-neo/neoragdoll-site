@@ -1,6 +1,6 @@
 // Sun, moon, stars, sky colour and fog for any hour of the day.
-import * as THREE from '/vendor/three.js?v=20261228211146';
-import { shared } from '/game-city/material.js?v=20261228211146';
+import * as THREE from '/vendor/three.js?v=20261228214635';
+import { shared } from '/game-city/material.js?v=20261228214635';
 const C = h => new THREE.Color(h), K = [ // hour, zenith, horizon, sun colour, sun strength, sky light, ground light, sky-light strength
   [0, 0x0a1440, 0x33306a, 0xb4c2f6, 1.1, 0x8890c8, 0x6e5e5c, 2.7], [4.8, 0x101c50, 0x4a3a70, 0xb4c2f6, 1, 0x8890c8, 0x6e5e5c, 2.7], [6.2, 0x3b62b8, 0xffa878, 0xffa05c, 3, 0xb4b0d8, 0x86705e, 2.2], [8, 0x2a78dc, 0xbfe0f6, 0xffd9a0, 5.2, 0xccd8f2, 0xc8ac88, 2.6], [12.5, 0x1b6be0, 0xb4defa, 0xffefd0, 6, 0xcedbf6, 0xd0b894, 2.75], [15.5, 0x2370dc, 0xc6e2f4, 0xffe4b4, 6, 0xd0daf2, 0xd0b48c, 2.7], [17.6, 0x2f6fce, 0xffdca8, 0xffc27a, 5.6, 0xcfcce8, 0xc89c70, 2.5], [19.2, 0x3a4fae, 0xff9a62, 0xff8a40, 4.4, 0xc4a4c8, 0xa87058, 2.4], [20.6, 0x241f6c, 0xb0587a, 0xc49cd0, 1.2, 0x9484c0, 0x705660, 2.3], [21.8, 0x0c1548, 0x3a3270, 0xb4c2f6, 1.1, 0x8890c8, 0x6e5e5c, 2.7], [24, 0x0a1440, 0x33306a, 0xb4c2f6, 1.1, 0x8890c8, 0x6e5e5c, 2.7]].map(r => r.map((v, i) => [1, 2, 3, 5, 6].includes(i) ? C(v) : v));
 // three.js mixes fog in after its brightness curve, so the fog colour goes through the same curve here; then land and sky meet without a line.
