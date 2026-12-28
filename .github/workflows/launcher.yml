@@ -1,5 +1,6 @@
 name: NEO Launcher
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['launcher/**', '.github/workflows/launcher.yml']
@@ -38,6 +39,72 @@ jobs:
             launcher/dist/latest.yml
           if-no-files-found: error
 
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: launcher/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: codesign --verify --deep --strict "dist/mac-universal/NEO Launcher.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac
+          path: |
+            launcher/dist/NEO-Launcher.dmg
+            launcher/dist/latest-mac.yml
+          if-no-files-found: error
+
+  # The same download on an Apple chip and on an Intel Mac. The two Mac tests only run when asked for (Run workflow),
+  # because the wait for GitHub's Macs can be very long.
+  try-mac:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: installer-mac, path: launcher/dist }
+      - name: Install it and click through it
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/neo dist/NEO-Launcher.dmg
+          ls -la /tmp/neo
+          cp -R "/tmp/neo/NEO Launcher.app" /Applications/
+          sw_vers; uname -m; lipo -archs "/Applications/NEO Launcher.app/Contents/MacOS/NEO Launcher"
+          codesign --verify --deep --strict "/Applications/NEO Launcher.app"
+          node test/app.js "/Applications/NEO Launcher.app/Contents/MacOS/NEO Launcher"
+
+  # Really starts the game on Macs. Before 1.19 it is an Intel program, which Apple chips run with Rosetta.
+  play-mac:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+        game: ['26.4.1', '1.21.11', '1.17.1', '1.12.2', 'b1.7.3', '26.4.1:fabric:fabric-api:sodium', '1.20.1:forge', '1.12.2:forge', '1.21.1:neoforge']
+        include: [{ os: macos-15-intel, game: '1.21.11' }, { os: macos-15-intel, game: '1.12.2' }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: launcher/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - name: Get Rosetta
+        run: '[ "$(uname -m)" = x86_64 ] || arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license'
+      - name: Start the game
+        env: { NEO_SHOTS: '${{ runner.temp }}/shots' }
+        run: node test/live.js '${{ matrix.game }}'
+
   # Installs and really starts the game on Windows, with a software graphics driver.
   play:
     if: github.event_name == 'pull_request'
@@ -71,18 +138,19 @@ jobs:
 
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, build-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: installer, path: files }
+        with: { pattern: 'installer*', merge-multiple: true, path: launcher/files }
       - name: Replace the files in the neo-launcher release
-        working-directory: files
+        working-directory: launcher/files
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
-          gh release view neo-launcher >/dev/null 2>&1 || gh release create neo-launcher --target "$GITHUB_SHA" --latest=false --title "NEO Launcher" \
-            --notes "Minecraft launcher for Windows. Download NEO-Launcher-Setup.exe and open it. Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft."
-          gh release upload neo-launcher NEO-Launcher-Setup.exe NEO-Launcher-Setup.exe.blockmap --clobber
-          gh release upload neo-launcher latest.yml --clobber
+          gh release view neo-launcher >/dev/null 2>&1 || gh release create neo-launcher --target "$GITHUB_SHA" --latest=false --title "NEO Launcher" --notes ""
+          gh release edit neo-launcher --notes-file ../RELEASE.md
+          gh release upload neo-launcher NEO-Launcher-Setup.exe NEO-Launcher-Setup.exe.blockmap NEO-Launcher.dmg --clobber
+          gh release upload neo-launcher latest.yml latest-mac.yml --clobber

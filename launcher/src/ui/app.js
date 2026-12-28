@@ -8,6 +8,8 @@ function sharpText() {
   for (const n of [2, 3, 6]) document.documentElement.style.setProperty(`--f${n * 8}`, `${8 * Math.max(1, fit(n * r)) / r}px`);
 }
 sharpText();
+const MAC = navigator.platform.startsWith('Mac');
+document.documentElement.classList.toggle('mac', MAC);
 addEventListener('resize', sharpText);
 let S = null, manifest = null, view = 'play', packId = null;
 const progress = new Map(), support = {};
@@ -102,6 +104,7 @@ function chrome() {
   el.replaceChildren(...(a ? [face(a), h('span', {}, h('b', {}, a.name), h('small', {}, a.type === 'microsoft' ? 'Microsoft' : 'Offline'))]
     : [h('div.face', {}, '+'), h('span', {}, h('b', {}, 'Add account'), h('small', {}, 'Needed to play'))]));
   $('#update').hidden = !S.updateReady;
+  if (MAC) $('#update').textContent = 'Get the new version';
 }
 function go(v, id = null) {
   view = v; packId = id;

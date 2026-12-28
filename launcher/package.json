@@ -1,7 +1,7 @@
 {
   "name": "neo-launcher",
   "productName": "NEO Launcher",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A clean Minecraft launcher with every version, mod loaders and a modpack maker.",
   "author": "NEO",
   "license": "UNLICENSED",
@@ -11,7 +11,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "test:live": "node test/live.js",
-    "build": "electron-builder --win --publish never"
+    "build": "electron-builder --publish never"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
@@ -27,6 +27,12 @@
     "directories": { "output": "dist", "buildResources": "build" },
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
     "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "runAfterFinish": true, "artifactName": "NEO-Launcher-Setup.exe", "deleteAppDataOnUninstall": false },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon-mac.png", "category": "public.app-category.games", "identity": "-", "hardenedRuntime": false,
+      "electronLanguages": ["en", "en_GB"],
+      "extendInfo": { "NSMicrophoneUsageDescription": "Voice chat mods in Minecraft use the microphone.", "NSLocalNetworkUsageDescription": "Minecraft looks for worlds that are open on your network." }
+    },
+    "dmg": { "artifactName": "NEO-Launcher.dmg", "title": "NEO Launcher" },
     "publish": { "provider": "generic", "url": "https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/" },
     "electronLanguages": ["en-US", "en-GB"]
   }

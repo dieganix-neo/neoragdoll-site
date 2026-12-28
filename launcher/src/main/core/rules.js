@@ -4,6 +4,9 @@ const os = require('node:os');
 const OS_NAME = { win32: 'windows', darwin: 'osx', linux: 'linux' }[process.platform] || 'linux';
 const env = () => ({ os: OS_NAME, arch: { ia32: 'x86', x64: 'x86_64', arm64: 'arm64' }[process.arch] || process.arch, version: os.release() });
 
+// Macs with an Apple chip: Minecraft before 1.19 has no files for them, so those versions run as Intel programs.
+const archFor = version => process.platform !== 'darwin' || process.arch !== 'arm64' || version.libraries.some(l => /:natives-macos-arm64$/.test(l.name)) ? process.arch : 'x64';
+
 const compare = (a, b) => {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
@@ -49,4 +52,4 @@ function mavenPath(name) {
   return `${group.replace(/\./g, '/')}/${artifact}/${version}/${artifact}-${version}${classifier ? `-${classifier}` : ''}.${ext}`;
 }
 
-module.exports = { OS_NAME, env, allowed, flatten, fill, mavenPath, compare };
+module.exports = { OS_NAME, env, archFor, allowed, flatten, fill, mavenPath, compare };

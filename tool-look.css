@@ -51,6 +51,8 @@ input[type=checkbox]:checked{border-color:var(--c,#fff);background-color:var(--c
 .go:disabled{border-color:var(--panel-line);background:var(--quiet)}
 a.go{display:grid;place-items:center;text-align:center;text-decoration:none}
 a.go[hidden]{display:none}
+a.go.quiet{border-color:var(--panel-line);background:var(--quiet)}
+#app-dialog .panel{max-width:620px;margin-inline:auto}#app-dialog ol{margin:0;padding-left:28px}#app-dialog li+li{margin-top:12px}
 .say{color:var(--c);overflow-wrap:anywhere}
 
 /* One of several: the picked one takes the colour */

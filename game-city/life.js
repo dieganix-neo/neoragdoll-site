@@ -1,11 +1,11 @@
 // Draws everything that moves: traffic, buses, trains, people, signal lamps, brake lights and headlights.
-import * as THREE from '/vendor/three.js?v=20261228033018';
-import { geometry } from '/game-city/material.js?v=20261228033018';
-import { car, bus, train, CARS } from '/game-city/models.js?v=20261228033018';
-import { height } from '/game-city/data.js?v=20261228033018';
-import { PAINTS } from '/game-city/world.js?v=20261228033018';
-import { Traffic, line, at } from '/game-city/traffic.js?v=20261228033018';
-import { People } from '/game-city/people.js?v=20261228033018';
+import * as THREE from '/vendor/three.js?v=20261228155653';
+import { geometry } from '/game-city/material.js?v=20261228155653';
+import { car, bus, train, CARS } from '/game-city/models.js?v=20261228155653';
+import { height } from '/game-city/data.js?v=20261228155653';
+import { PAINTS } from '/game-city/world.js?v=20261228155653';
+import { Traffic, line, at } from '/game-city/traffic.js?v=20261228155653';
+import { People } from '/game-city/people.js?v=20261228155653';
 export const TYPES = ['hatch', 'saloon', 'suv', 'van', 'cab'], raw = c => new THREE.Color().setHex(c, THREE.LinearSRGBColorSpace);
 export const typeOf = seed => [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4][seed % 13];
 const LAMP = { red: new THREE.Color(3.2, .12, .06), amber: new THREE.Color(3.2, 1.1, .05), green: new THREE.Color(.1, 2.6, .8), white: new THREE.Color(2.2, 2.1, 1.8), dim: new THREE.Color(.5, .02, .02) };

@@ -1,7 +1,7 @@
 // The physical world: what you stand on, what stops you, what a bullet hits; people whose muscles fight to stay up; and cars that can be knocked over.
 // No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { height } from '/game-city/data.js?v=20261228033018';
-import { J, NJ, BODY, frames, toWorld, rise, reach } from '/game-city/body.js?v=20261228033018';
+import { height } from '/game-city/data.js?v=20261228155653';
+import { J, NJ, BODY, frames, toWorld, rise, reach } from '/game-city/body.js?v=20261228155653';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 
 // ---------- the city as something solid ----------

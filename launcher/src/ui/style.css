@@ -40,6 +40,7 @@ button,input,select,textarea,.no-drag{-webkit-app-region:no-drag}
 #app{display:grid;grid-template-columns:216px minmax(0,1fr);height:100%}
 .glass,.side,.card,dialog,.job,.toast{background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.035)),var(--card);backdrop-filter:blur(18px) saturate(130%);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 40px rgba(0,0,0,.35);border-radius:var(--r)}
 .side{border-radius:0;border-width:0 1px 0 0;display:flex;flex-direction:column;gap:4px;padding:16px 12px 12px;box-shadow:none}
+.mac .side{padding-top:44px}
 .brand{display:flex;align-items:center;gap:11px;padding:4px 8px 20px}
 .brand img{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 1px var(--line2),0 4px 14px #0008}
 .tab{position:relative;z-index:6;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--dim);transition:background .2s,color .2s}
