@@ -536,7 +536,9 @@
   // note: the line when there is nothing to report. live(): { text, glow } or nothing.
   const DAY = 864e5;
   // ---------- apps to download: which have a Mac version, and what to say about it ----------
-  const MAC = ['neo-launcher'];
+  const MAC = ['neo-launcher', 'neo-auto-clicker', 'neo-timer', 'neo-pin', 'neo-notes', 'neo-macro-recorder', 'neo-clips'];
+  // What an app asks for the first time it needs it
+  const PERMISSIONS = { 'neo-auto-clicker': 'Accessibility', 'neo-macro-recorder': 'Accessibility', 'neo-pin': 'Screen &amp; System Audio Recording', 'neo-clips': 'Screen &amp; System Audio Recording' };
   const onMac = /^Mac/.test(navigator.platform) && !navigator.maxTouchPoints, onWindows = /^Win/.test(navigator.platform);   // an iPad calls itself a Mac
   window.neoApps = {
     onWindows,
@@ -548,7 +550,7 @@
     },
     about: slug => !MAC.includes(slug) ? 'Runs on a Windows PC. There is no Mac version yet.' : onMac ? 'For Apple chips and Intel, macOS 13 or newer.' : 'Runs on a Windows PC or a Mac.',
     // macOS 15 took away the old right-click trick
-    steps: slug => !MAC.includes(slug) ? [] : ['Open the download and drag the app into Applications.', 'Open the app. macOS says it can’t check it, because it isn’t signed through Apple’s paid programme. Click Done.', 'Go to System Settings, Privacy & Security, scroll down and click Open Anyway.', 'Click Open Anyway again and type your Mac password. After that it opens normally.'],
+    steps: slug => !MAC.includes(slug) ? [] : ['Open the download and drag the app into Applications.', 'Open the app. macOS says it can’t check it, because it isn’t signed through Apple’s paid programme. Click Done.', 'Go to System Settings, Privacy & Security, scroll down and click Open Anyway.', 'Click Open Anyway again and type your Mac password. After that it opens normally.', ...(PERMISSIONS[slug] ? [`When it asks, switch it on under ${PERMISSIONS[slug]} in System Settings, then open it again.`] : [])],
   };
 
   const CARDS = {

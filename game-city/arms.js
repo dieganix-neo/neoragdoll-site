@@ -1,9 +1,9 @@
 // Things you hold, and what comes out of them: the weapons, where a shot lands, and every flash, spark and puff of smoke.
-import * as THREE from '/vendor/three.js?v=20261228160354';
-import { geometry } from '/game-city/material.js?v=20261228160354';
-import { Kit, T } from '/game-city/kit.js?v=20261228160354';
-import { J, NJ } from '/game-city/body.js?v=20261228160354';
-import { roofline } from '/game-city/physics.js?v=20261228160354';
+import * as THREE from '/vendor/three.js?v=20261228163705';
+import { geometry } from '/game-city/material.js?v=20261228163705';
+import { Kit, T } from '/game-city/kit.js?v=20261228163705';
+import { J, NJ } from '/game-city/body.js?v=20261228163705';
+import { roofline } from '/game-city/physics.js?v=20261228163705';
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // rate: shots a second. spread in radians. kick: how far the view jumps. tip: from the hand to the muzzle.
 export const ARMS = [

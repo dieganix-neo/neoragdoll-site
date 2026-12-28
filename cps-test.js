@@ -1,6 +1,6 @@
 // CPS test: how many times you can tap or click in 1, 5, 10, 30 or 60 seconds.
-import { TIMES, cps, slices, peak } from '/speed-rules.js?v=20261228160354';
-import { speedTool, make, button, chip, read, write, headline, stats, barChart } from '/speed-tests.js?v=20261228160354';
+import { TIMES, cps, slices, peak } from '/speed-rules.js?v=20261228163705';
+import { speedTool, make, button, chip, read, write, headline, stats, barChart } from '/speed-tests.js?v=20261228163705';
 
 const KEY = 'neo-cps';
 const dialog = document.getElementById('cps-dialog');

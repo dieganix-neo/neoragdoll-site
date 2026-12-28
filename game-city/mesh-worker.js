@@ -1,9 +1,9 @@
 // Builds meshes away from the screen, so driving stays smooth while the city streams in.
-import { Kit } from '/game-city/kit.js?v=20261228160354';
-import { unpack, setHeights, buildingsOf } from '/game-city/data.js?v=20261228160354';
-import { building } from '/game-city/houses.js?v=20261228160354';
-import { ground, structure } from '/game-city/ground.js?v=20261228160354';
-import { landmark } from '/game-city/landmarks.js?v=20261228160354';
+import { Kit } from '/game-city/kit.js?v=20261228163705';
+import { unpack, setHeights, buildingsOf } from '/game-city/data.js?v=20261228163705';
+import { building } from '/game-city/houses.js?v=20261228163705';
+import { ground, structure } from '/game-city/ground.js?v=20261228163705';
+import { landmark } from '/game-city/landmarks.js?v=20261228163705';
 let meta; const cache = new Map();
 const square = (i, j) => { const key = i + '_' + j; if (!cache.has(key)) { cache.set(key, unpack(`/game-city/data/${key}.bin?v=${meta.v}`).catch(e => { cache.delete(key); throw e; })); if (cache.size > 220) cache.delete(cache.keys().next().value); } return cache.get(key); };
 const out = [];
