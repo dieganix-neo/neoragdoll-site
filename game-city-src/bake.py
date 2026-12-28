@@ -12,9 +12,9 @@ import place
 
 OUT = pathlib.Path(__file__).parent.parent / 'game-city' / 'data'
 N = 24; CH = 256; CELL = 64; Q = 128           # squares across, square size, height grid, steps per metre
-HILLS = [(1900, -1900, 24, 700), (-2400, -1750, 18, 600), (2300, 900, 14, 600), (-2050, 1000, 9, 500), (700, -2300, 12, 520), (300, 1200, 8, 450), (-300, -1500, 6, 400)]
+HILLS = [(1900, -2150, 88, 640), (-2450, -2050, 58, 560), (2300, 900, 14, 600), (-2050, 1000, 9, 500), (700, -2350, 44, 500), (300, 1200, 8, 450), (-300, -1500, 6, 400)]
 def height(x, z): return sum(a * math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s)) for cx, cz, a, s in HILLS)
-MATS = ['road', 'bus', 'pave', 'kerb', 'garden', 'park', 'yard', 'path', 'plaza', 'water', 'lake', 'runway', 'meadow', 'verge', 'ballast', 'marsh']
+MATS = ['road', 'bus', 'pave', 'kerb', 'garden', 'park', 'yard', 'path', 'plaza', 'water', 'lake', 'runway', 'meadow', 'verge', 'ballast', 'marsh', 'sand', 'shoreline']
 
 def cut(items, b):
     """Clip a list of (tag, geometry) to a square."""
@@ -71,7 +71,7 @@ def bake(R, G, S, W, lanes, C, solids):
     for m, g in W['ground']: items.append((9 if m == 'water' and g.bounds[1] > 2250 else 10 if m == 'water' else MATS.index(m), g))
     items = [(m, p) for m, g in items for p in polys(g)]
     edges_ = unary_union([G['hole'], G['solid']]).buffer(.05)
-    segs = [('kerb', G['carr'].boundary.difference(edges_)), ('quay', unary_union([G['wet'], deep]).boundary.difference(unary_union([G['road'].buffer(.05), box(-HALF + .1, -HALF + .1, HALF - .1, HALF - .1).exterior.buffer(.3)]))),
+    segs = [('kerb', G['carr'].boundary.difference(edges_)), ('quay', unary_union([G['wet'], deep]).boundary.difference(unary_union([G['road'].buffer(.05), box(-440.2, 2499, 880.2, 2501), box(-HALF + .1, -HALF + .1, HALF - .1, HALF - .1).exterior.buffer(.3)]))),
             ('lake', unary_union([l for l in W['lakes'] if l.bounds[1] < 2250]).boundary), ('bridge', G['road'].boundary.intersection(G['water'].buffer(-.02)))]
     for k in ('brick', 'hedge', 'palisade', 'rail'): segs.append((k, shapely.multilinestrings([shapely.linestrings(l) for kd, l in W['walls'] if kd == k])))
     # hand each square its share, halving the area each time
@@ -149,7 +149,7 @@ def street_map(R, G, W):
     """The map you open in the game."""
     from PIL import Image, ImageDraw
     im = Image.new('RGB', (HALF * 2, HALF * 2), (226, 232, 206)); d = ImageDraw.Draw(im); P = painter(im); T = lambda c: [(x + HALF, z + HALF) for x, z in c]; wet = (150, 201, 226); green = (190, 220, 158)
-    col = dict(garden=(236, 232, 222), park=green, yard=(226, 222, 214), path=(238, 228, 200), plaza=(240, 232, 216), water=wet, runway=(176, 180, 190), meadow=(214, 226, 184), verge=(206, 222, 174), ballast=(214, 208, 200), marsh=(200, 218, 178)); P(G['water'], wet)
+    col = dict(garden=(236, 232, 222), park=green, yard=(226, 222, 214), path=(238, 228, 200), plaza=(240, 232, 216), water=wet, runway=(176, 180, 190), meadow=(214, 226, 184), verge=(206, 222, 174), ballast=(214, 208, 200), marsh=(200, 218, 178), sand=(246, 230, 188), shoreline=(240, 220, 172)); P(G['water'], wet)
     for m, g in sorted(W['ground'], key=lambda m: -m[1].area): P(g, col[m])
     for b in W['b']: P(place.rect(b[1], b[2], b[3], -b[4] / 2, b[4] / 2, -b[5], 0), (232, 206, 178) if b[0] in (2, 3) else (214, 206, 196))
     for l in W['land']:
@@ -167,7 +167,7 @@ def street_map(R, G, W):
 def overview(R, G, W):
     from PIL import Image, ImageDraw
     S_ = 6144; im = Image.new('RGB', (S_, S_), (120, 140, 86)); d = ImageDraw.Draw(im); T = lambda c: [(x + HALF, z + HALF) for x, z in c]
-    col = dict(garden=(112, 132, 84), park=(98, 138, 72), yard=(150, 147, 138), path=(172, 160, 130), plaza=(170, 164, 154), water=(62, 92, 110), runway=(78, 80, 84), meadow=(118, 140, 82), verge=(108, 134, 78), ballast=(112, 102, 92), marsh=(116, 126, 76))
+    col = dict(garden=(112, 132, 84), park=(98, 138, 72), yard=(150, 147, 138), path=(172, 160, 130), plaza=(170, 164, 154), water=(62, 92, 110), runway=(78, 80, 84), meadow=(118, 140, 82), verge=(108, 134, 78), ballast=(112, 102, 92), marsh=(116, 126, 76), sand=(206, 184, 136), shoreline=(190, 168, 124))
     P = painter(im)
     P(G['water'], (62, 92, 110))
     for m, g in sorted(W['ground'], key=lambda m: -m[1].area):
@@ -176,7 +176,7 @@ def overview(R, G, W):
     for n in R['net'].nodes.values():
         if n['kind'] == 'dead': d.ellipse((n['x'] + HALF - 10, n['z'] + HALF - 10, n['x'] + HALF + 10, n['z'] + HALF + 10), fill=(84, 85, 88))
     for e in R['net'].edges.values(): P(e.line.buffer(e.c['w'] / 2 + (.8 if e.cls == 'hw' else 0)), (84, 85, 88))
-    roof = {0: (92, 88, 92), 1: (134, 82, 64), 2: (98, 92, 90), 3: (104, 84, 74), 4: (120, 118, 114), 5: (128, 128, 128), 6: (134, 130, 124), 7: (110, 122, 132), 8: (140, 146, 150), 9: (112, 96, 84), 10: (110, 106, 100)}
+    roof = {0: (92, 88, 92), 1: (134, 82, 64), 2: (98, 92, 90), 3: (104, 84, 74), 4: (120, 118, 114), 5: (128, 128, 128), 6: (134, 130, 124), 7: (110, 122, 132), 8: (140, 146, 150), 9: (112, 96, 84), 10: (110, 106, 100), 11: (150, 96, 74), 12: (176, 172, 164), 13: (120, 130, 140), 14: (150, 146, 138)}
     for b in W['b']: P(place.rect(b[1], b[2], b[3], -b[4] / 2, b[4] / 2, -b[5], 0), roof[b[0]])
     for l in W['land']:
         for f in l['foot']:

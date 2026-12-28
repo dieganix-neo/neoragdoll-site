@@ -67,7 +67,7 @@ Tests: `node --test games/games.test.mjs`.
 
 ## Eastmere, the city game
 
-`/tools/game-city` is an invented city to drive around. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
+`/tools/game-city` is an original open-world game in an invented city: on foot or driving, with ragdoll physics. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
 
 ## The homepage sky
 

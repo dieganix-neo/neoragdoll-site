@@ -32,6 +32,7 @@ export class Traffic {
   // how fast a car can take a turn, from its tightest bend
   bend(t) { let v = this.vt.get(t); if (v) return v; const { p, d } = this.get(this.nl + t); let k = 1e-3; for (let i = 1; i < d.length - 1; i++) { let a = Math.atan2(p[i * 2 + 3] - p[i * 2 + 1], p[i * 2 + 2] - p[i * 2]) - Math.atan2(p[i * 2 + 1] - p[i * 2 - 1], p[i * 2] - p[i * 2 - 2]); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); k = Math.max(k, a / Math.max(.2, (d[i + 1] - d[i - 1]) / 2)); } v = Math.max(2.6, Math.sqrt(2.3 / k)); this.vt.set(t, v); return v; }
   // 0 green, 1 amber, 2 red, 3 red and amber
+  amber(node, edge) { const s = this.sig.get(node), g = s?.ph[edge]; return g ? Math.max(0, g[1] + 3 - (this.time + s.sh) % s.cy) : 0; }      // seconds of amber left
   light(node, edge) { const s = this.sig.get(node), g = s?.ph[edge]; if (!g) return 0; const t = (this.time + s.sh) % s.cy; if (t >= g[0] && t < g[1]) return 0; if (t >= g[1] && t < g[1] + 3) return 1; const b = (g[0] - t + s.cy) % s.cy; return b < 1.5 ? 3 : 2; }
   walkOpen(i) { const s = this.meta.signals[i], t = (this.time + s.sh) % s.cy; return t >= s.walk[0] && t < s.walk[0] + 2; }
 
@@ -65,14 +66,14 @@ export class Traffic {
   step(dt, me) {
     this.time += dt; const T = this.T, nl = this.nl, P = [0, 0];
     for (const c of this.cars) {
-      const lane = c.seg < nl, S = this.get(c.seg); let lim = lane ? this.vmax[c.seg] * c.eager : this.bend(c.seg - nl), gap = 1e9, vl = 0; if (c.bus) lim = Math.min(lim, 13); const lead = (g, v) => { if (g < gap) { gap = g; vl = v; } };
+      if (c.panic > 0 && (c.panic -= dt) <= 0) c.eager = 1; if (c.shock > 0) c.shock -= dt; const lane = c.seg < nl, S = this.get(c.seg); let lim = lane ? this.vmax[c.seg] * c.eager : this.bend(c.seg - nl), gap = 1e9, vl = 0; if (c.bus) lim = Math.min(lim, 13); const lead = (g, v) => { if (g < gap) { gap = g; vl = v; } }; if (c.shock > 0) lead(.05, 0); c.held = false;
       for (const k of this.on.get(c.seg)) if (k !== c && k.s > c.s) lead(k.s - k.h - c.s - c.h, k.v);
       const slow = (v, d) => { lim = Math.min(lim, Math.sqrt(v * v + 2 * 2.1 * Math.max(0, d))); };
       if (lane) {
         const t = c.nt, end = S.L - c.s; if (t >= 0) {
           slow(this.bend(t), end); const ctl = T.turn_i[t * 6 + 4], stop = S.L - (ctl === 1 ? Math.min(5.3, S.L * .5) : ctl ? .9 : .5), d = stop - c.s - c.h;
           // booked, but held up before the line: hand the booking back so others can go
-          if (c.book >= 0 && d > -1 && (c.v < .3 && c.stuck > 1.5 || ctl === 1 && (L => L && L < 3 && d > (c.v < 3 ? -1 : c.v * c.v / (L === 1 ? 6 : 13)))(this.light(T.turn_i[t * 6 + 2], T.lane_i[c.seg * 4])))) { this.free(c.book); c.book = -1; }
+          if (c.book >= 0 && d > -1 && (c.v < .3 && c.stuck > 1.5 || ctl === 1 && (L => L && L < 3 && (d > (c.v < 3 ? -1 : c.v * c.v / (L === 1 ? 6 : 16)) || L === 1 && d > c.v * c.v / 11 && d > c.v * this.amber(T.turn_i[t * 6 + 2], T.lane_i[c.seg * 4])))(this.light(T.turn_i[t * 6 + 2], T.lane_i[c.seg * 4])))) { this.free(c.book); c.book = -1; }
           // a long wait at the front: try another way
           if (c.book < 0 && c.wait > 14 && this.next[c.seg].length > 1) { this.choose(c); c.wait = 3; c.acc = 0; c.gap = 0; continue; }
           if (c.book < 0) { const reach = Math.max(7, c.v * c.v / 3.4 + c.v * .5); if (ctl === 3 && c.wait < .6 && d < 12) lead(d + 2, 0); else if (d < reach && d > -c.h && !this.clear(c, t, d)) lead(d + 1.9, 0); else if (d < reach) { c.book = t; this.held.set(t, (this.held.get(t) || 0) + 1); } if (d < 1.2 && c.v < .4) c.wait += dt; }
