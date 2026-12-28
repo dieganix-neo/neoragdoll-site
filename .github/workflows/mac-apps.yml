@@ -20,14 +20,8 @@ concurrency:
 
 jobs:
   build:
-    # The same build on several kinds of Mac at once: GitHub gives up on a job when it finds no free Mac within 15 minutes.
-    # One that works is enough.
-    continue-on-error: ${{ github.ref == 'refs/heads/main' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # An Intel Mac on purpose: GitHub often has no Apple chip ones free, and gives up after 15 minutes. The apps are for both.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +36,7 @@ jobs:
           exit $failed
       - uses: actions/upload-artifact@v7
         with:
-          name: mac-apps-${{ matrix.os }}
+          name: mac-apps
           path: neo-*/build/*.dmg
           if-no-files-found: error
       - name: Try them out
@@ -64,6 +58,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: mac-apps-*
+          name: mac-apps
       - name: Put each dmg in its app's release
-        run: cd "$(ls -d mac-apps-* | head -1)"; for dmg in neo-*/build/*.dmg; do gh release upload "${dmg%%/*}" "$dmg" --clobber; done
+        run: for dmg in neo-*/build/*.dmg; do gh release upload "${dmg%%/*}" "$dmg" --clobber; done
