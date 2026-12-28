@@ -1,6 +1,6 @@
 // The ground of one square: roads, pavements, kerbs, water, garden walls, paint. And the structures that cross many squares: flyovers, tunnel, railway.
-import { Kit, T, SIZE, shade, rng, pick } from '/game-city/kit.js?v=20261228173059';
-import { height, HALF, CH, SHORE, shore } from '/game-city/data.js?v=20261228173059';
+import { Kit, T, SIZE, shade, rng, pick } from '/game-city/kit.js?v=20261228163705';
+import { height, HALF, CH, SHORE, shore } from '/game-city/data.js?v=20261228163705';
 const LOOK = { road: [T.asphalt, 0xa8a8ae, 0], bus: [T.asphalt, 0xc07060, 0], pave: [T.paving, 0xe4e2dc, .12], kerb: [T.concrete, 0xe2dfd8, .12], garden: [T.garden, 0xf0f0e8, .12], park: [T.grass, 0xffffff, .12], yard: [T.concrete, 0xc4c2bc, .12], path: [T.path, 0xf0ece0, .12], plaza: [T.plaza, 0xf4f0ea, .12], water: [T.sheen, 0x3d5a62, -2.6], lake: [T.sheen, 0x46666a, -.35], runway: [T.asphalt, 0x9a9aa2, .12], meadow: [T.grass, 0xeaeccc, .12], verge: [T.grass, 0xf0f2dc, .12], ballast: [T.ballast, 0xe0dcd4, .12], marsh: [T.garden, 0xe8f0c8, .12], sand: [T.path, 0xfff0cc, .12], shoreline: [T.path, 0xf4e0b4, .12] };
 
 export function ground(c, ci, cj, mats, hill) {

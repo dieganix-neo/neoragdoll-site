@@ -1,7 +1,7 @@
 // Heat: how badly the police want you, and what they do about it. Patrol cars use the same car and the same roads as you.
-import { turn } from '/game-city/crowd.js?v=20261228173059';
-import { height } from '/game-city/data.js?v=20261228173059';
-import { ARMS } from '/game-city/arms.js?v=20261228173059';
+import { turn } from '/game-city/crowd.js?v=20261228163705';
+import { height } from '/game-city/data.js?v=20261228163705';
+import { ARMS } from '/game-city/arms.js?v=20261228163705';
 const LEVEL = [0, 18, 60, 140, 260, 420], CARS = [0, 1, 2, 3, 4, 5], R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export class Law {
   constructor(G) { this.G = G; this.points = 0; this.level = 0; this.lost = 0; this.wait = 0; this.units = []; this.seenAt = null; this.grab = 0; this.on = true; }

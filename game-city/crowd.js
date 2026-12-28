@@ -1,9 +1,9 @@
 // Everybody on foot, you included: how they move, what they are thinking, and when their body is handed over to physics (Rag in physics.js) and back.
-import { J, NJ, BODY, gait, stand, sit, cower, surrender, holdGun, guard, strike, landing, boarding, jump, toWorld } from '/game-city/body.js?v=20261228173059';
-import { Rag } from '/game-city/physics.js?v=20261228173059';
-import { outfit } from '/game-city/cast.js?v=20261228173059';
-import { height } from '/game-city/data.js?v=20261228173059';
-import { at } from '/game-city/traffic.js?v=20261228173059';
+import { J, NJ, BODY, gait, stand, sit, cower, surrender, holdGun, guard, strike, landing, boarding, jump, toWorld } from '/game-city/body.js?v=20261228163705';
+import { Rag } from '/game-city/physics.js?v=20261228163705';
+import { outfit } from '/game-city/cast.js?v=20261228163705';
+import { height } from '/game-city/data.js?v=20261228163705';
+import { at } from '/game-city/traffic.js?v=20261228163705';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, turn = (a, b) => { const d = b - a; return Math.atan2(Math.sin(d), Math.cos(d)); }, R = Math.random, L = new Float32Array(NJ * 3), smooth = t => t * t * (3 - 2 * t);
 const FOLK = ['tee', 'hoodie', 'shorts', 'suit', 'woman', 'dress', 'jacket', 'runner'], LEGS = [J.pelvis, J.hipL, J.knL, J.anL, J.toL, J.hipR, J.knR, J.anR, J.toR];
 export const BLOWS = { jab: [.34, 9, 3], cross: [.42, 14, 4.5], hookL: [.46, 17, 5], hookR: [.46, 17, 5], upper: [.52, 26, 7], kick: [.62, 22, 7.5], bat: [.55, 42, 9] }, CHAIN = ['jab', 'cross', 'hookL', 'hookR', 'upper'];

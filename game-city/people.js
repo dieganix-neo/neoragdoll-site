@@ -1,6 +1,6 @@
 // People on foot. Everyone walks a loop of pavement that is known to be clear (game-city-src/people.py), one way round, so nobody walks through anybody.
 // At a zebra or a set of lights some of them wait, cross when it is safe, and join the loop on the other side. No drawing here.
-import { line, at } from '/game-city/traffic.js?v=20261228173059';
+import { line, at } from '/game-city/traffic.js?v=20261228163705';
 export class People {
   constructor(D, meta, traffic) {
     this.meta = meta; this.traffic = traffic; this.rnd = traffic.rnd; this.all = []; this.id = 0; this.on = new Map(); let o = 0; this.loops = Array.from(D.loop_n, n => { const l = line(D.loop_p.subarray(o * 2, (o + n) * 2)); o += n; l.links = []; return l; });
