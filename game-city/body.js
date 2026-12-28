@@ -1,16 +1,16 @@
 // The guy's skeleton: 18 joints, 15 bones, and how the bones turn his mesh. There are no poses and no animations here or anywhere else:
-// puppet.js throws the joints about with gravity, muscles, ropes and walls, and this file only finds out which way each bone then points.
+// puppet.js throws the joints about with gravity, ropes and walls, and this file only finds out which way each bone then points.
 // Joints are in the person's own frame: x forward, y up, z to the right.
 export const J = { pelvis: 0, chest: 1, head: 2, nose: 3, shL: 4, elL: 5, haL: 6, shR: 7, elR: 8, haR: 9, hipL: 10, knL: 11, anL: 12, toL: 13, hipR: 14, knR: 15, anR: 16, toR: 17 };
 export const NJ = 18, NB = 15;
 const { pelvis, chest, head, nose, shL, elL, haL, shR, elR, haR, hipL, knL, anL, toL, hipR, knR, anR, toR } = J;
 
 // His own measures, in metres, from the model (game-city-src/guy.json): a big head, a belly, long arms and very short legs.
-// k: metres per unit of the model, low: the height of his soles in its units, stand: how high his hips are when he stands.
-export const GUY = { k: .006534, low: -171.5, stand: .637, sh: [-.045, 1.105, .262], ua: .325, fa: .235, hip: [-.012, .43, .197], kn: [.004, .262, .224], an: [-.015, .088, .246] };
+// k: metres per unit of the model, low: the height of his soles in its units.
+export const GUY = { k: .006534, low: -171.5, sh: [-.045, 1.105, .262], ua: .325, fa: .235, hip: [-.012, .43, .197], kn: [.004, .262, .224], an: [-.015, .088, .246] };
 // Standing with his arms hanging down: the size of every body.
 export const REST = (() => {
-  const p = new Float32Array(NJ * 3), set = (i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; }, g = GUY; set(pelvis, 0, g.stand, 0); set(chest, 0, 1.084, 0); set(head, .03, 1.5, 0); set(nose, .23, 1.5, 0);
+  const p = new Float32Array(NJ * 3), set = (i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; }, g = GUY; set(pelvis, 0, .637, 0); set(chest, 0, 1.084, 0); set(head, .03, 1.5, 0); set(nose, .23, 1.5, 0);
   for (const [s, a, b, c, d, e, f, t] of [[-1, shL, elL, haL, hipL, knL, anL, toL], [1, shR, elR, haR, hipR, knR, anR, toR]]) { const [x, y, z] = g.sh; set(a, x, y, s * z); set(b, x - .02, y - g.ua * .985, s * (z + .05)); set(c, x + .03, y - (g.ua + g.fa) * .98, s * (z + .07)); set(d, g.hip[0], g.hip[1], s * g.hip[2]); set(e, g.kn[0], g.kn[1], s * g.kn[2]); set(f, g.an[0], g.an[1], s * g.an[2]); set(t, .085, .04, s * .25); }
   return p;
 })();

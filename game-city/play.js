@@ -1,13 +1,13 @@
 // You: on foot or at the wheel, the camera that follows, every way of giving orders (keys, mouse, touch, gamepad) and the signs on the screen.
-import * as THREE from '/vendor/three.js?v=20261228215037';
-import { Car } from '/game-city/garage.js?v=20261228215037';
-import { ARMS } from '/game-city/arms.js?v=20261228215037';
-import { turn, BLOWS } from '/game-city/crowd.js?v=20261228215037';
-import { Loose } from '/game-city/physics.js?v=20261228215037';
-import { height } from '/game-city/data.js?v=20261228215037';
-import { at } from '/game-city/traffic.js?v=20261228215037';
-import { REACH } from '/game-city/hero.js?v=20261228215037';
-import { J } from '/game-city/body.js?v=20261228215037';
+import * as THREE from '/vendor/three.js?v=20261228220334';
+import { Car } from '/game-city/garage.js?v=20261228220334';
+import { ARMS } from '/game-city/arms.js?v=20261228220334';
+import { turn, BLOWS } from '/game-city/crowd.js?v=20261228220334';
+import { Loose } from '/game-city/physics.js?v=20261228220334';
+import { height } from '/game-city/data.js?v=20261228220334';
+import { at } from '/game-city/traffic.js?v=20261228220334';
+import { REACH } from '/game-city/hero.js?v=20261228220334';
+import { J } from '/game-city/body.js?v=20261228220334';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, $ = q => document.querySelector(q), R = Math.random, KEY = 'spider-neo', still = () => ({ steer: 0, gas: 0, brake: 0, hand: 0 });
 export class Play {
   constructor(G) {
@@ -65,21 +65,17 @@ export class Play {
     const G = this.G, h = G.hero, w = G.arms.weapon; if (h.mode === 'board') { h.k += dt / .55; const c = this.into; if (c.dead || c.wreck) { h.reset(h.x, h.y, h.z, h.a); this.into = null; } else if (h.k >= 1) this.seated(c); return; } if (h.down) { this.was = inp.fire; return; }
     let mx = inp.mx || 0, my = inp.my || 0; const l = Math.min(1, Math.hypot(mx, my)), gun = !!w.clip, b = h.body; this.raise -= dt; if (inp.fire && gun) this.raise = 1.4; const aim = gun && (inp.aim || this.raise > 0); h.aim = clamp(h.aim + (aim ? dt * 13 : -dt * 5), 0, 1);
     const lift = h.speed, top = aim && h.on ? 3.2 : inp.run ? 8.3 : inp.stick ? 2 + 4.6 * l * l : 5.6, go = l > .12 && !(h.hit && h.on) ? top * (inp.stick ? 1 : l) : 0, to = this.yaw + Math.atan2(mx, my); h.want[0] = Math.cos(to) * go; h.want[1] = Math.sin(to) * go;
-    if (h.grip) { const f = Math.cos(turn(this.yaw, Math.atan2(-h.grip.nz, -h.grip.nx))); h.steerUp = f > .25 ? my : f < -.6 ? -my : undefined; h.steerSide = f > .25 ? -mx : f < -.6 ? mx : undefined; } h.look0 = this.lock ?? this.yaw; if (!h.hit) this.lock = null; h.pitch = this.pitchTo();
+    if (h.grip) { const f = Math.cos(turn(this.yaw, Math.atan2(-h.grip.nz, -h.grip.nx))); h.steerUp = f > .25 ? my : f < -.6 ? -my : undefined; h.steerSide = f > .25 ? -mx : f < -.6 ? mx : undefined; } h.look0 = this.yaw; h.pitch = this.pitchTo();
     if (inp.jump && !this.jumped) h.leap(); this.jumped = inp.jump; if (h.on && h.v > .6) { this.foot = (this.foot || 0) + h.v * dt; if (this.foot > (h.v > 3 ? 1.55 : .82)) { this.foot = 0; G.noise.step(h.x, h.z); } }
     // webs: press to shoot, hold to hang on, let go to let go. A quick tap leaves it stuck until you tap again.
-    [inp.webL, inp.webR].forEach((on, i) => { const was = this['hand' + i]; this['hand' + i] = on; if (on && !was) { const old = h.webs[i], near = this.target; if (old && this.stuck[i] && h.on && old.kind !== 'person' && old.kind !== 'bit') { h.drop(i); this.stuck[i] = false; this.tap[i] = -1; return; } this.tap[i] = this.t; this.stuck[i] = false; const low = near && near.what === 'wall' && !(near.o && near.o.kind) && !h.on && !h.grip && this.tilt > -.4 && near.y < h.y + 6, e = low ? this.sky(i) || near : near || this.sky(i); if (e) h.shoot(i, e); else { const t = this.far; h.shoot(i, null, [t[0], t[1], t[2]]); } } else if (!on && was && this.tap[i] >= 0) { if (this.t - this.tap[i] < .2) this.stuck[i] = true; else h.drop(i); } });
-    if (inp.reel) h.reel(inp.reel); if (inp.pull && !h.reeling) h.reel(.9); if (inp.zip && !this.wasZ) { const e = this.target || this.sky(0, true); if (!e || !h.zipTo(e)) G.noise.click(); } this.wasZ = inp.zip;
+    [inp.webL, inp.webR].forEach((on, i) => { const was = this['hand' + i]; this['hand' + i] = on; if (on && !was) { const old = h.webs[i], near = this.sight(); if (old && this.stuck[i] && h.on && old.kind !== 'person' && old.kind !== 'bit') { h.drop(i); this.stuck[i] = false; this.tap[i] = -1; return; } this.tap[i] = this.t; this.stuck[i] = false; if (near.what) h.shoot(i, near); else h.shoot(i, null, [near.x, near.y, near.z]); } else if (!on && was && this.tap[i] >= 0) { if (this.t - this.tap[i] < .2) this.stuck[i] = true; else h.drop(i); } });
+    if (inp.reel) h.reel(inp.reel); if (inp.pull && !h.reeling) h.reel(.9); if (inp.zip && !this.wasZ) { const e = this.sight(); if (!e.what || !h.zipTo(e)) G.noise.click(); } this.wasZ = inp.zip;
     if (gun && inp.fire) { if ((w.auto || !this.was) && h.aim > .7 && G.arms.ready()) { const t = this.aimAt; G.arms.shoot(h, w, t[0], t[1], t[2], 0); this.recoil += w.kick * .7; this.shake(w.pellets ? .18 : .05); this.was = true; } else if (h.aim > .7 && !w.auto) this.was = true; } else if (gun) this.was = false;
     if (inp.kick && !this.wasK && (!h.hit || h.hit.k > .55)) { const fresh = this.t - (this.lastBlow || -9) < 1.1; this.chain = fresh ? this.chain + 1 : 0; this.lastBlow = this.t; h.hitWith(w.id === 'bat' ? 'bat' : ['jab', 'cross', 'hookL', 'upper', 'kick'][this.chain % 5]); this.lunge(h); G.noise.swish(); } this.wasK = inp.kick; if (inp.reload) G.arms.reload();
   }
-  // What a web would stick to if you point at the open sky: the best wall ahead and above, on the side of that hand.
-  sky(side, zip) {
-    const G = this.G, h = G.hero, p = h.body.p, S = G.space; let best = null, bw = -1e9; for (const up of zip ? [.25, .5] : [.95, .7, .45]) for (const da of [.3, .55, .85, 1.2, .1, -.3, -.7]) { const a = this.yaw + (side ? da : -da), c = Math.cos(up), dx = Math.cos(a) * c, dy = Math.sin(up), dz = Math.sin(a) * c, d = S.ray(p[3], p[4] + .4, p[5], dx, dy, dz, 62), o = S.hit; if (!o || o === 'ground' || d < 7 || o.car) continue; const w = 30 - Math.abs(d - 27) * .7 - Math.abs(da - .4) * 11 + Math.min(24, dy * d); if (w > bw) { bw = w; best = { what: 'wall', o, n: S.hn, d, x: p[3] + dx * d, y: p[4] + .4 + dy * d, z: p[5] + dz * d }; } }
-    return best;
-  }
-  // Turn towards whoever is right in front, so that a punch meets somebody.
-  lunge(h) { let b = null, bd = 3.2; for (const q of this.G.crowd.all) { if (q === h || q.dead) continue; const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < bd && Math.abs(turn(this.yaw, Math.atan2(q.z - h.z, q.x - h.x))) < 1) { bd = d; b = q; } } if (b) { const a = Math.atan2(b.z - h.z, b.x - h.x); this.lock = a; if (bd > .9) { const v = Math.min(5, (bd - .7) * 5); h.body.shove(Math.cos(a) * v, 0, Math.sin(a) * v); } } else { this.lock = this.yaw; if (h.on) h.body.shove(Math.cos(this.yaw) * 1.4, 0, Math.sin(this.yaw) * 1.4); } }
+  // Exactly what is under the cross at this very moment: nothing is nudged, snapped or guessed.
+  sight() { const G = this.G, v = G.view, a = this.yaw, t = clamp(this.tilt + this.recoil, -1.25, 1.25), c = Math.cos(t), dx = Math.cos(a) * c, dy = Math.sin(t), dz = Math.sin(a) * c, skip = this.eyes ? .3 : this.cd * .85; return G.arms.trace(v.x + dx * skip, v.y + dy * skip, v.z + dz * skip, dx, dy, dz, REACH, G.hero); }
+  lunge(h) { if (h.on) h.body.shove(Math.cos(this.yaw) * 1.4, 0, Math.sin(this.yaw) * 1.4); }
   pitchTo() { const h = this.G.hero, t = this.aimAt; return clamp(Math.atan2(t[1] - h.y - 1.44, Math.hypot(t[0] - h.x, t[2] - h.z)), -1.1, 1.1); }
   // ---------- when it goes wrong ----------
   taken() { if (this.over) return; this.over = .001; this.why = 'taken';  this.G.missions.stop('The police had other plans'); this.G.law.grab = 0; if (this.inside) this.leave(); }
@@ -110,12 +106,9 @@ export class Play {
     if (k > .002) { cam.position.x += (R() - .5) * k; cam.position.y += (R() - .5) * k; cam.position.z += (R() - .5) * k; } this.fov = this.snap ? fov : this.fov + (fov - this.fov) * Math.min(1, dt * 9); if (Math.abs(cam.fov - this.fov) > .02) { cam.fov = this.fov; cam.updateProjectionMatrix(); } this.snap = false; cam.updateMatrixWorld();
     // what the middle of the screen is on
     const e = cam.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10]; G.view.x = cam.position.x; G.view.z = cam.position.z; G.view.y = cam.position.y; G.view.a = Math.atan2(dz, dx); G.view.dx = dx; G.view.dz = dz; const skip = this.inside ? this.cd + 1 : this.eyes ? .3 : this.cd * .85;
-    if (!this.inside || G.arms.weapon.hold === 'short') { const gun = this.inside || h.aim > 0, r = G.arms.trace(e[12] + dx * skip, e[13] + dy * skip, e[14] + dz * skip, dx, dy, dz, gun ? 160 : REACH, this.inside ? G.mine : h); this.aimAt = this.far = [r.x, r.y, r.z]; this.on = r.what === 'person' && !r.q.dead ? r.q : null; this.target = r.what && r.d < REACH ? r : null; if (!this.target && !this.inside) { // a little help: somebody just beside the cross still counts
-        let bw = .07; for (const q of G.crowd.all) { if (q === h || q.mode === 'seat' || q.mode === 'board') continue; const x = q.J[3] - e[12], y = q.J[4] - e[13], z = q.J[5] - e[14], d = Math.hypot(x, y, z); if (d > 45 || d < 3) continue; const o = Math.acos(clamp((x * dx + y * dy + z * dz) / d, -1, 1)); if (o < bw) { bw = o; this.target = { what: 'person', q, joint: J.chest, x: q.J[3], y: q.J[4], z: q.J[5], n: [-dx, 0, -dz], d }; } } } }
+    if (!this.inside || G.arms.weapon.hold === 'short') { const gun = this.inside || h.aim > 0, r = G.arms.trace(e[12] + dx * skip, e[13] + dy * skip, e[14] + dz * skip, dx, dy, dz, gun ? 160 : REACH, this.inside ? G.mine : h); this.aimAt = this.far = [r.x, r.y, r.z]; this.on = r.what === 'person' && !r.q.dead ? r.q : null; this.target = r.what && r.d < REACH ? r : null; }
     else { this.aimAt = [e[12] + dx * 40, e[13] + dy * 40, e[14] + dz * 40]; this.on = this.target = null; }
   }
-  // With a finger, aiming is helped a little: the view leans to whoever is nearly in the cross.
-  assist(dt) { const G = this.G, h = G.hero, e = G.view; if (h.aim < .3 || this.inside) return; let b = null, bw = .13; for (const q of G.crowd.all) { if (q === h || q.dead || q.p && !this.on) continue; const dx = q.J[3] - e.x, dy = q.J[4] - e.y, dz = q.J[5] - e.z, d = Math.hypot(dx, dz); if (d > 50 || d < 1) continue; const o = Math.hypot(turn(this.yaw, Math.atan2(dz, dx)), this.tilt - Math.atan2(dy, d)); if (o < bw) { bw = o; b = [Math.atan2(dz, dx), Math.atan2(dy, d)]; } } if (b) { const k = Math.min(1, dt * 5); this.yaw += turn(this.yaw, b[0]) * k; this.tilt += (b[1] - this.tilt) * k; } }
 
   // ---------- orders ----------
   controls(canvas, ui) {
@@ -140,10 +133,10 @@ export class Play {
   ringMove(x, y) { this.rx = clamp(this.rx + x, -90, 90); this.ry = clamp(this.ry + y, -90, 90); if (Math.hypot(this.rx, this.ry) > 30) this.ringPick(((Math.round((Math.atan2(this.ry, this.rx) + 1.571) / 6.283 * ARMS.length) % ARMS.length) + ARMS.length) % ARMS.length); }
   pad(dt) {
     let p = null; for (const q of navigator.getGamepads?.() || []) if (q?.connected && q.axes.length >= 4) { p = q; break; } if (!p) return null; const ax = i => Math.abs(p.axes[i]) > .14 ? p.axes[i] : 0, b = i => p.buttons[i]?.value || 0, was = this.padWas || [], tap = i => b(i) > .5 && !was[i]; const lx = ax(2) * dt * 2.9 * this.set.speed, ly = ax(3) * dt * 2.1 * this.set.speed; if (lx || ly) { if (this.inside) { this.look = turn(0, this.look + lx); this.lookT = 1; } else { this.yaw += lx * (this.G.hero.aim > .5 ? .5 : 1); this.idle = 0; this.tilt = clamp(this.tilt - ly * (this.G.hero.aim > .5 ? .5 : 1), -1.2, 1.2); } }
-    if (tap(3)) this.enter(); if (tap(2) && !this.inside) this.held.reload = 1; if (tap(15)) this.G.arms.pick((this.G.arms.now + 1) % ARMS.length); if (tap(14)) this.G.arms.pick((this.G.arms.now + ARMS.length - 1) % ARMS.length); this.padWas = p.buttons.map(q => q.value > .5); this.assisted = true; return this.inside ? { steer: ax(0), gas: b(7), brake: b(6), hand: b(0) > .5 ? 1 : 0, fire: b(1) > .5, horn: b(10) > .5 } : { mx: ax(0), my: -ax(1), stick: 1, webL: b(6) > .4, webR: b(7) > .4, fire: b(5) > .5, zip: b(4) > .5, jump: b(0) > .5, kick: b(1) > .5, run: b(10) > .5, pull: b(12) > .5 };
+    if (tap(3)) this.enter(); if (tap(2) && !this.inside) this.held.reload = 1; if (tap(15)) this.G.arms.pick((this.G.arms.now + 1) % ARMS.length); if (tap(14)) this.G.arms.pick((this.G.arms.now + ARMS.length - 1) % ARMS.length); this.padWas = p.buttons.map(q => q.value > .5); return this.inside ? { steer: ax(0), gas: b(7), brake: b(6), hand: b(0) > .5 ? 1 : 0, fire: b(1) > .5, horn: b(10) > .5 } : { mx: ax(0), my: -ax(1), stick: 1, webL: b(6) > .4, webR: b(7) > .4, fire: b(5) > .5, zip: b(4) > .5, jump: b(0) > .5, kick: b(1) > .5, run: b(10) > .5, pull: b(12) > .5 };
   }
   input(dt) {
-    const G = this.G, K = this.keys, T = this.touch, H = this.held, M = this.mouse, g = this.pad(dt) || {}, k = n => +K.has(n); const i = { steer: k('right') - k('left') || T.steer || g.steer || 0, gas: Math.max(k('up'), T.gas, g.gas || 0), brake: Math.max(k('down'), T.brake, g.brake || 0), hand: this.inside && k('space') || T.hand || g.hand || 0, mx: k('right') - k('left') || T.mx || g.mx || 0, my: k('up') - k('down') || T.my || g.my || 0, stick: T.stick || g.stick && !k('up') && !k('down'), run: k('run'), jump: !this.inside && k('space') || H.jump || g.jump, fire: !!((this.inside || G.arms.weapon.clip) && M.fire || k('fire') || H.fire || g.fire), aim: !!(k('aim') || H.aim), webL: !!(M.fire && !G.arms.weapon.clip || H.webL || g.webL), webR: !!(M.aim || H.webR || g.webR), zip: !!(k('zip') || H.zip || g.zip), pull: !!(H.pull || g.pull || k('run') && G.hero.webs.some(w => w && w.on)), reel: this.reel, kick: !!(k('kick') || H.kick || g.kick), horn: !!(k('horn') || H.horn || g.horn), reload: H.reload }; H.reload = 0; this.reel = 0; if (this.ringOn) i.fire = i.webL = i.webR = false; if (this.touchy && H.fire || g.fire) this.assist(dt); return i;
+    const G = this.G, K = this.keys, T = this.touch, H = this.held, M = this.mouse, g = this.pad(dt) || {}, k = n => +K.has(n); const i = { steer: k('right') - k('left') || T.steer || g.steer || 0, gas: Math.max(k('up'), T.gas, g.gas || 0), brake: Math.max(k('down'), T.brake, g.brake || 0), hand: this.inside && k('space') || T.hand || g.hand || 0, mx: k('right') - k('left') || T.mx || g.mx || 0, my: k('up') - k('down') || T.my || g.my || 0, stick: T.stick || g.stick && !k('up') && !k('down'), run: k('run'), jump: !this.inside && k('space') || H.jump || g.jump, fire: !!((this.inside || G.arms.weapon.clip) && M.fire || k('fire') || H.fire || g.fire), aim: !!(k('aim') || H.aim), webL: !!(M.fire && !G.arms.weapon.clip || H.webL || g.webL), webR: !!(M.aim || H.webR || g.webR), zip: !!(k('zip') || H.zip || g.zip), pull: !!(H.pull || g.pull || k('run') && G.hero.webs.some(w => w && w.on)), reel: this.reel, kick: !!(k('kick') || H.kick || g.kick), horn: !!(k('horn') || H.horn || g.horn), reload: H.reload }; H.reload = 0; this.reel = 0; if (this.ringOn) i.fire = i.webL = i.webR = false; return i;
   }
   // ---------- the signs ----------
   signs() {
