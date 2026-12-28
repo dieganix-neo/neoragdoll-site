@@ -1,4 +1,4 @@
-# Builds neo-sortitems.jar and tries /sortitems on a real server.
+# Builds neo-sortitems.jar and tries /sortitems and /sortinv on a real server.
 # On main it then replaces the jar in the "neo-sortitems" release.
 name: NEO SortItems
 
@@ -30,6 +30,7 @@ jobs:
           java-version: 25
       - run: python3 neo-sortitems/build.py
       - run: python3 neo-sortitems/test.py
+      - run: python3 neo-sortitems/test_inventory.py
       - uses: actions/upload-artifact@v7
         with:
           name: neo-sortitems
