@@ -10,3 +10,7 @@ Keeps any window on top. A very small window for Windows, one exe, nothing to in
 GitHub Actions builds and tests every change. On `main` it replaces the exe in the [`neo-pin` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-pin), which `/tools/neo-pin` downloads. The version number is in `src/resource.h`.
 
 Settings are kept in `%APPDATA%\NEO Pin\settings.json`.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-pin` makes `build/NeoPin.dmg` on a Mac with Xcode's command line tools, and `test/mac.mjs` tries it out. The "Mac apps" workflow builds it and puts it in the release.

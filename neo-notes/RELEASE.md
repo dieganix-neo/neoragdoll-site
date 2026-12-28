@@ -1,4 +1,4 @@
-Notes for Windows 10 and 11, with pins that stay on top of your game. Free. Download **NeoNotes.exe** below and open it, there is nothing to install.
+Notes for Windows 10 and 11 and for Mac, with pins that stay on top of your game. Free. Download **NeoNotes.exe** below and open it, there is nothing to install.
 
 - Pin any text: a whole note, one line, whatever you selected, a place, or something you type
 - Pins float over your game or other windows, and clicks go through them
@@ -10,3 +10,9 @@ Notes for Windows 10 and 11, with pins that stay on top of your game. Free. Down
 Some games hide other windows in fullscreen. Use borderless or windowed mode there.
 
 The app is not signed, so Windows may say "Windows protected your PC" the first time. Choose **More info**, then **Run anyway**.
+
+## Mac
+
+For Apple chips and Intel, macOS 13 or newer. Download **NeoNotes.dmg** below, open it and drag the app into Applications. It isn't signed through Apple's paid programme, so the first time macOS says it can't check it: click **Done**, go to System Settings, **Privacy & Security**, scroll down and click **Open Anyway**.
+
+On a Mac the hotkeys are Control+Option+N and Control+Option+V.

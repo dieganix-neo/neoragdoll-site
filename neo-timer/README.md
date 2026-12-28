@@ -11,3 +11,7 @@ A small floating stopwatch and countdown for Windows with the NEO glass look. On
 GitHub Actions builds and tests every change. On `main` it replaces the exe in the [`neo-timer` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-timer), which `/tools/neo-timer` downloads. The version number is in `src/resource.h`.
 
 Settings are kept in `%APPDATA%\NEO Timer\settings.json`.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-timer` makes `build/NeoTimer.dmg` on a Mac with Xcode's command line tools, and `test/mac.mjs` tries it out. The "Mac apps" workflow builds it and puts it in the release.
