@@ -8,7 +8,7 @@ A Minecraft launcher for Windows and Mac: every version Mojang has published, Fa
 - Game files go in `%APPDATA%\.neo-launcher`, on a Mac in `~/Library/Application Support/.neo-launcher`. The normal profile uses the usual `.minecraft` folder, and each modpack has its own.
 - Profile icons use Minecraft's own textures. They aren't in this repository: `core/textures.js` gets them from Mojang the first time.
 - `npm install`, then `npm start` to run it, `npm run build` to make the installer for the system you are on.
-- The Mac version is one file for Apple chips and Intel. It has no paid Apple signature, so the first start needs a click in System Settings (see `RELEASE.md`), and it can't replace itself: its update button opens the new download.
+- The Mac version is one file for Apple chips and Intel, made on Linux by `build-mac.sh`. It has no paid Apple signature, so the first start needs a click in System Settings (see `RELEASE.md`), and it can't replace itself: its update button opens the new download.
 - Minecraft before 1.19 has no files for Apple chips. `archFor` in `core/rules.js` runs those versions with Intel Java, through Rosetta.
 
 Every merge to `main` that changes this folder builds the installer on GitHub and replaces the one in the `neo-launcher` release. Installed copies update themselves from there, but only when `version` in `package.json` goes up.
