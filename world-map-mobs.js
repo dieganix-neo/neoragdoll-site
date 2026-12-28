@@ -1,5 +1,5 @@
 // How each mob looks: which shape and picture from /world-map/mobs.json it uses.
-import { worn } from '/world-map-gear.js?v=20261228163705';
+import { worn } from '/world-map-gear.js?v=20261228211146';
 const DYES = { white: 'e6e6e6', orange: 'ba6015', magenta: '953a8d', light_blue: '2b86a3', yellow: 'bea229', lime: '609517', pink: 'b6687f', gray: '353b3d',
   light_gray: '757571', cyan: '107474', purple: '66258a', blue: '2d337f', brown: '623f25', green: '465d10', red: '84221c', black: '151518' };
 const tint = name => [0, 2, 4].map(i => parseInt((DYES[name] || 'ffffff').slice(i, i + 2), 16) / 255);

@@ -1,9 +1,11 @@
 // The physical world: what you stand on, what stops you, what a bullet hits; people whose muscles fight to stay up; and cars that can be knocked over.
 // No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { height } from '/game-city/data.js?v=20261228163705';
-import { J, NJ, BODY, frames, toWorld, rise, reach } from '/game-city/body.js?v=20261228163705';
+import { height } from '/game-city/data.js?v=20261228211146';
+import { J, NJ, BODY, frames, toWorld, rise, reach } from '/game-city/body.js?v=20261228211146';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 
+// The height of a solid thing's top above its own base, over the point (f, l) in its own frame: flat, or a pitched roof along its width.
+const topAt = (o, f) => o.car ? (Math.abs(f) < 1.1 ? 1.42 : .92) : o.rise ? o.top + o.rise * (1 - Math.min(1, Math.abs(f) / o.hx)) : o.top ?? 99;
 // ---------- the city as something solid ----------
 export class Space {
   constructor(drive, roads) { this.d = drive; this.roads = roads; this.list = []; }
@@ -12,7 +14,10 @@ export class Space {
     const h = height(x, z); let best = -1e9; const n = this.roads.nearest(x, z, 1.2); let g = h + (n && n.d < .25 ? 0 : .12) + this.d.hill(x, z) + this.d.shore(x, z), hole = false;
     for (const q of this.roads.decksAt(x, z)) { if (Math.abs(q.lat) > 13.9) continue; const t = h + q.h; if (q.cut && !q.covered) hole = true; if (t <= y + step && t > best) best = t; }
     if (this.d.onPier(x, z)) { const t = this.d.pier.y; if (t <= y + step && t > best) best = t; }
-    if (!hole && g <= y + step && g > best) best = g; return best > -1e8 ? best : hole ? best = h - 7.4 : g;
+    if (!hole && g <= y + step && g > best) best = g;
+    // roofs, and the tops of parked cars, for somebody who says how high they are
+    if (y < 1e8) this.d.over(x, z, o => { if (o.dead || !o.roof && !o.car) return; const dx = x - o.x, dz = z - o.z; let f = 0; if (o.t) { if (dx * dx + dz * dz > o.r * o.r) return; } else { f = dx * o.c + dz * o.s; if (Math.abs(f) > o.hx || Math.abs(-dx * o.s + dz * o.c) > o.hz) return; } const t = (o.base ??= height(o.x, o.z)) + topAt(o, f); if (t > best && t <= y + step) best = t; });
+    return best > -1e8 ? best : hole ? best = h - 7.4 : g;
   }
   near(x, z, r, fn) { this.d.near(x, z, r, fn); }
   // Keeps a standing body (circle of radius r, feet at y) out of everything. Returns the fixed place in this.px, this.pz and whether it touched.
@@ -20,7 +25,7 @@ export class Space {
     let hit = false; this.nx = this.nz = 0;
     for (let k = 0; k < 2; k++) {
       let again = false; this.near(x, z, r, o => {
-        if (o.dead) return; const base = o.base ??= height(o.x, o.z); if (y > base + (o.top ?? 99) - .25 || y + h < base - 1) return; let nx, nz, D;
+        if (o.dead) return; const base = o.base ??= height(o.x, o.z); if (y + h < base - 1 || y > base + (o.top ?? 99) + (o.rise || 0) - .25) return; if ((o.rise || o.car) && !o.t && y > base + topAt(o, clamp((x - o.x) * o.c + (z - o.z) * o.s, -o.hx, o.hx)) - .3) return; let nx, nz, D;
         if (o.t) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-3; D = r + o.r - d; nx = dx / d; nz = dz / d; }
         else { const dx = x - o.x, dz = z - o.z, f = dx * o.c + dz * o.s, l = -dx * o.s + dz * o.c, cf = clamp(f, -o.hx, o.hx), cl = clamp(l, -o.hz, o.hz); let ex = f - cf, el = l - cl; const d = Math.hypot(ex, el); if (d >= r) return; if (d < 1e-4) { const a = o.hx - Math.abs(f), b = o.hz - Math.abs(l); if (a < b) { ex = Math.sign(f) || 1; el = 0; D = a + r; } else { ex = 0; el = Math.sign(l) || 1; D = b + r; } } else { ex /= d; el /= d; D = r - d; } nx = ex * o.c - el * o.s; nz = ex * o.s + el * o.c; }
         if (D > 0) { x += nx * D; z += nz * D; hit = again = true; this.nx = nx; this.nz = nz; this.what = o; }
@@ -58,13 +63,13 @@ export function roofline(k, f) { const q = k.shape; if (!q) return k.bus ? 4.3 :
 
 // ---------- people as physics ----------
 const { pelvis, chest, head, nose, shL, elL, haL, shR, elR, haR, hipL, knL, anL, toL, hipR, knR, anR, toR } = J;
-const INV = new Float32Array(NJ); [[pelvis, .09], [chest, .09], [head, .2], [nose, .9], [shL, .16], [shR, .16], [elL, .42], [elR, .42], [haL, .7], [haR, .7], [hipL, .13], [hipR, .13], [knL, .24], [knR, .24], [anL, .4], [anR, .4], [toL, .9], [toR, .9]].forEach(([i, v]) => INV[i] = v);
+export const INV = new Float32Array(NJ); [[pelvis, .09], [chest, .09], [head, .2], [nose, .9], [shL, .16], [shR, .16], [elL, .42], [elR, .42], [haL, .7], [haR, .7], [hipL, .13], [hipR, .13], [knL, .24], [knR, .24], [anL, .4], [anR, .4], [toL, .9], [toR, .9]].forEach(([i, v]) => INV[i] = v);
 const RAD = new Float32Array(NJ).fill(.06); RAD[pelvis] = .12; RAD[chest] = .12; RAD[head] = .11; RAD[nose] = .02; RAD[shL] = RAD[shR] = .075; RAD[hipL] = RAD[hipR] = .095; RAD[haL] = RAD[haR] = .045; RAD[toL] = RAD[toR] = .03; RAD[anL] = RAD[anR] = .055;
 const BONES = [[shL, elL], [elL, haL], [shR, elR], [elR, haR], [hipL, knL], [knL, anL], [hipR, knR], [knR, anR], [anL, toL], [anR, toR], [knL, toL], [knR, toR], [chest, head], [head, nose]];
 const TRUNK = [[pelvis, chest], [pelvis, hipL], [pelvis, hipR], [hipL, hipR], [chest, shL], [chest, shR], [shL, shR], [pelvis, shL], [pelvis, shR], [chest, hipL], [chest, hipR]];
 const LIMIT = [[shL, hipR, .8, 1.1], [shR, hipL, .8, 1.1], [shL, hipL, .78, 1.08], [shR, hipR, .78, 1.08], [nose, chest, .9, 1.28], [nose, shL, .72, 1.4], [nose, shR, .72, 1.4], [head, pelvis, .88, 1.02], [knL, chest, .42, 1.06], [knR, chest, .42, 1.06], [anL, hipL, .38, 1], [anR, hipR, .38, 1], [haL, shL, .3, 1], [haR, shR, .3, 1], [toL, hipL, .4, 1.02], [toR, hipR, .4, 1.02]];
-const APART = [[knL, knR, .13], [anL, anR, .1], [haL, chest, .17], [haR, chest, .17], [haL, pelvis, .16], [haR, pelvis, .16], [elL, chest, .2], [elR, chest, .2], [haL, head, .14], [haR, head, .14], [knL, pelvis, .26], [knR, pelvis, .26]];
-const SPECS = BODY.map(b => { const L = (i, j) => Math.hypot(b.rest[i * 3] - b.rest[j * 3], b.rest[i * 3 + 1] - b.rest[j * 3 + 1], b.rest[i * 3 + 2] - b.rest[j * 3 + 2]); return { bones: [...BONES, ...TRUNK].map(([i, j]) => [i, j, L(i, j)]), limit: LIMIT.map(([i, j, a, c]) => [i, j, L(i, j) * a, L(i, j) * c]) }; });
+export const APART = [[knL, knR, .13], [anL, anR, .1], [haL, chest, .17], [haR, chest, .17], [haL, pelvis, .16], [haR, pelvis, .16], [elL, chest, .2], [elR, chest, .2], [haL, head, .14], [haR, head, .14], [knL, pelvis, .26], [knR, pelvis, .26]];
+export const SPECS = BODY.map(b => { const L = (i, j) => Math.hypot(b.rest[i * 3] - b.rest[j * 3], b.rest[i * 3 + 1] - b.rest[j * 3 + 1], b.rest[i * 3 + 2] - b.rest[j * 3 + 2]); return { bones: [...BONES, ...TRUNK].map(([i, j]) => [i, j, L(i, j)]), limit: LIMIT.map(([i, j, a, c]) => [i, j, L(i, j) * a, L(i, j) * c]) }; });
 const T = new Float32Array(NJ * 3), LP = new Float32Array(NJ * 3), FR = new Float32Array(180);
 
 export class Rag {
@@ -142,10 +147,10 @@ export class Rag {
   contacts(dt, space, cars) {
     const p = this.p, s = this.s, q0 = this.q; this.touch.fill(0); const gy0 = this.gy = space.ground(p[0], p[2], p[1] + .3, .3), flat = Math.abs(space.ground(p[0] + .8, p[2], p[1] + .3) - gy0) + Math.abs(space.ground(p[0], p[2] + .8, p[1] + .3) - gy0) < .02 && Math.abs(space.ground(p[0] - .8, p[2] - .8, p[1] + .3) - gy0) < .02;
     for (let i = 0; i < NJ; i++) {
-      const o = i * 3, r = RAD[i] * s, g = flat ? gy0 : space.ground(p[o], p[o + 2], p[o + 1] + .3, .3), D = g + r - p[o + 1]; if (D > 0) { const v = this.push(i, 0, 1, 0, Math.min(D, .25), 0, 0, 0, this.state === 'stumble' ? .3 : .75); this.touch[i] = 1; if (v > this.impact) this.impact = v; }
+      const o = i * 3, r = RAD[i] * s, g = flat ? gy0 : space.ground(p[o], p[o + 2], p[o + 1] + .3, .3), D = g + r - p[o + 1]; if (D > 0) { const v = this.push(i, 0, 1, 0, Math.min(D, .25), 0, 0, 0, this.mu ?? (this.state === 'stumble' ? .3 : .75)); this.touch[i] = 1; if (v > this.impact) this.impact = v; }
     }
     if (this.wall !== undefined) for (const i of [pelvis, chest, head]) { const o = i * 3, vx = p[o] - q0[o], vz = p[o + 2] - q0[o + 2]; if (vx * vx + vz * vz > .0036 && space.stop(q0[o], q0[o + 2], p[o], p[o + 2], RAD[i] * s, p[o + 1])) { const dx = space.px - p[o], dz = space.pz - p[o + 2], n = Math.abs(dx * space.nx + dz * space.nz); const v = this.push(i, space.nx, 0, space.nz, n + .004, 0, 0, 0, .4); if (v > this.impact) this.impact = v; } }
-    if (this.wall === undefined || (this.wt = (this.wt || 0) + 1) % 2 === 0) for (const i of [pelvis, chest, head, haL, haR, knL, knR, anL, anR]) { const o = i * 3, x = p[o], z = p[o + 2]; if (space.clear(x, z, RAD[i] * s, p[o + 1] - .05, .1)) { const dx = space.px - x, dz = space.pz - z, d = Math.hypot(dx, dz); if (d > 1e-5 && d < 1.2) { const v = this.push(i, dx / d, 0, dz / d, d, 0, 0, 0, .4); if (v > this.impact) this.impact = v; } } this.wall = 1; }
+    if (this.wall === undefined || (this.wt = (this.wt || 0) + 1) % 2 === 0) for (const i of [pelvis, chest, head, haL, haR, knL, knR, anL, anR]) { const o = i * 3, x = p[o], z = p[o + 2]; if (space.clear(x, z, RAD[i] * s, p[o + 1] - .05, .1)) { const dx = space.px - x, dz = space.pz - z, d = Math.hypot(dx, dz); if (d > 1e-5 && d < 1.2) { const v = this.push(i, dx / d, 0, dz / d, d, 0, 0, 0, .4); if (v > this.impact) this.impact = v; this.sideAt = this.t; this.sx = dx / d; this.sz = dz / d; this.side = space.what; } } this.wall = 1; }
     for (const k of cars) {
       if (Math.abs(k.x - p[0]) > 7.5 || Math.abs(k.z - p[2]) > 7.5) continue; const c = Math.cos(k.a), n = Math.sin(k.a), W = k.wide || .92, vx = (k.vx ?? c * k.v) * dt, vz = (k.vz ?? n * k.v) * dt, up = k.tip ? .9 : 0;
       for (let i = 0; i < NJ; i++) {

@@ -1,22 +1,27 @@
 // The game: starts everything, runs it frame by frame and keeps the signs up to date. What you can do in the city is in play.js.
-import * as THREE from '/vendor/three.js?v=20261228163705';
-import { loadTextures, shared } from '/game-city/material.js?v=20261228163705';
-import { setHeights, height, unpack } from '/game-city/data.js?v=20261228163705';
-import { World, PAINTS } from '/game-city/world.js?v=20261228163705';
-import { Sky, EXPOSURE } from '/game-city/sky.js?v=20261228163705';
-import { Roads } from '/game-city/roads.js?v=20261228163705';
-import { Life, typeOf, TYPES } from '/game-city/life.js?v=20261228163705';
-import { Drive } from '/game-city/drive.js?v=20261228163705';
-import { Maps } from '/game-city/map.js?v=20261228163705';
-import { CARS } from '/game-city/models.js?v=20261228163705';
-import { Space } from '/game-city/physics.js?v=20261228163705';
-import { Cast } from '/game-city/cast.js?v=20261228163705';
-import { Garage } from '/game-city/garage.js?v=20261228163705';
-import { Crowd } from '/game-city/crowd.js?v=20261228163705';
-import { Arms, Effects } from '/game-city/arms.js?v=20261228163705';
-import { Law } from '/game-city/law.js?v=20261228163705';
-import { Noise } from '/game-city/noise.js?v=20261228163705';
-import { Play } from '/game-city/play.js?v=20261228163705';
+import * as THREE from '/vendor/three.js?v=20261228211146';
+import { loadTextures, shared } from '/game-city/material.js?v=20261228211146';
+import { setHeights, height, unpack } from '/game-city/data.js?v=20261228211146';
+import { World, PAINTS } from '/game-city/world.js?v=20261228211146';
+import { Sky, EXPOSURE } from '/game-city/sky.js?v=20261228211146';
+import { Roads } from '/game-city/roads.js?v=20261228211146';
+import { Life, typeOf, TYPES } from '/game-city/life.js?v=20261228211146';
+import { Drive } from '/game-city/drive.js?v=20261228211146';
+import { Maps } from '/game-city/map.js?v=20261228211146';
+import { CARS } from '/game-city/models.js?v=20261228211146';
+import { Space } from '/game-city/physics.js?v=20261228211146';
+import { Cast } from '/game-city/cast.js?v=20261228211146';
+import { Garage } from '/game-city/garage.js?v=20261228211146';
+import { Crowd } from '/game-city/crowd.js?v=20261228211146';
+import { Hero } from '/game-city/hero.js?v=20261228211146';
+import { Talk } from '/game-city/talk.js?v=20261228211146';
+import { Gang } from '/game-city/gang.js?v=20261228211146';
+import { Missions } from '/game-city/missions.js?v=20261228211146';
+import { Webs } from '/game-city/webs.js?v=20261228211146';
+import { Arms, Effects } from '/game-city/arms.js?v=20261228211146';
+import { Law } from '/game-city/law.js?v=20261228211146';
+import { Noise } from '/game-city/noise.js?v=20261228211146';
+import { Play } from '/game-city/play.js?v=20261228211146';
 const $ = q => document.querySelector(q), V = new URL(import.meta.url).searchParams.get('v') || '1', load = $('#load'), say = (t, p) => { load.querySelector('p').textContent = t; if (p !== undefined) load.querySelector('i').style.width = p * 100 + '%'; }, errors = [];
 const oops = e => { errors.push(String(e && e.stack || e)); console.error(e); }; const Q = new URLSearchParams(location.search), DAY = 24 * 60;
 
@@ -28,7 +33,7 @@ async function start() {
   const sky = new Sky(scene), world = new World(scene, meta, oops), roads = new Roads(T, meta), life = new Life(scene, world, T, walks, meta, roads), me = new Drive(world, roads, meta); sky.onNight = n => { world.poolMat.opacity = n; world.pools.visible = n > .02; };
   // everything the parts of the game need from each other
   const raw = c => new THREE.Color().setHex(c, THREE.LinearSRGBColorSpace), G = { world, roads, life, me, sky, scene, cam, mine: null, last: null, eye: { x: 0, y: 0, z: 0, a: 0 }, view: { x: 0, y: 0, z: 0, a: 0, dx: 1, dz: 0 }, red: raw(0xd8262e), white: raw(0xf0f2f2), shapeOf: k => CARS[TYPES[typeOf(k.seed)]], sees: (x, z) => { const v = G.view, dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz); return d < 16 || d < 170 && (dx * v.dx + dz * v.dz) / d > .62 * Math.hypot(v.dx, v.dz); } };
-  G.space = new Space(me, roads); G.cast = new Cast(scene, folk); G.noise = new Noise(G); G.fx = new Effects(G, scene); G.garage = new Garage(G, scene); G.crowd = new Crowd(G); G.arms = new Arms(G, scene); G.law = new Law(G); const play = G.play = new Play(G), hero = G.hero = G.crowd.add('hero', 0, 0, 0, { seed: 1, nerve: 1 }); hero.hurtT = 9; const maps = new Maps(meta, roads, { mini: $('#mini canvas'), big: $('#map canvas') });
+  G.space = new Space(me, roads); G.cast = new Cast(scene, folk); G.noise = new Noise(G); G.fx = new Effects(G, scene); G.garage = new Garage(G, scene); G.crowd = new Crowd(G); G.arms = new Arms(G, scene); G.law = new Law(G); const play = G.play = new Play(G), hero = G.hero = new Hero(G, 0, 0, 0); G.crowd.all.push(hero); G.webs = new Webs(G, scene); G.talk = new Talk(G); G.gang = new Gang(G); G.missions = new Missions(G, scene); hero.hurtT = 9; const maps = new Maps(meta, roads, { mini: $('#mini canvas'), big: $('#map canvas') });
 
   // put your car on the left side of the nearest road, facing along it
   const place = (x, z, face) => { const n = roads.nearest(x, z, 60) || roads.far(x, z), q = roads.info(n.e); let dx = n.dx, dz = n.dz; const both = roads.dirsOf(n.e); let flip = both === 2 || both === 3 && face !== undefined && Math.cos(face) * dx + Math.sin(face) * dz < 0; if (flip) { dx = -dx; dz = -dz; } const off = both !== 3 ? 0 : q.cls === 'A' ? 1.65 : q.cls === 'B' ? 1.9 : 1.4, px = n.x + dz * off, pz = n.z - dx * off; for (const c of [...life.traffic.cars]) if (Math.hypot(c.x - px, c.z - pz) < 11) life.traffic.remove(c); for (const c of [...G.garage.cars]) if (c !== G.mine && Math.hypot(c.x - px, c.z - pz) < 7) G.garage.remove(c); const d = q.cls === 'hw' ? roads.deck(px, pz, 0, q.name) : null; me.put(px, pz, Math.atan2(dz, dx), d ? d.d : null); };
@@ -55,7 +60,7 @@ async function start() {
   let last = performance.now(), frame = 0, slow = 0, count = 0; const foes = []; const none = { steer: 0, gas: 0, brake: 0, hand: 0 };
   function step(dt, inp = none) {
     // what the traffic and the walkers have to look out for
-    foes.length = 0; for (const c of G.garage.cars) foes.push({ x: c.x, z: c.z, c: Math.cos(c.a), s: Math.sin(c.a), hx: 2.15, hz: .9, v: c.v, deck: c.deck }); play.step(dt, inp); life.step(dt, G.eye.x, G.eye.z, foes, FULL, [...foes, ...G.crowd.inRoad()]); G.garage.step(dt); G.law.step(dt); G.crowd.step(dt); G.arms.step(dt); minutes = (minutes + dt) % DAY;
+    foes.length = 0; for (const c of G.garage.cars) foes.push({ x: c.x, z: c.z, c: Math.cos(c.a), s: Math.sin(c.a), hx: 2.15, hz: .9, v: c.v, deck: c.deck }); play.step(dt, inp); life.step(dt, G.eye.x, G.eye.z, foes, FULL, [...foes, ...G.crowd.inRoad()]); G.garage.step(dt); G.law.step(dt); G.gang.step(dt); G.crowd.step(dt); G.arms.step(dt); G.missions.step(dt); G.talk.tick(dt); minutes = (minutes + dt) % DAY;
     for (const c of life.traffic.cars) if (c.held && c.v < .3 && c.stuck > 2.5 && Math.random() < dt * .22) G.noise.horn(c.x, c.z); play.lookT -= dt; if (play.inside && play.lookT < 0 && !play.dragging?.() && Math.abs(me.v) > 2) { play.look *= Math.exp(-dt * 3); play.tilt *= Math.exp(-dt * 3); }
   }
   function signs() {
@@ -63,14 +68,14 @@ async function start() {
     if (maps.pick) { const p = maps.pick, d = Math.hypot(p.x - e.x, p.z - e.z); if (d < 45) { sub.textContent = 'You have arrived: ' + p.name; maps.pick = maps.route = null; lost = -8; } else { if (maps.route) { const R = maps.route.pts; let b = 1e9, bi = 0; for (let i = 0; i < R.length - 2; i += 2) { const ex = R[i + 2] - R[i], ez = R[i + 3] - R[i + 1], k = Math.max(0, Math.min(1, ((e.x - R[i]) * ex + (e.z - R[i + 1]) * ez) / (ex * ex + ez * ez || 1))), q = Math.hypot(R[i] + ex * k - e.x, R[i + 1] + ez * k - e.z); if (q < b - .01) { b = q; bi = i; } } if (b > 45 && ++lost > 6 || b > 400) { lost = 0; maps.route = roads.route(e.x, e.z, p.x, p.z); } else if (b < 25) { maps.route.pts = [e.x, e.z, ...R.slice(bi + 2)]; lost = 0; } } let len = 0; const R = maps.route?.pts || []; for (let i = 2; i < R.length; i += 2) len += Math.hypot(R[i] - R[i - 2], R[i + 1] - R[i - 1]); sub.textContent = p.name + ', ' + far(len || d); } } else if (lost < 0) { if (++lost === 0) sub.textContent = ''; }
   }
   // the police on the small map, and the car you left
-  const dots = () => { const out = []; for (const u of G.law.units) { if (u.crew && G.law.level) out.push({ x: u.car.x, z: u.car.z, col: '#2468e0' }); for (const q of u.men) if (!q.dead && G.law.level) out.push({ x: q.x, z: q.z, col: '#2468e0', foot: 1 }); } if (!play.inside && G.last && !G.last.dead && !G.last.wreck) out.push({ x: G.last.x, z: G.last.z, col: '#d8262e' }); return out; };
+  const dots = () => { const out = G.missions.dots(); for (const q of G.crowd.all) if (q.gang && !q.dead && Math.hypot(q.x - G.hero.x, q.z - G.hero.z) < 90) out.push({ x: q.x, z: q.z, col: '#14151a', foot: 1 }); for (const u of G.law.units) { if (u.crew && G.law.level) out.push({ x: u.car.x, z: u.car.z, col: '#2468e0' }); for (const q of u.men) if (!q.dead && G.law.level) out.push({ x: q.x, z: q.z, col: '#2468e0', foot: 1 }); } if (!play.inside && G.last && !G.last.dead && !G.last.wreck) out.push({ x: G.last.x, z: G.last.z, col: '#d8262e' }); return out; };
   function paint(dt) {
-    const e = G.eye; if (frame % 6 === 0) world.update(e.x, e.z); world.scatter(e.x, e.z); if ((tick += dt) > .5) { tick = 0; sky.set(minutes / 60); } shared.uTime.value += dt; play.camera(dt, cam); const v = G.view, a = v.a; sky.follow(e.x + Math.cos(a) * 32, height(e.x, e.z), e.z + Math.sin(a) * 32); for (const c of G.garage.cars) c.hide = c === G.mine && play.mode === 2 && !!c.drive; G.garage.draw(shared.uTime.value); const l = Math.hypot(v.dx, v.dz) || 1; G.crowd.draw(v, { x: v.dx / l, z: v.dz / l }); G.arms.draw(G.crowd.seen); G.fx.draw(dt, cam, gl.domElement.height); life.draw(v.x, v.z, sky.night, G.garage.cars, G.crowd.seen); if (frame % 4 === 0) signs(); if (frame % 2 === 0) maps.drawMini(where(), dots()); gl.render(scene, cam); frame++;
+    const e = G.eye; if (frame % 6 === 0) world.update(e.x, e.z); world.scatter(e.x, e.z); if ((tick += dt) > .5) { tick = 0; sky.set(minutes / 60); } shared.uTime.value += dt; play.camera(dt, cam); const v = G.view, a = v.a; sky.follow(e.x + Math.cos(a) * 32, height(e.x, e.z), e.z + Math.sin(a) * 32); for (const c of G.garage.cars) c.hide = c === G.mine && play.mode === 2 && !!c.drive; G.garage.draw(shared.uTime.value); const l = Math.hypot(v.dx, v.dz) || 1; G.crowd.draw(v, { x: v.dx / l, z: v.dz / l }); G.arms.draw(G.crowd.seen); G.webs.draw(dt, cam); G.talk.draw(dt, cam); G.missions.draw(dt, cam); G.fx.draw(dt, cam, gl.domElement.height); life.draw(v.x, v.z, sky.night, G.garage.cars, G.crowd.seen); if (frame % 4 === 0) signs(); if (frame % 2 === 0) maps.drawMini(where(), dots()); gl.render(scene, cam); frame++;
   }
   // Keep it smooth: if the device cannot keep up, draw slightly fewer pixels, never fewer frames.
   const pace = dt => { if (dt > .25) return; slow += dt; if (++count < 90) return; const avg = slow / count; slow = count = 0; if (avg > .021 && sharp > 1) { sharp = Math.max(1, sharp - .25); gl.setPixelRatio(sharp); size(); } };
   function loop(t) { requestAnimationFrame(loop); if (busy) return; const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); pace((t - last) / 1000); last = t; if (maps.on || !menu.hidden) return; const i = play.input(dt); step(play.ringOn ? dt * .22 : dt, i); G.noise.tick(dt, i); paint(dt); }
-  $('#hud').hidden = false; paint(.016); load.classList.add('out'); window.city = { FULL, THREE, gl, scene, cam, world, sky, meta, roads, life, me, maps, errors, G, play, hero, step, paint, place: ride, go, ready, people, setHour: h => { minutes = h * 60; tick = 9; }, setMode: m => { play.mode = m; play.snap = true; }, look: a => { play.look = a; play.lookT = 99; }, hold: v => { busy = v; last = performance.now(); } }; if (!Q.has('still')) { requestAnimationFrame(t => { last = t; loop(t); }); if (!play.inside) play.say(play.touchy ? 'Your red car is parked close by' : 'WASD to walk, F to get in, Q for weapons'); }
+  $('#hud').hidden = false; paint(.016); load.classList.add('out'); window.city = { FULL, THREE, gl, scene, cam, world, sky, meta, roads, life, me, maps, errors, G, play, hero, step, paint, place: ride, go, ready, people, setHour: h => { minutes = h * 60; tick = 9; }, setMode: m => { play.mode = m; play.snap = true; }, look: a => { play.look = a; play.lookT = 99; }, hold: v => { busy = v; last = performance.now(); } }; if (!Q.has('still')) { requestAnimationFrame(t => { last = t; loop(t); }); if (!play.inside) play.say(play.touchy ? 'Your red car is parked close by' : 'Left and right click shoot webs. Hold, jump, swing.'); }
 }
 start().catch(e => { oops(e); say('Something went wrong while loading. Check your connection and reload the page.'); });
 if (window.name === 'neo-os') document.querySelector('a[href="/tools"]')?.remove();   // the desktop window has its own close button

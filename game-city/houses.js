@@ -1,6 +1,6 @@
 // Turns one line of the city's data (a plot, a size, a kind, a seed) into a building.
 // lod 0: everything, for the street you are in. lod 1: walls, windows, doors, roofs. lod 2: a painted box with the right roof, for the distance.
-import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228163705';
+import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228211146';
 export const VIC = 0, SEMI = 1, SHOP = 2, PUB = 3, SLAB = 4, TOWER = 5, FLATS = 6, OFFICE = 7, SHED = 8, POSTWAR = 9, GARAGE = 10, BUNGALOW = 11, VILLA = 12, SKY = 13, DECO = 14;
 export const STOREY = [3.0, 2.8, 3.3, 3.6, 2.8, 2.8, 3.0, 3.9, 7.0, 2.7, 2.5, 3.2, 3.3, 3.9, 3.4];
 const DOORS = [0x1f3a5f, 0x7a1c22, 0x1e5a3a, 0x2b2b30, 0xd8a92a, 0x5a2a6a, 0x2f7f8f, 0xe9e6dc, 0xb5482a, 0x8fb3c4, 0x4a5a3a, 0xc24a6a, 0x3a3f8a, 0xf0c4b4];
@@ -15,6 +15,14 @@ export function building(k, b, lod, extra) {
   const h = b.st * STOREY[b.kind];
   if (lod === 2) return b.kind === SKY ? sky(k, b, 2, r, run) : far(k, b, h, run, r);
   [vic, semi, shop, pub, slab, tower, flats, office, shed, postwar, garage, bungalow, villa, sky, deco][b.kind](k, b, lod, r, run, extra);
+}
+// The centre was planned lower than it is built: offices and painted blocks get extra floors here, the same for drawing and for standing on.
+export const floors = (kind, st) => kind === SKY ? Math.round(st * 1.25) + 3 : kind === DECO ? Math.round(st * 1.5) + 1 : kind === SHOP && st > 1 ? st + 1 : kind === FLATS || kind === OFFICE ? st + 2 : st;
+// What a building is as something solid: boxes [half depth, half width, height] round its middle, and the rise of a pitched roof on top.
+export function solid(b) {
+  const h = b.st * STOREY[b.kind], D = b.d / 2, W = b.w / 2, K = b.kind, one = (t, rise = 0) => ({ boxes: [[D, W, t]], rise });
+  if (K === SKY) { const n = b.st, S = STOREY[SKY], s = n < 12 ? 0 : b.seed % 6, at = q => Math.round(n * q) * S; return { rise: 0, boxes: s === 1 ? [[D, W, at(.55)], [D * .76, W * .76, at(.82)], [D * .5, W * .5, h]] : s === 2 ? [[D, W, at(.7)], [D * .8, W * .8, h]] : s === 4 ? [[D, W, at(.9)], [D * .6, W * .6, h]] : [[D, W, h]] }; }
+  return K === VIC ? one(h + .25, D * .67) : K === SEMI ? one(h + .15, 3) : K === SHOP ? one(h + .1) : K === PUB ? one(h - .1, 2.8) : K === SLAB ? one(h + .4) : K === TOWER ? one(h + .9) : K === FLATS ? one(h + .3) : K === SHED ? one(h, 1.7) : K === POSTWAR ? one(h + .1, 1.9) : K === BUNGALOW ? one(b.st > 1 ? 5.7 : 3, 1.9) : K === DECO ? one(h + .1) : one(h);
 }
 export function buildingHeight(b) { const h = b.st * STOREY[b.kind]; return h + ({ 0: 2.7, 1: 3, 2: .9, 3: 3, 8: 1.8, 9: 2, 11: 1.9, 12: .6, 13: 2, 14: 1.1 }[b.kind] || 1); }
 

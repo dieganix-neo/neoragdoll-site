@@ -1,10 +1,10 @@
 // Brings the city in around the camera: full detail on this street, simpler shapes further out, a painted map at the horizon.
-import * as THREE from '/vendor/three.js?v=20261228163705';
-import { cityMaterial, geometry, shared } from '/game-city/material.js?v=20261228163705';
-import { HALF, CH, N, height } from '/game-city/data.js?v=20261228163705';
-import { PROPS, FAR, car } from '/game-city/models.js?v=20261228163705';
-import { Kit, rng } from '/game-city/kit.js?v=20261228163705';
-import { buildingHeight } from '/game-city/houses.js?v=20261228163705';
+import * as THREE from '/vendor/three.js?v=20261228211146';
+import { cityMaterial, geometry, shared } from '/game-city/material.js?v=20261228211146';
+import { HALF, CH, N, height } from '/game-city/data.js?v=20261228211146';
+import { PROPS, FAR, car } from '/game-city/models.js?v=20261228211146';
+import { Kit, rng } from '/game-city/kit.js?v=20261228211146';
+import { solid, floors } from '/game-city/houses.js?v=20261228211146';
 const TALL = { lamp: 6, hwlamp: 11, tree: 3.2, bigtree: 5, palm: 8, conifer: 6, signal: 3.4, phone: 2.4, busstop: 2.4, beacon: 2.8, stall: 2.6, kiosk: 2.7, hut: 3.6, parasol: 2.4 };
 
 export const RANGE = { near: 125, mid: 520, far: 2300, ground: 560, tree: 620, lamp: 260, small: 95, car: 210, carNear: 45, treeNear: 70 };
@@ -102,7 +102,7 @@ export class World {
   // ---------- things you can bump into, in 16 m boxes ----------
   collide(s, m) {
     const g = new Map(), x0 = -HALF + s.i * CH, z0 = -HALF + s.j * CH, add = (o, x, z, r) => { for (let a = Math.floor((x - r) / 16); a <= Math.floor((x + r) / 16); a++) for (let b = Math.floor((z - r) / 16); b <= Math.floor((z + r) / 16); b++) { const k = a * 4096 + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(o); } };
-    const H = m.houses; if (H) for (let i = 0; i < H.pos.length / 2; i++) { const w = H.a[i * 5 + 1] / 200, d = H.a[i * 5 + 2] / 200, a = H.a[i * 5] / 65536 * 2 * Math.PI, x = x0 + H.pos[i * 2] / 128 - Math.cos(a) * d, z = z0 + H.pos[i * 2 + 1] / 128 - Math.sin(a) * d; add({ t: 0, x, z, c: Math.cos(a), s: Math.sin(a), hx: d, hz: w, top: buildingHeight({ kind: H.k[i * 5], st: H.k[i * 5 + 1] }) + 1, house: 1 }, x, z, Math.hypot(w, d)); }
+    const H = m.houses; if (H) for (let i = 0; i < H.pos.length / 2; i++) { const w = H.a[i * 5 + 1] / 200, d = H.a[i * 5 + 2] / 200, a = H.a[i * 5] / 65536 * 2 * Math.PI, x = x0 + H.pos[i * 2] / 128 - Math.cos(a) * d, z = z0 + H.pos[i * 2 + 1] / 128 - Math.sin(a) * d; const q = solid({ kind: H.k[i * 5], st: floors(H.k[i * 5], H.k[i * 5 + 1]), seed: H.a[i * 5 + 3], w: w * 2, d: d * 2 }), base = height(x0 + H.pos[i * 2] / 128, z0 + H.pos[i * 2 + 1] / 128) + .12; for (const [hx, hz, top] of q.boxes) add({ t: 0, x, z, c: Math.cos(a), s: Math.sin(a), hx, hz, top, base, rise: q.rise, house: 1, roof: 1, kind2: H.k[i * 5] }, x, z, Math.hypot(hx, hz)); }
     if (m.cars) for (let i = 0; i < m.cars.pos.length / 2; i++) { if (this.gone.has(s.i + '_' + s.j + '_c' + i)) continue; const a = m.cars.a[i * 2] / 65536 * 2 * Math.PI, x = x0 + m.cars.pos[i * 2] / 128, z = z0 + m.cars.pos[i * 2 + 1] / 128; add({ t: 0, x, z, c: Math.cos(a), s: Math.sin(a), hx: 2.2, hz: .92, car: 1, top: 1.45, key: s.i + '_' + s.j + '_c' + i, a, seed: m.cars.a[i * 2 + 1] }, x, z, 2.5); }
     const RAD = { lamp: .12, hwlamp: .18, tree: .2, bigtree: .35, conifer: .2, postbox: .28, phone: .45, signal: .1, beacon: .08, cabinet: .4, bin: .28, charger: .16, busstop: .5, stall: 1.2, bench: .4, roundsign: .4 }; if (m.props) for (let i = 0; i < m.props.pos.length / 2; i++) { const r = RAD[this.meta.kinds[m.props.k[i * 3]]]; if (r) { const x = x0 + m.props.pos[i * 2] / 128, z = z0 + m.props.pos[i * 2 + 1] / 128; const kind = this.meta.kinds[m.props.k[i * 3]], key = s.i + '_' + s.j + '_p' + i; if (!this.gone.has(key)) add({ t: 1, x, z, r, kind, key, top: TALL[kind] || 1.3, a: m.props.k[i * 3 + 1] / 256 * 2 * Math.PI, v: m.props.k[i * 3 + 2] }, x, z, r); } }
     for (const k in m.walls) { const L = m.walls[k]; if (L) for (let i = 0; i < L.length; i += 4) { const a = x0 + L[i] / 128, b = z0 + L[i + 1] / 128, e = x0 + L[i + 2] / 128, f = z0 + L[i + 3] / 128, l = Math.hypot(e - a, f - b); if (l < .05) continue; add({ t: 0, x: (a + e) / 2, z: (b + f) / 2, c: (e - a) / l, s: (f - b) / l, hx: l / 2, hz: k === 'hedge' ? .28 : .12, top: { hedge: 1.15, palisade: 2.4, rail: 1.5, quay: 1.2, bridge: 1.2, lake: .4 }[k] || 1.85 }, (a + e) / 2, (b + f) / 2, l / 2 + .2); } } return g;

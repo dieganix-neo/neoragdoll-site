@@ -1,9 +1,9 @@
 // Things you hold, and what comes out of them: the weapons, where a shot lands, and every flash, spark and puff of smoke.
-import * as THREE from '/vendor/three.js?v=20261228163705';
-import { geometry } from '/game-city/material.js?v=20261228163705';
-import { Kit, T } from '/game-city/kit.js?v=20261228163705';
-import { J, NJ } from '/game-city/body.js?v=20261228163705';
-import { roofline } from '/game-city/physics.js?v=20261228163705';
+import * as THREE from '/vendor/three.js?v=20261228211146';
+import { geometry } from '/game-city/material.js?v=20261228211146';
+import { Kit, T } from '/game-city/kit.js?v=20261228211146';
+import { J, NJ } from '/game-city/body.js?v=20261228211146';
+import { roofline } from '/game-city/physics.js?v=20261228211146';
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // rate: shots a second. spread in radians. kick: how far the view jumps. tip: from the hand to the muzzle.
 export const ARMS = [
@@ -49,15 +49,15 @@ export class Arms {
   muzzle(q, w = q.gun) { const h = J.haR * 3, c = Math.cos(q.pitch); return [q.J[h] + Math.cos(q.a) * c * w.tip, q.J[h + 1] + .05 + Math.sin(q.pitch) * w.tip, q.J[h + 2] + Math.sin(q.a) * c * w.tip]; }
   // One pull of the trigger by q, aimed at a point.
   shoot(q, w, tx, ty, tz, loose = 0, from) {
-    const G = this.G, [mx, my, mz] = from || this.muzzle(q, w); let dx = tx - mx, dy = ty - my, dz = tz - mz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; G.fx.flash(mx, my, mz, w.pellets ? 1.5 : 1); G.noise.shot(w.id, mx, mz); q.kick = 1; const not = from ? G.mine : q;
+    const G = this.G, [mx, my, mz] = from || this.muzzle(q, w); let dx = tx - mx, dy = ty - my, dz = tz - mz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; G.fx.flash(mx, my, mz, w.pellets ? 1.5 : 1); G.noise.shot(w.id, mx, mz); q.kick = 1; const not = from ? G.mine : q; if (q === G.hero && !from) q.recoil(w, dx, dy, dz);
     for (let i = 0; i < (w.pellets || 1); i++) {
-      const s = w.spread + loose, a = R() * 6.283, r = Math.sqrt(R()) * s, ux = -dz, uz = dx, ul = Math.hypot(ux, uz) || 1, X = dx + (ux / ul) * Math.cos(a) * r - dy * dx * Math.sin(a) * r, Y = dy + Math.sin(a) * r, Z = dz + (uz / ul) * Math.cos(a) * r - dy * dz * Math.sin(a) * r, m = Math.hypot(X, Y, Z), h = this.trace(mx, my, mz, X / m, Y / m, Z / m, w.far, not); if (i < 3) G.fx.tracer(mx, my, mz, h.x, h.y, h.z); this.strike(q, w, h, X / m, Y / m, Z / m);
+      const s = q === G.hero && !w.pellets ? 0 : w.spread + loose, a = R() * 6.283, r = Math.sqrt(R()) * s, ux = -dz, uz = dx, ul = Math.hypot(ux, uz) || 1, X = dx + (ux / ul) * Math.cos(a) * r - dy * dx * Math.sin(a) * r, Y = dy + Math.sin(a) * r, Z = dz + (uz / ul) * Math.cos(a) * r - dy * dz * Math.sin(a) * r, m = Math.hypot(X, Y, Z), h = this.trace(mx, my, mz, X / m, Y / m, Z / m, w.far, not); if (i < 3) G.fx.tracer(mx, my, mz, h.x, h.y, h.z); this.strike(q, w, h, X / m, Y / m, Z / m);
     }
     G.crowd.alarm(mx, mz, 46, 'shot'); if (q === G.hero) G.law.crime(4, mx, mz, 'shot');
   }
   strike(q, w, h, dx, dy, dz) {
     const G = this.G; if (h.what === 'person') {
-      const o = h.q, dmg = w.dmg * h.k; G.fx.puff(h.x, h.y, h.z); if (o === G.hero) { o.damage(dmg * .32, q); G.play.shake(.3); o.flinch = .2; return; } const was = o.dead; if (o.asleep) o.asleep = false; o.damage(dmg, q); if (q === G.hero) { G.play.hit(o.dead && !was); G.law.crime(o.cop ? 30 : 14, h.x, h.z); }
+      const o = h.q, dmg = w.dmg * h.k; G.fx.puff(h.x, h.y, h.z); if (o === G.hero) { o.damage(dmg * .32, q); G.play.shake(.3); o.flinch = .2; return; } const was = o.dead; if (o.asleep) o.asleep = false; o.damage(dmg, q); if (o.gang) G.gang.rage(o.gang); if (q === G.hero) { G.play.hit(o.dead && !was); G.law.crime(o.cop ? 30 : o.foul ? 0 : 14, h.x, h.z); }
       const P = clamp(w.dmg * .13, 1.6, 4.5); if (o.dead) { const r = o.fall(0, 0, 0); r.hit(h.joint, dx * P * 1.6, dy * P + .4, dz * P * 1.6, .3); } else if (o.mode === 'rag') o._rag.hit(h.joint, dx * P, dy * P, dz * P); else { const legs = h.joint >= J.hipL; const r = o.fall(dx * P * .3, 0, dz * P * .3, legs || o.hp < 45 ? 'fall' : 'stumble', .8); r.hit(h.joint, dx * P, dy * P * .5, dz * P); }
     } else if (h.what === 'car') { const k = h.c; G.fx.sparks(h.x, h.y, h.z, 5); G.noise.clank(h.x, h.z); let c = k; if (k.health === undefined) { if (k.seg !== undefined) { if (!k.panic) k.panic = 9; k.eager = 1.7; k.shots = (k.shots || 0) + w.dmg * (h.glass ? 2 : 1); if (k.shots > 90 && !k.bus) { c = G.garage.fromTraffic(k); if (c) { c.out = .5; c.angry = true; } } else c = null; } else c = G.garage.fromKerb(k); } if (c) { c.health -= w.dmg * .28; if (c.body && !c.drive) c.body.impulse(dx * 60, 0, dz * 60, h.x, h.y, h.z); if (c === G.mine && G.play.inside && q !== G.hero && R() < .3) { G.hero.damage(w.dmg * .22, q); G.play.shake(.2); } if (h.glass) G.fx.bits(h.x, h.y, h.z, 4); if (c.driver && h.glass && R() < .5) c.driver.hurt = (c.driver.hurt || 0) + w.dmg; } }
     else if (h.what === 'wall') { G.fx.dust(h.x, h.y, h.z, h.n); if (h.o !== 'ground' || h.n[1] > .5) G.fx.mark(h.x, h.y, h.z, h.n); }
@@ -67,7 +67,7 @@ export class Arms {
   ready() { const w = this.weapon, b = this.bag[this.now]; if (!b || this.wait > 0 || this.loading > 0) return false; if (b.load <= 0) { if (b.left) this.reload(); else { this.G.noise.click(); this.wait = .3; } return false; } b.load--; this.wait = 1 / w.rate; this.bloom = Math.min(.05, this.bloom + (w.auto ? .006 : .004)); return true; }
   draw(list) {
     const { M, X, Y, Z, G } = this; for (const id in this.mesh) this.mesh[id].count = 0; const put = (id, x, y, z, fx, fy, fz) => { const m = this.mesh[id]; if (!m || m.count >= 40) return; X.set(fx, fy, fz).normalize(); Z.set(-X.z, 0, X.x); if (Z.lengthSq() < .01) Z.set(1, 0, 0); Z.normalize(); Y.crossVectors(Z, X); M.set(X.x, Y.x, Z.x, x, X.y, Y.y, Z.y, y, X.z, Y.z, Z.z, z, 0, 0, 0, 1); m.setMatrixAt(m.count++, M); };
-    for (const q of list) { if (q.far > 60) break; const id = q === G.hero ? ARMS[this.now].id : q.gun?.id; if (!id || id === 'fists' || q.mode === 'rag' || q.mode === 'rise' || q.mode === 'board') continue; const h = J.haR * 3, e = J.elR * 3, P = q.J, x = P[h], y = P[h + 1], z = P[h + 2]; if (id === 'bat') { if (q.hit) { const cx = x - P[J.chest * 3], cz = z - P[J.chest * 3 + 2], l = Math.hypot(cx, cz) || 1; put(id, x, y, z, cx / l, .12, cz / l); } else put(id, x, y, z, (x - P[e]) + Math.cos(q.a) * .12, (y - P[e + 1]) * .9, (z - P[e + 2]) + Math.sin(q.a) * .12); } else { const p = q.pitch * q.aim - (1 - q.aim) * .95, c = Math.cos(p); put(id, x, y, z, Math.cos(q.a) * c, Math.sin(p), Math.sin(q.a) * c); } }
+    for (const q of list) { if (q.far > 60) break; const id = q === G.hero ? ARMS[this.now].id : q.gun?.id; if (!id || id === 'fists' || q.rag || q.mode === 'rise' || q.mode === 'board') continue; const h = J.haR * 3, e = J.elR * 3, P = q.J, x = P[h], y = P[h + 1], z = P[h + 2]; if (id === 'bat') { if (q.hit) { const cx = x - P[J.chest * 3], cz = z - P[J.chest * 3 + 2], l = Math.hypot(cx, cz) || 1; put(id, x, y, z, cx / l, .12, cz / l); } else put(id, x, y, z, (x - P[e]) + Math.cos(q.a) * .12, (y - P[e + 1]) * .9, (z - P[e + 2]) + Math.sin(q.a) * .12); } else { const p = q.pitch * q.aim - (1 - q.aim) * .95, c = Math.cos(p); put(id, x, y, z, Math.cos(q.a) * c, Math.sin(p), Math.sin(q.a) * c); } }
     for (const d of G.crowd.drops) put(d.kind, d.x, d.y + .18 + Math.sin(d.t * 2.5) * .05, d.z, Math.cos(d.t * 1.5), 0, Math.sin(d.t * 1.5)); for (const id in this.mesh) { const m = this.mesh[id]; m.visible = m.count > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
   }
 }

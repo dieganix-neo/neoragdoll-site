@@ -65,9 +65,9 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 
 Tests: `node --test games/games.test.mjs`.
 
-## Eastmere, the city game
+## Spider-Neo
 
-`/tools/game-city` is an original open-world game in an invented city: on foot or driving, with ragdoll physics. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
+`/tools/game-city` is an original web-swinging game in an invented city, with active-ragdoll physics, missions, guns and cars. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
 
 ## The homepage sky
 

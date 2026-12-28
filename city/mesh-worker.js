@@ -1,7 +1,7 @@
 // Unpacks a city file and turns its blocks into flat rectangles, one 64 by 64 metre square at a time.
 // Each rectangle is two numbers:
 //   x 6 bits, z 6, y 7, side 3, width-1 6   and   height-1 6, block 8, corner shade 2 x 4
-import { THIN } from '/city/blocks.js?v=20261228163705';
+import { THIN } from '/city/blocks.js?v=20261228211146';
 
 const C = 64;
 self.onmessage = async ({ data: { url, near } }) => {

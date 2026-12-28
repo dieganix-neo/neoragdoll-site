@@ -1,4 +1,4 @@
-// Models the people of Eastmere and writes game-city/cast.bin.   node game-city-src/cast.mjs
+// Models the people of the city, and the hero, and writes game-city/cast.bin.   node game-city-src/cast.mjs
 // Each person is a set of soft shapes (muscles, clothes, hair) melted together and turned into a smooth mesh, at three levels of detail.
 // Every vertex knows which two bones move it and which colour slot it belongs to; the game dresses people by changing the slots.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
@@ -77,6 +77,8 @@ function person(o) {
     if (o.suit) P.push({ s: 'dark', f: both(grow(torso, .011), (x, y, z) => Math.max(Math.abs(z) - (.011 + (1.45 - y) * .035), .3 * (1.08 - y), y - 1.455, -x)), box: [.0, 1.03, -.05, .2, 1.48, .05], fine: 1.3 });
   }
   if (o.collar) top = melt(.008, top, cut(carve(cone([-.012, 1.46, 0], [-.006, 1.505, 0], neckR + .022, neckR + .02), cone([-.01, 1.42, 0], [.0, 1.56, 0], neckR + .008, neckR + .01), .004), [.45, 1, 0, 1.505]));
+  if (o.hoodUp) P.push({ s: 'top', f: melt(.02, carve(carve(grow(melt(.05, skull, egg([-.05, H - .05, 0], [.085, .11, .088])), .026), egg([.13, H - .01, 0], [.105, .125, .078]), .014), grow(skull, .012), .008), carve(cone([-.03, 1.45, 0], [-.03, 1.55, 0], .115, .1), cone([.0, 1.4, 0], [.02, 1.62, 0], .078, .082), .012)), box: [-.2, 1.42, -.15, .13, 1.82, .15], fine: 1 });
+  if (o.mask) P.push({ s: 'extra', f: melt(.01, both(grow(melt(.03, face, jaw, chin, egg([.098, H - .035, 0], [.022, .03, .02])), .009), (x, y, z) => Math.max(y - (H - .014 + Math.abs(z) * .12), -.012 - x)), cone([.07, H - .12, 0], [.082, H - .175, 0], .03, .008, .8)), box: [-.03, H - .2, -.09, .15, H + .02, .09], fine: 1.2 });
   if (o.hood) top = melt(.03, top, cut(carve(egg([-.052, 1.485, 0], [.082, .055, .105]), egg([-.03, 1.545, 0], [.072, .055, .08]), .012), [1, 0, 0, .05]));
   P.push({ s: 'top', f: top, box: tb });
   if (o.vest) { P.push({ s: 'dark', f: carve(cut(grow(melt(.06, trunk, bust), .03), [0, -1, 0, -1.04], [0, 1, 0, 1.43]), neckCut(.09, 1.5), .01), box: [-.2, 1.0, -.25, .22, 1.47, .25] }); P.push({ s: 'white', f: both(grow(melt(.06, trunk, bust), .0335), (x, y, z) => Math.max(Math.abs(z) - .085, Math.abs(y - 1.3) - .022, x)), box: [-.22, 1.27, -.1, -.05, 1.33, .1], fine: 1.2 }); }
@@ -123,8 +125,20 @@ function weights(sex, limbs, x, y, z, slot) {
   const l = s < 0 ? 9 : 12, C = st(0, .05, Math.abs(z)); if (y > .56) { const k = st(.99, .8, y) * mix(.5, 1, C); return [l, 0, k]; } if (y > .16) { const k = st(.445, .555, y); return [l, l + 1, k]; } const k = st(.06, .14, y); return [l + 1, l + 2, slot === SLOT.shoe ? 0 : k];
 }
 
+// The hero is a soft, chunky figure in a suit from head to toe. The pattern of the suit is painted by cast.js, from the place on the body.
+function suit() {
+  const B = BODY[0].rest, at = i => [B[i * 3], B[i * 3 + 1], B[i * 3 + 2]], both2 = f => pair(f), J2 = (s, a, b) => at(J[s < 0 ? a : b]);
+  const trunk = loft([[.80, .10, .13, -.004], [.88, .138, .185, -.004], [.98, .140, .190, 0], [1.10, .134, .182, .006], [1.24, .138, .196, .008], [1.36, .128, .200, .002], [1.46, .096, .150, -.004], [1.54, .07, .09, 0]]);
+  const arm = both2(s => { const a = J2(s, 'shL', 'shR'), b = J2(s, 'elL', 'elR'), c = J2(s, 'haL', 'haR'); return melt(.05, cone([-.002, 1.41, s * .10], a, .088, .080), cone(a, b, .078, .066), cone(b, c, .066, .060)); });
+  const leg = both2(s => { const h = J2(s, 'hipL', 'hipR'), k = J2(s, 'knL', 'knR'), a = J2(s, 'anL', 'anR'); return melt(.05, cone([h[0], h[1] - .02, h[2] * 1.05], k, .104, .074), cone(k, [a[0], a[1] + .03, a[2]], .074, .068)); });
+  const mitten = s => { const e = J2(s, 'elL', 'elR'), w = J2(s, 'haL', 'haR'), d = w.map((v, i) => v - e[i]), l = len(...d), u = d.map(v => v / l), q = (t, x, n) => [w[0] + u[0] * t + x, w[1] + u[1] * t - n * .12, w[2] + u[2] * t - s * n]; return melt(.03, cone(q(-.01, 0, 0), q(.02, 0, 0), .064, .066), cone(q(.045, .004, 0), q(.085, .002, .006), .070, .056, .95), cone(q(.03, .045, .012), q(.075, .078, .024), .031, .027)); };
+  const boot = s => { const a = J2(s, 'anL', 'anR'), t = J2(s, 'toL', 'toR'); return cut(melt(.04, cone([a[0] - .035, .062, a[2]], [a[0] + .05, .066, a[2]], .070, .072), cone([a[0] + .03, .06, a[2]], [t[0] + .028, .052, t[2]], .070, .056), cone([a[0], .09, a[2]], [a[0], .155, a[2]], .078, .080)), [0, -1, 0, 0]); };
+  const head = melt(.05, egg([.004, 1.70, 0], [.166, .160, .158]), egg([.034, 1.645, 0], [.134, .104, .128]), cone([-.004, 1.42, 0], [0, 1.6, 0], .125, .118)), fin = (z, h) => both(egg([-.05, 1.785, z], [.145, .098 + h, .10]), (x, y, zz) => Math.abs(zz - z * (1 - x * 2)) - .017 - Math.max(0, .04 - x) * .05);
+  return { sex: 0, parts: [{ s: 'top', f: melt(.05, trunk, arm, leg, head), box: [-.2, .06, -.47, .22, 1.9, .47], fine: 1.25 }, { s: 'extra', f: melt(.016, fin(0, .012), fin(-.058, -.012), fin(.058, -.012)), box: [-.22, 1.72, -.14, .13, 1.95, .14], fine: 1.8 },
+    ...[-1, 1].flatMap(s => [{ s: 'bottom', f: mitten(s), box: [-.09, .74, s < 0 ? -.52 : .28, .15, 1.02, s < 0 ? -.28 : .52], fine: 1.35, limbs: 1 }, { s: 'shoe', f: boot(s), box: [-.14, -.01, s < 0 ? -.22 : .0, .24, .26, s < 0 ? 0 : .22], fine: 1.2 }])] };
+}
 const CAST = {
-  hero: { sex: 0, hair: 'fade', beard: 1, top: 'jacket', sleeves: 'long', fit: .019, hem: .93, open: 1, collar: 1, legs: 'regular', shoe: 'trainer', belt: 1 },
+  hero: { suit: 1, neo: 1 },
   tee: { sex: 0, hair: 'short', top: 'tee', sleeves: 'short', legs: 'regular', shoe: 'trainer' },
   hoodie: { sex: 0, hair: 'curly', top: 'hoodie', sleeves: 'long', fit: .021, hem: .89, hood: 1, legs: 'wide', shoe: 'trainer' },
   shorts: { sex: 0, big: .035, hair: 'bald', beard: 1, hat: 'cap', top: 'tee', sleeves: 'short', fit: .016, hem: .87, legs: 'shorts', shoe: 'trainer' },
@@ -133,12 +147,14 @@ const CAST = {
   dress: { sex: 1, hair: 'bob', top: 'dress', sleeves: 'none', hem: .56, legs: 'none', shoe: 'smart' },
   jacket: { sex: 1, hair: 'pony', top: 'jacket', sleeves: 'long', fit: .015, hem: .95, open: 1, collar: 1, legs: 'slim', shoe: 'boot' },
   runner: { sex: 1, hair: 'bun', top: 'vest', sleeves: 'none', fit: .007, hem: 1.0, legs: 'shorts', shoe: 'trainer', glasses: 1 },
+  magpie: { sex: 0, hair: 'fade', top: 'hoodie', sleeves: 'long', fit: .024, hem: .87, hoodUp: 1, mask: 1, legs: 'wide', shoe: 'trainer' },
+  magpie2: { sex: 1, hair: 'pony', hat: 'cap', mask: 1, top: 'jacket', sleeves: 'long', fit: .018, hem: .93, open: 1, collar: 1, legs: 'slim', shoe: 'boot' },
   officer: { sex: 0, hair: 'cap', hat: 'police', top: 'shirt', sleeves: 'short', fit: .012, hem: .93, collar: 1, vest: 1, legs: 'regular', shoe: 'boot' },
 };
 const STEP = [.0185, .031, .054], names = Object.keys(CAST), head = { names, sex: [], lods: [] }, chunks = []; let offset = 0;
 const add = (a, t) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - b.length % 4) % 4; const r = [t, offset, a.length]; chunks.push(b, Buffer.alloc(pad)); offset += b.length + pad; return r; };
 for (const n of names) {
-  const who = person(CAST[n]), lods = []; head.sex.push(who.sex);
+  const who = CAST[n].neo ? suit() : person(CAST[n]), lods = []; head.sex.push(who.sex);
   STEP.forEach((step, L) => {
     const pos = [], nor = [], bone = [], idx = [];
     for (const p of who.parts) {

@@ -608,7 +608,7 @@
       const s = read('neo-games');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best score', glow: 'gold' };
     } },
-    'gamecity-open': { art: 'city', note: 'Drive round a 3D city' },
+    'gamecity-open': { art: 'city', note: 'Swing round a city on webs' },
     'server-open': { art: 'server', note: 'Minecraft dashboard', live() {
       if (online.up) return playing() || { text: 'Online, nobody on' };
       if (online.up === false) return { text: 'Offline right now' };
