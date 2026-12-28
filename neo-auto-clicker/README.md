@@ -10,3 +10,7 @@ An auto clicker for Windows with the NEO glass look. One small exe, nothing to i
 GitHub Actions builds and tests every change. On `main` it replaces the exe in the [`neo-auto-clicker` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-auto-clicker), which `/tools/neo-auto-clicker` downloads. The version number is in `src/resource.h`.
 
 Settings are kept in `%APPDATA%\Neo Auto Clicker\settings.json`.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-auto-clicker` makes `build/NeoAutoClicker.dmg` on a Mac with Xcode's command line tools, and `test/mac.mjs` tries it out. The "Mac apps" workflow builds it and puts it in the release.

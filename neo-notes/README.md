@@ -12,3 +12,7 @@ Notes from the site as a Windows app, with one thing a web page can't do: pinned
 GitHub Actions builds and tests every change. On `main` it replaces the exe in the [`neo-notes` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-notes), which `/tools/neo-notes` downloads. The version number is in `src/resource.h`. **After changing `notes.js`, raise it**, or the app keeps the old one: `stamp.py` touches `notes.js` in every commit, so that file alone doesn't start a build.
 
 Settings are in `%APPDATA%\NEO Notes\settings.json`, notes in `%LOCALAPPDATA%\NEO Notes`.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-notes` makes `build/NeoNotes.dmg` on a Mac with Xcode's command line tools. The "Mac apps" workflow builds it and puts it in the release.

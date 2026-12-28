@@ -12,3 +12,7 @@ GitHub Actions builds and tests every change. On `main` it replaces the exe in t
 Files are kept in `%APPDATA%\NEO Macro Recorder`: `settings.json`, and one file per macro in `macros`.
 
 Default hotkeys stay clear of the other apps: Neo Auto Clicker has F6 and F7, NEO Timer F9 and F10.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-macro-recorder` makes `build/NeoMacroRecorder.dmg` on a Mac with Xcode's command line tools. The "Mac apps" workflow builds it and puts it in the release.

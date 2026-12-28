@@ -15,3 +15,7 @@ No codec or ffmpeg is bundled: H.264 and AAC come with Windows and the graphics 
 GitHub Actions builds and tests every change. On `main` it replaces the exe in the [`neo-clips` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-clips), which `/tools/neo-clips` downloads. The version number is in `src/resource.h`.
 
 Settings are kept in `%APPDATA%\NEO Clips\settings.json`, clips in `Videos\NEO Clips`.
+
+## Mac
+
+`mac/` is the Mac version's native half, on top of what all the apps share in [`/mac`](../mac). It shows the same `ui/` in WKWebView. `../mac/build.sh neo-clips` makes `build/NEOClips.dmg` on a Mac with Xcode's command line tools. The "Mac apps" workflow builds it and puts it in the release.

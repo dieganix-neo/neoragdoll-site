@@ -2,13 +2,14 @@
 // src/main.cpp; the two sides talk in plain strings: "name|value|value".
 // What a macro looks like and how it turns into something to play: macro.js.
 const $ = id => document.getElementById(id);
-const host = window.chrome?.webview;
+const host = window.chrome?.webview, MAC = !!window.neoMac;
+if (MAC) for (const b of document.querySelectorAll('[title*=Ctrl],[title*=Alt]')) b.title = b.title.replace('Ctrl', 'Command').replace('Alt', 'Option');
 const send = (...parts) => host?.postMessage(parts.join('|'));
 
 const ACTIONS = ['record', 'play', 'stop'];
 const ACTION_NAMES = { record: 'Record', play: 'Play', stop: 'Stop' };
 // F6 and F7 belong to Neo Auto Clicker, F9 and F10 to NEO Timer. Any of these also stops, so Stop needs no key of its own.
-const DEFAULT_KEYS = { record: { mods: 2, vk: 119, label: 'Ctrl+F8' }, play: { mods: 0, vk: 119, label: 'F8' }, stop: null };
+const DEFAULT_KEYS = { record: { mods: 2, vk: 119, label: MAC ? 'Control+F8' : 'Ctrl+F8' }, play: { mods: 0, vk: 119, label: 'F8' }, stop: null };
 const MOVEMENT = { screen: 'On screen', camera: 'Game camera', off: 'Clicks only' };
 const ROW = 36;
 
@@ -178,7 +179,7 @@ function drawSteps() {
 }
 function choose(i, e = {}) {
   if (e.shiftKey && chosen.size) { const [a, b] = [Math.min(anchor, i), Math.max(anchor, i)]; chosen = new Set(Array.from({ length: b - a + 1 }, (_, n) => a + n)); }
-  else if (e.ctrlKey) { if (!chosen.delete(i)) chosen.add(i); anchor = i; }
+  else if (e.ctrlKey || e.metaKey) { if (!chosen.delete(i)) chosen.add(i); anchor = i; }
   else { chosen = new Set([i]); anchor = i; }
   showStep(i); drawRows(); drawEditor();
 }
@@ -196,12 +197,12 @@ $('list').addEventListener('keydown', e => {
     const keep = anchor, i = Math.min(steps.length - 1, Math.max(0, start + (e.key === 'ArrowDown' ? 1 : -1)));
     if (e.altKey) moveSteps(e.key === 'ArrowDown' ? 1 : -1); else { choose(i, { shiftKey: e.shiftKey }); if (e.shiftKey) anchor = keep; cursor = i; }
   } else if (e.key === 'Delete' || e.key === 'Backspace') deleteSteps();
-  else if (e.ctrlKey && e.code === 'KeyA') { chosen = new Set(steps.keys()); drawRows(); drawEditor(); }
-  else if (e.ctrlKey && e.code === 'KeyD') copySteps();
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA') { chosen = new Set(steps.keys()); drawRows(); drawEditor(); }
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') copySteps();
   else return;
   e.preventDefault();
 });
-addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyZ' && mode === 'idle' && !listening && !document.querySelector('dialog[open]') && e.target.tagName !== 'INPUT') { e.preventDefault(); undo(); } });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && mode === 'idle' && !listening && !document.querySelector('dialog[open]') && e.target.tagName !== 'INPUT') { e.preventDefault(); undo(); } });
 
 const order = () => [...chosen].sort((a, b) => a - b);
 function deleteSteps() {
@@ -392,7 +393,7 @@ addEventListener('keydown', e => {
   }
   if (['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'].includes(e.key)) return;
   const mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0), vk = e.keyCode;
-  const key = { mods, vk, label: [mods & 2 && 'Ctrl', mods & 1 && 'Alt', mods & 4 && 'Shift', keyName(vk, 0)].filter(Boolean).join('+') };
+  const key = { mods, vk, label: [mods & 2 && (MAC ? 'Control' : 'Ctrl'), mods & 1 && (MAC ? 'Option' : 'Alt'), mods & 4 && 'Shift', keyName(vk, 0)].filter(Boolean).join('+') };
   for (const a of ACTIONS) if (keys[a]?.vk === vk && keys[a].mods === mods) keys[a] = null;   // one key, one job
   keys[listening] = key; listening = null; note = ''; keysChanged();
 }, true);

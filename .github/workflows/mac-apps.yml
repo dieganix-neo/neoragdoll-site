@@ -1,0 +1,63 @@
+# Builds the Mac versions of the NEO apps, all on one Mac, because the wait for one can be long.
+# On main it then puts every dmg next to the exe in that app's release, which is what the Tools page downloads.
+# "Run workflow" also tries the apps out on that Mac.
+name: Mac apps
+
+on:
+  pull_request:
+    paths: &paths ['mac/**', 'neo-*/mac/**', 'neo-*/ui/**', 'neo-*/src/resource.h', 'notes.js', 'notes-core.js', 'notes.css', 'tool-look.css', '.github/workflows/mac-apps.yml']
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # An Intel Mac on purpose: GitHub often has no Apple chip ones free, and gives up after 15 minutes. The apps are for both.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          failed=0
+          for conf in neo-*/mac/app.conf; do
+            app=${conf%%/*}; echo "::group::$app"; mac/build.sh "$app" || { echo "::error::$app did not build"; failed=1; }; echo "::endgroup::"
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-apps
+          path: neo-*/build/*.dmg
+          if-no-files-found: error
+      - name: Try them out
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          failed=0
+          for test in neo-*/test/mac.mjs; do echo "== $test"; node "$test" || failed=1; done
+          exit $failed
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-apps
+      - name: Put each dmg in its app's release
+        run: for dmg in neo-*/build/*.dmg; do gh release upload "${dmg%%/*}" "$dmg" --clobber; done

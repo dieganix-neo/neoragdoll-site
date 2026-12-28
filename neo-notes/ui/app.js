@@ -1,12 +1,12 @@
 // NEO Notes, the part around Notes: it draws the pins as one picture, which src/main.cpp puts on top of
 // every other window, and has their settings. The two sides talk in plain strings, "name|value|value".
 const $ = id => document.getElementById(id);
-const host = window.chrome?.webview, notes = window.neoNotes;
+const MAC = !!window.neoMac, host = window.chrome?.webview, notes = window.neoNotes;
 const send = (...parts) => host?.postMessage(parts.join('|'));
 
 const DEFAULTS = {
   show: true, size: 24, shade: 70, through: true, window: null, pins: null,   // where the window is, and the pins
-  keys: [{ mods: 3, vk: 78, label: 'Ctrl+Alt+N' }, { mods: 3, vk: 86, label: 'Ctrl+Alt+V' }],
+  keys: [{ mods: 3, vk: 78, label: MAC ? 'Control+Option+N' : 'Ctrl+Alt+N' }, { mods: 3, vk: 86, label: MAC ? 'Control+Option+V' : 'Ctrl+Alt+V' }],
 };
 let settings = { ...DEFAULTS }, taken = [false, false], listening = null, ready = false;
 const key = k => k && k.vk > 0 && k.vk < 255 ? { mods: k.mods & 7, vk: k.vk | 0, label: String(k.label).slice(0, 40) } : null;
@@ -51,7 +51,7 @@ function wrap(text, wide) {
 
 // Drawn in whole screen pixels: one pixel of the font is u of them, and everything else is a multiple of u.
 function picture(pins) {
-  const size = settings.size, u = size / 8, step = size + 2 * u, pad = 4 * u, bar = 2 * u, gap = 2 * u, wide = 19 * size;
+  const size = settings.size * (MAC ? devicePixelRatio : 1), u = size / 8, step = size + 2 * u, pad = 4 * u, bar = 2 * u, gap = 2 * u, wide = 19 * size;
   const font = `${size}px "NEO Pixel 8","Segoe UI","Segoe UI Emoji",sans-serif`, tall = Math.max(300, screen.availHeight * devicePixelRatio - 80);
   ctx.font = font;
   const cards = []; let height = 0;
@@ -142,14 +142,14 @@ for (const i of [0, 1]) {
 function keyLabel(e) {
   const named = { ' ': 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
   const name = e.code.startsWith('Numpad') ? 'Num ' + e.code.slice(6) : /^(Key|Digit)/.test(e.code) ? (e.keyCode >= 48 && e.keyCode <= 90 ? String.fromCharCode(e.keyCode) : e.code.replace(/^(Key|Digit)/, '')) : named[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key);
-  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', name].filter(Boolean).join('+');
+  return [e.ctrlKey && (MAC ? 'Control' : 'Ctrl'), e.altKey && (MAC ? 'Option' : 'Alt'), e.shiftKey && 'Shift', name].filter(Boolean).join('+');
 }
 addEventListener('keydown', e => {
   if (listening !== null) {
     e.preventDefault(); e.stopPropagation();
     if (['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'].includes(e.key) || !e.keyCode || e.keyCode === 229 || e.repeat) return;
     // A letter alone as a hotkey would swallow that letter in every app, so it needs Ctrl or Alt
-    if (/^(Key|Digit|Space|Enter|Backspace|Tab)/.test(e.code) && !e.ctrlKey && !e.altKey) { if (e.key === 'Tab') return; put($('key' + listening), 'Add Ctrl or Alt'); return; }
+    if (/^(Key|Digit|Space|Enter|Backspace|Tab)/.test(e.code) && !e.ctrlKey && !e.altKey) { if (e.key === 'Tab') return; put($('key' + listening), MAC ? 'Add Control or Option' : 'Add Ctrl or Alt'); return; }
     setKey(listening, { mods: (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0), vk: e.keyCode, label: keyLabel(e) });
   } else if (e.key === 'Escape') {
     e.preventDefault();
