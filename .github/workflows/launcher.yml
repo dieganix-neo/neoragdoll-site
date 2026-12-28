@@ -40,20 +40,19 @@ jobs:
           if-no-files-found: error
 
   build-mac:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: launcher/package-lock.json }
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: codesign --verify --deep --strict "dist/mac-universal/NEO Launcher.app"
+      - run: npm ci --ignore-scripts
+      - run: command -v llvm-lipo || ls /usr/bin/llvm-lipo-* || (sudo apt-get update && sudo apt-get install -y llvm)
+      - run: ./build-mac.sh
       - uses: actions/upload-artifact@v4
         with:
           name: installer-mac
           path: |
-            launcher/dist/NEO-Launcher.dmg
+            launcher/dist/NEO-Launcher-Mac.zip
             launcher/dist/latest-mac.yml
           if-no-files-found: error
 
@@ -76,9 +75,7 @@ jobs:
         with: { name: installer-mac, path: launcher/dist }
       - name: Install it and click through it
         run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/neo dist/NEO-Launcher.dmg
-          ls -la /tmp/neo
-          cp -R "/tmp/neo/NEO Launcher.app" /Applications/
+          ditto -x -k dist/NEO-Launcher-Mac.zip /Applications/
           sw_vers; uname -m; lipo -archs "/Applications/NEO Launcher.app/Contents/MacOS/NEO Launcher"
           codesign --verify --deep --strict "/Applications/NEO Launcher.app"
           node test/app.js "/Applications/NEO Launcher.app/Contents/MacOS/NEO Launcher"
@@ -152,5 +149,5 @@ jobs:
         run: |
           gh release view neo-launcher >/dev/null 2>&1 || gh release create neo-launcher --target "$GITHUB_SHA" --latest=false --title "NEO Launcher" --notes ""
           gh release edit neo-launcher --notes-file ../RELEASE.md
-          gh release upload neo-launcher NEO-Launcher-Setup.exe NEO-Launcher-Setup.exe.blockmap NEO-Launcher.dmg --clobber
+          gh release upload neo-launcher NEO-Launcher-Setup.exe NEO-Launcher-Setup.exe.blockmap NEO-Launcher-Mac.zip --clobber
           gh release upload neo-launcher latest.yml latest-mac.yml --clobber

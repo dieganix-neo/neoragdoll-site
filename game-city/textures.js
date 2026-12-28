@@ -1,6 +1,6 @@
 // Every surface in the city is painted here once, at start-up, into one stack of square textures.
 // In the alpha channel, below 255 means "gives off light at night" (see material.js); for see-through layers it is the cut-out.
-import { rng, pick, T } from '/game-city/kit.js?v=20261228155653';
+import { rng, pick, T } from '/game-city/kit.js?v=20261228160354';
 const N = 512;
 export const SHOPS = [['Chicken Cottage Garden', '#b3151c', '#fff'], ['Golden Fry Fish Bar', '#0d4f8b', '#ffe27a'], ['Mere Mini Market', '#14713a', '#fff'], ['Kestrel Cafe', '#3b2a20', '#f4dfb8'], ['Sharp Cuts Barbers', '#15161b', '#fff'], ['Lucky Star Kebab', '#d3600c', '#fff'], ['Eastmere Phones', '#5a21a8', '#fff'], ['Hartley & Sons', '#1f3a34', '#e6d9a8'],
   ['Daily Loaf Bakery', '#f1e4c6', '#5c3418'], ['Bright Dry Cleaners', '#0b8aa8', '#fff'], ['The Book Nook', '#5e1a2a', '#f3e6d0'], ['Pound Palace', '#e6b800', '#8c1010'], ['Saffron Kitchen', '#7c1e10', '#ffc861'], ['Green Leaf Pharmacy', '#0d8f4d', '#fff'], ['Nail Bar 21', '#e35d97', '#fff'], ['Fallow Launderette', '#dfe9ef', '#19507a'],

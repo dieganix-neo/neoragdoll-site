@@ -28,11 +28,10 @@
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
     "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "runAfterFinish": true, "artifactName": "NEO-Launcher-Setup.exe", "deleteAppDataOnUninstall": false },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon-mac.png", "category": "public.app-category.games", "identity": "-", "hardenedRuntime": false,
+      "target": [{ "target": "dir", "arch": ["universal"] }], "icon": "build/icon-mac.png", "category": "public.app-category.games", "identity": "-", "hardenedRuntime": false,
       "electronLanguages": ["en", "en_GB"],
       "extendInfo": { "NSMicrophoneUsageDescription": "Voice chat mods in Minecraft use the microphone.", "NSLocalNetworkUsageDescription": "Minecraft looks for worlds that are open on your network." }
     },
-    "dmg": { "artifactName": "NEO-Launcher.dmg", "title": "NEO Launcher" },
     "publish": { "provider": "generic", "url": "https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/" },
     "electronLanguages": ["en-US", "en-GB"]
   }

@@ -1,6 +1,6 @@
 // Reaction time test: the whole screen turns from red to green, five times, and the average counts.
-import { ROUNDS, TOO_SOON, TOO_SLOW, WAIT, average } from '/speed-rules.js?v=20261228155653';
-import { speedTool, make, button, read, write, headline, stats, barChart } from '/speed-tests.js?v=20261228155653';
+import { ROUNDS, TOO_SOON, TOO_SLOW, WAIT, average } from '/speed-rules.js?v=20261228160354';
+import { speedTool, make, button, read, write, headline, stats, barChart } from '/speed-tests.js?v=20261228160354';
 
 const KEY = 'neo-reaction';
 const dialog = document.getElementById('reaction-dialog');

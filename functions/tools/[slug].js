@@ -30,7 +30,7 @@ export const DOWNLOADS = {
   'neo-notes': release('neo-notes', 'NeoNotes.exe'),
   'neo-macro-recorder': release('neo-macro-recorder', 'NeoMacroRecorder.exe'),
   'neo-clips': release('neo-clips', 'NEOClips.exe'),
-  'neo-launcher': release('neo-launcher', 'NEO-Launcher-Setup.exe', 'NEO-Launcher.dmg'),
+  'neo-launcher': release('neo-launcher', 'NEO-Launcher-Setup.exe', 'NEO-Launcher-Mac.zip'),
 };
 // ?os=mac or ?os=windows picks one, otherwise it is the one for the visitor's computer.
 export function downloadFor(slug, request) {
