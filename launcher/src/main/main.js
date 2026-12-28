@@ -11,6 +11,7 @@ const { textures } = require('./core/textures');
 const config = require('./config.json');
 
 const ROOT = process.env.NEO_HOME || path.join(app.getPath('appData'), '.neo-launcher');
+const MAC = process.platform === 'darwin';
 const PAGE = path.join(__dirname, '..', 'ui', 'index.html');
 app.setPath('userData', path.join(ROOT, 'window'));
 app.setAppUserModelId('uk.co.neoragdoll.launcher');
@@ -32,7 +33,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 760, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#05070f', title: 'NEO Launcher',
     icon: path.join(__dirname, '..', 'ui', 'icon.png'),
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#b9bfc8', height: 40 },
+    titleBarStyle: 'hidden', ...(MAC ? { trafficLightPosition: { x: 16, y: 15 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#b9bfc8', height: 40 } }),
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   win.once('ready-to-show', () => win.show());
@@ -236,7 +237,11 @@ const api = {
   copy: text => clipboard.writeText(String(text)),
   openFolder: async id => { const d = id === 'main' ? mainDir() : neo.pk.gameDir(id); fs.mkdirSync(d, { recursive: true }); await shell.openPath(d); },
   openLink: url => { const u = new URL(url); if (u.protocol === 'https:' && ['modrinth.com', 'aka.ms', 'www.minecraft.net'].includes(u.hostname)) return shell.openExternal(u.href); },
-  installUpdate: () => { if (updateReady) require('electron-updater').autoUpdater.quitAndInstall(true, true); },
+  installUpdate: () => {
+    if (!updateReady) return;
+    if (MAC) return shell.openExternal('https://neoragdoll.co.uk/tools/neo-launcher?os=mac');
+    require('electron-updater').autoUpdater.quitAndInstall(true, true);
+  },
 };
 
 ipcMain.handle('neo', async (e, name, ...args) => {
@@ -250,7 +255,9 @@ ipcMain.handle('neo', async (e, name, ...args) => {
 function lookForUpdates() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
-  autoUpdater.on('update-downloaded', () => { updateReady = true; send('update', {}); });
+  // A Mac only lets signed apps replace themselves, so there the button opens the download instead.
+  autoUpdater.autoDownload = !MAC;
+  autoUpdater.on(MAC ? 'update-available' : 'update-downloaded', () => { updateReady = true; send('update', {}); });
   autoUpdater.on('error', err => console.error('update', err.message));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   check(); setInterval(check, 3 * 3600000);
@@ -259,7 +266,8 @@ function lookForUpdates() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
+  // Without a menu, copy and paste don't work on a Mac.
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   neo = engine(ROOT);
   store = openStore(ROOT, safeStorage);
   createWindow();

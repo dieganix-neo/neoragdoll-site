@@ -1,9 +1,10 @@
 // Minecraft versions, straight from Mojang: the list, each version's files, assets and Java.
 const path = require('node:path');
 const fsp = require('node:fs/promises');
+const { execFile } = require('node:child_process');
 const AdmZip = require('adm-zip');
 const { cachedJson, downloadAll, writeAtomic, pool } = require('./http');
-const { allowed, mavenPath, env, OS_NAME } = require('./rules');
+const { allowed, mavenPath, env, archFor, OS_NAME } = require('./rules');
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const JAVA_ALL = 'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json';
@@ -31,7 +32,7 @@ function mojang(dirs) {
 
   /** Library jars for the classpath, plus old-style native jars that must be unpacked. */
   function libraries(version) {
-    const jars = [], natives = [], e = env();
+    const jars = [], natives = [], e = env(), arch = archFor(version);
     for (const lib of version.libraries) {
       if (!allowed(lib.rules)) continue;
       const add = (list, art, name) => {
@@ -50,7 +51,7 @@ function mojang(dirs) {
         // New versions list the natives of every processor type for Windows; keep ours.
         const c = (lib.name.split(':')[3] || '').match(/^natives-(?:windows|linux|macos)(?:-(x86|arm64|aarch_64))?$/);
         if (c) {
-          const mine = e.arch === 'x86' ? 'x86' : e.arch === 'arm64' ? 'arm64' : undefined;
+          const mine = e.arch === 'x86' ? 'x86' : arch === 'arm64' ? 'arm64' : undefined;
           if (c[1] && c[1].replace('aarch_64', 'arm64') !== mine) continue;
         }
         add(jars, lib.downloads?.artifact, lib.name);
@@ -106,24 +107,32 @@ function mojang(dirs) {
   }
 
   // ---------- Java ----------
-  const platforms = () => {
+  const platforms = arch => {
     if (process.platform === 'win32') return { ia32: ['windows-x86'], arm64: ['windows-arm64', 'windows-x64'] }[process.arch] || ['windows-x64'];
-    if (process.platform === 'darwin') return process.arch === 'arm64' ? ['mac-os-arm64', 'mac-os'] : ['mac-os'];
+    if (process.platform === 'darwin') return arch === 'arm64' ? ['mac-os-arm64'] : ['mac-os'];
     return process.arch === 'ia32' ? ['linux-i386'] : ['linux'];
   };
 
   const javaBin = home => process.platform === 'win32' ? path.join(home, 'bin', 'javaw.exe')
     : process.platform === 'darwin' ? path.join(home, 'jre.bundle', 'Contents', 'Home', 'bin', 'java') : path.join(home, 'bin', 'java');
 
+  /** Apple's Rosetta runs Intel programs on Apple chips. It isn't on a new Mac until something asks for it. */
+  const needRosetta = () => new Promise((ok, no) => execFile('/usr/bin/arch', ['-x86_64', '/usr/bin/true'], err => {
+    if (!err) return ok();
+    no(new Error('Minecraft before 1.19 needs Rosetta on this Mac, a free part of macOS. Open the Terminal app, paste this and press Return, then try again: softwareupdate --install-rosetta'));
+  }));
+
   /** Downloads Mojang's own Java for this version and returns the program to run. */
   async function java(version, { signal, onProgress } = {}) {
     const component = version.javaVersion?.component || 'jre-legacy';
-    const home = path.join(dirs.runtimes, component), stamp = path.join(home, '.neo-version');
+    const arch = archFor(version), intel = arch !== process.arch;
+    if (intel) await needRosetta();
+    const home = path.join(dirs.runtimes, intel ? `${component}-${arch}` : component), stamp = path.join(home, '.neo-version');
     const all = await cachedJson(JAVA_ALL, path.join(dirs.meta, 'java.json'), { maxAge: 6 * 3600000, signal });
-    const found = platforms().map(p => all[p]?.[component]?.[0]).find(Boolean);
+    const found = platforms(arch).map(p => all[p]?.[component]?.[0]).find(Boolean);
     if (!found) throw new Error(`Mojang has no Java (${component}) for this computer`);
     if ((await fsp.readFile(stamp, 'utf8').catch(() => '')) === found.manifest.sha1) return javaBin(home);
-    const mf = path.join(dirs.meta, `java-${component}.json`);
+    const mf = path.join(dirs.meta, `java-${path.basename(home)}.json`);
     await downloadAll([{ url: found.manifest.url, path: mf, sha1: found.manifest.sha1 }], { signal });
     const { files } = JSON.parse(await fsp.readFile(mf, 'utf8'));
     const list = [], links = [];

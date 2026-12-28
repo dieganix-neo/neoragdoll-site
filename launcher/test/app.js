@@ -1,6 +1,6 @@
 // Opens the installed launcher, clicks through every page and adds a name.
-// node test/app.js "path to NEO Launcher.exe"
-const { spawn } = require('node:child_process');
+// node test/app.js "path to NEO Launcher.exe", or on a Mac "/Applications/NEO Launcher.app/Contents/MacOS/NEO Launcher"
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -43,5 +43,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await until('Minecraft icons', `document.querySelectorAll('.styles img[src^=data]').length > 50`);
   await run(`document.querySelector('[data-icon="block:tnt"]').click(); document.querySelector('.icon-edit').closest('dialog').querySelector('.btn.fill').click()`);
   await until('icon editor', `S.main.icon?.game === 'block:tnt' && !document.querySelector('dialog').open`);
+  if (process.platform === 'darwin') {
+    await until('room for the window buttons', `document.querySelector('.brand').getBoundingClientRect().top > 40 && navigator.platform`);
+    await run(`go('play')`); await wait(1200);
+    const jpg = path.join(home, 'app.jpg');
+    execFileSync('screencapture', ['-x', '-t', 'jpg', jpg]); execFileSync('sips', ['-Z', '1400', jpg]);
+    console.log(`JPG app ${fs.readFileSync(jpg).toString('base64')}`);
+  }
   app.kill(); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -18,6 +18,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const READY = /Sound engine started|OpenAL initialized|Starting up SoundSystem|Created: \d+x\d+.*atlas/;
 
 function screenshot(file) {
+  if (process.platform === 'darwin') { try { execFileSync('screencapture', ['-x', file]); const jpg = file.replace(/png$/, 'jpg'); execFileSync('sips', ['-Z', '1000', '-s', 'format', 'jpeg', file, '--out', jpg]); console.log(`JPG ${path.basename(jpg)} ${fs.readFileSync(jpg).toString('base64')}`); } catch (e) { console.log('no screenshot:', e.message); } return; }
   if (process.platform !== 'win32') return;
   const ps = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${file}')`;
   try { execFileSync('powershell', ['-NoProfile', '-Command', ps], { timeout: 60000 }); } catch (e) { console.log('no screenshot:', e.message.split('\n')[0]); }

@@ -1,4 +1,4 @@
-// Settings and accounts on disk. Microsoft tokens are encrypted with the Windows account's own key.
+// Settings and accounts on disk. Microsoft tokens are encrypted with a key that Windows or the Mac's keychain keeps.
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -36,7 +36,7 @@ function openStore(root, box) {
 
   const lock = o => (box.isEncryptionAvailable() ? box.encryptString(JSON.stringify(o)).toString('base64') : null);
   const unlock = s => { try { return JSON.parse(box.decryptString(Buffer.from(s, 'base64'))); } catch { return {}; } };
-  const memoryOnly = new Map();   // when Windows can't encrypt, tokens last until the launcher closes
+  const memoryOnly = new Map();   // when the computer can't encrypt, tokens last until the launcher closes
 
   return {
     get data() { return data; }, save, maxMemory, totalMb,
