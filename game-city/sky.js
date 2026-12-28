@@ -1,0 +1,30 @@
+// Sun, moon, stars, sky colour and fog for any hour of the day.
+import * as THREE from '/vendor/three.js?v=20261228022632';
+import { shared } from '/game-city/material.js?v=20261228022632';
+const C = h => new THREE.Color(h), K = [ // hour, zenith, horizon, sun colour, sun strength, sky light, ground light, sky-light strength
+  [0, 0x050a1c, 0x141c34, 0x9ab0dc, .55, 0x66769e, 0x443c36, 2.0], [4.8, 0x0a1430, 0x2a2c48, 0x9ab0dc, .5, 0x66769e, 0x443c36, 2.0], [6.2, 0x3a5a94, 0xf0a880, 0xffa870, 1.3, 0x8a94b8, 0x4a4038, 1.3], [8, 0x3a7ac4, 0xc8dcea, 0xffe4bc, 2.7, 0xc8d6ea, 0x8c8272, 2.2], [12.5, 0x2f72c4, 0xc0daee, 0xfff4e0, 3.1, 0xccdaf0, 0x988e7c, 2.35], [17, 0x3a74b8, 0xd8dcd8, 0xffe0b0, 2.8, 0xc8d4e4, 0x928470, 2.15], [19.2, 0x34508c, 0xf4a070, 0xff9450, 1.7, 0x9098bc, 0x5a4a40, 1.35], [20.6, 0x141f48, 0x5a4460, 0x9a90c0, .4, 0x6a749c, 0x3c3838, 1.4], [21.8, 0x070d24, 0x181f3a, 0x9ab0dc, .55, 0x66769e, 0x443c36, 2.0], [24, 0x050a1c, 0x141c34, 0x9ab0dc, .55, 0x66769e, 0x443c36, 2.0]].map(r => r.map((v, i) => [1, 2, 3, 5, 6].includes(i) ? C(v) : v));
+// three.js mixes fog in after its brightness curve, so the fog colour goes through the same curve here; then land and sky meet without a line.
+export const EXPOSURE = .92;
+function shown(c) { const o = c.clone().multiplyScalar(EXPOSURE), x = Math.min(o.r, o.g, o.b), off = x < .08 ? x - 6.25 * x * x : .04; o.r -= off; o.g -= off; o.b -= off; const p = Math.max(o.r, o.g, o.b), s = .76; if (p < s) return o; const d = 1 - s, q = 1 - d * d / (p + d - s), g = 1 - 1 / (.15 * (p - q) + 1); o.multiplyScalar(q / p); return o.lerp(new THREE.Color(q, q, q), g); }
+export class Sky {
+  constructor(scene) {
+    this.scene = scene; this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.camera.left = s.camera.bottom = -95; s.camera.right = s.camera.top = 95; s.camera.near = 20; s.camera.far = 620; s.bias = -.0006; s.normalBias = .09; s.autoUpdate = false; scene.add(this.sun, this.sun.target); this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.5); scene.add(this.hemi); scene.fog = new THREE.Fog(0xc0d8ee, 350, 2700);
+    this.u = { zen: shared.uZenith, hor: shared.uHorizon, sun: { value: new THREE.Vector3() }, col: { value: C(0xffffff) }, night: shared.uNight, time: shared.uTime };
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u, vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }', fragmentShader: `varying vec3 d; uniform vec3 zen, hor, sun, col; uniform float night, time;
+      float h1(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); float a = h1(vec3(i,1.)), b = h1(vec3(i+vec2(1,0),1.)), c = h1(vec3(i+vec2(0,1),1.)), e = h1(vec3(i+vec2(1,1),1.)); return mix(mix(a,b,f.x), mix(c,e,f.x), f.y); }
+      void main(){ vec3 n = normalize(d); float y = max(n.y, 0.); vec3 c = mix(hor, zen, pow(smoothstep(0., .7, y), .9)); float s = max(dot(n, sun), 0.); c += col * (pow(s, 900.) * 6. * (1. - night) + pow(s, 14.) * .16 * (1. - night * .8)); c += vec3(.95, .97, 1.) * smoothstep(.99965, .9998, s) * night * 1.6;
+        vec2 q = n.xz / (n.y + .18) * 1.6 + time * .004; float cl = ns(q * 1.3) * .5 + ns(q * 2.7 + 4.) * .28 + ns(q * 6.1) * .14 + ns(q * 13.) * .08; cl = smoothstep(.5, .82, cl) * smoothstep(.05, .4, n.y); c = mix(c, mix(hor * 1.08 + col * .10, hor * .55, night), cl * .75);
+        vec3 g = floor(n * 210.); float st = step(.9972, h1(g)) * smoothstep(.62, .1, length(fract(n * 210.) - .5)); c += st * night * smoothstep(.02, .3, n.y) * (1. - cl) * (.6 + .4 * sin(time * 2. + h1(g + 3.) * 60.)); gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` })); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome); this.hour = 14; this.focus = new THREE.Vector3(1e9, 0, 0);
+  }
+  set(hour) {
+    this.hour = hour = (hour % 24 + 24) % 24; let i = 0; while (K[i + 1][0] <= hour) i++; const a = K[i], b = K[i + 1], t = (hour - a[0]) / (b[0] - a[0]), mix = j => a[j].isColor ? a[j].clone().lerp(b[j], t) : a[j] + (b[j] - a[j]) * t;
+    shared.uZenith.value.copy(mix(1)); shared.uHorizon.value.copy(mix(2)); this.sun.color.copy(mix(3)); this.sun.intensity = mix(4); this.hemi.color.copy(mix(5)); this.hemi.groundColor.copy(mix(6)); this.hemi.intensity = mix(7); this.scene.fog.color.copy(shown(shared.uHorizon.value));
+    const n = hour < 12 ? 1 - Math.min(1, Math.max(0, (hour - 5.4) / 1.6)) : Math.min(1, Math.max(0, (hour - 18.9) / 1.7)); shared.uNight.value = n; this.night = n; this.onNight?.(n); const day = (hour - 6) / 13.6; let A, e; if (day > 0 && day < 1) { A = Math.PI * day; e = Math.max(.16, Math.sin(A) * 1.0); } else { const m = ((hour + 24 - 19.6) % 24) / 10.4; A = Math.PI * Math.min(1, Math.max(0, m)); e = .35 + Math.sin(A) * .6; }
+    this.dir = new THREE.Vector3(Math.cos(A), e, .62).normalize(); this.u.sun.value.copy(this.dir); shared.uSun.value.copy(this.dir); this.u.col.value.copy(this.sun.color); shared.uSunCol.value.copy(this.sun.color).multiplyScalar(.6 * (1 - n) + .12); this.focus.x = 1e9;
+  }
+  // The shadow picture is redrawn only when you have moved on a little, or the sun has.
+  follow(x, y, z, force) { if (!force && Math.hypot(this.focus.x - x, this.focus.z - z) < 14) return; const s = 190 / 2048, r = new THREE.Vector3(0, 1, 0).cross(this.dir).normalize(), u = this.dir.clone().cross(r), p = new THREE.Vector3(x, y, z), a = Math.round(p.dot(r) / s) * s, b = Math.round(p.dot(u) / s) * s, c = p.dot(this.dir); p.copy(r).multiplyScalar(a).addScaledVector(u, b).addScaledVector(this.dir, c); this.sun.target.position.copy(p); this.sun.position.copy(p).addScaledVector(this.dir, 320); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.sun.shadow.needsUpdate = true; this.focus.set(x, y, z); }
+}

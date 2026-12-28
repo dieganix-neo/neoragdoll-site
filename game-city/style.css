@@ -1,0 +1,34 @@
+/* The look of a British road sign: green, white and yellow. */
+:root{--green:#0f5c3c;--deep:#0b3d29;--yellow:#ffd23f;--white:#fdfdf8;--gap:max(14px,env(safe-area-inset-left));font-family:"Transport","Avenir Next","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--white);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{display:block}#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+[hidden]{display:none!important}button{font:inherit;color:inherit;cursor:pointer}
+.b{display:grid;place-items:center;min-width:50px;height:50px;padding:0 10px;background:var(--green);border:2px solid var(--white);border-radius:11px;color:var(--white);box-shadow:0 0 0 3px var(--green),0 4px 14px #0006;font-weight:700;font-size:17px;text-decoration:none;font-variant-numeric:tabular-nums}
+.b svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.b:active{background:#17784f}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:4px}
+header{position:fixed;top:max(16px,env(safe-area-inset-top));left:var(--gap);display:flex;gap:14px;align-items:center}
+#plate{min-height:50px;padding:6px 16px;background:var(--green);border:2px solid var(--white);border-radius:11px;box-shadow:0 0 0 3px var(--green),0 4px 14px #0006;display:flex;flex-direction:column;justify-content:center;max-width:min(46vw,420px)}
+#plate b{font-size:20px;line-height:1.15;font-weight:700}#plate span{font-size:14px;color:var(--yellow);font-weight:600}#plate span:empty{display:none}
+#mini{position:fixed;top:calc(max(16px,env(safe-area-inset-top)) + 72px);left:var(--gap);width:190px;height:190px;padding:0;border:4px solid var(--white);border-radius:18px;overflow:hidden;background:#e2e8ce;box-shadow:0 0 0 3px var(--green),0 6px 18px #0007}
+#mini canvas{width:100%;height:100%}
+nav{position:fixed;top:max(16px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:14px}#clock{min-width:78px}
+#sound .w{opacity:.25}#sound[aria-pressed=true] .w{opacity:1}
+#speed{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 20px 8px 10px;background:#0a1512d9;border-radius:40px;font-variant-numeric:tabular-nums}
+#speed b{font-size:40px;line-height:1;min-width:2.1ch;text-align:right}#speed span{font-size:15px;opacity:.8}
+#limit{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff;border:6px solid #d5202c;color:#111;font:800 20px/1 system-ui,sans-serif}#speed.fast b{color:#ff8a7a}
+.touch{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));touch-action:none}
+#wheel{left:max(24px,env(safe-area-inset-left));width:180px;height:180px}#wheel i{display:block;width:100%;height:100%;border-radius:50%;background:#0a15128c}#wheel svg{width:100%;height:100%;fill:none;stroke:#fdfdf8e6;stroke-width:9;stroke-linecap:round}#wheel .f{fill:#fdfdf8e6}
+#pedals{right:max(24px,env(safe-area-inset-right));display:flex;align-items:flex-end;gap:14px}
+#pedals button{border:3px solid #fdfdf8e6;border-radius:18px;background:#0a15128c;color:var(--white);font-weight:700;font-size:18px;touch-action:none}
+#gas{width:96px;height:160px}#brake{width:96px;height:118px}#hand{width:74px;height:62px;font-size:15px!important}#pedals .on{background:var(--yellow);color:#111}#gas.on{background:#3ec27a}
+@media (hover:hover) and (pointer:fine){.touch{display:none}}
+#map{position:fixed;inset:0;background:#e2e8ce}#map>canvas{width:100%;height:100%;touch-action:none}
+#shut{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
+#go,#tip{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;background:var(--green);border:2px solid var(--white);border-radius:14px;box-shadow:0 0 0 3px var(--green),0 8px 26px #0006;padding:14px 20px;text-align:center}
+#tip{padding:10px 18px;font-weight:600}#go b{display:block;font-size:21px}#go span{color:var(--yellow);font-weight:600;font-size:15px}#go div{display:flex;gap:10px;margin-top:12px}#go button{height:48px;padding:0 18px;border-radius:10px;border:2px solid var(--white);background:none;font-weight:700;white-space:nowrap}#way{background:var(--white)!important;color:var(--deep)}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--green);transition:opacity .5s}#load::before{content:"";position:absolute;inset:16px;border:4px solid var(--white);border-radius:26px}
+#load h1{margin:0;font-size:clamp(52px,11vw,120px);letter-spacing:-.02em;line-height:1}#load p{margin:14px 0 26px;color:var(--yellow);font-weight:600;font-size:19px;max-width:80vw;text-align:center}#load div{width:min(340px,66vw);height:10px;border-radius:9px;background:var(--deep);overflow:hidden}#load i{display:block;height:100%;width:0;background:var(--white);border-radius:9px;transition:width .3s}#load.out{opacity:0;pointer-events:none}
+@media (max-width:760px){#mini{width:128px;height:128px;top:calc(max(16px,env(safe-area-inset-top)) + 66px)}#plate b{font-size:16px}nav{gap:10px;flex-direction:column;align-items:flex-end}#wheel{width:140px;height:140px}#gas{width:78px;height:128px}#brake{width:74px;height:96px}#hand{display:none}#speed b{font-size:30px}#limit{width:42px;height:42px;font-size:16px;border-width:5px}#speed{padding:6px 14px 6px 6px}}
+@media (max-height:480px){#mini{width:120px;height:120px}#wheel{width:130px;height:130px}#gas{height:110px}#brake{height:90px}}
+@media (max-width:560px) and (orientation:portrait){#speed{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 156px)}}

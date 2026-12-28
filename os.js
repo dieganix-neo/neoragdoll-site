@@ -28,6 +28,7 @@
     tool('chess', 'Chess', 'chess', 'lime', 640, 880, 'puzzles review trainer coach stockfish'),
     tool('cool-letters', 'Cool Letters', 'letters', 'purple', 760, 720, 'fancy text font cursive'),
     tool('cps-test', 'CPS test', 'cps', 'cyan', 760, 720, 'clicks per second speed'),
+    tool('game-city', 'Eastmere', 'city', 'green', 1180, 820, 'game city drive car driving 3d map streets london'),
     tool('file-compressor', 'File compressor', 'compress', 'orange', 760, 520, 'smaller shrink size zip'),
     tool('file-converter', 'File converter', 'convert', 'cyan', 760, 520, 'png jpg mp3 mp4 image audio video'),
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },
@@ -65,7 +66,7 @@
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
   const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['game-city', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
   const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');
