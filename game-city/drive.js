@@ -1,20 +1,35 @@
 // The car you drive: engine, brakes, grip, ramps and tunnel, and bumping into things instead of passing through them. No drawing here.
-import { height, HALF, SHORE, shore } from '/game-city/data.js?v=20261228163705';
-import { hillAt } from '/game-city/landmarks.js?v=20261228163705';
+import { height, HALF, SHORE, shore } from '/game-city/data.js?v=20261228211146';
+import { hillAt } from '/game-city/landmarks.js?v=20261228211146';
 const R = .95, SPOTS = [-1.32, 0, 1.32], TOP = 56, cell = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16);
+// The five landmark towers as stacks of boxes you can hang from, land on and climb; and how high the other big buildings reach.
+const TOWERS = new Set(['needle', 'twist', 'steps', 'twin', 'drum', 'station', 'school', 'cafe', 'terminal']), TOPS = { stadium: 32, hangar: 12, church: 12, crane: 30, containers: 5.3, wheel: 9, atc: 44, plane: 3.4, bandstand: 4.5, market: 5 };
+export function towers(l) {
+  if (!TOWERS.has(l.kind)) return []; const y = height(l.x, l.z) + .12, out = [], co = Math.cos(l.ang), si = Math.sin(l.ang), r = l.r, box = (hv, hu, y0, y1, u = 0, v = 0, turn = 0) => out.push({ t: 0, x: l.x - si * u + co * v, z: l.z + co * u + si * v, c: Math.cos(l.ang + turn), s: Math.sin(l.ang + turn), hx: hv, hz: hu, base: y + y0, top: y1 - y0, tall: 1, house: 1, roof: 1, rise: 0 });
+  if (l.kind === 'needle') { box(r * .9, r * .9, 0, 6); for (let i = 0; i < 16; i++) { const w = r * .82 * (1 - (i + .5) / 16 * .93); box(w, w, l.h * i / 16, l.h * (i + 1) / 16); } }
+  else if (l.kind === 'twist') for (let i = 0; i < 23; i++) box(r * .668, r * .668, l.h * i / 23, l.h * (i + 1) / 23, 0, 0, (i * 2 + 1) * .055);
+  else if (l.kind === 'steps') { const W = r * .92; let q = 0; [[1, .34], [.82, .28], [.64, .22], [.46, .16]].forEach(([s, k], i) => { box(W * s, W * s, q, q + l.h * k, 0, (1 - s) * W * (i % 2 ? .5 : -.5)); q += l.h * k; }); }
+  else if (l.kind === 'twin') { const w = r * .42; for (const s of [-1, 1]) box(w * 1.6, w, 0, s < 0 ? l.h : l.h * .86, s * r * .5); box(4, r * .5 - w, l.h * .5, l.h * .5 + 8); }
+  else if (l.kind === 'drum') out.push({ t: 1, x: l.x, z: l.z, r: r * .93, base: y, top: Math.round(l.h / 4) * 4, tall: 1, house: 1, roof: 1, rise: 0 });
+  else if (l.kind === 'school') box(9, 24, 0, 7.2); else if (l.kind === 'station') box(5.5, 11, 0, 6.1, 0, -5.5); else if (l.kind === 'terminal') box(23, 95, 0, 14, 0, -23); else for (const f of l.foot) { const x = f.reduce((a, p) => a + p[0], 0) / f.length, z = f.reduce((a, p) => a + p[1], 0) / f.length; out.push({ t: 0, x, z, c: 1, s: 0, hx: Math.max(...f.map(p => Math.abs(p[0] - x))), hz: Math.max(...f.map(p => Math.abs(p[1] - z))), base: y, top: 3.9, tall: 1, house: 1, roof: 1, rise: 0 }); }
+  return out;
+}
 export class Drive {
   constructor(world, roads, meta) {
     this.world = world; this.roads = roads; this.meta = meta; this.x = this.z = this.a = this.v = this.slide = this.steer = 0; this.y = this.g = 0; this.pitch = this.roll = 0; this.deck = null; this.bump = 0; this.half = 2.28; this.hits = 0; this.hills = meta.land.filter(l => l.kind === 'hill');
     // the big solid things that do not belong to one square
     this.fixed = new Map(); const add = (o, x, z, r) => { for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++) { const k = i * 4096 + j, l = this.fixed.get(k); l ? l.push(o) : this.fixed.set(k, [o]); } };
     for (const s of meta.structures) for (const [x, z, dx, dz] of s.piers) if (s.kind === 'rail') add({ t: 0, x, z, c: dx, s: dz, hx: .9, hz: 4.75, tall: 1 }, x, z, 5); else for (const l of [-8, 8]) add({ t: 1, x: x + dz * l, z: z - dx * l, r: .85, tall: 1 }, x + dz * l, z - dx * l, 1);
-    for (const l of meta.land) if (l.kind !== 'market') for (const f of l.foot) for (let i = 0; i < f.length; i++) { const [ax, az] = f[i], [bx, bz] = f[(i + 1) % f.length], d = Math.hypot(bx - ax, bz - az); if (d < .05) continue; add({ t: 0, x: (ax + bx) / 2, z: (az + bz) / 2, c: (bx - ax) / d, s: (bz - az) / d, hx: d / 2, hz: .25, tall: 1 }, (ax + bx) / 2, (az + bz) / 2, d / 2 + .3); }
+    for (const l of meta.land) for (const o of towers(l)) add(o, o.x, o.z, o.t ? o.r : Math.hypot(o.hx, o.hz));
+    for (const l of meta.land) if (l.kind !== 'market' && !TOWERS.has(l.kind)) for (const f of l.foot) for (let i = 0; i < f.length; i++) { const [ax, az] = f[i], [bx, bz] = f[(i + 1) % f.length], d = Math.hypot(bx - ax, bz - az); if (d < .05) continue; add({ t: 0, x: (ax + bx) / 2, z: (az + bz) / 2, c: (bx - ax) / d, s: (bz - az) / d, hx: d / 2, hz: .25, tall: 1, top: TOPS[l.kind] ?? l.h ?? 12 }, (ax + bx) / 2, (az + bz) / 2, d / 2 + .3); }
     // the pier: railings down both sides and across the end, and the arcade hall
     const pr = meta.land.find(l => l.kind === 'pier'); if (pr) { this.pier = { x0: pr.x - pr.w / 2, x1: pr.x + pr.w / 2, z0: pr.z, z1: pr.z + pr.d, y: height(pr.x, pr.z) + .22 }; const q = this.pier, wall = (x, z, c, s, hx, hz, top) => add({ t: 0, x, z, c, s, hx, hz, top, base: q.y - .1, tall: top > 3 ? 1 : 0, rail: 1 }, x, z, hx + hz); for (const x of [q.x0, q.x1]) wall(x, (q.z0 + 4 + q.z1) / 2, 0, 1, (pr.d - 4) / 2, .15, 1.5); wall(pr.x, q.z1, 1, 0, pr.w / 2, .15, 1.5); wall(pr.x, pr.z + 138, 0, 1, 20, 8, 7); }
     const mk = meta.land.find(l => l.kind === 'market'); if (mk) { const co = Math.cos(mk.ang), si = Math.sin(mk.ang); for (const s of [-1, 1]) for (let i = 0; i <= 12; i++) { const u = -46 + i * 46 / 6, v = s * 21.6, x = mk.x + co * v - si * u, z = mk.z + si * v + co * u; add({ t: 1, x, z, r: .5, tall: 1 }, x, z, .5); } }
   }
   put(x, z, a, deck = null) { this.x = x; this.z = z; this.a = this.m = a; this.v = this.slide = this.steer = 0; this.deck = deck; this.settle(1); }
   near(x, z, r, fn) { const k0 = cell(x - r, z - r), seen = new Set(); for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++) { const k = i * 4096 + j; const f = this.fixed.get(k); if (f) for (const o of f) if (!seen.has(o)) { seen.add(o); fn(o); } for (const g of this.around(x, z)) { const l = g.get(k); if (l) for (const o of l) if (!seen.has(o)) { seen.add(o); fn(o); } } } }
+  // everything that covers one single point
+  over(x, z, fn) { const k = cell(x, z), f = this.fixed.get(k); if (f) for (const o of f) fn(o); for (const g of this.around(x, z)) { const l = g.get(k); if (l) for (const o of l) fn(o); } }
   around(x, z) { if (this._ax === x && this._az === z) return this._ar; const out = [], i = (x + HALF) / 256, j = (z + HALF) / 256; for (let a = Math.floor(i - .08); a <= Math.floor(i + .08); a++) for (let b = Math.floor(j - .08); b <= Math.floor(j + .08); b++) { const g = this.world.solids.get(a + '_' + b); if (g) out.push(g); } this._ax = x; this._az = z; return this._ar = out; }
   hill(x, z) { let h = 0; for (const l of this.hills) h += hillAt(l, x, z); return h; }
   shore(x, z) { return shore(x, z); }

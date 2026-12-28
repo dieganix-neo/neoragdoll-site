@@ -144,6 +144,18 @@ export function jump(p, B, k) { torso(p, B, 0, .93, 0, .15, 0, 0, 0, 0, .05); le
 // Getting off the floor: crouched on one knee, hand on the ground (k 0) to standing (k 1)
 export function rise(p, B, k) { const e = ease(k); torso(p, B, mix(-.1, 0, e), mix(.42, .935, e), 0, mix(1.0, .03, e), 0, 0, 0, 0, mix(.1, 0, e)); legTo(p, B, 1, mix(.24, .02, e), .085, .13, 0, .15); legTo(p, B, -1, mix(-.26, 0, e), mix(.1, .085, e), -.13, mix(-.9, 0, e), -.15); armTo(p, B, 1, mix(.4, .04, e), mix(.1, .93, e), mix(.24, .26, e)); armTo(p, B, -1, mix(.3, .04, e), mix(.52, .93, e), mix(-.12, -.26, e)); return p; }
 
+// ---------- high above the street ----------
+// Hanging from a web. t: seconds, rise: -1 on the way down to 1 on the way up. The arms that hold a web are set by the game.
+export function dangle(p, B, t, rise, hands) { const k = clamp(rise, -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), q = sin(t * 3) * .04; torso(p, B, 0, .95, 0, mix(.05, -.28, up) + dn * .25, 0, 0, sin(t * 2) * .1, 0, .1); legTo(p, B, -1, mix(-.18, .52, up) - dn * .3, mix(.2, .42, up) + dn * .2, -.1 + q, -.5 - dn * .5); legTo(p, B, 1, mix(.12, .30, up) - dn * .1, mix(.42, .22, up) + dn * .12, .11 - q, -.6); for (const s of [-1, 1]) if (hands[s < 0 ? 0 : 1]) { const i = (s < 0 ? shL : shR) * 3; armTo(p, B, s, p[i] - .1 - up * .1, p[i + 1] - .16 + q, p[i + 2] + s * .42); } return p; }
+// Falling: arms and legs spread, everything flutters more the faster it goes.
+export function plunge(p, B, t, fast) { const w = i => sin(t * (9 + i) + i * 2) * .07 * (.4 + fast); torso(p, B, 0, .95, 0, .15 + .25 * fast, w(1) * .5, 0, 0, 0, -.1); legTo(p, B, -1, -.16 + w(2), .30, -.24, -.7); legTo(p, B, 1, .14 + w(3), .36, .24, -.7); for (const s of [-1, 1]) { const i = (s < 0 ? shL : shR) * 3; armTo(p, B, s, p[i] + .12 + w(4) * s, p[i + 1] + .1 + .2 * fast + w(5 + s), p[i + 2] + s * .44, -1, -.2, s); } return p; }
+// Flying along two webs: arms stretched ahead, legs trailing.
+export function dart(p, B, t) { torso(p, B, 0, .95, 0, 0, 0, 0, sin(t * 14) * .05, 0, .5); legTo(p, B, -1, -.05 + sin(t * 13) * .05, .13, -.09, -1.2); legTo(p, B, 1, .06, .26, .09, -1.2); for (const s of [-1, 1]) { const i = (s < 0 ? shL : shR) * 3; armTo(p, B, s, p[i] + .08, p[i + 1] + .5, p[i + 2] - s * .04, .2, 0, s); } return p; }
+// On a wall, facing it. phase moves the hands and feet up it in turn.
+export function climb(p, B, phase) { const w = phase * Math.PI * 2; torso(p, B, 0, .95, sin(w) * .03, .06, 0, sin(w) * .12, 0, 0, .5); for (const s of [-1, 1]) { const k = sin(w + (s < 0 ? 0 : Math.PI)); legTo(p, B, s, .26, .46 + k * .15, s * .3, -.4, s * .9); const i = (s < 0 ? shL : shR) * 3; armTo(p, B, s, p[i] + .30, p[i + 1] + .28 - k * .15, p[i + 2] + s * .1, -.3, -.6, s); } return p; }
+// Straightens one arm from the shoulder in a direction given in the body's own frame.
+export function pointArm(p, B, side, x, y, z, bend = .985) { const i = (side < 0 ? shL : shR) * 3, l = Math.hypot(x, y, z) || 1, r = (B.ua + B.fa) * bend; armTo(p, B, side, p[i] + x / l * r, p[i + 1] + y / l * r, p[i + 2] + z / l * r, -.4, -1, side * .6); return p; }
+
 // ---------- between a person's own frame and the world ----------
 export function toWorld(q, x, y, z, a, s, out) { const c = cos(a), n = sin(a); for (let i = 0; i < NJ * 3; i += 3) { const u = q[i] * s, w = q[i + 2] * s; out[i] = x + u * c - w * n; out[i + 1] = y + q[i + 1] * s; out[i + 2] = z + u * n + w * c; } return out; }
 export const blend = (a, b, t, out) => { for (let i = 0; i < NJ * 3; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; };

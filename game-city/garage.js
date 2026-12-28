@@ -1,13 +1,13 @@
 // Every car that is more than a dot in the traffic: yours, the ones you have hit, stolen or left behind, and the police.
 // They bend where they are struck, smoke, burn and blow up. Knocked-over lamp posts and bins live here too.
-import * as THREE from '/vendor/three.js?v=20261228163705';
-import { geometry } from '/game-city/material.js?v=20261228163705';
-import { car, CARS } from '/game-city/models.js?v=20261228163705';
-import { Kit, T } from '/game-city/kit.js?v=20261228163705';
-import { height } from '/game-city/data.js?v=20261228163705';
-import { PAINTS } from '/game-city/world.js?v=20261228163705';
-import { Loose, boxOf } from '/game-city/physics.js?v=20261228163705';
-import { pose, typeOf, TYPES } from '/game-city/life.js?v=20261228163705';
+import * as THREE from '/vendor/three.js?v=20261228211146';
+import { geometry } from '/game-city/material.js?v=20261228211146';
+import { car, CARS } from '/game-city/models.js?v=20261228211146';
+import { Kit, T } from '/game-city/kit.js?v=20261228211146';
+import { height } from '/game-city/data.js?v=20261228211146';
+import { PAINTS } from '/game-city/world.js?v=20261228211146';
+import { Loose, boxOf } from '/game-city/physics.js?v=20261228211146';
+import { pose, typeOf, TYPES } from '/game-city/life.js?v=20261228211146';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, MASS = 1350, MOST = 18;
 const LOOSE = { lamp: [5.6, .1, 110], bin: [1.1, .3, 25], postbox: [1.6, .25, 160], phone: [2.4, .45, 260], signal: [3.4, .1, 100], beacon: [2.8, .08, 50], cabinet: [1.3, .4, 90], charger: [1.4, .18, 70], bench: [.9, .5, 60], roundsign: [2.4, .2, 40], kiosk: [2.6, 1.2, 420], parasol: [2.3, .15, 14], palm: [7, .2, 300], stall: [2.6, 1.1, 120] };
 export const plain = k => ({ x: k.x, y: k.y, z: k.z, a: k.a });
@@ -19,6 +19,8 @@ export class Car {
   }
   get tip() { return !this.drive && this.body.U[1] < .6; }
   // The person behind the wheel lets go: from now on physics has it. Or takes the wheel again.
+  // Somebody else is steering: put the body where they say, moving at v along a.
+  put(x, y, z, a, v) { const b = this.body, c = Math.cos(a), s = Math.sin(a); b.F = [c, 0, s]; b.U = [0, 1, 0]; b.R = [-s, 0, c]; b.pos = [x, y + b.cg, z]; b.vel = [c * v, 0, s * v]; b.om = [0, 0, 0]; b.sync(); b.asleep = true; Object.assign(this, { x, y, z, a, v, vx: c * v, vz: s * v }); }
   let(vx, vy, vz, spin = 0) { const d = this.drive, b = this.body = new Loose({ x: this.x, y: this.y, z: this.z, a: this.a, pitch: this.pitch, roll: this.roll, h: this.h, wide: this.wide, shape: this.shape, mass: MASS }, vx, vy, vz, spin); b.car = this; if (d) this.v = d.v; this.drive = null; return b; }
   take(d) { d.half = this.h; d.put(this.x, this.z, this.a); d.y = this.y; d.deck = null; for (const q of d.roads.decksAt(this.x, this.z)) if (Math.abs(this.y - height(this.x, this.z) - q.h) < 1.3 && Math.abs(q.lat) < 14) { d.deck = q.d; d.lift = q.h; } d.settle(1); this.drive = d; d.car = this; return d; }
   sync() {
@@ -86,9 +88,13 @@ export class Garage {
   shock(x, y, z, R, not) { const G = this.G; for (const o of this.near(x, z, R)) { if (o === not) continue; const d = Math.hypot(o.x - x, o.z - z); if (d > R) continue; const k = 1 - d / R, nx = (o.x - x) / (d || 1), nz = (o.z - z) / (d || 1); let c = o; if (o.seg !== undefined) c = o.bus ? null : this.fromTraffic(o); else if (o.key) c = this.fromKerb(o); if (!c || !(c instanceof Car)) continue; this.hurt(c, 26 * k, x + nx * (d - 1.6), z + nz * (d - 1.6), nx, nz); if (k > .45) c.health = Math.min(c.health, 0); if (c.drive) c.drive.shoved(nx * 9000 * k, nz * 9000 * k, x, z, 12 * k); else c.body.impulse(nx * 9000 * k, 5200 * k, nz * 9000 * k, c.x - nx, c.y + .3, c.z - nz); } G.crowd.shock(x, y, z, R); }
 
   // ---------- street furniture ----------
+  // Somebody throws one of those things.
+  toss(kind, x, y, z, vx, vy, vz) { const src = this.G.world.inst[kind]?.near, [H, r, mass] = LOOSE[kind]; if (!src) return null; const b = new Loose({ x, y, z, a: 0, h: r, wide: r, mass }, vx, vy, vz, 2); b.cg = H * .42; b.pos = [x, y, z]; const lo = -b.cg + .02, hi = H - b.cg, q = Math.max(r, .06); b.pts = [lo, hi].flatMap(y => [[q, y, q, 0], [q, y, -q, 0], [-q, y, -q, 0], [-q, y, q, 0]]); b.I = [mass * (H * H + r * r) / 11, mass * r * r * .6 + .5, mass * (H * H + r * r) / 11]; b.om = [3, 1, 3]; b.kind = kind; const m = new THREE.InstancedMesh(src.geometry, this.G.world.mat, 1); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.receiveShadow = true; this.scene.add(m); this.debris.push({ body: b, mesh: m, t: 0 }); return b; }
+  // Street things light enough to be pulled off their feet by a web.
+  light(o) { return ['bin', 'bench', 'roundsign', 'parasol', 'beacon', 'charger', 'cabinet', 'phone'].includes(o.kind) && !o.dead; }
   knock(o, vx, vz) {
     if (o.dead) return; const [H, r, mass] = LOOSE[o.kind], src = this.G.world.inst[o.kind]?.near; this.G.world.take(o); if (!src) return; const v = Math.hypot(vx, vz), b = new Loose({ x: o.x, y: height(o.x, o.z) + .12, z: o.z, a: o.a, h: r, wide: r, mass }, vx * .62, Math.min(4, v * .16), vz * .62, (Math.random() - .5) * 3); b.cg = H * .42; b.pos = [b.x, b.y + b.cg, b.z]; const lo = -b.cg + .02, hi = H - b.cg, q = Math.max(r, .06); b.pts = [lo, hi].flatMap(y => [[q, y, q, 0], [q, y, -q, 0], [-q, y, -q, 0], [-q, y, q, 0]]); b.I = [mass * (H * H + r * r) / 11, mass * r * r * .6 + .5, mass * (H * H + r * r) / 11]; const n = [vz / (v || 1), 0, -vx / (v || 1)], w = Math.min(4.5, v * .28); b.om = [n[0] * w, (Math.random() - .5) * 2, n[2] * w];
-    const m = new THREE.InstancedMesh(src.geometry, this.G.world.mat, 1); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.scene.add(m); this.debris.push({ body: b, mesh: m, t: 0 }); this.G.fx.sparks(o.x, height(o.x, o.z) + .5, o.z, 8);
+    const m = new THREE.InstancedMesh(src.geometry, this.G.world.mat, 1); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.scene.add(m); this.debris.push({ body: b, mesh: m, t: 0 }); b.kind = o.kind; this.G.fx.sparks(o.x, height(o.x, o.z) + .5, o.z, 8); return b;
   }
   draw(time) {
     const M = this.M; let n = 0; for (const c of this.cars) { const m = c.mesh; m.visible = !c.hide; if (m.visible || c.police) { c.matrix(M); m.setMatrixAt(0, M); m.instanceMatrix.needsUpdate = true; } if (c.police && n < 23) { const e = M.elements, w = time * 2.6 % 1; for (const s of [-1, 1]) { const T2 = this._t ||= new THREE.Matrix4(); T2.copy(M); const E = T2.elements, f = -.02, u = 1.47, r = s * .27; E[12] = e[12] + e[0] * f + e[4] * u + e[8] * r; E[13] = e[13] + e[1] * f + e[5] * u + e[9] * r; E[14] = e[14] + e[2] * f + e[6] * u + e[10] * r; this.bars.setMatrixAt(n, T2); this.bars.setColorAt(n, c.siren && (s > 0 ? w < .5 : w >= .5) && (w * 8 % 1 < .7) ? (w * 4 % 1 < .25 ? this.white : this.on) : this.off); n++; } } }

@@ -1,6 +1,6 @@
 // One material draws the whole city: a stack of textures, tints, lit windows at night and a cheap reflection of the sky.
-import * as THREE from '/vendor/three.js?v=20261228163705';
-import { paint } from '/game-city/textures.js?v=20261228163705';
+import * as THREE from '/vendor/three.js?v=20261228211146';
+import { paint } from '/game-city/textures.js?v=20261228211146';
 export const shared = { uTex: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uWet: { value: 0 } };
 export function loadTextures(aniso) {
   const p = paint(), t = new THREE.DataArrayTexture(p.data, p.size, p.size, p.layers);
@@ -27,7 +27,7 @@ export function cityMaterial(o = {}) {
         vec4 tx = texture(uTex, vec3(vT, vLayer)); float L = vLayer;
         if (L == 27. || L == 28. || L == 32.) { if (tx.a < .45) discard; tx.a = 1.; tx.rgb = clamp(tx.rgb, 0., 1.); }
         vec3 tn = vTint; if (L > 32.5 && L < 33.5 || L > 34.5) tn *= vInst;
-        vec3 cc = pow(tx.rgb * tn, vec3(2.)); cc = mix(cc, vec3(dot(cc, vec3(.3, .59, .11))), .16) * 1.12; diffuseColor.rgb = L > 32.5 && L < 33.5 ? pow(tx.rgb, vec3(1.3)) * tn * tn * 1.75 : cc; gEm = L > 15.5 ? clamp((1. - tx.a) * 2.1, 0., 1.) : 0.; gShine = L > 34.5 ? .35 : gEm;`)
+        vec3 cc = pow(tx.rgb * tn, vec3(2.)); cc = max(vec3(0.), mix(vec3(dot(cc, vec3(.3, .59, .11))), cc, 1.16)) * 1.16; diffuseColor.rgb = L > 32.5 && L < 33.5 ? pow(tx.rgb, vec3(1.3)) * tn * tn * 1.75 : cc; gEm = L > 15.5 ? clamp((1. - tx.a) * 2.1, 0., 1.) : 0.; gShine = L > 34.5 ? .35 : gEm;`)
       .replace('#include <color_fragment>', '')
       .replace('#include <emissivemap_fragment>', `
         float on = gEm * mix(1., .3, smoothstep(250., 900., length(cameraPosition - vWP))) * step(vLit, uNight * 74.) * step(.5, vLit); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.9, 1.35, .72) * on * smoothstep(0., .5, uNight) * (L == 20. || L == 21. || L == 34. ? 1.05 : 2.0);
