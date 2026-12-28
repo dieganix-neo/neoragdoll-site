@@ -1,6 +1,6 @@
 // Turns one line of the city's data (a plot, a size, a kind, a seed) into a building.
 // lod 0: everything, for the street you are in. lod 1: walls, windows, doors, roofs. lod 2: a painted box with the right roof, for the distance.
-import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228215037';
+import { T, rng, pick, shade } from '/game-city/kit.js?v=20261228220334';
 export const VIC = 0, SEMI = 1, SHOP = 2, PUB = 3, SLAB = 4, TOWER = 5, FLATS = 6, OFFICE = 7, SHED = 8, POSTWAR = 9, GARAGE = 10, BUNGALOW = 11, VILLA = 12, SKY = 13, DECO = 14;
 export const STOREY = [3.0, 2.8, 3.3, 3.6, 2.8, 2.8, 3.0, 3.9, 7.0, 2.7, 2.5, 3.2, 3.3, 3.9, 3.4];
 const DOORS = [0x1f3a5f, 0x7a1c22, 0x1e5a3a, 0x2b2b30, 0xd8a92a, 0x5a2a6a, 0x2f7f8f, 0xe9e6dc, 0xb5482a, 0x8fb3c4, 0x4a5a3a, 0xc24a6a, 0x3a3f8a, 0xf0c4b4];

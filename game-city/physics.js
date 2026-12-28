@@ -1,7 +1,7 @@
 // The physical world: what you stand on, what stops you, what a bullet hits; what holds a body together; and cars that can be knocked over.
 // No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { height } from '/game-city/data.js?v=20261228215037';
-import { J, NJ, BODY, frames } from '/game-city/body.js?v=20261228215037';
+import { height } from '/game-city/data.js?v=20261228220334';
+import { J, NJ, BODY, frames } from '/game-city/body.js?v=20261228220334';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 
 // The height of a solid thing's top above its own base, over the point (f, l) in its own frame: flat, or a pitched roof along its width.
@@ -67,7 +67,7 @@ export const INV = new Float32Array(NJ); [[pelvis, .09], [chest, .09], [head, .2
 const RAD = new Float32Array(NJ).fill(.07); RAD[pelvis] = .18; RAD[chest] = .17; RAD[head] = .2; RAD[nose] = .04; RAD[shL] = RAD[shR] = .09; RAD[hipL] = RAD[hipR] = .1; RAD[haL] = RAD[haR] = .07; RAD[toL] = RAD[toR] = .03; RAD[anL] = RAD[anR] = .08;
 const BONES = [[shL, elL], [elL, haL], [shR, elR], [elR, haR], [hipL, knL], [knL, anL], [hipR, knR], [knR, anR], [anL, toL], [anR, toR], [knL, toL], [knR, toR], [chest, head], [head, nose]];
 const TRUNK = [[pelvis, chest], [pelvis, hipL], [pelvis, hipR], [hipL, hipR], [chest, shL], [chest, shR], [shL, shR], [pelvis, shL], [pelvis, shR], [chest, hipL], [chest, hipR]];
-const LIMIT = [[nose, chest, .8, 1.2], [nose, shL, .78, 1.24], [nose, shR, .78, 1.24], [head, pelvis, .84, 1.02], [head, shL, .8, 1.16], [head, shR, .8, 1.16], [knL, chest, .5, 1.04], [knR, chest, .5, 1.04], [anL, hipL, .45, 1], [anR, hipR, .45, 1], [haL, shL, .3, 1.01], [haR, shR, .3, 1.01], [toL, hipL, .4, 1.05], [toR, hipR, .4, 1.05]];
+const LIMIT = [[nose, chest, .8, 1.2], [nose, shL, .78, 1.24], [nose, shR, .78, 1.24], [head, pelvis, .91, 1.02], [head, shL, .8, 1.16], [head, shR, .8, 1.16], [knL, chest, .5, 1.04], [knR, chest, .5, 1.04], [anL, hipL, .45, 1], [anR, hipR, .45, 1], [haL, shL, .3, 1.01], [haR, shR, .3, 1.01], [toL, hipL, .4, 1.05], [toR, hipR, .4, 1.05]];
 export const APART = [[knL, knR, .2], [anL, anR, .16], [haL, chest, .25], [haR, chest, .25], [haL, pelvis, .26], [haR, pelvis, .26], [elL, chest, .29], [elR, chest, .29], [elL, pelvis, .26], [elR, pelvis, .26], [haL, head, .24], [haR, head, .24], [elL, head, .24], [elR, head, .24], [knL, pelvis, .24], [knR, pelvis, .24]];
 export const SPECS = BODY.map(b => { const L = (i, j) => Math.hypot(b.rest[i * 3] - b.rest[j * 3], b.rest[i * 3 + 1] - b.rest[j * 3 + 1], b.rest[i * 3 + 2] - b.rest[j * 3 + 2]); return { bones: [...BONES, ...TRUNK].map(([i, j]) => [i, j, L(i, j)]), limit: LIMIT.map(([i, j, a, c]) => [i, j, L(i, j) * a, L(i, j) * c]) }; });
 const FR = new Float32Array(180);

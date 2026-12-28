@@ -1,6 +1,6 @@
 // The car you drive: engine, brakes, grip, ramps and tunnel, and bumping into things instead of passing through them. No drawing here.
-import { height, HALF, SHORE, shore } from '/game-city/data.js?v=20261228215037';
-import { hillAt } from '/game-city/landmarks.js?v=20261228215037';
+import { height, HALF, SHORE, shore } from '/game-city/data.js?v=20261228220334';
+import { hillAt } from '/game-city/landmarks.js?v=20261228220334';
 const R = .95, SPOTS = [-1.32, 0, 1.32], TOP = 56, cell = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16);
 // The five landmark towers as stacks of boxes you can hang from, land on and climb; and how high the other big buildings reach.
 const TOWERS = new Set(['needle', 'twist', 'steps', 'twin', 'drum', 'station', 'school', 'cafe', 'terminal']), TOPS = { stadium: 32, hangar: 12, church: 12, crane: 30, containers: 5.3, wheel: 9, atc: 44, plane: 3.4, bandstand: 4.5, market: 5 };

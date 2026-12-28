@@ -2,7 +2,7 @@
 
 A web-swinging ragdoll game at `/tools/game-city`, set in Eastmere, a made-up city of about 6 by 6 km. High-rise downtown, villas, terraces, estates, flyovers, a beach and a pier: every street, place, person, vehicle, weapon and sound is original. No map data, Street View, photos, recordings or anything from another game was used, and it should stay that way.
 
-Everybody in the city is the same guy: the owner's own model (`guy.json`, made from his `character-rig.fbx`), with and without the cap. The hero wears an original costume: purple jumper with a wonky web, an N with eight noodle legs, eight googly eyes, stripy leggings, yellow gloves and boots. Keep it original: no characters, suits, logos or models from films, comics or other games. There are no children in the crowd and no gore.
+Everybody in the city is the same guy: the owner's own model (`guy.json`, made from his `character-rig.fbx`), with and without the cap. The hero wears an original costume: purple jumper with a wonky web, an N with eight noodle legs, stripy leggings, yellow gloves and boots. Keep it original: no characters, suits, logos or models from films, comics or other games. There are no children in the crowd and no gore.
 
 ## How it is made
 
@@ -35,13 +35,13 @@ The data gets a version from its own contents (`v` in `city.json`), so browsers 
 | --- | --- |
 | `play.js` | The player: walking, camera, keys, mouse, touch and gamepad, getting in and out, HUD, settings (saved as `spider-neo`) |
 | `physics.js` | What holds a body together, loose cars and street furniture, and the walls and ground they hit |
-| `puppet.js` | Everybody's body. Each person is two characters: a stiff, hidden, animated guide, and the limp one you see, dragged towards it by weak forces. Also the googly eyes and the floppy guns |
-| `hero.js` | The hero: running, jumping, webs as real ropes, reeling, zips, wall climbing, recoil |
+| `puppet.js` | Everybody's body: a limp ragdoll. No poses, steps or animations, only forces: an invisible string at the shoulders that holds it up and drags it, a push, a thrown fist, ropes and gravity. Also the floppy guns |
+| `hero.js` | The hero: running, jumping, webs as real ropes, reeling, zips, wall climbing, recoil. He flops down when no key is pressed. Webs and shots go exactly where the cross is: no aim help, keep it that way |
 | `webs.js` | Drawing webs, and people stuck to walls with them |
 | `talk.js` | Everything anybody says, speech bubbles and choices |
 | `gang.js` | The Magpies: where they gather, when they lose patience, how they fight |
 | `missions.js` | The six jobs, their hosts and markers, small troubles in between (progress saved as `spider-neo-jobs`) |
-| `body.js`, `cast.js` | His skeleton and measures; drawing every person in a few draw calls, with clothes and faces painted in the shader |
+| `body.js`, `cast.js` | His skeleton and measures; drawing every person in a few draw calls, with clothes painted in the shader. Heads are blank: nobody has a face |
 | `crowd.js` | Everyone on foot near you: walking, chatting, running away, filming, fighting back |
 | `garage.js` | Every car that is not in traffic: dents, smoke, fire, explosions, theft |
 | `arms.js` | Weapons, shots and effects |
