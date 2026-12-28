@@ -1,5 +1,5 @@
 // The webs you can see: from hand to whatever they stick to, sagging when slack, humming when tight, and the splat where they land.
-import * as THREE from '/vendor/three.js?v=20261228214635';
+import * as THREE from '/vendor/three.js?v=20261228215037';
 const R = Math.random, MOST = 14, SEG = 18, clamp = (v, a, b) => v < a ? a : v > b ? b : v, HAND = [6, 9];
 export class Webs {
   constructor(G, scene) {

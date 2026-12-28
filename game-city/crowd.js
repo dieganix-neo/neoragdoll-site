@@ -1,10 +1,10 @@
 // Everybody on foot, you included: how they move, what they are thinking. What they want is only a point that moves about; their body (puppet.js) is limp and gets dragged after it.
-import { J, NJ, REST, toWorld } from '/game-city/body.js?v=20261228214635';
-import { Puppet, STAND, G0, bump } from '/game-city/puppet.js?v=20261228214635';
-import { LINES } from '/game-city/talk.js?v=20261228214635';
-import { outfit } from '/game-city/cast.js?v=20261228214635';
-import { height } from '/game-city/data.js?v=20261228214635';
-import { at } from '/game-city/traffic.js?v=20261228214635';
+import { J, NJ, REST, toWorld } from '/game-city/body.js?v=20261228215037';
+import { Puppet, STAND, G0, bump } from '/game-city/puppet.js?v=20261228215037';
+import { LINES } from '/game-city/talk.js?v=20261228215037';
+import { outfit } from '/game-city/cast.js?v=20261228215037';
+import { height } from '/game-city/data.js?v=20261228215037';
+import { at } from '/game-city/traffic.js?v=20261228215037';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, turn = (a, b) => { const d = b - a; return Math.atan2(Math.sin(d), Math.cos(d)); }, R = Math.random, LAND = k => k > .26 && k < .5;
 const FOLK = ['tee', 'hoodie', 'shorts', 'suit', 'woman', 'dress', 'jacket', 'runner'];
 export const BLOWS = { jab: [.34, 9, 3], cross: [.42, 14, 4.5], hookL: [.46, 17, 5], hookR: [.46, 17, 5], upper: [.52, 26, 7], kick: [.62, 22, 7.5], bat: [.55, 42, 9] }, CHAIN = ['jab', 'cross', 'hookL', 'hookR', 'upper'];

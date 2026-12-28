@@ -1,13 +1,13 @@
 // You: a limp body (puppet.js) with webs in both hands. A hidden guide shows how to run, swing, zip and climb, and forces drag you roughly along.
-import { J, NJ } from '/game-city/body.js?v=20261228214635';
-import { STAND, bump } from '/game-city/puppet.js?v=20261228214635';
-import { roofline } from '/game-city/physics.js?v=20261228214635';
-import { Person } from '/game-city/crowd.js?v=20261228214635';
+import { J, NJ } from '/game-city/body.js?v=20261228215037';
+import { STAND, bump } from '/game-city/puppet.js?v=20261228215037';
+import { roofline } from '/game-city/physics.js?v=20261228215037';
+import { Person } from '/game-city/crowd.js?v=20261228215037';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), G0 = 9.81, HAND = [J.haL, J.haR];
 export const REACH = 95, WEBBED = ['Get it OFF me!', 'What IS this? Why is it warm?', 'I just washed this!', 'Put me down! Gently!'];
 
 export class Hero extends Person {
-  constructor(G, x, z, a) { super(G, 'hero', x, z, a, { seed: 1, nerve: 1 }); this.webs = [null, null]; this.want = [0, 0]; this.up = [0, 1, 0]; this.crouch = 0; this.limp = 0; this.rk = 1; this.fresh = true; this.grip = null; this.zipT = 0; this.floor = this.y; this.on = true; this.jumpT = 9; this.vel = [0, 0, 0]; this.gait = 0; this.hang = 0; this.fast = 0; this.armT = [0, 0]; }
+  constructor(G, x, z, a) { super(G, 'hero', x, z, a, { seed: 1, nerve: 1 }); this.body.face = true; this.webs = [null, null]; this.want = [0, 0]; this.up = [0, 1, 0]; this.crouch = 0; this.limp = 0; this.rk = 1; this.fresh = true; this.grip = null; this.zipT = 0; this.floor = this.y; this.on = true; this.jumpT = 9; this.vel = [0, 0, 0]; this.gait = 0; this.hang = 0; this.fast = 0; this.armT = [0, 0]; }
   get rag() { return this.limp > .5 ? this.body : null; }
   get down() { return this.limp > .5 || this.rk < .8; }
   get speed() { return Math.hypot(...this.vel); }

@@ -1,7 +1,7 @@
 // The physical world: what you stand on, what stops you, what a bullet hits; what holds a body together; and cars that can be knocked over.
 // No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { height } from '/game-city/data.js?v=20261228214635';
-import { J, NJ, BODY, frames } from '/game-city/body.js?v=20261228214635';
+import { height } from '/game-city/data.js?v=20261228215037';
+import { J, NJ, BODY, frames } from '/game-city/body.js?v=20261228215037';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 
 // The height of a solid thing's top above its own base, over the point (f, l) in its own frame: flat, or a pitched roof along its width.

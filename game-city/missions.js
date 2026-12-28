@@ -1,7 +1,7 @@
 // Jobs around the city: where they start, what has to happen, and the lights that show the way.
-import * as THREE from '/vendor/three.js?v=20261228214635';
-import { LINES } from '/game-city/talk.js?v=20261228214635';
-import { J } from '/game-city/body.js?v=20261228214635';
+import * as THREE from '/vendor/three.js?v=20261228215037';
+import { LINES } from '/game-city/talk.js?v=20261228215037';
+import { J } from '/game-city/body.js?v=20261228215037';
 const $ = q => document.querySelector(q), R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, KEY = 'spider-neo-jobs', TAU = 6.2832;
 // A surface from a grid of points: enough for the beams, the rings and the cat's ears.
 function sheet(nu, nv, f) { const p = [], uv = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { p.push(...f(i / nu, j / nv)); uv.push(i / nu, j / nv); if (i < nu && j < nv) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }

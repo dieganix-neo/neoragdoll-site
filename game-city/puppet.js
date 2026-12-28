@@ -1,8 +1,8 @@
 // Everybody is two characters. The one you never see is the guide: stiff, animated, worked out fresh every tick (guide, walk, cling, blow, point).
 // The one you see is limp: 18 joints pulled down by gravity, held together by bones, and tugged towards the guide by forces that are only just
 // strong enough. So he sort of walks, sort of climbs, and flops about on the end of a web. No drawing here, so game-city-src/test-physics.mjs can run it without a screen.
-import { J, NJ, REST, GUY } from '/game-city/body.js?v=20261228214635';
-import { Rag, INV, APART, SPECS } from '/game-city/physics.js?v=20261228214635';
+import { J, NJ, REST, GUY } from '/game-city/body.js?v=20261228215037';
+import { Rag, INV, APART, SPECS } from '/game-city/physics.js?v=20261228215037';
 export const G0 = 9.81, STAND = GUY.stand; const M = Float32Array.from(INV, v => 1 / v), TOTAL = M.reduce((a, b) => a + b, 0), MOST = 1100, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
 const { pelvis, chest, head, nose, shL, elL, haL, shR, elR, haR, hipL, knL, anL, toL, hipR, knR, anR, toR } = J, TRUNK = [pelvis, chest, shL, shR, hipL, hipR], ARMS = [elL, haL, elR, haR], LEGS = [knL, anL, toL, knR, anR, toR], SIDES = [[-1, shL, elL, haL, hipL, knL, anL, toL], [1, shR, elR, haR, hipR, knR, anR, toR]];
 const TH = Math.hypot(GUY.kn[1] - GUY.hip[1], GUY.kn[2] - GUY.hip[2]), SH = Math.hypot(GUY.an[1] - GUY.kn[1], GUY.an[2] - GUY.kn[2]);
@@ -63,7 +63,7 @@ export class Puppet extends Rag {
 
   // ---------- time ----------
   // slow: for people far away, half the steps and fewer rounds
-  step(dt, space, cars, slow) { const h = slow ? 1 / 60 : 1 / 120; if (h !== this.h) { const k = h / this.h, p = this.p, q = this.q; for (let i = 0; i < NJ * 3; i++) q[i] = p[i] - (p[i] - q[i]) * k; this.h = h; } this.rounds = slow ? 4 : this.limp > .5 ? 12 : 7; this.acc = Math.min(this.acc + dt, .06); while (this.acc >= h) { this.acc -= h; this.tick(h, space, cars); } this.googly(dt); }
+  step(dt, space, cars, slow) { const h = slow ? 1 / 60 : 1 / 120; if (h !== this.h) { const k = h / this.h, p = this.p, q = this.q; for (let i = 0; i < NJ * 3; i++) q[i] = p[i] - (p[i] - q[i]) * k; this.h = h; } this.rounds = slow ? 4 : this.limp > .5 ? 12 : 7; this.acc = Math.min(this.acc + dt, .06); while (this.acc >= h) { this.acc -= h; this.tick(h, space, cars); } if (this.face) this.googly(dt); }
   // owner.will(dt, V) says what the muscles want and F, the push on the whole body; owner.pull(dt) lets ropes act.
   tick(dt, space, cars) {
     const p = this.p, q = this.q, T = this.T, T0 = this.T0, A = this.A, w = this.w, D = this.D, was = this.was, V = this.vel(this.V), S = SPECS[0], s = this.s; this.t += dt; this.owner?.will(dt, V, space);

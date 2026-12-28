@@ -1,22 +1,22 @@
 // Draws all the people. Everybody is the same guy (game-city-src/cast.mjs), drawn many times; the bones, colours and patterns of everybody sit in one
 // small texture, so a crowd costs a handful of draw calls. His clothes and his face are painted here, in the shader: there are no image files.
-import * as THREE from '/vendor/three.js?v=20261228214635';
-import { parse } from '/game-city/data.js?v=20261228214635';
-import { skin, NB } from '/game-city/body.js?v=20261228214635';
+import * as THREE from '/vendor/three.js?v=20261228215037';
+import { parse } from '/game-city/data.js?v=20261228215037';
+import { skin, NB } from '/game-city/body.js?v=20261228215037';
 export const MOST = 192;
 const W = NB * 3 + 9, FLOAT = 1015, lin = c => { const f = v => Math.pow(v / 255, 2.2); return [f(c >> 16 & 255), f(c >> 8 & 255), f(c & 255)]; };
 // What everybody wears: nine colours, and a number in the fourth place of each that picks a pattern or a part of the face.
-// 0 head (eyes), 1 second colour (mouth), 2 top (pattern), 3 trousers (pattern), 4 shoes (pattern), 5 pupils x, y (is it the hero?), 6 cap (pattern), 7 third colour (a random number), 8 hands
+// 0 head (1: the hero's face), 1 second colour, 2 top (pattern), 3 trousers (pattern), 4 shoes (pattern), 5 pupils x, y (is it the hero?), 6 cap (pattern), 7 third colour (a random number), 8 hands
 export const SKINS = [0xf6c9a4, 0xe8ae84, 0xd2966a, 0xb5764a, 0x8f5a38, 0x6b4128, 0x4f2f1e, 0xf2b8a0, 0xffd2b0, 0x7d4c30];
 const LOUD = [0xff4f8b, 0xffc21c, 0x25c4f5, 0x7be04a, 0xff7a1f, 0xa45cff, 0x14d3b0, 0xff3b3b, 0xfff3dc, 0x3f59ff, 0xf7a6ff, 0xb6f23c];
 // tops: 0 plain 1 stripes 2 dots 3 checks 4 fried eggs 5 cow 6 zigzag 7 hearts 8 smileys 9 bananas 10 suit and tie 11 police 12 magpie 13 the hero
 export function outfit(type, seed) {
   const r = (n, k) => { let v = Math.imul(seed + 101 * k + 7, 2654435761) >>> 0; v = Math.imul(v ^ v >>> 15, 2246822519) >>> 0; return ((v ^ v >>> 13) >>> 0) % n; }, c = (h, w) => [...lin(h), w], a = r(12, 1), b = (a + 1 + r(11, 2)) % 12, d = (b + 1 + r(10, 3)) % 12, skin = SKINS[r(10, 4)];
-  let L = [skin, LOUD[b], LOUD[a], LOUD[d], LOUD[r(12, 5)], 0, LOUD[r(12, 6)], LOUD[d], skin], W = [r(5, 7), r(5, 8), 1 + r(9, 9), r(7, 10), r(3, 11), 0, r(8, 12), r(97, 13) / 97, 0];
+  let L = [skin, LOUD[b], LOUD[a], LOUD[d], LOUD[r(12, 5)], 0, LOUD[r(12, 6)], LOUD[d], skin], W = [0, 0, 1 + r(9, 9), r(7, 10), r(3, 11), 0, r(8, 12), r(97, 13) / 97, 0];
   if (type === 'suit') { L[2] = [0x2b3350, 0x4a3a52, 0x2f4a45][r(3, 3)]; L[3] = LOUD[a]; L[7] = 0xfff7ea; L[1] = LOUD[b]; W[2] = 10; }
   if (type === 'officer') { L = [skin, 0xffd23c, 0x3a8fe0, 0x24407c, 0x1b1d26, 0, 0x24407c, 0xffffff, skin]; W[2] = 11; W[3] = 0; W[4] = 0; W[6] = 9; }
-  if (type.startsWith('magpie')) { L = [skin, 0xffffff, 0x17181f, 0x23242e, 0xf4f4ee, 0, 0x17181f, 0x36c7d8, 0xf4f4ee]; W[0] = 5; W[1] = 5; W[2] = 12; W[3] = 1; W[4] = 0; W[6] = 1; }
-  if (type === 'hero') { L = [0x6a2fd6, 0x9cff2e, 0x6a2fd6, 0x9cff2e, 0xffc21c, 0, 0x9cff2e, 0xff5fb0, 0xffc21c]; W = [6, 6, 13, 1, 2, 1, 10, .3, 0]; }
+  if (type.startsWith('magpie')) { L = [skin, 0xffffff, 0x17181f, 0x23242e, 0xf4f4ee, 0, 0x17181f, 0x36c7d8, 0xf4f4ee]; W[2] = 12; W[3] = 1; W[4] = 0; W[6] = 1; }
+  if (type === 'hero') { L = [0x6a2fd6, 0x9cff2e, 0x6a2fd6, 0x9cff2e, 0xffc21c, 0, 0x9cff2e, 0xff5fb0, 0xffc21c]; W = [1, 0, 13, 1, 2, 1, 10, .3, 0]; }
   return L.map((h, i) => c(h, W[i]));
 }
 
@@ -54,29 +54,15 @@ vec3 top(int k, vec3 p, vec3 a, vec3 b, vec3 d){
   }
   return pattern(k, u, .1047, a, b, d);
 }
-// The face: x to his left, y up. Eyes are googly: the pupils are where the physics left them.
+// Only the hero has a face; everybody else's head is plain. x to his left, y up. The eyes are googly: the pupils are where the physics left them.
 void eye(inout vec3 c, vec2 q, vec2 at, float r, vec2 pup){ vec2 e = q - at; float l = length(e); c = mix(c, vec3(.03, .02, .03), edge(l - r - .006)); c = mix(c, vec3(.96), edge(l - r)); vec2 s = e - pup * r * .5; c = mix(c, vec3(.01), edge(length(s) - r * .46)); c = mix(c, vec3(1.), edge(length(s - r * vec2(.14, .16)) - r * .12)); }
-vec3 face(vec3 p, vec3 c, vec2 pup, int eyes, int mouth, float seed){
-  if (p.x < .02) return eyes == 6 ? mix(c, c * .55, edge(abs(fract(p.y / .15) - .5) - .25)) : c; vec2 q = vec2(p.z, p.y); vec3 dark = vec3(.03, .015, .02), red = vec3(.45, .02, .03), pink = vec3(1., .22, .30);
-  if (eyes != 6 && eyes != 5) c = mix(c, mix(c, pink, .5), edge(length((vec2(abs(q.x), q.y) - vec2(.135, 1.365)) * vec2(1., 1.3)) - .030));
-  if (eyes == 5) { float b = max(abs(q.y - 1.44 - sin(q.x * 9.) * .01) - .055, -1.); c = mix(c, vec3(.95), edge(1.385 - q.y > 0. ? q.y - 1.385 : 1.)); c = mix(c, dark, edge(b)); eye(c, q, vec2(-.065, 1.44), .045, pup); eye(c, q, vec2(.065, 1.44), .038, pup); float m = abs(q.y - 1.31 - .018 * sin(q.x * 40.)) - .007; return mix(c, dark, edge(max(m, abs(q.x) - .09))); }
-  // mouth
-  vec2 m = q - vec2(0., 1.335);
-  if (mouth == 0) { float o = max(length(m * vec2(1., 1.15)) - .085, m.y - .0); c = mix(c, dark, edge(o - .006)); c = mix(c, red, edge(o)); c = mix(c, vec3(.97), edge(max(o, -.022 - m.y))); c = mix(c, dark, edge(max(max(o, -.022 - m.y), abs(fract(m.x / .034) - .5) * .034 - .0018))); }
-  else if (mouth == 1) { float o = length(m * vec2(1.25, 1.)) - .062; c = mix(c, dark, edge(o - .006)); c = mix(c, red * .5, edge(o)); c = mix(c, pink, edge(max(o, length(m + vec2(0., .055)) - .045))); }
-  else if (mouth == 2) c = mix(c, dark, edge(max(abs(m.y - .013 * sin(m.x * 55.)) - .008, abs(m.x) - .085)));
-  else if (mouth == 3) { float o = max(abs(length(m - vec2(0., .05)) - .085) - .008, m.y + .0); c = mix(c, dark, edge(o)); float th = max(abs(abs(m.x) - .021) - .018, abs(m.y + .058) - .026); c = mix(c, dark, edge(th - .004)); c = mix(c, vec3(1., .98, .9), edge(th)); }
-  else if (mouth == 4) { c = mix(c, dark, edge(max(abs(length(m - vec2(0., .03)) - .07) - .007, m.y + .0))); vec2 h = vec2(abs(m.x) - .055, m.y - .035 - .025 * abs(m.x) / .1); c = mix(c, vec3(.10, .04, .02), edge(length(h * vec2(1., 2.2)) - .058)); }
-  else if (mouth == 6) { float o = max(length(m * vec2(.85, 1.2)) - .095, m.y - .012); c = mix(c, dark, edge(o - .008)); c = mix(c, red, edge(o)); float zig = abs(fract(m.x / .038) - .5) * .044; c = mix(c, vec3(1., .98, .9), edge(max(o, -.006 - zig - m.y + .0))); vec2 t = m - vec2(.03, -.085); float to = max(length(t * vec2(1.1, .75)) - .034, t.y - .03); c = mix(c, dark, edge(to - .005)); c = mix(c, pink, edge(to)); }
-  // eyes
-  float y = 1.445; if (eyes == 0) { eye(c, q, vec2(-.068, y), .055, pup); eye(c, q, vec2(.068, y), .055, pup); } else if (eyes == 1) { eye(c, q, vec2(-.06, y), .072, pup); eye(c, q, vec2(.085, y - .015), .033, pup); } else if (eyes == 2) { eye(c, q, vec2(0., y), .078, pup); }
-  else if (eyes == 3) { eye(c, q, vec2(-.05, y + .01), .054, vec2(pup.x + .4, pup.y)); eye(c, q, vec2(.05, y - .005), .054, vec2(pup.x - .4, pup.y)); } else if (eyes == 4) { eye(c, q, vec2(-.10, y - .02), .038, pup); eye(c, q, vec2(0., y + .01), .046, pup); eye(c, q, vec2(.10, y - .02), .038, pup); }
-  else { eye(c, q, vec2(-.115, 1.475), .024, pup); eye(c, q, vec2(.115, 1.475), .024, pup); eye(c, q, vec2(-.142, 1.42), .020, pup); eye(c, q, vec2(.142, 1.42), .020, pup); eye(c, q, vec2(-.112, 1.375), .016, pup); eye(c, q, vec2(.112, 1.375), .016, pup); eye(c, q, vec2(-.048, 1.44), .050, pup); eye(c, q, vec2(.052, 1.435), .042, pup); }
-  if (eyes < 4) { float s = seed * 2. - 1.; vec2 b = vec2(abs(q.x) - .068, q.y - 1.527); c = mix(c, vec3(.08, .04, .03), edge(max(abs(b.y - b.x * s * .5) - .009, abs(b.x) - .045))); }
-  return c;
+vec3 face(vec3 p, vec3 c, vec2 pup){
+  if (p.x < .02) return mix(c, c * .55, edge(abs(fract(p.y / .15) - .5) - .25)); vec2 q = vec2(p.z, p.y), m = q - vec2(0., 1.335); vec3 dark = vec3(.03, .015, .02);
+  float o = max(length(m * vec2(.85, 1.2)) - .095, m.y - .012); c = mix(c, dark, edge(o - .008)); c = mix(c, vec3(.45, .02, .03), edge(o)); float zig = abs(fract(m.x / .038) - .5) * .044; c = mix(c, vec3(1., .98, .9), edge(max(o, -.006 - zig - m.y))); vec2 t = m - vec2(.03, -.085); float to = max(length(t * vec2(1.1, .75)) - .034, t.y - .03); c = mix(c, dark, edge(to - .005)); c = mix(c, vec3(1., .22, .30), edge(to));
+  eye(c, q, vec2(-.115, 1.475), .024, pup); eye(c, q, vec2(.115, 1.475), .024, pup); eye(c, q, vec2(-.142, 1.42), .020, pup); eye(c, q, vec2(.142, 1.42), .020, pup); eye(c, q, vec2(-.112, 1.375), .016, pup); eye(c, q, vec2(.112, 1.375), .016, pup); eye(c, q, vec2(-.048, 1.44), .050, pup); eye(c, q, vec2(.052, 1.435), .042, pup); return c;
 }
-vec3 paint(int slot, vec3 p, vec3 c, vec3 b, vec3 d, ivec4 k, vec2 pup, float seed, int mouth){
-  if (slot == 0) return p.y < 1.2 ? c : face(p, c, pup, k.x, mouth, seed); if (slot == 2) return top(k.y, p, c, b, d);
+vec3 paint(int slot, vec3 p, vec3 c, vec3 b, vec3 d, ivec4 k, vec2 pup){
+  if (slot == 0) return p.y < 1.2 || k.x == 0 ? c : face(p, c, pup); if (slot == 2) return top(k.y, p, c, b, d);
   if (slot == 3) { float s = abs(p.z) - .22; return pattern(k.z, vec2(atan(s, p.x) * .0667, p.y), .1047 * .6, c, d, b); }
   if (slot == 4) { vec3 o = k.w == 1 ? mix(c, b, edge(abs(fract(p.y / .04) - .5) - .25)) : k.w == 2 ? mix(c, d, edge(abs(p.y - .125) - .014)) : c; return mix(o, vec3(.95), edge(p.y - .022)); }
   return c;
@@ -101,7 +87,7 @@ export class Cast {
         .replace('#include <beginnormal_vertex>', `int rw = int(row + .5); sk = boneAt(int(bone.x + .5), rw) * bone.z / 255. + boneAt(int(bone.y + .5), rw) * (1. - bone.z / 255.);
           vec3 objectNormal = normalize(mat3(sk) * nrm.xyz); int slot = int(nrm.w * 127. + .5); vSlot = float(slot); vA = texelFetch(uBones, ivec2(${NB * 3} + slot, rw), 0); vB = texelFetch(uBones, ivec2(${NB * 3 + 1}, rw), 0); vD = texelFetch(uBones, ivec2(${NB * 3 + 7}, rw), 0); vK = texelFetch(uBones, ivec2(${NB * 3 + 5}, rw), 0).xyw; vRest = position * 2.0479375;`)
         .replace('#include <begin_vertex>', 'vec3 transformed = (sk * vec4(position * 2.0479375, 1.)).xyz; vWp = transformed;');
-      s.fragmentShader = vary + PAINT + s.fragmentShader.replace('#include <map_fragment>', `{ int w = int(vA.a + .5), sl = int(vSlot + .5); diffuseColor.rgb = sl == 6 ? cap(w, vRest, vA.rgb, vB.rgb, vD.rgb) : paint(sl, vRest, vA.rgb, vB.rgb, vD.rgb, ivec4(w), vK.xy, vD.a, int(vB.a + .5)); }`)
+      s.fragmentShader = vary + PAINT + s.fragmentShader.replace('#include <map_fragment>', `{ int w = int(vA.a + .5), sl = int(vSlot + .5); diffuseColor.rgb = sl == 6 ? cap(w, vRest, vA.rgb, vB.rgb, vD.rgb) : paint(sl, vRest, vA.rgb, vB.rgb, vD.rgb, ivec4(w), vK.xy); }`)
         .replace('#include <opaque_fragment>', '{ vec3 V = normalize(cameraPosition - vWp); float f = pow(1. - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.), 3.); outgoingLight += outgoingLight * f * .55 + vec3(.035) * f; }\n#include <opaque_fragment>');
     };
     this.meshes = head.names.map((_, i) => head.lods[i].map(l => {
