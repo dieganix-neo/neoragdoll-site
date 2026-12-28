@@ -8,8 +8,8 @@ PORT = 25597
 
 
 class Rcon:
-    def __init__(self):
-        self.s = socket.create_connection(('127.0.0.1', PORT), timeout=30)
+    def __init__(self, port):
+        self.s = socket.create_connection(('127.0.0.1', port), timeout=30)
         assert self.send(3, 'test')[0] != -1
 
     def send(self, kind, text):
@@ -37,8 +37,8 @@ class Rcon:
         return text
 
 
-def start():
-    folder = BUILD / 'server'
+def start(name='server', port=PORT):
+    folder = BUILD / name
     shutil.rmtree(folder, ignore_errors=True)
     (folder / 'mods').mkdir(parents=True)
     (folder / 'lib').mkdir()
@@ -51,17 +51,17 @@ def start():
                 target = folder if '/versions/' in entry else folder / 'lib'
                 (target / entry.rsplit('/', 1)[-1]).write_bytes(z.read(entry))
     for name in DOWNLOADS:
-        if name not in ('server.jar', 'fabric-api.jar'):
+        if name not in ('server.jar', 'fabric-api.jar', 'client.jar', 'modmenu.jar'):
             shutil.copy(download(name), folder / 'lib')
     command = ['java', '-Xmx2G', '-Dfabric.gameJarPath=server-26.4.jar', '-cp', 'lib/*', 'net.fabricmc.loader.impl.launch.knot.KnotServer', 'nogui']
     (folder / 'eula.txt').write_text('eula=true\n')
     (folder / 'server.properties').write_text(
-        f'online-mode=false\nenable-rcon=true\nrcon.password=test\nrcon.port={PORT}\nserver-port=25598\n'
+        f'online-mode=false\nwhite-list=false\nenable-rcon=true\nrcon.password=test\nrcon.port={port}\nserver-port={port + 1}\nnetwork-compression-threshold=-1\n'
         'level-type=minecraft\\:flat\ngenerate-structures=false\nview-distance=4\nsimulation-distance=4\npause-when-empty-seconds=0\n')
     server = subprocess.Popen(command, cwd=folder, stdout=open(folder / 'test.log', 'w'), stderr=subprocess.STDOUT)
     for _ in range(180):
         try:
-            return server, Rcon()
+            return server, Rcon(port)
         except OSError:
             if server.poll() is not None:
                 break
@@ -312,13 +312,18 @@ def run(rc):
     check(took < 1.5, f'2000 barrels in {took * 1000:.0f} ms: {out}')
 
 
-server, rc = start()
-try:
-    run(rc)
-finally:
+def main(run, *where):
+    server, rc = start(*where)
     try:
-        rc('stop')
-        server.wait(60)
-    except Exception:
-        server.kill()
-sys.exit(1 if check.failed else 0)
+        run(rc)
+    finally:
+        try:
+            rc('stop')
+            server.wait(60)
+        except Exception:
+            server.kill()
+    sys.exit(1 if check.failed else 0)
+
+
+if __name__ == '__main__':
+    main(run)

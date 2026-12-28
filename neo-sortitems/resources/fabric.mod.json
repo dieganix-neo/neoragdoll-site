@@ -1,15 +1,22 @@
 {
   "schemaVersion": 1,
   "id": "neo_sortitems",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "name": "NEO SortItems",
-  "description": "Type /sortitems to sort the chests and barrels near you: wood in one, stone in another, and so on.",
-  "environment": "server",
-  "entrypoints": { "main": ["uk.co.neoragdoll.sortitems.SortItems"] },
+  "description": "/sortinv puts your armour on and tidies your inventory. /sortitems sorts the chests and barrels near you.",
+  "icon": "assets/neo_sortitems/icon.png",
+  "authors": ["NEO"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["uk.co.neoragdoll.sortitems.SortItems"],
+    "client": ["uk.co.neoragdoll.sortitems.client.SortKey"],
+    "modmenu": ["uk.co.neoragdoll.sortitems.client.ModMenu"]
+  },
   "depends": {
     "fabricloader": ">=0.20.0",
-    "fabric-command-api-v2": "*",
+    "fabric-api": "*",
     "minecraft": "~26.4",
     "java": ">=25"
-  }
+  },
+  "suggests": { "modmenu": "*" }
 }

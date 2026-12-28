@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:multi_action",
+  "title": "Inventory sorter",
+  "body": { "type": "minecraft:plain_message", "contents": "Armour on, essentials left, valuables right, misc into nearby chests." },
+  "columns": 1,
+  "actions": [
+    { "label": "Sort my inventory", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortinv" } },
+    { "label": "Sort the chests near me", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortitems" } },
+    { "label": "Settings...", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortinv settings" } }
+  ],
+  "exit_action": { "label": { "translate": "gui.back" }, "width": 200 }
+}
