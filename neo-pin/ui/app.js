@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const host = window.chrome?.webview, MAC = !!window.neoMac;
 const send = (...parts) => host?.postMessage(parts.join('|'));
 
-const DEFAULT_KEY = { mods: 3, vk: 80, label: 'Ctrl+Alt+P' };
+const DEFAULT_KEY = { mods: 3, vk: 80, label: MAC ? 'Control+Option+P' : 'Ctrl+Alt+P' };
 const HELP = 'Drag me onto a window';
 const NOTES = {
   pinned: ['Pinned!'],

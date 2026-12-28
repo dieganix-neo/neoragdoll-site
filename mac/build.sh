@@ -12,7 +12,7 @@ rm -rf "$bundle" "$out/dmg" "$out/$FILE.dmg"; mkdir -p "$bundle/Contents/MacOS" 
 
 frameworks=(); for f in Cocoa WebKit Carbon ApplicationServices ${FRAMEWORKS:-}; do frameworks+=(-framework "$f"); done
 clang++ -std=c++20 -fobjc-arc -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations -arch arm64 -arch x86_64 -mmacosx-version-min="${MACOS:-13.0}" \
-  mac/shell.mm "$app/mac/main.mm" "${frameworks[@]}" -o "$bundle/Contents/MacOS/$FILE"
+  mac/shell.mm "$app"/mac/*.mm "${frameworks[@]}" -o "$bundle/Contents/MacOS/$FILE"
 clang++ -std=c++20 -fobjc-arc -O2 -Wno-deprecated-declarations -mmacosx-version-min=13.0 mac/test/helper.mm -framework Cocoa -framework Carbon -o "$out/mac-helper"
 
 python3 mac/page.py "$app" "$bundle/Contents/Resources"

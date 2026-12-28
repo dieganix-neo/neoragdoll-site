@@ -13,7 +13,8 @@ const DEFAULTS = {
   replay: true, buffer: 120, folder: '', autostart: false, tray: true, toast: true, chime: true,
 };
 // F6 to F10 belong to the other NEO apps, Alt+F9 and Alt+F10 to NVIDIA's.
-const DEFAULT_KEYS = { 30: { mods: 1, vk: 49, label: 'Alt+1' }, 60: { mods: 1, vk: 50, label: 'Alt+2' }, 120: { mods: 1, vk: 51, label: 'Alt+3' }, 300: null, 600: null, record: { mods: 1, vk: 57, label: 'Alt+9' } };
+const ALT = MAC ? 'Option' : 'Alt';
+const DEFAULT_KEYS = { 30: { mods: 1, vk: 49, label: `${ALT}+1` }, 60: { mods: 1, vk: 50, label: `${ALT}+2` }, 120: { mods: 1, vk: 51, label: `${ALT}+3` }, 300: null, 600: null, record: { mods: 1, vk: 57, label: `${ALT}+9` } };
 
 let settings = { ...DEFAULTS }, keys = { ...DEFAULT_KEYS }, defaultFolder = '', started = false;
 let status = { state: 'off' }, clips = [], sources = [['screen:', 'Main screen']], mics = [], fresh = '';
@@ -85,7 +86,7 @@ const SELECTS = {
   fps: { options: () => [[30, '30'], [60, '60'], [120, '120']], get: () => settings.fps, set: v => set({ fps: v }) },
   quality: { options: () => [[0, 'Low, small files'], [1, 'Medium'], [2, 'High'], [3, 'Very high']], get: () => settings.quality, set: v => set({ quality: v }) },
   buffer: { options: () => LENGTHS.map(s => [s, spoken(s)]), get: () => settings.buffer, set: v => set({ buffer: v }) },
-  micId: { options: () => { const all = [['', 'Windows default'], ...mics]; return all.some(m => m[0] === settings.micId) ? all : [...all, [settings.micId, settings.micName || 'Not connected']]; }, get: () => settings.micId, set: v => set({ micId: v, micName: mics.find(m => m[0] === v)?.[1] ?? '' }) },
+  micId: { options: () => { const all = [['', MAC ? 'Mac default' : 'Windows default'], ...mics]; return all.some(m => m[0] === settings.micId) ? all : [...all, [settings.micId, settings.micName || 'Not connected']]; }, get: () => settings.micId, set: v => set({ micId: v, micName: mics.find(m => m[0] === v)?.[1] ?? '' }) },
 };
 let closeMenu = null;
 function drawSelects() {
@@ -156,19 +157,19 @@ function drawSaves() {
   }
   $('record-key').textContent = keys.record?.label ?? '';
 }
-const PROBLEMS = { media: 'Windows media features are missing', encoder: 'No video encoder works on this PC', 'no picture': 'Windows sends no picture', 'no sound': 'Recording without sound' };
+const PROBLEMS = { media: 'Windows media features are missing', permission: 'Allow Screen Recording in System Settings', encoder: `No video encoder works on this ${MAC ? 'Mac' : 'PC'}`, 'no picture': `${MAC ? 'macOS' : 'Windows'} sends no picture`, 'no sound': 'Recording without sound' };
 function drawStatus() {
   const s = status, live = s.state === 'running';
   let text = !settings.replay ? 'Off'
     : live ? `Ready to save ${clock(Math.min(s.buffered, settings.buffer))}`
-    : s.state === 'waiting' ? 'Waiting for the window to open' : s.state === 'failed' ? PROBLEMS[s.problem] ?? (settings.source.startsWith('window:') ? 'This window can not be recorded, pick the screen' : `Windows refused (${s.problem})`) : 'Starting';
+    : s.state === 'waiting' ? 'Waiting for the window to open' : s.state === 'failed' ? PROBLEMS[s.problem] ?? (settings.source.startsWith('window:') ? 'This window can not be recorded, pick the screen' : `${MAC ? 'macOS' : 'Windows'} refused (${s.problem})`) : 'Starting';
   if (live && s.problem) text = PROBLEMS[s.problem] ?? s.problem;
   if ($('says-state').textContent !== text) $('says-state').textContent = text;
   $('state').classList.toggle('live', live && settings.replay && !s.problem); $('state').classList.toggle('warned', !!settings.replay && (!!s.problem || s.state === 'waiting'));
   document.body.classList.toggle('recording', !!s.recording);
   $('record-text').textContent = s.recording ? `Stop  ${clock(s.recorded)}` : 'Start recording';
   $('fact-video').textContent = live ? `${s.width} x ${s.height}, ${s.fps} fps` : '-';
-  const maker = /nvidia/i.test(s.encoder) ? 'NVIDIA NVENC' : /amd/i.test(s.encoder) ? 'AMD' : /intel|quick/i.test(s.encoder) ? 'Intel Quick Sync' : s.hardware ? s.encoder : 'Processor';
+  const maker = s.encoder === 'Apple' ? 'Apple video chip' : /nvidia/i.test(s.encoder) ? 'NVIDIA NVENC' : /amd/i.test(s.encoder) ? 'AMD' : /intel|quick/i.test(s.encoder) ? 'Intel Quick Sync' : s.hardware ? s.encoder : 'Processor';
   $('fact-encoder').textContent = live ? maker : '-'; $('fact-encoder').title = live ? s.encoder : '';
   $('fact-memory').textContent = live ? size(s.memory) + (s.dropped / s.pictures > .02 ? `, ${Math.round(s.dropped / s.pictures * 100)}% skipped` : '') : '-';
   // Loudness in decibels, -50 to 0
@@ -186,8 +187,14 @@ function say(text) {
   clearTimeout(sayTimer); sayTimer = setTimeout(() => { box.classList.remove('on'); sayTimer = setTimeout(() => box.hidePopover(), 260); }, 2600);
 }
 
+if (MAC) {
+  $('copy').title = $('copy').title.replace('Ctrl', 'Command');
+  $('mic-blocked').textContent = 'macOS blocks the microphone. Switch NEO Clips on in System Settings, Privacy & Security, Microphone.';
+  for (const s of document.querySelectorAll('.row span')) s.textContent = { 'PC sound': 'Mac sound', 'Start with Windows': 'Open when I log in' }[s.textContent] ?? s.textContent;
+}
+
 // ---------- clips ----------
-const folderUrl = () => { const f = (settings.folder || defaultFolder).replaceAll('\\', '/'); return (f.startsWith('//') ? 'file:' : 'file:///') + f.split('/').map(p => /^[A-Za-z]:$/.test(p) ? p : encodeURIComponent(p)).join('/'); };
+const folderUrl = () => { const f = (settings.folder || defaultFolder).replaceAll('\\', '/'); return (f.startsWith('//') ? 'file:' : f.startsWith('/') ? 'file://' : 'file:///') + f.split('/').map(p => /^[A-Za-z]:$/.test(p) ? p : encodeURIComponent(p)).join('/'); };
 const urlOf = clip => `${folderUrl()}/${encodeURIComponent(clip.name)}`;
 const plain = name => name.replace(/\.mp4$/i, '');
 function when(time) {
@@ -371,8 +378,8 @@ addEventListener('pointerdown', e => {
 // ---------- messages from the app ----------
 const table = text => text.split('\n').filter(Boolean).map(line => line.split('\t'));
 const DID = {
-  copy: ok => say(ok ? 'Copied. Press Ctrl+V in Discord or a folder.' : 'Could not copy it.'),
-  delete: ok => say(ok ? 'Moved to the Recycle Bin.' : 'Could not delete it.'),
+  copy: ok => say(ok ? `Copied. Press ${MAC ? 'Command' : 'Ctrl'}+V in Discord or a folder.` : 'Could not copy it.'),
+  delete: ok => say(ok ? `Moved to the ${MAC ? 'Trash' : 'Recycle Bin'}.` : 'Could not delete it.'),
   store: () => say('Your settings could not be saved.'),
   trim: (ok, name) => { $('trim').textContent = 'Save trimmed copy'; if (watched) drawStrip(); if (ok) fresh = name; say(ok ? 'Trimmed copy saved.' : 'Could not trim this video.'); },
   rename(ok, name) {
