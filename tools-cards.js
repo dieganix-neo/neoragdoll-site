@@ -535,6 +535,22 @@
   // ---------- which card is which, and what its line says ----------
   // note: the line when there is nothing to report. live(): { text, glow } or nothing.
   const DAY = 864e5;
+  // ---------- apps to download: which have a Mac version, and what to say about it ----------
+  const MAC = ['neo-launcher'];
+  const onMac = /^Mac/.test(navigator.platform) && !navigator.maxTouchPoints, onWindows = /^Win/.test(navigator.platform);   // an iPad calls itself a Mac
+  window.neoApps = {
+    onWindows,
+    note: slug => MAC.includes(slug) ? 'Windows and Mac' : 'Windows app',
+    // The buttons to offer here, the best one first: [address, words]
+    ways(slug) {
+      const windows = [`/tools/${slug}?os=windows`, 'Download for Windows'], mac = [`/tools/${slug}?os=mac`, 'Download for Mac'];
+      return !MAC.includes(slug) ? [windows] : onMac ? [mac, windows] : [windows, mac];
+    },
+    about: slug => !MAC.includes(slug) ? 'Runs on a Windows PC. There is no Mac version yet.' : onMac ? 'For Apple chips and Intel, macOS 13 or newer.' : 'Runs on a Windows PC or a Mac.',
+    // macOS 15 took away the old right-click trick
+    steps: slug => !MAC.includes(slug) ? [] : ['Open the download and drag the app into Applications.', 'Open the app. macOS says it can’t check it, because it isn’t signed through Apple’s paid programme. Click Done.', 'Go to System Settings, Privacy & Security, scroll down and click Open Anyway.', 'Click Open Anyway again and type your Mac password. After that it opens normally.'],
+  };
+
   const CARDS = {
     'letters-open': { art: 'letters', note: 'Fancy text to copy' },
     'units-open': { art: 'units', note: 'Any unit, instantly' },
@@ -643,7 +659,8 @@
     }
     icon?.classList.add('card-icon');
     for (const el of [screen, icon, glow]) el?.setAttribute('aria-hidden', 'true');
-    title.textContent = name; line.textContent = card.note || '';
+    title.textContent = name; if (button.dataset.download && card.note === 'Windows app') card.note = window.neoApps.note(button.dataset.download.split('/').pop());
+    line.textContent = card.note || '';
     label.append(title, line);
     button.replaceChildren(glow, screen, ...(icon ? [icon] : []), label);
     return { ...card, button, screen, line, ctx: screen.getContext('2d'), shift: i * 1.7, seen: false, w: 0, h: 0, r: 0 };

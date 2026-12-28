@@ -1,10 +1,10 @@
 // Brings the city in around the camera: full detail on this street, simpler shapes further out, a painted map at the horizon.
-import * as THREE from '/vendor/three.js?v=20261228033018';
-import { cityMaterial, geometry, shared } from '/game-city/material.js?v=20261228033018';
-import { HALF, CH, N, height } from '/game-city/data.js?v=20261228033018';
-import { PROPS, FAR, car } from '/game-city/models.js?v=20261228033018';
-import { Kit, rng } from '/game-city/kit.js?v=20261228033018';
-import { buildingHeight } from '/game-city/houses.js?v=20261228033018';
+import * as THREE from '/vendor/three.js?v=20261228155653';
+import { cityMaterial, geometry, shared } from '/game-city/material.js?v=20261228155653';
+import { HALF, CH, N, height } from '/game-city/data.js?v=20261228155653';
+import { PROPS, FAR, car } from '/game-city/models.js?v=20261228155653';
+import { Kit, rng } from '/game-city/kit.js?v=20261228155653';
+import { buildingHeight } from '/game-city/houses.js?v=20261228155653';
 const TALL = { lamp: 6, hwlamp: 11, tree: 3.2, bigtree: 5, palm: 8, conifer: 6, signal: 3.4, phone: 2.4, busstop: 2.4, beacon: 2.8, stall: 2.6, kiosk: 2.7, hut: 3.6, parasol: 2.4 };
 
 export const RANGE = { near: 125, mid: 520, far: 2300, ground: 560, tree: 620, lamp: 260, small: 95, car: 210, carNear: 45, treeNear: 70 };

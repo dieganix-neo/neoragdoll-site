@@ -1,6 +1,6 @@
 // Cars, trees, street furniture and people. Built once, then drawn many times.
-import { Kit, T, SIZE, rng, shade } from '/game-city/kit.js?v=20261228033018';
-import { stallAt } from '/game-city/landmarks.js?v=20261228033018';
+import { Kit, T, SIZE, rng, shade } from '/game-city/kit.js?v=20261228155653';
+import { stallAt } from '/game-city/landmarks.js?v=20261228155653';
 const PAINTED = T.sheen;
 // A smooth skin over cross-sections. rows[i][j] = [u, y, v]; look(i, j) gives [layer, colour, lit] or null for a gap.
 function skin(k, rows, look) {

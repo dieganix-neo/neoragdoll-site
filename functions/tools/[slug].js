@@ -21,21 +21,28 @@ export const TOOLS = {
 
 // Apps to download. Each has a release on GitHub with a fixed tag, whose file
 // is replaced by GitHub Actions whenever the app changes.
+// [Windows, Mac]. An app with a Mac version is also listed in MAC in tools-cards.js.
+const release = (tag, ...files) => files.map(f => `https://github.com/dieganix-neo/neoragdoll-site/releases/download/${tag}/${f}`);
 export const DOWNLOADS = {
-  'neo-auto-clicker': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-auto-clicker/NeoAutoClicker.exe',
-  'neo-timer': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-timer/NeoTimer.exe',
-  'neo-pin': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-pin/NeoPin.exe',
-  'neo-notes': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-notes/NeoNotes.exe',
-  'neo-macro-recorder': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-macro-recorder/NeoMacroRecorder.exe',
-  'neo-clips': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-clips/NEOClips.exe',
-  'neo-launcher': 'https://github.com/dieganix-neo/neoragdoll-site/releases/download/neo-launcher/NEO-Launcher-Setup.exe',
+  'neo-auto-clicker': release('neo-auto-clicker', 'NeoAutoClicker.exe'),
+  'neo-timer': release('neo-timer', 'NeoTimer.exe'),
+  'neo-pin': release('neo-pin', 'NeoPin.exe'),
+  'neo-notes': release('neo-notes', 'NeoNotes.exe'),
+  'neo-macro-recorder': release('neo-macro-recorder', 'NeoMacroRecorder.exe'),
+  'neo-clips': release('neo-clips', 'NEOClips.exe'),
+  'neo-launcher': release('neo-launcher', 'NEO-Launcher-Setup.exe', 'NEO-Launcher.dmg'),
 };
+// ?os=mac or ?os=windows picks one, otherwise it is the one for the visitor's computer.
+export function downloadFor(slug, request) {
+  const [windows, mac] = DOWNLOADS[slug], os = new URL(request.url).searchParams.get('os');
+  return mac && (os ? os === 'mac' : /Macintosh/.test(request.headers.get('user-agent') || '')) ? mac : windows;
+}
 
 export async function onRequestGet({ request, params, env }) {
   const slug = String(params.slug || '').toLowerCase();
   // Old address for the MMR calculator, which now lives inside the tracker.
   if (slug === 'rocket-league-mmr') return Response.redirect(new URL('/tools/rocket-league', new URL(request.url)), 301);
-  if (Object.hasOwn(DOWNLOADS, slug)) return new Response(null, { status: 302, headers: { location: DOWNLOADS[slug], 'cache-control': 'no-cache' } });
+  if (Object.hasOwn(DOWNLOADS, slug)) return new Response(null, { status: 302, headers: { location: downloadFor(slug, request), 'cache-control': 'no-cache', vary: 'user-agent' } });
   const tool = TOOLS[slug];
   const url = new URL(request.url);
   if (!tool) return Response.redirect(new URL('/tools', url), 302);

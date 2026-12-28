@@ -2,13 +2,13 @@
 // This file is the fight: the cat, the monsters, hits, the camera. The rest is next to it:
 // tower-rules.js (numbers and rooms), tower-art.js (pictures), tower-cape.js (the cloth),
 // tower-sound.js (sounds and the meow music), tower-camp.js (the shop and the cards), tower-bosses.js.
-import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261228033018';
-import * as A from '/games/tower-art.js?v=20261228033018';
-import { makeCape } from '/games/tower-cape.js?v=20261228033018';
-import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261228033018';
-import { sound } from '/games/tower-sound.js?v=20261228033018';
-import { bossMinds } from '/games/tower-bosses.js?v=20261228033018';
-import { camp } from '/games/tower-camp.js?v=20261228033018';
+import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261228155653';
+import * as A from '/games/tower-art.js?v=20261228155653';
+import { makeCape } from '/games/tower-cape.js?v=20261228155653';
+import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, bossOf, placeOf, toughness, fierceness, waves, makeRoom, standing } from '/games/tower-rules.js?v=20261228155653';
+import { sound } from '/games/tower-sound.js?v=20261228155653';
+import { bossMinds } from '/games/tower-bosses.js?v=20261228155653';
+import { camp } from '/games/tower-camp.js?v=20261228155653';
 
 const S = A.S, STEP = 1 / 120, GRAVITY = 800, LEAP = 292;
 const sign = v => v < 0 ? -1 : 1, rand = (a, b) => a + Math.random() * (b - a), near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);

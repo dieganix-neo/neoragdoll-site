@@ -1,5 +1,6 @@
 name: NEO Launcher
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['launcher/**', '.github/workflows/launcher.yml']
@@ -39,7 +40,7 @@ jobs:
           if-no-files-found: error
 
   build-mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,6 +48,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: codesign --verify --deep --strict "dist/mac-universal/NEO Launcher.app"
       - uses: actions/upload-artifact@v4
         with:
           name: installer-mac
@@ -55,8 +57,10 @@ jobs:
             launcher/dist/latest-mac.yml
           if-no-files-found: error
 
-  # The same download on an Apple chip and on an Intel Mac.
+  # The same download on an Apple chip and on an Intel Mac. The two Mac tests only run when asked for (Run workflow),
+  # because the wait for GitHub's Macs can be very long.
   try-mac:
+    if: github.event_name == 'workflow_dispatch'
     needs: build-mac
     strategy:
       fail-fast: false
@@ -81,7 +85,7 @@ jobs:
 
   # Really starts the game on Macs. Before 1.19 it is an Intel program, which Apple chips run with Rosetta.
   play-mac:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -134,7 +138,7 @@ jobs:
 
   release:
     if: github.event_name == 'push'
-    needs: [build, try-mac]
+    needs: [build, build-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write

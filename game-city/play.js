@@ -1,12 +1,12 @@
 // You: on foot or at the wheel, the camera that follows, every way of giving orders (keys, mouse, touch, gamepad) and the signs on the screen.
-import * as THREE from '/vendor/three.js?v=20261228033018';
-import { Car } from '/game-city/garage.js?v=20261228033018';
-import { ARMS } from '/game-city/arms.js?v=20261228033018';
-import { turn, BLOWS } from '/game-city/crowd.js?v=20261228033018';
-import { Loose } from '/game-city/physics.js?v=20261228033018';
-import { height } from '/game-city/data.js?v=20261228033018';
-import { at } from '/game-city/traffic.js?v=20261228033018';
-import { J } from '/game-city/body.js?v=20261228033018';
+import * as THREE from '/vendor/three.js?v=20261228155653';
+import { Car } from '/game-city/garage.js?v=20261228155653';
+import { ARMS } from '/game-city/arms.js?v=20261228155653';
+import { turn, BLOWS } from '/game-city/crowd.js?v=20261228155653';
+import { Loose } from '/game-city/physics.js?v=20261228155653';
+import { height } from '/game-city/data.js?v=20261228155653';
+import { at } from '/game-city/traffic.js?v=20261228155653';
+import { J } from '/game-city/body.js?v=20261228155653';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, $ = q => document.querySelector(q), R = Math.random, KEY = 'eastmere', still = () => ({ steer: 0, gas: 0, brake: 0, hand: 0 });
 export class Play {
   constructor(G) {

@@ -18,11 +18,11 @@
 
   // ---------- the apps ----------
   // id, name, icon, colour, size, other words that find it. A page is framed, a link has its own address
-  // and won't be framed (they hold passwords and controls), a get is a Windows app to download.
+  // and won't be framed (they hold passwords and controls), a get is an app to download.
   const C = { green: '#4fd46b', red: '#ff5a4a', blue: '#5fb4ff', purple: '#c08bff', gold: '#ffd84d', orange: '#ffae4d', pink: '#ff7ab8', cyan: '#5fd8ff', lime: '#8fd14f' };
   const tool = (id, name, icon, c, w, h, words) => ({ id, name, icon, c: C[c], w, h, words, page: `/tools/${id}` });
   const game = (id, name, c, w, h, words, does) => ({ id, name, icon: 'game-' + id, c: C[c], w, h, words: 'mini game ' + words, page: `/tools/games/${id}`, does, folder: 'games' });
-  const get = (id, name, icon, c, words, does) => ({ id, name, icon, c: C[c], w: 560, h: 480, words: 'windows pc download ' + words, get: `/tools/${id}`, does });
+  const get = (id, name, icon, c, words, does) => ({ id, name, icon, c: C[c], w: 560, h: neoApps.steps(id).length && !neoApps.onWindows ? 760 : 480, words: 'windows pc mac download ' + words, get: true, does });
   const apps = [
     tool('background-remover', 'Background remover', 'background', 'red', 800, 640, 'cut out photo image transparent png'),
     tool('chess', 'Chess', 'chess', 'lime', 640, 880, 'puzzles review trainer coach stockfish'),
@@ -67,7 +67,7 @@
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
   const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
   const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['game-city', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
-  const note = a => a.link ? 'Opens in a new tab' : a.get ? 'Windows app' : a.folder ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
+  const note = a => a.link ? 'Opens in a new tab' : a.get ? neoApps.note(a.id) : a.folder ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');
 
@@ -355,7 +355,7 @@
     else (root.requestFullscreen || root.webkitRequestFullscreen).call(root)?.catch?.(() => {});
   }
 
-  // ---------- settings, and the page of a Windows app ----------
+  // ---------- settings, and the page of an app to download ----------
   function settings(win) {
     const sketch = d => `<svg viewBox="0 0 200 120" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0b1538" d="M0 0h200v120H0z"/><path fill="#fff" d="M30 14h1v1h-1zM80 30h1v1h-1zM150 12h1v1h-1zM176 44h1v1h-1zM20 60h1v1h-1z"/><path fill="#1c2642" d="M60 22h84v60H60z"/><path fill="#8fd14f" d="M60 22h84v2H60z"/>${d
       ? '<path fill="#1c2642" d="M50 98h100v16H50z"/><path fill="#ff3346" d="M54 101h10v10H54z"/><path fill="#c9d2ea" d="M72 102h8v8h-8zM86 102h8v8h-8zM100 102h8v8h-8zM114 102h8v8h-8zM128 102h8v8h-8z"/><path fill="#ff3346" d="M64 28h4v4h-4z"/><path fill="#ffd84d" d="M71 28h4v4h-4z"/><path fill="#4fd46b" d="M78 28h4v4h-4z"/>'
@@ -378,7 +378,7 @@
   }
   function download(win) {
     const a = win.app;
-    win.body.append(el(`<div class="page scroll"><div class="get"><canvas></canvas><b style="font:24px/32px var(--font)">${a.name}</b><span class="dim">${a.does}</span><a href="${a.get}">Download for Windows</a><span class="dim">Runs on a Windows PC, not in the browser.</span></div></div>`));
+    win.body.append(el(`<div class="page scroll"><div class="get"><canvas></canvas><b style="font:24px/32px var(--font)">${a.name}</b><span class="dim">${a.does}</span>${neoApps.ways(a.id).map(([to, words]) => `<a href="${to}">${words}</a>`).join('')}<span class="dim">${neoApps.about(a.id)}</span>${neoApps.steps(a.id).length && !neoApps.onWindows ? `<ol><li>${neoApps.steps(a.id).join('</li><li>')}</li></ol>` : ''}</div></div>`));
     const c = win.body.querySelector('canvas');
     (function draw(now) { if (wins.get(a.id) !== win) return; if (!win.el.hidden) art.paint(c, a.icon, now, 0); if (!still.matches) requestAnimationFrame(draw); })(performance.now());
   }

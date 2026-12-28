@@ -20,8 +20,23 @@
     { slug: 'reaction-test', button: 'reaction-open', dialog: '#reaction-dialog' },
     { slug: 'cps-test', button: 'cps-open', dialog: '#cps-dialog' },
   ];
-  // Apps for your computer have no page of their own: the button downloads them.
-  for (const b of document.querySelectorAll('[data-download]')) b.addEventListener('click', () => { location.href = b.dataset.download; });
+  // Apps for your computer have no page of their own. On Windows the button downloads them; anywhere else it
+  // first shows which versions there are, and how a Mac opens them the first time.
+  for (const b of document.querySelectorAll('[data-download]')) {
+    if (neoApps.onWindows) { b.addEventListener('click', () => { location.href = b.dataset.download; }); continue; }
+    b.title = 'Download';
+    b.addEventListener('click', () => showApp(b.dataset.download.split('/').pop(), b.querySelector('b')?.textContent || b.textContent.trim()));
+  }
+  function showApp(slug, name) {
+    const box = document.createElement('dialog'), steps = neoApps.steps(slug);
+    box.id = 'app-dialog'; box.className = 'themed'; box.setAttribute('aria-label', name); box.dataset.c = 'cyan';
+    box.innerHTML = `<div class="dialog-head"><form method="dialog"><button class="tool-back" aria-label="Back to Tools"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></form><h2></h2></div>
+      <div class="panel"><p>${neoApps.about(slug)}</p>${neoApps.ways(slug).map(([to, words], i) => `<a class="go${i ? ' quiet' : ''}" href="${to}">${words}</a>`).join('')}</div>
+      ${steps.length ? `<div class="panel" data-c="gold"><h3>First time on a Mac</h3><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>` : ''}`;
+    box.querySelector('h2').textContent = name;
+    box.addEventListener('close', () => box.remove());
+    document.body.append(box); box.showModal();
+  }
   // These have their own sites.
   for (const b of document.querySelectorAll('[data-link]')) b.addEventListener('click', () => { location.href = b.dataset.link; });
   for (const t of tools) t.el = document.querySelector(t.dialog);
