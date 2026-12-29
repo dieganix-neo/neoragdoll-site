@@ -1,20 +1,21 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229021404';
-import { Quality } from '/flight/quality.js?v=20261229021404';
-import { Actors } from '/flight/actors.js?v=20261229021404';
-import { islands } from '/flight/islands.js?v=20261229021404';
-import { london } from '/flight/london.js?v=20261229021404';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229021404';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229021404';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229021404';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229021404';
-import { Tower, spoken } from '/flight/tower.js?v=20261229021404';
-import { Mission } from '/flight/jobs.js?v=20261229021404';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229021404';
-import { CABINS } from '/flight/cockpit.js?v=20261229021404';
-import { Hud } from '/flight/hud.js?v=20261229021404';
-import { Sound } from '/flight/sound.js?v=20261229021404';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229021404';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229021819';
+import { Quality } from '/flight/quality.js?v=20261229021819';
+import { Actors } from '/flight/actors.js?v=20261229021819';
+import { islands } from '/flight/islands.js?v=20261229021819';
+import { london } from '/flight/london.js?v=20261229021819';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229021819';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229021819';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229021819';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229021819';
+import { Tower, spoken } from '/flight/tower.js?v=20261229021819';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229021819';
+import { Mission } from '/flight/jobs.js?v=20261229021819';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229021819';
+import { CABINS } from '/flight/cockpit.js?v=20261229021819';
+import { Hud } from '/flight/hud.js?v=20261229021819';
+import { Sound } from '/flight/sound.js?v=20261229021819';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229021819';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -59,12 +60,12 @@ function weather(dt) {
 }
 
 // ---------------------------------------------------------------- starting a flight
-function ready(q) { a = q; actors.plane = a; actors.puffs = []; actors.gates = []; actors.next = 0; airborne = a.ground || a.speed < 5 ? 0 : 9; lastTouch = null; time = 0; keys.clear(); stick[0] = stick[1] = 0; braking = false; look.yaw = look.pitch = 0; smoking = false; $('smoke').setAttribute('aria-pressed', 'false'); watching = null; a.care = S.care && open(); setTower(); used = 0; lastFuel = 1; worstHurt = whole(); stuck = 0; parked = 0; surpriseAt = 40 + Math.random() * 120; if (!a.ground && a.speed > 5) { a.gear = a.spec.folds && S.mode === 'free' ? 0 : 1; a.gearUp = !a.gear; } const f = rotate(a.q, [0, 0, -1]); cam.dir = f; cam.at = null; scene.gathered = ''; actors.cockpit.soft = {}; draws(); }
+function ready(q) { a = q; actors.plane = a; actors.puffs = []; actors.gates = []; actors.next = 0; airborne = a.ground || a.speed < 5 ? 0 : 9; lastTouch = null; time = 0; keys.clear(); stick[0] = stick[1] = 0; braking = false; look.yaw = look.pitch = 0; smoking = false; $('smoke').setAttribute('aria-pressed', 'false'); watching = null; a.care = S.care && open() && S.mode !== 'lessons'; setTower(); used = 0; lastFuel = 1; worstHurt = whole(); stuck = 0; parked = 0; surpriseAt = 40 + Math.random() * 120; if (!a.ground && a.speed > 5) { a.gear = a.spec.folds && S.mode === 'free' ? 0 : 1; a.gearUp = !a.gear; } const f = rotate(a.q, [0, 0, -1]); cam.dir = f; cam.at = null; scene.gathered = ''; actors.cockpit.soft = {}; draws(); }
 const hint = s => { const f = touch && !keysSeen; return s.rotor ? (f ? 'Slide the power past half to rise, then push the stick away to go' : 'Hold Shift to rise, then W to go forward') : s.winch ? (f ? 'Slide the power up: the winch pulls. Then pull the stick towards you' : 'Hold Shift: the winch pulls. Then S to climb') : f ? 'Slide the power up, then pull the stick towards you' : 'Hold Shift for power, then S to lift off'; };
 const standing = (kind, strip, end = -1) => { const h = strip.heading + (end > 0 ? Math.PI : 0), back = strip.length / 2 - 45; return plane(kind, [strip.x - Math.sin(h) * back, strip.y - PLANES[kind].wheels[1][1] - .08, strip.z + Math.cos(h) * back], h); };
 /** The radio: who speaks, and what. */
 let used = 0, lastFuel = 1, worstHurt = whole(), stuck = 0, radioTimer;
-function setTower() { tower = open() && S.radio !== 'off' ? new Tower(scene.strips, (w => [w.wind * .8, w.wind * .6])(sky()), world.height, `${a.spec.name} 1`) : null; hush(); }
+function setTower() { tower = open() && S.mode !== 'lessons' && S.radio !== 'off' ? new Tower(scene.strips, (w => [w.wind * .8, w.wind * .6])(sky()), world.height, `${a.spec.name} 1`) : null; hush(); }
 function hush() { $('radio').hidden = true; try { speechSynthesis.cancel(); } catch {} }
 function radio(m) { if (!m) return; const r = $('radio'); r.innerHTML = `<b>${esc(m.from)}:</b> ${esc(m.text)}`; r.hidden = false; clearTimeout(radioTimer); radioTimer = setTimeout(() => { r.hidden = true; }, 3500 + m.text.length * 60); sound.burst(4200, .09, .25); if (S.radio === 'voice' && S.volume > 0) try { const u = new SpeechSynthesisUtterance(spoken(m.text)); u.lang = 'en-GB'; u.rate = 1.12; u.pitch = .85; u.volume = S.volume; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
 /** Puts the plane where a mission begins. */
@@ -75,6 +76,17 @@ function launch(spec) {
   a.cargo = spec.cargo || 0; actors.gates = m.gates || []; actors.next = 0; actors.props = m.lost ? [{ shape: spec.sea ? 'raft' : 'camp', p: [m.lost.x, m.lost.y, m.lost.z], turn: 1 }] : []; draws(); $('act').textContent = m.word; braking = acting = false;
   toast(spec.kind === 'trip' ? `${spec.name}. ${hint(a.spec)}` : `${spec.about}${m.word && (keysSeen || !touch) ? ` (${m.word}: C)` : ''}`, 8); state = 'fly'; sheet(''); controls();
 }
+/** A lesson starts on the runway, in the air or on the way in. */
+function teach(l) {
+  const s = scene.strips[0], m = new Lesson(l, s, world.height, l.dead ? -1 : 1), kind = 'sparrow'; job = { kind: 'mission', m, spec: l, weather: l.weather || 'clear', hour: 10.5, lesson: true, ...(l.side ? { side: l.side, strip: s } : {}) }; shots = []; told = -1; if (l.view) S.view = l.view;
+  if (l.air) { const x = l.air.x ?? -1300, z = l.air.z ?? 4200, h = l.air.heading * rad; ready(plane(kind, [x, world.height(x, z) + l.air.up, z], h, 50)); a.throttle = a.engine = .62; }
+  else if (l.approach) { const at = approach(s, 1, l.approach); ready(plane(kind, at.p, at.heading, 42, -.03)); a.throttle = a.engine = .5; }
+  else ready(standing(kind, s));
+  if (l.dead) { a.hurt.engine = 1; a.throttle = a.engine = 0; } drawn = ''; draws(); $('act').textContent = ''; $('toast').hidden = true; state = 'fly'; sheet(''); controls();
+}
+let told = -1;
+/** What the teacher says, and the control that lights up. */
+function coach() { const m = job?.lesson && state === 'fly' ? job.m : null, i = m && !m.done ? m.step : -1; if (i === told) return; told = i; const c = $('coach'); c.hidden = i < 0; for (const k of ['power', 'stick', 'flaps', 'brake', 'gear']) $(k).classList.toggle('lit', i >= 0 && m.now.show === k); if (i < 0) return; c.textContent = m.now.say; if (S.radio === 'voice' && S.volume > 0) try { const u = new SpeechSynthesisUtterance(m.now.say); u.lang = 'en-GB'; u.volume = S.volume; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
 /** The mission's own rules, once a frame. */
 function mission(dt, before, up) {
   const m = job.m, see = { up, water: scene.water(a.p[0], a.p[2]) && !deck(a.p[0], a.p[2]), act: acting || !!on('KeyC'), cam: { p: cam.p, ahead: cam.ahead } }; const tank = m.tank;
@@ -83,13 +95,18 @@ function mission(dt, before, up) {
   if (m.lost && !m.aboard && Math.random() < dt * 7) actors.smoke([m.lost.x + 4, m.lost.y + 1, m.lost.z + 4], { v: [2.5, 5.5, 2], size: 1.8, grow: 6, life: 9, solid: .85, orange: true }); if (m.aboard) actors.props = [];
   if (m.done) completed();
 }
+function passed() {
+  const m = job.m, l = job.spec, n = m.done.stars, first = l.test && !S.lessons?.licence; (S.lessons ||= {})[l.id] = Math.max(S.lessons[l.id] || 0, n); if (first) work.c.money += 500; save(); state = 'over'; hush(); coach(); controls(); const next = LESSONS[LESSONS.indexOf(l) + 1];
+  sheet(`<h2>${l.test ? 'You passed!' : 'Lesson done'}</h2><p class="big">${stars(n)}</p>${l.test ? `<div class="licence"><b>NEO PILOT</b><span>Private pilot’s licence</span><span class="dim">${new Date().toLocaleDateString('en-GB')}</span></div>${first ? '<p class="gold">£500 for your career.</p>' : ''}` : ''}<table>${m.done.lines.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><div class="row">${next ? `<button class="go" data-do="lesson" data-n="${LESSONS.indexOf(next)}">Next: ${next.name}</button>` : ''}<button data-do="again">Again</button><button data-do="home">Main menu</button></div>`, 'mid');
+}
 function completed() {
-  const m = job.m, spec = job.spec, cost = bill({ kind: a.kind, fuel: a.fuel, hurt: worstHurt }, used), n = m.done.stars; if (S.mode === 'missions') (S.won ||= {})[spec.kind] = Math.max(S.won?.[spec.kind] || 0, n); const rows = [...m.done.lines, ...(job.career ? work.settle(spec, m, a, cost) : [])]; if (job.career) S.job = null; save(); state = 'over'; hush(); controls();
+  if (job.lesson) return passed(); const m = job.m, spec = job.spec, cost = bill({ kind: a.kind, fuel: a.fuel, hurt: worstHurt }, used), n = m.done.stars; if (S.mode === 'missions') (S.won ||= {})[spec.kind] = Math.max(S.won?.[spec.kind] || 0, n); const rows = [...m.done.lines, ...(job.career ? work.settle(spec, m, a, cost) : [])]; if (job.career) S.job = null; save(); state = 'over'; hush(); controls();
   setTimeout(() => sheet(`<h2>${['', 'Done', 'Well done', 'Perfect'][n]}</h2><p class="big">${stars(n)}</p>${shots.length ? `<div class="shots">${shots.map(s => `<img src="${s}" alt="Your photo">`).join('')}</div>` : ''}<table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>${job.career ? '<button class="go" data-do="home">Next job</button>' : '<div class="row"><button class="go" data-do="another">Fly another</button><button data-do="home">Main menu</button></div>'}`, 'mid'), shots.length < m.pics.length ? 400 : 60);
 }
 /** Down in a field with a dead engine: somebody can come and help. */
 function stranded(dt) { const dead = a.fuel <= 0 || a.hurt.engine >= 1 && (!a.spec.twin || a.hurt.engine2 >= 1); stuck = a.care && dead && !a.spec.winch && a.ground && Math.hypot(...a.v) < 1 && nearField() > 60 ? stuck + dt : 0; if (stuck > 2) { stuck = -1e9; state = 'over'; const cost = job?.career && !job.spec.lent ? Math.min(work.c.money, 90) : 0; controls(); sheet(`<h2>Down in one piece</h2><p>That was a good emergency landing. A mechanic can bring fuel and mend the engine${cost ? ` for ${money(cost)}` : ''}.</p><button class="go" data-do="mend" data-cost="${cost}">Call the mechanic</button><button data-do="home">Main menu</button>`, 'mid'); } }
 function start() {
+  if (S.mode === 'lessons') { sound.wake(); save(); return wanted?.steps ? teach(wanted) : menu(); }
   if (S.mode === 'career' || S.mode === 'missions') { sound.wake(); save(); return wanted ? launch(wanted) : menu(); }
   sound.wake(); save(); const L = S.place;
   if (S.mode === 'free') {
@@ -114,7 +131,7 @@ function crash() {
 function tick(dt) {
   const before = [...a.p], was = a.wheels; input(dt); weather(dt); fly(a, dt, world, S.easy); time += dt; if (S.place === 'islands') { const w = deckhand(a, dt); if (w) { toast({ wire: 'You caught the wire!', bolter: 'You missed the wires! Full power, and go round again', catapult: 'Catapult!' }[w], 3); if (w !== 'bolter') { shake = Math.max(shake, .5); sound.burst(700, .8, 1.4); } draws(); } } const speed = Math.hypot(...a.v); a.spin += (a.engine * 26 + a.speed * .1 + 1.5) * dt * (a.engine > .01 || a.speed > 3 ? 1 : .0);
   if (a.crashed) return crash();
-  if (a.wheels) { if (!was && airborne > 1.5 && a.touch) { sound.chirp(); lastTouch = { ...a.touch, air: airborne }; for (let i = 0; i < 6; i++) actors.smoke([a.p[0] + Math.random() * 2 - 1, a.p[1] - 1, a.p[2] + Math.random() * 2 - 1], { size: .7, grow: 3, life: 1.6, solid: .5 }); if (open() && !a.wire) toast(landed(lastTouch), 4); } if (a.ground) airborne = 0; } else airborne += dt;
+  if (a.wheels) { if (!was && airborne > 1.5 && a.touch) { sound.chirp(); lastTouch = { ...a.touch, air: airborne }; for (let i = 0; i < 6; i++) actors.smoke([a.p[0] + Math.random() * 2 - 1, a.p[1] - 1, a.p[2] + Math.random() * 2 - 1], { size: .7, grow: 3, life: 1.6, solid: .5 }); if (open() && !a.wire && !job?.lesson) toast(landed(lastTouch), 4); } if (a.ground) airborne = 0; } else airborne += dt;
   const up = a.p[1] - world.height(a.p[0], a.p[2]); if (a.spec.folds && S.easy && !a.gearHand) { const want = up > 45 && a.speed > a.spec.vref * .62 && a.flaps < .9 && !(up < 160 && a.speed < a.spec.vref && a.v[1] < 0); if (want !== a.gearUp) { a.gearUp = want; draws(); } }
   care(dt, up); used += Math.max(0, lastFuel - a.fuel); lastFuel = a.fuel; for (const k in a.hurt) worstHurt[k] = Math.max(worstHurt[k] || 0, a.hurt[k]); a.face = rotate(a.q, [0, 0, -1]); if (tower) radio(tower.update(dt, a, { to: job?.m?.to || null, up })); if (job?.m) { mission(dt, before, up); if (state !== 'fly') return; } stranded(dt); if (state !== 'fly') return;
   pullUp = !a.spec.rotor && up < 260 && !a.wheels && a.v[1] < -4 && up / -a.v[1] < (up < 60 ? 2.5 : 4.5) && !(S.mode === 'landing') && nearField() > 700;
@@ -136,7 +153,7 @@ function care(dt, up) {
 }
 /** What to check before you leave the ground, and before you come back to it. */
 function checks() {
-  if (!S.lists || state !== 'fly' || job?.kind === 'rings' || a.spec.rotor) return null; const s = a.spec, up = a.p[1] - world.height(a.p[0], a.p[2]);
+  if (!S.lists || job?.lesson || state !== 'fly' || job?.kind === 'rings' || a.spec.rotor) return null; const s = a.spec, up = a.p[1] - world.height(a.p[0], a.p[2]);
   if (a.ground && a.speed < s.vref * .5 && airborne === 0 && !lastTouch) return { name: 'Before take-off', items: [...(a.care && !s.winch ? [['Fuel', a.fuel > .3]] : []), ...(s.winch ? [] : [['Flaps half', a.flap > .3 && a.flap < .7]]), ['Brake off', !a.brake], [s.winch ? 'Winch on' : 'Full power', a.throttle > .9]] };
   if (a.ground || up > 420 || a.v[1] > 1.5 && listShown !== 'land') { listShown = null; return null; } let best = null, d = 1e9; for (const q of scene.strips) { const e = Math.hypot(a.p[0] - q.x, a.p[2] - q.z); if (e < d) { d = e; best = q; } } const to = best && Math.atan2(best.x - a.p[0], a.p[2] - best.z), facing = best && Math.cos(to - angles(a.q).heading) > .6; if (!best || !facing && d > best.length / 2 + 200 || d > best.length / 2 + 3200 || a.speed > s.vref * 1.6) { listShown = null; return null; } listShown = 'land';
   const off = Math.abs(Math.sin(angles(a.q).heading - best.heading)); return { name: 'Before landing', items: [...(s.folds ? [['Wheels down', a.gear > .95]] : []), ['Flaps down', a.flap > .9], [`Under ${Math.round(s.vref * .9 * KNOT / 5) * 5} knots`, a.speed < s.vref * .9], ['In line', off < .2]] };
@@ -237,6 +254,7 @@ function frame(t) {
 }
 let still = false; const box = { x: 0, y: 0, w: 0, h: 0 };
 function hudding() {
+  coach(); draws();
   const w = innerWidth, h = innerHeight, small = w < 700 || h < 480; hud.size(w, h); box.w = small ? 110 : 176; box.h = small ? 90 : 144; box.x = w - box.w - 16; box.y = 12; const z = $('mapzone').style; z.left = box.x + 'px'; z.top = box.y + 'px'; z.width = box.w + 'px'; z.height = box.h + 'px';
   let target = null; let frame_ = null; const extra = {}; if (job?.m && (state === 'fly' || state === 'pause')) { const m = job.m; target = m.target(a); if (m.lost && !m.found) extra.area = job.spec.area; if (m.fires) extra.marks = m.fires.filter(f => f.hot > 0).map(f => ({ x: f.x, z: f.z, col: '#ff5a2a' })); if (m.shot && m.shot.away < m.shot.most * 1.6 && state === 'fly') frame_ = m.shot; $('score').textContent = m.line; $('score').hidden = state !== 'fly'; }
   else if (state === 'fly' && job) { if (job.kind === 'rings') { const g = actors.gates[actors.next]; if (g) target = { p: g.p, gates: actors.gates, next: actors.next }; $('score').textContent = `Ring ${actors.next + 1} of ${actors.gates.length}   ${job.time.toFixed(1)}s`; } else { target = lastTouch ? null : { p: job.near, word: 'Runway' }; $('score').textContent = `Landing ${job.n + 1} of 3   ${job.total} points`; } $('score').hidden = false; }
@@ -249,7 +267,7 @@ function hudding() {
 function sheet(html, how = '') { const s = $('sheet'); s.className = html ? 'on ' + how : ''; s.innerHTML = html ? `<div class="card${how.includes('wide') ? ' wide' : ''}">${html}</div>` : ''; if (html) { still = false; s.querySelector('.card').scrollTop = 0; } }
 const pick = (key, list, cls = '') => `<div class="picks ${cls}" role="group">${list.map(([v, t]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${String(S[key]) === String(v)}">${t}</button>`).join('')}</div>`;
 async function home() {
-  state = 'load'; job = null; hush(); actors.props = []; if (S.mode === 'career' || S.mode === 'missions') S.place = 'islands'; controls(); if (S.place === 'london' && S.mode === 'landing') S.mode = 'free'; try { await visit(S.place); } catch (e) { console.error(e); if (S.place === 'london') { S.place = 'islands'; await visit('islands'); toast('East London did not load. Check your internet.', 5); } else throw e; }
+  state = 'load'; job = null; hush(); actors.props = []; if (S.mode === 'career' || S.mode === 'missions' || S.mode === 'lessons') S.place = 'islands'; controls(); if (S.place === 'london' && S.mode === 'landing') S.mode = 'free'; try { await visit(S.place); } catch (e) { console.error(e); if (S.place === 'london') { S.place = 'islands'; await visit('islands'); toast('East London did not load. Check your internet.', 5); } else throw e; }
   if (S.place === 'islands') work ||= new Work(S, scene.strips); if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES[S.place].plane : S.mode === 'landing' ? 'sparrow' : S.mode === 'career' ? work.c.plane : S.plane; ready(standing(kind, S.mode === 'career' ? work.here : scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); drawing(0); if (!quality.measured) { quality.measure(() => drawing(0)); save(); drawing(0); } scene.eager = false; state = 'home'; menu();
 }
 function menu() {
@@ -257,10 +275,10 @@ function menu() {
   sheet(`<div class="head"><a class="back home" href="/tools" aria-label="Back to All Apps">◀</a><h1>Flight Simulator</h1></div>
     ${pick('mode', MODES)}
     ${S.mode === 'free' || S.mode === 'rings' ? pick('place', [['islands', 'Ragdoll Islands'], ['london', 'East London']], 'two') : ''}
-    ${S.mode === 'career' ? work.career() : S.mode === 'missions' ? work.missions() : S.mode === 'free' ? `<button data-do="hangar" class="plane"><span>${PLANES[S.plane].name}</span><span class="gold">Change plane</span></button><p class="dim">${PLANES[S.plane].about}</p><button data-do="where" class="plane"><span>${S.from === 'air' ? 'In the air' : scene.strips.find(s => s.id === S.from).name}</span><span class="gold">Change start</span></button><button data-do="skies" class="plane"><span>${WEATHER[S.weather].name}, ${S.live ? 'real time' : clock(S.hour)}</span><span class="gold">Change weather</span></button>` : S.mode === 'rings' ? `<h3>${rings.name}</h3><p class="dim">${rings.about} You fly the Swift.${best(rings.board)}</p>` : `<h3>Three landings, each harder</h3><p class="dim">Touch down softly, on the line and near the start of the runway. You fly the Sparrow.${best('flight-landing')}</p>`}
-    ${S.mode === 'career' || S.mode === 'missions' ? '' : '<button class="go" data-do="start">Fly</button>'}<div class="row"><button data-do="settings">Settings</button><button data-do="help">How to fly</button>${open() ? '' : `<button data-do="board" data-board="${S.mode === 'rings' ? rings.board : 'flight-landing'}">Leaderboard</button>`}</div>`);
+    ${S.mode === 'lessons' ? `${S.lessons ? '' : '<p>New here? Start with take-off. Each lesson takes a few minutes.</p>'}<div class="picks two">${LESSONS.map((l, i) => `<button class="job" data-do="lesson" data-n="${i}"><span>${i + 1}. ${l.name}</span><span>${stars(S.lessons?.[l.id] || 0)}</span></button>`).join('')}</div>` : S.mode === 'career' ? work.career() : S.mode === 'missions' ? work.missions() : S.mode === 'free' ? `<button data-do="hangar" class="plane"><span>${PLANES[S.plane].name}</span><span class="gold">Change plane</span></button><p class="dim">${PLANES[S.plane].about}</p><button data-do="where" class="plane"><span>${S.from === 'air' ? 'In the air' : scene.strips.find(s => s.id === S.from).name}</span><span class="gold">Change start</span></button><button data-do="skies" class="plane"><span>${WEATHER[S.weather].name}, ${S.live ? 'real time' : clock(S.hour)}</span><span class="gold">Change weather</span></button>` : S.mode === 'rings' ? `<h3>${rings.name}</h3><p class="dim">${rings.about} You fly the Swift.${best(rings.board)}</p>` : `<h3>Three landings, each harder</h3><p class="dim">Touch down softly, on the line and near the start of the runway. You fly the Sparrow.${best('flight-landing')}</p>`}
+    ${S.mode === 'career' || S.mode === 'missions' || S.mode === 'lessons' ? '' : '<button class="go" data-do="start">Fly</button>'}<div class="row"><button data-do="settings">Settings</button><button data-do="help">How to fly</button>${open() ? '' : `<button data-do="board" data-board="${S.mode === 'rings' ? rings.board : 'flight-landing'}">Leaderboard</button>`}</div>`);
 }
-const MODES = [['free', 'Free flight'], ['career', 'Career'], ['missions', 'Missions'], ['rings', 'Rings'], ['landing', 'Landings']];
+const MODES = [['free', 'Free flight'], ['career', 'Career'], ['missions', 'Missions'], ['lessons', 'Lessons'], ['rings', 'Rings'], ['landing', 'Landings']];
 function where() { const s = scene.strips.find(s => s.id === S.from), can = q => fits(S.plane, PLANES[S.plane].floats, PLANES[S.plane].rotor, q), short = s && !can(s); sheet(`<div class="head"><h2>Start from</h2><button data-do="back">Done</button></div>${pick('from', [...scene.strips.filter(s => !s.water && !s.deck || can(s)).map(s => [s.id, `${s.name}<br><span class="dim">${s.water ? 'On the water' : s.deck ? 'A ship, with a catapult' : s.length + ' m'}</span>`]), ['air', 'In the air']], 'two')}<p class="${short ? 'gold' : 'dim'}">${short ? `This place does not suit the ${PLANES[S.plane].name}.` : `The ${PLANES[S.plane].name} needs ${NEED[S.plane] ? NEED[S.plane] + ' m' : 'no runway'}.`}</p>`); }
 function skies() { sheet(`<div class="head"><h2>Weather</h2><button data-do="back">Done</button></div>${pick('weather', Object.entries(WEATHER).map(([k, w]) => [k, w.name]))}<p class="dim">${WEATHER[S.weather].about}</p><h3>Time</h3><div class="picks">${HOURS.map(([t, h]) => `<button data-hour="${h}" aria-pressed="${!S.live && Math.abs(S.hour - h) < .03}">${t}</button>`).join('')}<button data-hour="live" aria-pressed="${S.live}">Real time</button></div>`); }
 const shop = () => { const y = $('sheet').querySelector('.card')?.scrollTop || 0; sheet(work.shop()); $('sheet').querySelector('.card').scrollTop = y; };
@@ -308,7 +326,7 @@ $('sheet').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (b.type === 'submit' && b.closest('form')) return; sound.wake(); sound.tap();
   if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'radio') setTower(); if (k === 'place') return home(); if (k === 'mode' && v !== 'free' && v !== 'rings' && S.place !== 'islands') return home(); if (k === 'mode' && v === 'career') { ready(standing(work.c.plane, work.here)); return menu(); } if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return k === 'plane' ? hangar() : menu(); } if (k === 'care' && a) { a.care = v && open(); a.hurt = whole(); a.fuel = 1; a.heat = .4; } if (k === 'from') return where(); still = false; return refresh(); }
   if (d.tune) { setTune(d.tune, +d.value); return refresh(); } if (d.hour) { if (d.hour === 'live') S.live = !S.live; else { S.live = false; S.hour = +d.hour; } save(); still = false; return refresh(); }
-  ({ start, resume, fresh: () => { if (job) job.over = true; start(); }, again, mission: () => { wanted = work.next(d.kind); start(); }, another: () => { wanted = work.next(job.spec.kind); start(); }, job: () => { wanted = work.jobs[+d.n]; start(); }, shop: () => shop(), take: () => { work.take(d.kind); save(); ready(standing(work.c.plane, work.here)); shop(); }, buy: () => { if (work.buy(d.kind)) { sound.done(); save(); ready(standing(work.c.plane, work.here)); } shop(); }, wipe: () => { if (b.dataset.sure) { S.career = null; new Work(S, scene.strips); save(); ready(standing('sparrow', work.here)); shop(); } else { b.dataset.sure = 1; b.textContent = 'Lose all money and planes? Press again'; } },
+  ({ start, resume, fresh: () => { if (job) job.over = true; start(); }, again, mission: () => { wanted = work.next(d.kind); start(); }, lesson: () => { wanted = LESSONS[+d.n]; start(); }, another: () => { wanted = work.next(job.spec.kind); start(); }, job: () => { wanted = work.jobs[+d.n]; start(); }, shop: () => shop(), take: () => { work.take(d.kind); save(); ready(standing(work.c.plane, work.here)); shop(); }, buy: () => { if (work.buy(d.kind)) { sound.done(); save(); ready(standing(work.c.plane, work.here)); } shop(); }, wipe: () => { if (b.dataset.sure) { S.career = null; new Work(S, scene.strips); save(); ready(standing('sparrow', work.here)); shop(); } else { b.dataset.sure = 1; b.textContent = 'Lose all money and planes? Press again'; } },
     mend: () => { if (job?.career) { work.c.money -= +d.cost; save(); } a.fuel = lastFuel = Math.max(a.fuel, .5); a.hurt.engine = a.hurt.engine2 = 0; a.heat = .4; stuck = 0; state = 'fly'; sheet(''); controls(); toast('Fuel is in and the engine runs. Find a flat way out', 4); }, home, hangar, where, skies, settings: () => settings(), help, back: leave, board: () => board_(d.board), chart, next: () => { job.n++; nextLanding(); }, total: () => done('flight-landing', job.total, `<p class="dim">Three landings</p><p class="huge">${job.total} <span class="dim">of 3,000</span></p>`) })[d.do]?.();
 });
 $('sheet').addEventListener('input', e => { const t = e.target, v = +t.value, out = t.closest('.set')?.querySelector('output'); if (!out) return; if (t.id === 'hour') { S.live = false; S.hour = v; out.textContent = clock(v); for (const b of document.querySelectorAll('[data-hour]')) b.setAttribute('aria-pressed', 'false'); } else if (t.id === 'volume') { S.volume = sound.volume = v; out.textContent = Math.round(v * 100) + '%'; } else { setTune({ puffs: 'clouds' }[t.id] || t.id, v); out.textContent = t.id === 'far' ? (v / 1000).toFixed(1) + ' km' : t.id === 'sharpness' ? Math.round(v / Math.min(devicePixelRatio || 1, 2.5) * 100) + '%' : Math.round(v * 100) + '%'; for (const b of document.querySelectorAll('[data-set=quality]')) b.setAttribute('aria-pressed', b.dataset.value === 'custom'); } still = false; save(); });

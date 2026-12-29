@@ -78,6 +78,7 @@ Tests: `node --test games/games.test.mjs`.
 - A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
 - Weather is in `weather.js` (numbers per weather, wind, rising air, storms, grey light) and `sky.js` (rain, snow, lightning). It only counts in free flight.
 - `jobs.js` has the career's job board and prices, and `Mission`, the rules of every mission; `work.js` draws their menus. A new special mission: an entry in `SPECIAL`, its places in `special()` and its rules in `Mission.update`. The career is saved in the browser only (`neo-flight`, `career`).
+- `lessons.js` has the flying school. A step is a sentence and a test for having done it; the tests have a pupil who flies every lesson by reading those sentences, so change both together.
 - `ports.js` has the docks, the carrier, its wires and catapult; `tower.js` decides what the radio says. A new runway: `STRIPS` in `land.js` (six at most, or raise the arrays in `shaders.js`).
 - `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
