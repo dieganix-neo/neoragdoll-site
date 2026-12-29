@@ -64,11 +64,15 @@
     game('flappy-cat', 'Flappy Cat', 'pink', 760, 720, 'bird ragdoll arcade', 'Tap to fly, mind the posts'),
     game('deep-miner', 'Deep Miner', 'gold', 600, 840, 'minecraft creeper diamonds lava', 'Dig down, outrun the lava'),
     { id: 'shortcuts', name: 'Add shortcuts', icon: 'plus', c: C.cyan, w: 760, h: 640, words: 'desktop icons shortcut remove pin edit', own: shortcuts, does: 'Choose what is on your desktop' },
+    { id: 'tools', name: 'Tools', icon: 'tiles', c: C.red, words: 'all tools list page everything', go: '/tools', does: 'All on one page' },
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
-  const usual = { classic: ['chess', 'caped-cat', 'typing-test', 'settings'], dock: [] };
+  const usual = { classic: ['tools', 'chess', 'caped-cat', 'typing-test', 'settings'], dock: [] };
+  // Tools came later: a desktop somebody had already arranged gets it once, and it stays gone if they take it off
+  if (Array.isArray(saved.desk.classic) && !saved.hadTools && !saved.desk.classic.includes('tools')) saved.desk.classic.unshift('tools');
+  saved.hadTools = true; save();
   // What is on the desktop now, in order. An app that has left the site is skipped.
   const onDesktop = () => { const own = saved.desk[root.dataset.look]; return (Array.isArray(own) ? own : usual[root.dataset.look]).filter(id => id !== 'shortcuts' && by(id)); };
   const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['racing', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
@@ -215,6 +219,7 @@
     const app = by(id);
     if (!app) return;
     closeMenu();
+    if (app.go) { location.href = app.go; return; }
     if (app.link) { window.open(app.link, '_blank', 'noopener'); return; }
     const old = wins.get(id);
     if (old) { show(old); return; }
@@ -382,10 +387,11 @@
   }
   const row = (a, q) => `<button class="row" data-app="${a.id}" style="--c:${a.c}">${pic(a, 24)}<span>${marked(a.name, q)}</span></button>`;
   const inside = () => dock() || small.matches;   // is the search box in the menu, or in the taskbar?
+  const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>Tools<br><span class="dim">All on one page</span></span></a>`;
   function build() {   // the parts that stay while you type
     const inn = menu.firstElementChild.parentElement.querySelector('.menu-in');
-    inn.innerHTML = dock() ? '<div class="launch"><div class="scroll"></div></div>'
-      : `<div class="rail"><a href="/tools" aria-label="All tools on one page" title="All tools on one page"><img class="px" src="${art.icon('tiles')}" width="24" height="24" alt=""></a>${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button data-full aria-label="Full screen" title="Full screen"><img class="px" src="${art.icon('full')}" width="24" height="24" alt=""></button>` : ''}<button data-app="shortcuts" aria-label="Add shortcuts" title="Add shortcuts"><img class="px" src="${art.icon('plus')}" width="24" height="24" alt=""></button><button data-app="settings" aria-label="Settings" title="Settings"><img class="px" src="${art.icon('gear')}" width="24" height="24" alt=""></button></div><div class="list scroll"><div class="here"></div></div><div class="tiles scroll">${Object.entries(groups).map(([name, ids]) => `<h2>${name}</h2><div class="grid3">${ids.map(by).map(a => `<button class="tile" data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas><span>${a.name}</span></button>`).join('')}</div>`).join('')}</div>`;
+    inn.innerHTML = dock() ? `<div class="launch">${quick()}<div class="scroll"></div></div>`
+      : `<div class="rail">${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button data-full aria-label="Full screen" title="Full screen"><img class="px" src="${art.icon('full')}" width="24" height="24" alt=""></button>` : ''}<button data-app="shortcuts" aria-label="Add shortcuts" title="Add shortcuts"><img class="px" src="${art.icon('plus')}" width="24" height="24" alt=""></button><button data-app="settings" aria-label="Settings" title="Settings"><img class="px" src="${art.icon('gear')}" width="24" height="24" alt=""></button></div><div class="list scroll">${quick()}<div class="here"></div></div><div class="tiles scroll">${Object.entries(groups).map(([name, ids]) => `<h2>${name}</h2><div class="grid3">${ids.map(by).map(a => `<button class="tile" data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas><span>${a.name}</span></button>`).join('')}</div>`).join('')}</div>`;
     if (dock()) inn.querySelector('.launch').prepend(find);
     else if (small.matches) inn.querySelector('.list').prepend(find);
     else start.after(find);
@@ -425,7 +431,7 @@
     const all = [...menu.querySelectorAll('.hit,.row,.cell')], step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], to = all.indexOf(document.activeElement) + step;
     e.preventDefault(); if (to < 0) input.focus(); else all[to]?.focus();
   });
-  os.addEventListener('click', e => { const b = e.target.closest('[data-app]'); if (b) open(b.dataset.app); if (e.target.closest('[data-full]')) { closeMenu(); fullScreen(); } });
+  os.addEventListener('click', e => { const b = e.target.closest('[data-app]'); if (b) { if (b.href) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); } open(b.dataset.app); } if (e.target.closest('[data-full]')) { closeMenu(); fullScreen(); } });
   addEventListener('pointerdown', e => { if (!e.target.closest('.menu,.bar,.chip,.win,.pop')) { closeMenu(); if (active) focus(null); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (menuOpen()) { closeMenu(); start.focus(); } return; }

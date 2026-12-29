@@ -1,6 +1,6 @@
 // The picture: how good it is, and keeping it smooth. A device starts on the level its graphics chip suggests.
 // While you play, the picture's sharpness follows the frame rate; if that isn't enough the level itself changes.
-import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js?v=20261229010513';
+import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js?v=20261229011019';
 
 // sharp: most pixels per point. shadows: 0 off to 3. glow: lights bloom. scenery: 0 to 3. shine: car paint and water. smooth: samples per pixel
 export const LEVELS = {
