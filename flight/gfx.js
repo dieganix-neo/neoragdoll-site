@@ -1,6 +1,6 @@
 // The drawing machine: programs, light by the hour, shadows, and turning light into a picture.
-import * as S from '/flight/shaders.js?v=20261229154127';
-import { noise as smooth } from '/flight/land.js?v=20261229154127';
+import * as S from '/flight/shaders.js?v=20261229155010';
+import { noise as smooth } from '/flight/land.js?v=20261229155010';
 export const rad = Math.PI / 180, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -46,12 +46,12 @@ function noiseTile(n) {
 const UNITS = { shadeA: 0, shadeB: 1, noise: 2, sunmap: 3, heights: 4, normals: 5, uses: 6, digits: 7, from: 8, bloom: 9, sides: 10 };
 export class Gfx {
   constructor(canvas) {
-    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('no-webgl');
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }) || canvas.getContext('webgl2'); if (!gl) throw new Error('no-webgl');
     this.canvas = canvas; this.float = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear'); this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.level = { ...LEVELS.medium }; this.scale = 1; this.empty = gl.createVertexArray(); this.light = lightAt(11); this.drift = [0, 0]; this.cover = .56; this.base = 1500; this.haze = 1 / 42000; this.time = 0;
     this.frames = [0, 1, 2].map(() => { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, 96 * 4, gl.DYNAMIC_DRAW); return b; }); this.data = new Float32Array(96);
     const t = this.tile = noiseTile(256); this.noiseTex = this.texture({ data: t.out, w: 256, h: 256, mips: true, wrap: gl.REPEAT }); this.one = this.texture({ data: new Uint8Array([255, 255, 255, 255]), w: 1, h: 1 });
-    this.programs = {}; this.shade = [{ half: 70, step: 0 }, { half: 850, step: 120 }]; this.land = [0, 0, 1, 0];
+    this.programs = {}; this.begun = {}; this.quick = gl.getExtension('KHR_parallel_shader_compile'); this.shade = [{ half: 70, step: 0 }, { half: 850, step: 120 }]; this.land = [0, 0, 1, 0];
   }
   texture({ data = null, w, h, inside = this.gl.RGBA8, format = this.gl.RGBA, type = this.gl.UNSIGNED_BYTE, mips = false, wrap = this.gl.CLAMP_TO_EDGE, filter = this.gl.LINEAR }) {
     const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, type, data);
@@ -62,11 +62,23 @@ export class Gfx {
   /** A program, made the first time it is needed at this shadow quality. */
   program(name, v, f) {
     const key = name + this.level.shadows + (this.level.detail | 0), had = this.programs[key]; if (had) return had;
-    const gl = this.gl, p = gl.createProgram(), cut = s => s.replace('precision highp float;', `#define SHADE ${this.level.shadows}\n#define DETAIL ${this.level.detail | 0}\nprecision highp float;`);
-    for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, cut(src)); gl.compileShader(s); gl.attachShader(p, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(s)); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
+    const gl = this.gl, { p, parts } = this.begin(key, v, f, this.level); delete this.begun[key]; for (const s of parts) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(s));
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
     const u = {}; gl.useProgram(p); for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const q = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[q] = gl.getUniformLocation(p, q); if (q in UNITS && u[q]) gl.uniform1i(u[q], UNITS[q]); }
     const at = gl.getUniformBlockIndex(p, 'Frame'); if (at < 1e6) gl.uniformBlockBinding(p, at, 0); return this.programs[key] = { p, u };
+  }
+  /** Hands a program to the graphics driver without waiting for it. */
+  begin(key, v, f, L) {
+    if (this.begun[key]) return this.begun[key]; const gl = this.gl, p = gl.createProgram(), cut = s => s.replace('precision highp float;', `#define SHADE ${L.shadows}\n#define DETAIL ${L.detail | 0}\nprecision highp float;`), parts = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([type, src]) => { const s = gl.createShader(type); gl.shaderSource(s, cut(src)); gl.compileShader(s); gl.attachShader(p, s); return s; });
+    gl.linkProgram(p); return this.begun[key] = { p, parts };
+  }
+  has(L) { return S.PROGRAMS.every(([name]) => this.programs[name + L.shadows + (L.detail | 0)] || this.begun[name + L.shadows + (L.detail | 0)]?.done); }
+  /** Gets every program of a level ready, one after the other and with the page still running. All at once can hang a graphics driver for so long that the browser stops it. */
+  async warm(L = this.level) {
+    const gl = this.gl, rest = ms => new Promise(r => setTimeout(r, ms)); for (const [name, v, f] of S.PROGRAMS) {
+      const key = name + L.shadows + (L.detail | 0); if (this.programs[key] || gl.isContextLost()) continue; const q = this.begin(key, v, f, L);
+      if (this.quick) { const from = performance.now(); while (!gl.isContextLost() && !gl.getProgramParameter(q.p, this.quick.COMPLETION_STATUS_KHR) && performance.now() - from < 20000) await rest(8); } else { gl.getProgramParameter(q.p, gl.LINK_STATUS); await rest(0); } q.done = true;
+    }
   }
   use(name, v, f) { const q = this.program(name, v, f); this.gl.useProgram(q.p); return q.u; }
   bind(name, tex) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + UNITS[name]); gl.bindTexture(gl.TEXTURE_2D, tex); }

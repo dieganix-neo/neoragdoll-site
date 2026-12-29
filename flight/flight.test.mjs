@@ -123,3 +123,7 @@ test('easy: a plane lands on a roof, and a mountain at full speed is still a cra
   const roof = [0, 0, -400, 1, 0, 60, 30, 500, 'building', 520], inside = p => Math.abs(p[0]) < 60 && Math.abs(p[2] + 400) < 500 && p[1] < 30 ? 'building' : null, a = flop('sparrow', { height: () => 0, hit: inside, roofs: () => [roof] }, false, 55); assert.equal(a.crashed, null); assert.ok(a.p[1] > 30 && a.p[1] < 33, 'height ' + a.p[1]);
   const b = plane('kestrel', [0, 60, 0], 0, 150); run(b, 10, a => { a.throttle = 1; }, true, { height: (x, z) => z < -300 ? 300 : 0 }); assert.ok(b.crashed); const c = plane('swift', [0, 20, 0], 0, 90); run(c, 5, a => { a.throttle = 1; }, true, { height: () => 0, hit: p => p[2] < -200 ? 'building' : null }); assert.equal(c.crashed, 'building');
 });
+test('after the graphics stop, the level goes down and stays down until you choose', async () => {
+  globalThis.devicePixelRatio ??= 1; const { Quality } = await import('./quality.js'), saved = { quality: 'auto', auto: 'high' }, q = new Quality({}, saved); assert.equal(q.name, 'high'); q.stopped(); assert.equal(q.name, 'medium'); q.auto = 'ultra'; q.apply(); assert.equal(q.name, 'medium');
+  q.stopped(); q.stopped(); assert.equal(q.name, 'low'); const own = { quality: 'custom', base: 'ultra', tune: { trees: 2 } }, p = new Quality({}, own); p.stopped(); assert.equal(p.name, 'high'); assert.equal(own.quality, 'auto');
+});

@@ -1,14 +1,14 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261229154127';
-import { forget } from '/games/kit.js?v=20261229154127';
-import { pad as controller, scene, hints } from '/gamepad.js?v=20261229154127';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261229155010';
+import { forget } from '/games/kit.js?v=20261229155010';
+import { pad as controller, scene, hints } from '/gamepad.js?v=20261229155010';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261229154127'), snake: () => import('/games/snake.js?v=20261229154127'), 2048: () => import('/games/2048.js?v=20261229154127'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261229154127'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261229154127'), 'deep-miner': () => import('/games/deep-miner.js?v=20261229154127'),
-  'caped-cat': () => import('/games/caped-cat.js?v=20261229154127'),
+  blocks: () => import('/games/blocks.js?v=20261229155010'), snake: () => import('/games/snake.js?v=20261229155010'), 2048: () => import('/games/2048.js?v=20261229155010'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261229155010'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261229155010'), 'deep-miner': () => import('/games/deep-miner.js?v=20261229155010'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20261229155010'),
 };
 // Controllers: which button is which key of the game, and what the help says. The arrows and the left stick are always the arrows.
 const HANDS = {

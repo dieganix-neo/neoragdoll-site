@@ -402,3 +402,6 @@ void main() {
   if (sharp > 0.) { vec3 n = look(u + vec2(0, px.y)), s = look(u - vec2(0, px.y)), e = look(u + vec2(px.x, 0)), w = look(u - vec2(px.x, 0)), me = look(u), lo = min(me, min(min(n, s), min(e, w))), hi = max(me, max(max(n, s), max(e, w))); vec3 k = sqrt(clamp(min(lo, 1. - hi) / max(hi, .001), 0., 1.)) * sharp; c += (me * 4. - n - s - e - w) * k * .22; }
   vec2 v = p * vec2(.75, .7); c *= 1. - dot(v, v) * .13; c += (hash(gl_FragCoord.xy + 7.) - .5) / 255.; colour = vec4(c, 1);
 }`;
+
+/** The large ones, made ready before they are needed (Gfx.warm). */
+export const PROGRAMS = [['land', landV, landF], ['thing', thingV, thingF], ['thingShadow', thingV, blackF], ['plane', planeV, planeF], ['planeShadow', planeV, blackF], ['hills', skyV, hillsF], ['grass', grassV, grassF], ['cloud', cloudV, cloudF], ['sky', skyV, skyF], ['lamp', lampV, lampF], ['down', skyV, downF], ['up', skyV, upF], ['finish', skyV, finishF]];

@@ -1,22 +1,22 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229154127';
-import { Quality } from '/flight/quality.js?v=20261229154127';
-import { Actors } from '/flight/actors.js?v=20261229154127';
-import { islands } from '/flight/islands.js?v=20261229154127';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229154127';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229154127';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229154127';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229154127';
-import { Tower, spoken } from '/flight/tower.js?v=20261229154127';
-import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229154127';
-import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229154127';
-import { Mission } from '/flight/jobs.js?v=20261229154127';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229154127';
-import { CABINS } from '/flight/cockpit.js?v=20261229154127';
-import { Hud } from '/flight/hud.js?v=20261229154127';
-import { Sound } from '/flight/sound.js?v=20261229154127';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229154127';
-import { pad as hand, scene as controller } from '/gamepad.js?v=20261229154127';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229155010';
+import { Quality } from '/flight/quality.js?v=20261229155010';
+import { Actors } from '/flight/actors.js?v=20261229155010';
+import { islands } from '/flight/islands.js?v=20261229155010';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229155010';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229155010';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229155010';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229155010';
+import { Tower, spoken } from '/flight/tower.js?v=20261229155010';
+import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229155010';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229155010';
+import { Mission } from '/flight/jobs.js?v=20261229155010';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229155010';
+import { CABINS } from '/flight/cockpit.js?v=20261229155010';
+import { Hud } from '/flight/hud.js?v=20261229155010';
+import { Sound } from '/flight/sound.js?v=20261229155010';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229155010';
+import { pad as hand, scene as controller } from '/gamepad.js?v=20261229155010';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -287,7 +287,7 @@ function sheet(html, how = '') { const s = $('sheet'); s.className = html ? 'on 
 const pick = (key, list, cls = '') => `<div class="picks ${cls}" role="group">${list.map(([v, t]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${String(S[key]) === String(v)}">${t}</button>`).join('')}</div>`;
 async function home() {
   state = 'load'; job = null; guest = null; hush(); if (crew?.room) { if (crew.captain) { crew.flying = false; crew.tell({ menu: 1 }); } else { crew.close(); crew = null; } } actors.props = []; controls(); await visit();
-  work ||= new Work(S, scene.strips); if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES.islands.plane : S.mode === 'landing' ? 'sparrow' : S.mode === 'career' ? work.c.plane : S.plane; ready(standing(kind, S.mode === 'career' ? work.here : scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); drawing(0); if (!quality.measured) { quality.measure(() => drawing(0)); save(); drawing(0); } scene.eager = false; state = 'home'; menu();
+  work ||= new Work(S, scene.strips); if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES.islands.plane : S.mode === 'landing' ? 'sparrow' : S.mode === 'career' ? work.c.plane : S.plane; ready(standing(kind, S.mode === 'career' ? work.here : scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); if (!quality.measured) { gfx.level = { ...LEVELS[quality.cap < 1 ? 'low' : 'medium'] }; await gfx.warm(); drawing(0); quality.measure(() => drawing(0)); save(); await gfx.warm(); quality.live = true; } drawing(0); scene.eager = false; state = 'home'; menu(); carryOn();
 }
 function menu() {
   const rings = COURSES.islands, best = b => S.best[b] !== undefined ? ` Your best: ${shown(b, S.best[b])}.` : ''; S.modeText = undefined;
@@ -362,7 +362,7 @@ function chart() {                                       // the whole map; tap a
 let backTo = null; const leave = () => { if (state === 'home') menu(); else if (state === 'pause') paused(); else home(); };
 $('sheet').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (b.type === 'submit' && b.closest('form')) return; sound.wake(); sound.tap();
-  if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'radio') setTower(); if (k === 'mode' && v === 'career') { ready(standing(work.c.plane, work.here)); return menu(); } if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return k === 'plane' ? hangar() : menu(); } if (k === 'care' && a) { a.care = v && open(); a.hurt = whole(); a.fuel = 1; a.heat = .4; } if (k === 'from') return where(); still = false; return refresh(); }
+  if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; delete S.cap; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'radio') setTower(); if (k === 'mode' && v === 'career') { ready(standing(work.c.plane, work.here)); return menu(); } if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return k === 'plane' ? hangar() : menu(); } if (k === 'care' && a) { a.care = v && open(); a.hurt = whole(); a.fuel = 1; a.heat = .4; } if (k === 'from') return where(); still = false; return refresh(); }
   if (d.tune) { setTune(d.tune, +d.value); return refresh(); } if (d.hour) { if (d.hour === 'live') S.live = !S.live; else { S.live = false; S.hour = +d.hour; } save(); still = false; return refresh(); }
   ({ start, resume, fresh: () => { if (job) job.over = true; start(); }, friends: () => friends(), captain: () => meet(() => crew.make({ ...flightInfo(), on: false })), join: () => { const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 5) return friends('A code has five letters.'); meet(() => crew.join(c)); }, unfriend: () => { crew?.close(); crew = null; guest = null; home(); }, copy: async () => { try { await navigator.clipboard.writeText(link()); b.textContent = 'Copied'; } catch { b.textContent = 'Copy it by hand'; } }, share: () => navigator.share({ title: 'Flight Simulator', text: 'Come and fly with me', url: link() }).catch(() => {}),
     again, mission: () => { wanted = work.next(d.kind); start(); }, lesson: () => { wanted = LESSONS[+d.n]; start(); }, another: () => { wanted = work.next(job.spec.kind); start(); }, job: () => { wanted = work.jobs[+d.n]; start(); }, shop: () => shop(), take: () => { work.take(d.kind); save(); ready(standing(work.c.plane, work.here)); shop(); }, buy: () => { if (work.buy(d.kind)) { sound.done(); save(); ready(standing(work.c.plane, work.here)); } shop(); }, wipe: () => { if (b.dataset.sure) { S.career = null; new Work(S, scene.strips); save(); ready(standing('sparrow', work.here)); shop(); } else { b.dataset.sure = 1; b.textContent = 'Lose all money and planes? Press again'; } },
@@ -373,8 +373,25 @@ addEventListener('resize', () => { still = false; });
 
 // ---------------------------------------------------------------- begin
 const q = new URLSearchParams(location.search); delete S.place; if (!MODES.some(m => m[0] === S.mode)) S.mode = 'free'; if (MODES.some(m => m[0] === q.get('mode'))) S.mode = q.get('mode');
-const sorry = e => { console.error(e); state = 'load'; sheet(`<h2>${e?.message === 'no-webgl' ? 'This browser can’t draw 3D' : 'Something went wrong'}</h2><p class="dim">${e?.message === 'no-webgl' ? 'The flight simulator needs WebGL 2. Try an up to date Chrome, Edge, Firefox or Safari.' : esc(String(e?.message || e).slice(0, 200))}</p><div class="row"><button onclick="location.reload()">Reload</button></div>`, 'mid'); };
+// When the device stops the 3D view: take a lighter level, load again, and go on where you were
+const HELP = 'Close the browser completely and open it again. If it stays like this, turn on “Use graphics acceleration when available” in the browser’s settings, under System.';
+function stopped(e) {
+  e.preventDefault(); if (stopped.on) return; stopped.on = true; const old = S.stops, n = old && Date.now() - old.at < 6e5 ? old.n + 1 : 1; S.stops = { n, at: Date.now(), level: quality.name, chip: gfx.chip }; quality.stopped(); save();
+  try { if (S.mode === 'free' && a && !a.crashed && !crew?.room && (state === 'fly' || state === 'pause')) sessionStorage.setItem('neo-flight-back', JSON.stringify({ at: Date.now(), kind: a.kind, p: a.p, q: a.q, v: a.v, throttle: a.throttle, gearUp: a.gearUp, ground: a.ground })); } catch {}
+  state = 'load'; hush(); if (n > 4) return sorry(new Error('The device keeps stopping the 3D view. ' + HELP)); sheet('<h2>Starting the graphics again</h2><p class="dim">Your device stopped the 3D view. It comes back by itself, with lighter graphics.</p>', 'mid'); const go = () => location.reload(); view.addEventListener('webglcontextrestored', () => setTimeout(go, 300)); setTimeout(go, 3500);
+}
+/** The drawing machine. After a stop some browsers refuse 3D for a while, so it asks again for two minutes. */
+async function machine() {
+  for (let i = 0; ; i++) try { const g = new Gfx(view), x = g.gl.getExtension('WEBGL_debug_renderer_info'); g.chip = String(x ? g.gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').slice(0, 90); return g; } catch (e) {
+    if (e.message !== 'no-webgl' || i > (S.stops && Date.now() - S.stops.at < 6e5 ? 40 : 1)) throw e; if (i > 0) sheet(`<h2>Starting the graphics again</h2><p class="dim">The browser is holding back 3D for a moment. This can take up to two minutes.</p><p class="dim">${HELP}</p>`, 'mid'); await new Promise(r => setTimeout(r, i ? 3000 : 600));
+  }
+}
+function carryOn() {
+  let b = null; try { b = JSON.parse(sessionStorage.getItem('neo-flight-back')); sessionStorage.removeItem('neo-flight-back'); } catch {} if (!b || Date.now() - b.at > 3e5 || !PLANES[b.kind] || S.mode !== 'free' || S.plane !== b.kind) return;
+  start(); if (!b.ground) { Object.assign(a, { p: b.p, q: b.q, v: b.v, throttle: b.throttle, engine: b.throttle, gearUp: b.gearUp, gear: b.gearUp ? 0 : 1, ground: false, speed: Math.hypot(...b.v) }); airborne = 9; } scene.eager = true; drawing(0); scene.eager = false; pause(); toast('Back where you were, with lighter graphics', 5);
+}
+const sorry = e => { console.error(e); state = 'load'; sheet(`<h2>${e?.message === 'no-webgl' ? 'This browser can’t draw 3D' : 'Something went wrong'}</h2><p class="dim">${e?.message === 'no-webgl' ? 'The browser has 3D turned off right now. ' + HELP : esc(String(e?.message || e).slice(0, 200))}</p>${S.stops ? `<p class="dim">Details: ${esc([S.stops.chip, S.stops.level, S.stops.n].filter(Boolean).join(', '))}</p>` : ''}<div class="row"><button onclick="location.reload()">Reload</button></div>`, 'mid'); };
 (async () => {
-  try { hud = new Hud($('hud')); gfx = new Gfx(view); quality = new Quality(gfx, S); actors = new Actors(gfx); document.fonts?.load('16px "NEO Pixel 8"'); view.addEventListener('webglcontextlost', e => { e.preventDefault(); sorry(new Error('The device stopped the 3D view.')); }); await home(); requestAnimationFrame(t => { last = t; frame(t); }); if (/^[A-Za-z]{5}$/.test(q.get('crew') || '')) { history.replaceState(null, '', location.pathname); meet(() => crew.join(q.get('crew'))); } } catch (e) { sorry(e); }
+  try { hud = new Hud($('hud')); gfx = await machine(); quality = new Quality(gfx, S); actors = new Actors(gfx); document.fonts?.load('16px "NEO Pixel 8"'); view.addEventListener('webglcontextlost', stopped); await home(); requestAnimationFrame(t => { last = t; frame(t); }); if (/^[A-Za-z]{5}$/.test(q.get('crew') || '')) { history.replaceState(null, '', location.pathname); meet(() => crew.join(q.get('crew'))); } } catch (e) { sorry(e); }
 })();
 window.neoFlight = { S, look, force: null, go: () => nextLanding(), get a() { return a; }, get job() { return job; }, get crew() { return crew; }, get state() { return state; }, get scene() { return scene; }, get actors() { return actors; }, gfx: () => gfx, quality: () => quality, start, tick, drawing, home, world, cam, LEVELS, ORDER, set stateTo(v) { state = v; } };
