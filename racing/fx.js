@@ -1,10 +1,10 @@
 // What moves in the air and marks the road: tyre marks, smoke, dust, sparks, snow and the glow round lights.
-import * as T from '/vendor/three-racing.js?v=20261229010433';
+import * as T from '/vendor/three-racing.js?v=20261229010513';
 
 const dot = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, `rgba(255,255,255,${((1 - i / 12) ** 3).toFixed(4)})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
 const points = (n, blending, map) => {
   const g = new T.BufferGeometry(), a = { position: 3, tint: 4, size: 1 }; for (const [k, s] of Object.entries(a)) { const b = new T.BufferAttribute(new Float32Array(n * s), s); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); }
-  const m = new T.ShaderMaterial({ uniforms: { map: { value: map }, tall: { value: 800 } }, transparent: true, depthWrite: false, blending, vertexShader: 'attribute vec4 tint; attribute float size; uniform float tall; varying vec4 k; void main(){ k = tint; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = min(size * tall / max(-p.z, .4), tall * .6); }', fragmentShader: `uniform sampler2D map; varying vec4 k; void main(){ gl_FragColor = vec4(k.rgb, k.a * texture2D(map, gl_PointCoord).a); if (gl_FragColor.a < .003) discard;
+  const m = new T.ShaderMaterial({ uniforms: { map: { value: map }, tall: { value: 800 } }, transparent: true, depthWrite: false, blending, vertexShader: 'attribute vec4 tint; attribute float size; uniform float tall; varying vec4 k; void main(){ k = tint; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = min(size * tall / max(-p.z, .4), tall * .6); }', fragmentShader: `uniform sampler2D map; varying vec4 k; void main(){ gl_FragColor = vec4(k.rgb, k.a * texture2D(map, gl_PointCoord).a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` });
