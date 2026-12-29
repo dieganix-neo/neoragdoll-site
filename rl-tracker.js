@@ -75,7 +75,7 @@
     status = status === 'offline' ? 'connecting' : status;
     renderStatus();
     try { ws = new WebSocket(`ws://127.0.0.1:${PORT}`); } catch { return scheduleRetry(); }
-    ws.onopen = () => { everConnected = true; status = 'connected'; renderStatus(); renderLive(); };
+    ws.onopen = () => { everConnected = true; if (!db.linked) { db.linked = true; save(); } status = 'connected'; renderStatus(); renderLive(); };
     ws.onmessage = e => {
       lastPacket = Date.now();
       let msg;
@@ -88,8 +88,11 @@
     ws.onerror = () => {};
   }
   function scheduleRetry() { clearTimeout(retry); retry = setTimeout(connect, everConnected ? 3000 : 5000); }
-  // Start listening as soon as the Tools page is open, so matches are logged even with the tracker closed.
-  connect();
+  // Once this browser has met the game, start listening as soon as the page is open, so matches are logged even
+  // with the tracker closed. Everyone else is left alone until they open it: Chrome asks permission for this.
+  const inWindow = document.documentElement.classList.contains('in-os');   // NEO OS frames this page for every app
+  if (db.linked || db.matches.length) { if (!inWindow) connect(); }
+  new MutationObserver(() => { if (dialog.open && !ws) connect(); }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
 
   function newMatch(guid) {
     return { guid: guid || null, started: Date.now(), playlist: null, teams: [], players: new Map(), seen: new Map(), time: null, overtime: false, updates: 0 };

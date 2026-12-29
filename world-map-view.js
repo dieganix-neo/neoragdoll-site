@@ -1,8 +1,8 @@
 // The live world map's 3D view: draws the land, the sky and every mob with WebGL.
 // world-map.js holds the buttons and lists around it.
-import { looksOf } from '/world-map-mobs.js?v=20261229150949';
-import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261229150949';
-import { Eyes, armPicture, armShape, hand, lens } from '/world-map-eyes.js?v=20261229150949';
+import { looksOf } from '/world-map-mobs.js?v=20261229154127';
+import { DOES, asBlock, gearOf, inHand, onGround, onHead, poseOf, rgb, thick, trimPicture } from '/world-map-gear.js?v=20261229154127';
+import { Eyes, armPicture, armShape, hand, lens } from '/world-map-eyes.js?v=20261229154127';
 
 const NEAR = 64, FAR_SIDE = 512, NOTHING = -32768;
 const TERRAIN_VERTEX = `#version 300 es

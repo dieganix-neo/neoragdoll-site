@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Nothing here | NEO</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261229154127">
+<style>
+@view-transition{navigation:auto}
+*{box-sizing:border-box}
+html{background:#000}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 18px;color:#fff;font:16px/24px var(--font);color-scheme:dark;text-align:center}
+#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645 0%,#0b0f1d 45%,transparent 75%),radial-gradient(ellipse 60% 45% at 8% 100%,#141a33 0%,transparent 70%),#000}
+#motes,#beam{position:absolute;inset:0;width:100%;height:100%}
+main{position:relative;width:min(100%,640px)}
+canvas.flight{display:block;width:100%;height:min(300px,40svh);background:#0a0d18;box-shadow:0 0 0 1px #ffffff50}
+h1{margin:32px 0 8px;font:400 48px/56px var(--font)}
+p{margin:0 0 28px;color:#aab3cf}
+nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+nav a{min-height:52px;padding:14px 24px;color:#fff;text-decoration:none;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff40}
+nav a.main{background:#ff334640;box-shadow:inset 0 0 0 1px #ff3346}
+nav a:hover{background:#ffffff28}nav a.main:hover{background:#ff334670}
+a:focus-visible{outline:2px solid #ff3346;outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas></div>
+<script src="/motes.js?v=20261229154127"></script>
+<main>
+<canvas class="flight" aria-hidden="true"></canvas>
+<h1>Nothing here</h1>
+<p>There is no page at this address.</p>
+<nav><a class="main" href="/">Go to NEO</a><a href="/tools">All Apps</a></nav>
+</main>
+<script src="/tools-cards.js?v=20261229154127"></script>
+<script>
+// Flappy Cat flies past for whoever got lost: the moving picture of its card
+const view = document.querySelector('.flight'), still = matchMedia('(prefers-reduced-motion: reduce)');
+(function fly(now) { neoCards.paint(view, 'game-flappy-cat', now, 0); if (!still.matches) requestAnimationFrame(fly); })(performance.now());
+</script>
+</body>
+</html>
