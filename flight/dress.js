@@ -1,6 +1,6 @@
 // Everything small that is only there when you are near: roofs, balconies, gardens, cars, bushes, rocks and hedges.
 // islands.js puts the big things down; this looks at them and dresses them. Made only near the plane, and only where the quality level asks for it.
-import { STRIPS, CITY } from '/flight/land.js?v=20261229164841';
+import { STRIPS, CITY } from '/flight/land.js?v=20261229170009';
 const F = v => v - Math.floor(v), hash2 = (x, y) => { let a = F(x * .1031), b = F(y * .1030), c = F(x * .0973); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return [F((a + b) * c), F((a + c) * b)]; }, hash = (x, y) => { let a = F(x * .1031), b = F(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return F((a + b) * c); };
 /** The field a spot lies in, by the same sum as the ground's colours: [distance to its edge, what grows there from 0 to 1, the way its rows run]. */
 export function farm(x, z, tile) {

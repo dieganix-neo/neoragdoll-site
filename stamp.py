@@ -16,3 +16,5 @@ for p in list(pathlib.Path('.').glob('*.html')) + list(pathlib.Path('.').glob('*
     if n != s:
         p.write_text(n)
         print('stamped', p)
+# The middleware lets browsers keep a file only under the name of its own version.
+pathlib.Path('functions/_lib/stamp.js').write_text(f"// Written by stamp.py: the version of this copy of the site.\nexport const STAMP = '{v}';\n")
