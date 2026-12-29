@@ -1,6 +1,8 @@
 // Video sharing backed by Cloudflare Workers KV (free plan, no card needed).
 // Videos are stored as chunks and every key expires 7 days after the upload starts.
+// Starting an upload needs the upload password (functions/_lib/upload-password.js); watching needs nothing.
 // Needs a KV namespace bound as VIDEOS in the Pages project settings.
+import { refuseUpload } from '../../_lib/upload-password.js';
 
 const TTL = 7 * 24 * 60 * 60;            // 7 days, in seconds
 const MAX_BYTES = 200 * 1024 * 1024;     // 200 MB per video
@@ -14,7 +16,8 @@ const fail = (error, status = 400) => json({ error }, status);
 const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest(context) {
+  const { request, env, params } = context;
   const kv = env.VIDEOS;
   if (!kv) return fail('Video storage is not set up yet.', 500);
   const url = new URL(request.url);
@@ -24,7 +27,9 @@ export async function onRequest({ request, env, params }) {
   // Start an upload: POST /api/videos
   if (!id) {
     if (method !== 'POST') return fail('Not found', 404);
-    const { type } = await request.json().catch(() => ({}));
+    const { type, password } = await request.json().catch(() => null) || {};
+    const no = await refuseUpload(context, password);
+    if (no) return fail(...no);
     if (!TYPES.includes(type)) return fail('Choose MP4, WebM or MOV.');
     const newId = randomId(), uploadId = randomId();
     const expiration = Math.floor(Date.now() / 1000) + TTL;

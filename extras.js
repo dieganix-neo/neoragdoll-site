@@ -6,10 +6,11 @@ $('#video-run').onclick=async()=>{
  const type=f.type||({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'}[f.name.split('.').pop().toLowerCase()]);
  if(!['video/mp4','video/webm','video/quicktime'].includes(type)){s.textContent='Choose MP4, WebM or MOV.';return;}
  if(f.size>200*1024*1024){s.textContent='Videos can be up to 200 MB.';return;}
+ const password=$('#video-password').value;if(!password){s.textContent='Enter the upload password.';$('#video-password').focus();return;}
  b.disabled=true;s.textContent='Starting upload…';a.hidden=true;let upload;
  const call=async(url,options)=>{const r=await fetch(url,options);let data;try{data=await r.json();}catch{throw Error('The hosting service could not accept this upload.');}if(!r.ok)throw Error(data.error||'Upload failed');return data;};
  try{
-  upload=await call('/api/videos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type})});
+  upload=await call('/api/videos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,password})});
   const base='/api/videos/'+upload.id,query='?uploadId='+encodeURIComponent(upload.uploadId);
   const chunkSize=Math.max(8*1024*1024,Math.ceil(f.size/10000)),parts=[];
   for(let start=0;start<f.size;start+=chunkSize){
