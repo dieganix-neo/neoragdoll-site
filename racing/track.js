@@ -43,6 +43,11 @@ export function buildTrack(id) {
   const bend = [...t.h].map((h, i) => turn(t.h[mod(i - 1, n)], t.h[(i + 1) % n]) / (2 * t.gap));
   smooth(bend, 12); t.bend.set(bend);   // left is plus
   raceLine(t);
+  // now: the conditions of this race. The pits are beside the road just after the line, on the right.
+  t.now = { wet: 0, wear: 0, pits: false, laps: 0 }; t.pit = { from: 3, to: 48, lat: -(t.wide + t.edge) / 2 };
+  // Where water stands when it rains: a map of n by WET across, 0 to 1. More towards the edges, none on the line's straightest bits
+  t.water = new Float32Array(n * WET); const bump = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  for (let p = 0; p < n / 16; p++) { const at = Math.floor(bump(p, 1) * n), lat = (bump(p, 2) < .5 ? -1 : 1) * (.15 + .85 * bump(p, 3)) * t.wide, long = 2 + bump(p, 4) * 5, wide = 1.1 + bump(p, 5) * 1.9; for (let i = -9; i <= 9; i++) for (let k = 0; k < WET; k++) { const l = (k + .5) / WET * 2 * t.wide - t.wide, d = Math.hypot(i / long, (l - lat) / wide), o = mod(at + i, n) * WET + k; t.water[o] = Math.max(t.water[o], Math.max(0, 1.25 - d)); } }
   // Where the road passes over itself. The higher one is the bridge; the ground belongs to the lower one.
   t.bridge = new Uint8Array(n); t.under = [];
   for (let i = 0; i < n; i += 2) for (let j = i + 60; j < n; j += 2) if (n - j + i > 60 && Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < 5 && Math.abs(t.y[i] - t.y[j]) > 5) {
@@ -51,6 +56,8 @@ export function buildTrack(id) {
   }
   return t;
 }
+export const WET = 16;
+export const waterAt = (t, at, lat) => Math.abs(lat) > t.wide ? 0 : Math.max(0, Math.min(1, (t.water[mod(Math.round(at), t.n) * WET + Math.min(WET - 1, Math.floor((lat / t.wide + 1) / 2 * WET))] - .35) * 3));
 export const turn = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 // The line that bends least, found by pulling every point towards the middle of its neighbours,

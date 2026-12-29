@@ -1,10 +1,11 @@
 // Racing other people: the list of rooms, the room itself, and what the cars tell each other.
 // Every player drives their own car and says where it is a dozen times a second. main.js draws the others.
 import { TRACKS } from '/racing/track.js?v=20261229014215';
+import { tidy, tell } from '/racing/weather.js?v=20261229014215';
 import { makeNet, awake } from '/racing/net.js?v=20261229014215';
 
 const EVERY = 80, LATE = 60;   // ms between two messages about the car; seconds to finish after the winner
-const near = info => ({ track: Object.hasOwn(TRACKS, info?.track) ? info.track : 'pine', laps: [1, 3, 5].includes(info?.laps) ? info.laps : 3 });
+const near = info => ({ track: Object.hasOwn(TRACKS, info?.track) ? info.track : 'pine', laps: [1, 3, 5, 10].includes(info?.laps) ? info.laps : 3, rules: tidy(info?.rules), seed: Number.isInteger(info?.seed) ? Math.abs(info.seed) % 1e4 : 1 });
 export function makeOnline(g) {
   const { el, button, seg, line, head, menu, saved, save, note, PAINTS } = g;
   let room = null, rooms = null, list = null, fill = null, joining = '', sent = 0, first = 0, called = false;
@@ -42,11 +43,11 @@ export function makeOnline(g) {
     i.addEventListener('change', () => { saved.name = i.value.trim(); save(); if (saved.name) net.send('me', { name: saved.name }); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); return line('Name', i);
   }
   const quit = () => { net.close(); room = null; rooms = null; list = fill = null; joining = ''; g.home(); };
-  const words = i => `${TRACKS[i.track].name}, ${i.laps} lap${i.laps > 1 ? 's' : ''}`;
+  const words = i => `${TRACKS[i.track].name}, ${i.laps} lap${i.laps > 1 ? 's' : ''}`, sort = i => tell(i.rules, i.track === 'aurora'), LAPS = [[1, '1'], [3, '3'], [5, '5'], [10, '10']];
 
   function make() {
-    let open = true; const info = { track: saved.track, laps: saved.laps }, tell = el('p', 'hint'), say = () => { tell.textContent = open ? 'Everyone sees your room in the list and can join.' : 'Your room stays off the list. Only people with your code or link can join.'; }; say(); list = () => {};
-    menu('home', head('Make a room', api.lobby), line('Join', seg([[true, 'Anyone'], [false, 'Invite only']], open, v => { open = v; say(); })), tell, line('Track', seg(Object.entries(TRACKS).map(([k, d]) => [k, d.name]), info.track, v => { info.track = v; })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5']], info.laps, v => { info.laps = v; })), button('Make the room', 'go', () => net.on ? net.send('make', { open, info }) : note('Still connecting. Try again in a moment.')));
+    let open = true; const info = { track: saved.track, laps: saved.laps, rules: tidy(saved.rules), seed: Math.floor(Math.random() * 1e4) }, hint = el('p', 'hint'), say = () => { hint.textContent = open ? 'Everyone sees your room in the list and can join.' : 'Your room stays off the list. Only people with your code or link can join.'; }; say(); list = () => {};
+    menu('home', head('Make a room', api.lobby), line('Join', seg([[true, 'Anyone'], [false, 'Invite only']], open, v => { open = v; say(); })), hint, line('Track', seg(Object.entries(TRACKS).map(([k, d]) => [k, d.name]), info.track, v => { info.track = v; })), line('Laps', seg(LAPS, info.laps, v => { info.laps = v; })), button('Make the room', 'go', () => net.on ? net.send('make', { open, info }) : note('Still connecting. Try again in a moment.')));
     g.leave(api.lobby);
   }
   const link = () => `${location.hostname === 'localhost' ? location.origin : 'https://neoragdoll.co.uk'}/race/${room.code}`;
@@ -59,18 +60,18 @@ export function makeOnline(g) {
     menu('home', top, code, url, count, people, nameLine(), line('Paint', g.paints(() => net.send('me', { look: { paint: saved.paint } }))), rules, foot); g.leave(null);
     fill = () => {
       if (!room || !people.isConnected) return; const host = isHost(), here = room.people.filter(p => !p.away).length;
-      top.firstChild.textContent = host ? 'Your room' : `${person(room.host)?.name || 'A'}’s room`; code.firstChild.textContent = room.code; url.textContent = link().replace('https://', ''); count.textContent = `${room.open ? 'Anyone can join' : 'Invite only'}, ${room.people.length} of ${room.most} here`;
+      g.show(room.info.rules); top.firstChild.textContent = host ? 'Your room' : `${person(room.host)?.name || 'A'}’s room`; code.firstChild.textContent = room.code; url.textContent = link().replace('https://', ''); count.textContent = `${room.open ? 'Anyone can join' : 'Invite only'}, ${room.people.length} of ${room.most} here`;
       people.replaceChildren(...room.people.map(p => { const li = el('li', p.id === net.id ? 'me' : ''); li.style.setProperty('--k', paint(p)); li.append(el('b', '', p.name), el('span', '', p.away ? 'Away' : p.id === room.host ? 'Host' : p.id === net.id ? 'You' : '')); if (host && p.id !== net.id) { const b = button('', 'sq', () => net.send('kick', { id: p.id }), `Take ${p.name} out`); b.innerHTML = g.shut; li.append(b); } return li; }));
       const now = JSON.stringify([host, room.info, room.open, room.racing, here > 1, net.on]); if (now === was) return; was = now;
       const set = (k, v) => net.send('set', { info: { ...room.info, [k]: v } });
-      rules.replaceChildren(...(host && !room.racing ? [line('Track', seg(Object.entries(TRACKS).map(([k, d]) => [k, d.name]), room.info.track, v => set('track', v))), line('Laps', seg([[1, '1'], [3, '3'], [5, '5']], room.info.laps, v => set('laps', v))), line('Join', seg([[true, 'Anyone'], [false, 'Invite only']], room.open, v => net.send('set', { open: v })))] : [el('p', 'mid', words(room.info))]));
-      const go = button(here > 1 ? 'Start the race' : 'Waiting for players', 'go', () => net.send('go', { wait: 5000 })); go.disabled = here < 2;
+      rules.replaceChildren(...(host && !room.racing ? [line('Track', seg(Object.entries(TRACKS).map(([k, d]) => [k, d.name]), room.info.track, v => set('track', v))), line('Laps', seg(LAPS, room.info.laps, v => set('laps', v))), line('Rules', button(sort(room.info), 'quiet', () => g.rulesBox(room.info.rules, r => set('rules', r), roomBox, true))), line('Join', seg([[true, 'Anyone'], [false, 'Invite only']], room.open, v => net.send('set', { open: v })))] : [el('p', 'mid', words(room.info)), el('p', 'mid hint', sort(room.info))]));
+      const go = button(here > 1 ? 'Start the race' : 'Waiting for players', 'go', () => { net.send('set', { info: { ...room.info, seed: Math.floor(Math.random() * 1e4) } }); net.send('go', { wait: 5000 }); }); go.disabled = here < 2;
       foot.replaceChildren(!net.on ? el('p', 'mid hint', 'Connecting...') : room.racing ? el('p', 'mid hint', 'A race is on. You’re in the next one.') : host ? go : el('p', 'mid hint', `Waiting for ${person(room.host)?.name || 'the host'} to start`), ...(room.racing && host ? [button('End that race', 'quiet', () => net.send('end'))] : []));
     }; fill();
   }
 
   const api = {
-    up: false, net, get room() { return room; }, isHost,
+    up: null, net, get room() { return room; }, isHost,
     // Is the server there? Without it the game doesn't offer online racing.
     async check() { api.up = await awake(); return api.up; },
     start(code) { joining = code; list = null; menu('home', head('Online', quit), el('p', 'mid hint', 'Joining the room...')); g.leave(quit); net.open(); },
@@ -80,10 +81,10 @@ export function makeOnline(g) {
       form.addEventListener('submit', e => { e.preventDefault(); const c = input.value.trim(); if (c) net.on ? net.send('join', { code: c }) : note('Still connecting. Try again in a moment.'); });
       menu('home', head('Online rooms', quit), nameLine(), rows, line('Have a code?', form), button('Make a room', 'go', make)); g.leave(quit);
       list = () => {
-        if (!rows.isConnected) return; if (!net.on || !rooms) return rows.replaceChildren(el('p', 'mid hint', 'Connecting...'));
+        if (!rows.isConnected) return; if (!net.on || !rooms) return rows.replaceChildren(el('p', 'mid hint', api.up === false ? 'The room server can’t be reached. Check your internet. Still trying...' : 'Connecting...'));
         if (!rooms.length) return rows.replaceChildren(el('p', 'mid hint', 'No open rooms right now. Make one and invite someone.'));
-        rows.replaceChildren(...rooms.map(r => { const b = button('', '', () => net.send('join', { code: r.code })), i = near(r.info); b.append(el('b', '', `${r.host}’s room`), el('span', '', `${r.n}/${r.most}`), el('i', '', words(i)), el('i', '', r.racing ? 'Racing now' : r.n >= r.most ? 'Full' : 'Waiting')); b.disabled = r.n >= r.most; return b; }));
-      }; list(); net.open(); net.send('watch', { on: true });
+        rows.replaceChildren(...rooms.map(r => { const b = button('', '', () => net.send('join', { code: r.code })), i = near(r.info); b.append(el('b', '', `${r.host}’s room`), el('span', '', `${r.n}/${r.most}`), el('i', '', words(i) + (sort(i) === 'Dry' ? '' : `, ${sort(i).toLowerCase()}`)), el('i', '', r.racing ? 'Racing now' : r.n >= r.most ? 'Full' : 'Waiting')); b.disabled = r.n >= r.most; return b; }));
+      }; list(); if (!net.on) api.check().then(() => list?.()); net.open(); net.send('watch', { on: true });
     },
     // Every frame of a race
     tick(ms, now) {

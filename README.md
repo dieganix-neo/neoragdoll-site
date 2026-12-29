@@ -86,6 +86,7 @@ Tests: `node --test flight/flight.test.mjs`.
 
 - `track.js` has the three tracks (points in metres), the racing line and how fast each bend can be taken. `car.js` is the driving, the rivals and the ghosts. Neither knows about the picture, so the tests run them in Node.
 - `world.js` builds the land, road and scenery, `sky.js` the light for any hour, `model.js` the car, `fx.js` smoke, sparks and tyre marks, `sound.js` the sounds, `main.js` the rest.
+- `weather.js` has a race's rules (weather, hour, tyre wear) and what the weather does when; the same seed gives everyone in a room the same rain. Tyres, punctures and the pits are in `car.js`, puddles are laid out in `track.js` so the car and the picture agree on them.
 - `gfx.js` picks one of four levels from the graphics chip, then follows the frame rate: first sharpness, then the level. Going up a level waits until you are not racing. Settings has every part of it by hand.
 - Add a track: an entry in `TRACKS` (`track.js`) and `LOOKS` (`world.js`), and a `race-<name>` board in `games/rules.js` with the shortest believable lap.
 - Leaderboards are the games' (`functions/api/games.js`), in milliseconds. The fastest lap's ghost is in `games:ghost:<board>`; delete that key too when you remove a first place.
@@ -94,7 +95,7 @@ Tests: `node --test flight/flight.test.mjs`.
 
 ### Online rooms
 
-People race each other through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about racing, so another game can use it too. The game shows Online only while that server answers.
+People race each other through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about racing, so another game can use it too. When that server doesn't answer, the room list says so.
 
 - `online.js` has the room list, the room and what the cars tell each other; `net.js` the connection, which comes back by itself and works out the server's time so every race starts at the same moment.
 - Everyone drives their own car and sends where it is 12 times a second. `follow()` in `car.js` moves the others' cars on from what they last said.

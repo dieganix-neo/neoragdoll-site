@@ -1,23 +1,35 @@
 // How the cars drive, bump and think. Also free of three.js. Everything moves in steps of 1/120 s, so a lap
 // takes the same time on every screen. Rivals drive the same car as you, through the same step().
-import { locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js?v=20261229014215';
+import { waterAt, locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js?v=20261229014215';
 
 export const DT = 1 / 120, LONG = 4.4, WIDE = 1.95;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
+// dry and wet: how well a tyre holds. life: how long it lasts next to the medium one, which does about four laps.
+export const TYRES = { soft: { name: 'Soft', dry: 1.05, wet: .7, life: .6 }, medium: { name: 'Medium', dry: 1, wet: .74, life: 1 }, hard: { name: 'Hard', dry: .965, wet: .72, life: 1.8 }, wet: { name: 'Wet', dry: .9, wet: .92, life: 1.1 } };
+const LASTS = 4.2;   // laps
+export const STOCK = { power: 1, top: 1, grip: 1, brake: 1, boost: 1, turn: 1, slide: 1 };
+export const fits = (wet, left) => wet > .4 ? 'wet' : left > 4 ? 'hard' : 'medium';   // the sensible tyre
+// What is left of the grip: the tyre, how worn it is, a puncture and the weather
+export const gripOf = (t, c) => { const y = TYRES[c.tyre], w = t.now.wet; return c.spec.grip * (y.dry + (y.wet - y.dry) * w) * (1 - .15 * Math.min(1.2, c.wear) ** 1.6) * (c.flat ? .82 : 1); };
+export const inPits = (t, c) => c.at > t.pit.from && c.at < t.pit.to && c.lat < -t.wide - .4;
+
 export function makeCar(t, at, lat) {
   const p = place(t, at, lat), i = mod(Math.round(at), t.n);
   return { x: p.x, y: p.y, z: p.z, h: p.h, vx: 0, vz: 0, vy: 0, spin: 0, steer: 0, boost: .35, boosting: false, slide: false, air: false,
-    at: i, lat, i, far: at > t.n / 2 ? at - t.n : at, speed: 0, side: 0, rough: 0, hit: 0, skid: 0, gas: 0, brake: 0, slow: 0 };   // far: samples driven since the line, below 0 on the grid
+    at: i, lat, i, far: at > t.n / 2 ? at - t.n : at, speed: 0, side: 0, rough: 0, hit: 0, skid: 0, gas: 0, brake: 0, slow: 0,
+    spec: STOCK, tyre: 'medium', next: 'medium', wear: 0, flat: 0, pit: 0, served: false, wetness: 0 };   // far: samples driven since the line, below 0 on the grid
 }
 
 // input: steer (-1 right to 1 left), gas and brake (0 to 1), slide, boost
 export function step(t, c, input) {
+  if (t.now.pits) { input = pitStop(t, c, input); if (c.pit > 0) return; }
+  const { spec } = c, grip = gripOf(t, c), water = t.now.wet > .05 ? waterAt(t, c.at, c.lat) * t.now.wet : 0, top = TOP * spec.top * (c.flat ? .74 : 1); c.wetness = water;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), sx = fz, sz = -fx;
   let f = c.vx * fx + c.vz * fz, s = c.vx * sx + c.vz * sz;
-  const v = Math.abs(f), off = clamp((Math.abs(c.lat) - t.wide - .3) / 1.2, 0, 1), hold = GRIP * (1 - .42 * off) * (1 + v * v * 5e-5);
+  const v = Math.abs(f), off = t.now.pits && inPits(t, c) ? 0 : clamp((Math.abs(c.lat) - t.wide - .3) / 1.2, 0, 1), hold = GRIP * grip * (1 - .28 * water * clamp(v / 30, .3, 1)) * (1 - .42 * off) * (1 + v * v * 5e-5);
   c.rough = off; c.gas = input.gas; c.brake = input.brake;
-  c.steer += clamp(input.steer - c.steer, -DT * 6, DT * 6);
+  c.steer += clamp(clamp(input.steer + (c.flat ? (c.flat % 2 ? .1 : -.1) * Math.min(1, v / 20) : 0), -1, 1) - c.steer, -DT * 6 * spec.turn, DT * 6 * spec.turn);
 
   // Sliding: the back lets go while the button is held, and grips again once the car points where it goes
   if (!c.air && input.slide && f > 11 && Math.abs(c.steer) > .15) c.slide = true;
@@ -29,11 +41,12 @@ export function step(t, c, input) {
     const pull = clamp(-s * (c.slide ? 1.9 : 10), -hold, hold); s += pull * DT;
     // Boost comes from sliding, and goes on speed
     c.boosting = !!input.boost && c.boost > 0 && f > 3;
-    if (c.boosting) { c.boost = Math.max(0, c.boost - DT / 2.4); f += 12 * DT * clamp((TOP + 16 - f) / 10, 0, 1); }
-    else if (c.slide) c.boost = Math.min(1, c.boost + DT * clamp(Math.abs(s) / 16, 0, .55));
-    if (input.gas > 0 && f > -1) f += input.gas * 15.5 * (1 - off * .3) * Math.max(0, 1 - (f / TOP) ** 2.2) * DT;
-    if (f > TOP) f -= (f - TOP) * .5 * DT;
-    if (input.brake > 0) f = f > .6 ? Math.max(0, f - input.brake * BRAKE * (1 - off * .35) * DT) : Math.max(-11, f - input.brake * 9 * DT);
+    if (c.boosting) { c.boost = Math.max(0, c.boost - DT / (2.4 * spec.boost)); f += 12 * DT * clamp((top + 16 - f) / 10, 0, 1); }
+    else if (c.slide) c.boost = Math.min(1, c.boost + DT * clamp(Math.abs(s) / 16, 0, .55) * spec.slide);
+    if (input.gas > 0 && f > -1) f += input.gas * 15.5 * spec.power * Math.min(1, .25 + .8 * grip + f / 90) * (1 - off * .3) * Math.max(0, 1 - Math.max(0, f / top) ** 2.2) * DT;
+    if (f > top) f -= (f - top) * .5 * DT;
+    f -= f * water * .22 * DT;
+    if (input.brake > 0) f = f > .6 ? Math.max(0, f - input.brake * BRAKE * spec.brake * Math.min(1.1, grip) * (1 - water * .3) * (1 - off * .35) * DT) : Math.max(-11, f - input.brake * 9 * DT);
     f -= f * (input.gas > 0 ? .012 : .16) * DT + off * f * (v > 16 ? .5 : .1) * DT;
     const slope = sample(t, t.slope, c.at) * Math.cos(turn(t.h[c.i], c.h)); f -= 6 * slope * DT;
     if (!input.gas && !input.brake && Math.abs(f) < .15) f = 0;
@@ -60,6 +73,25 @@ export function step(t, c, input) {
   c.vy -= 20 * DT; const y = c.y + c.vy * DT;
   if (y <= ground + .02) { c.vy = clamp((ground - c.y) / DT, -30, 30); c.y = ground; c.air = false; } else { c.y = y; c.air = y - ground > .25; }
   c.slow = Math.hypot(c.vx, c.vz) < 3 ? c.slow + DT : 0;
+  // Tyres wear with the distance, faster when they slide. Worn out, or after a hard knock, one may go flat.
+  if (t.now.wear) {
+    c.wear += v * DT / (t.length * LASTS * TYRES[c.tyre].life * (c.tyre === 'wet' && t.now.wet < .3 ? .5 : 1)) * (.85 + c.skid * 1.6 + off * .4) * t.now.wear;
+    if (!c.flat && (c.wear > .95 && Math.random() < DT * (c.wear - .9) * .5 || c.hit > .75 && !c.knocked && Math.random() < .12)) c.flat = 1 + Math.floor(Math.random() * 4);
+    c.knocked = c.hit > .4;
+  }
+}
+// Steer into the strip beside the garages and the car stops by itself, gets its next tyres and goes again
+export const needsPit = c => c.flat > 0 || c.wear > .3 || c.next !== c.tyre;
+export const PIT = 3.2;
+function pitStop(t, c, input) {
+  if (c.pit > 0) {
+    c.vx = c.vz = c.speed = c.side = c.spin = c.skid = 0; c.slow = 0; c.gas = 0; c.brake = 1; c.boosting = false; c.pit -= DT;
+    if (c.pit <= 0) { c.pit = 0; c.tyre = c.next; c.wear = 0; c.flat = 0; c.served = true; c.vx = Math.sin(c.h) * 7; c.vz = Math.cos(c.h) * 7; } return input;
+  }
+  if (!inPits(t, c)) { if (Math.abs(c.lat) < t.wide) c.served = false; return input; }
+  if (c.served || !needsPit(c)) return input;
+  if (c.speed < 1.5) { c.pit = PIT; return input; }
+  const a = place(t, c.at + 4 + c.speed * .12, t.pit.lat); return { steer: clamp(turn(c.h, Math.atan2(a.x - c.x, a.z - c.z)) * 3.5, -1, 1), gas: 0, brake: 1, slide: false, boost: false };
 }
 
 // Two cars that touch push each other apart. Each is two circles, front and back.
@@ -100,9 +132,12 @@ export function think(t, c, d, cars, gap = 0) {
     else if (Math.abs(g) < 5 && Math.abs(o.lat - c.lat) < 2.6) want = c.lat - line + (c.lat >= o.lat ? .8 : -.8);
   }
   d.move = (d.move || 0) + (want - (d.move || 0)) * DT * 3;
-  const lat = clamp(line + d.shy + d.move, -t.wide + 1, t.wide - 1), a = place(t, c.at + ahead, lat);
+  // Into the pits when the tyres are done or wrong for the weather, unless it is the last lap
+  const { now, pit, n } = t; if (now.pits) {
+    const left = now.laps - Math.floor(c.far / n) - 1; if (c.at > n - 170 && c.at < n - 80 && c.far > 0 && !d.box && left > 0) { c.next = fits(now.wet, left); d.box = !!c.flat || c.wear > .72 || c.wear > .5 && left > 2 && d.skill > .95 || (c.next === 'wet') !== (c.tyre === 'wet'); if (!d.box) c.next = c.tyre; } if (c.served) d.box = false; }
+  const boxing = d.box && (c.at > n - 75 || c.at < pit.to), lat = boxing ? (c.at > n - 30 || c.at < pit.to ? pit.lat : -t.wide + 1.5) : clamp(line + d.shy + d.move, -t.wide + 1, t.wide - 1), a = place(t, c.at + ahead, lat);
   const off = turn(c.h, Math.atan2(a.x - c.x, a.z - c.z)), i = Math.round(c.at + f * .06);
-  const pace = t.pace[mod(i, t.n)] * d.skill * (1 - clamp(gap * d.wait, -.05, .07)), over = f - pace;
+  const pace = Math.min(boxing ? 27 : 99, t.pace[mod(i, t.n)] * (t.pace[mod(i, t.n)] < 60 || c.flat ? Math.sqrt(Math.min(1.15, gripOf(t, c))) : 1)) * d.skill * (1 - clamp(gap * d.wait, -.05, .07)), over = f - pace;
   d.in.steer = clamp(off * 4.2 - c.spin * .12, -1, 1); d.in.gas = over < 0 ? 1 : over < 1 ? .4 : 0; d.in.brake = over > 1.5 ? clamp(over / 6, .2, 1) : 0;
   if (c.slow > 2.5) { d.in.gas = 1; d.in.brake = 0; if (c.slow > 5) putBack(t, c); }
   return d.in;

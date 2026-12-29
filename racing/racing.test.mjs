@@ -4,7 +4,8 @@ import { registerHooks } from 'node:module';
 // The game's files import each other by their address on the site
 registerHooks({ resolve: (name, about, next) => next(name.startsWith('/racing/') ? new URL('..' + name.split('?')[0], import.meta.url).href : name, about) });
 const { buildTrack, TRACKS } = await import('./track.js');
-const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY } = await import('./car.js');
+const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY, TYRES, fits } = await import('./car.js');
+const { sky, tidy } = await import('./weather.js');
 const { BOARDS, refuse } = await import('../games/rules.js');
 const tracks = Object.keys(TRACKS).map(buildTrack);
 
@@ -54,4 +55,22 @@ test('someone else’s car stays close to where it really is, with messages 80 m
     }
     assert.ok(worst < 1.6 && sum / n < .5, `${t.id} ${worst} ${sum / n}`);
   }
+});
+// A race of one: laps with these conditions, on these tyres
+function race(t, laps, now, tyre, skill = .95) {
+  Object.assign(t.now, { wet: 0, wear: 0, pits: false, laps }, now); const c = makeCar(t, -20, 0), d = makeDriver(skill, 0, 0); c.tyre = c.next = tyre; let time = 0, hits = 0, stops = 0, pit = 0;
+  while (c.far < laps * t.n && time < 900) { step(t, c, think(t, c, d, [])); time += DT; if (c.hit > .5) hits++; if (c.pit && !pit) stops++; pit = c.pit; }
+  Object.assign(t.now, { wet: 0, wear: 0, pits: false, laps: 0 }); return { time, hits, stops, c };
+}
+test('rain slows everyone, wet tyres help in it, and drivers still stay off the barrier', () => {
+  for (const t of tracks) { const dry = race(t, 2, {}, 'medium'), slick = race(t, 2, { wet: 1 }, 'medium'), wet = race(t, 2, { wet: 1 }, 'wet'), silly = race(t, 2, {}, 'wet'); for (const r of [dry, slick, wet, silly]) assert.equal(r.hits, 0, t.id); assert.ok(dry.time < wet.time && wet.time < slick.time - 1 && dry.time < silly.time, `${t.id} ${dry.time} ${wet.time} ${slick.time}`); }
+});
+test('tyres wear out over a few laps, and drivers stop for new ones and still finish', () => {
+  for (const t of tracks) { const r = race(t, 10, { wear: 1, pits: true }, 'medium'); assert.ok(r.stops >= 1 && r.stops <= 3, `${t.id} stops ${r.stops}`); assert.ok(r.time < 700); const short = race(t, 3, { wear: 1, pits: true }, 'medium'); assert.equal(short.stops, 0); assert.ok(short.c.wear > .4 && short.c.wear < .95, `${short.c.wear}`); }
+});
+test('a puncture slows the car but it gets to the pits, by itself once it turns in', () => {
+  const t = tracks[0]; Object.assign(t.now, { wear: 1, pits: true, laps: 5 }); const c = makeCar(t, t.n - 400, 0), d = makeDriver(.95, 0, 0); c.far = t.n - 400; c.flat = 2; let time = 0, most = 0; while (!c.served && time < 90) { step(t, c, think(t, c, d, [])); time += DT; most = Math.max(most, c.speed); } assert.ok(c.served && !c.flat && c.wear < .01, `${time}`); assert.ok(most < 60); Object.assign(t.now, { wear: 0, pits: false });
+});
+test('changing weather is the same for everyone with the same seed', () => {
+  const r = tidy({ weather: 'change', x: 1 }); assert.deepEqual(r, { weather: 'change', hour: 'track', wear: false }); assert.deepEqual(sky(r, 7, 60, 150), sky(r, 7, 60, 150)); assert.equal(sky(r, 7, 0, 150).rain, 0); assert.equal(sky(r, 7, 150, 150).wet, 1); assert.equal(sky(r, 8, 0, 150).wet, 1); assert.equal(sky(r, 8, 150, 150).rain, 0); assert.equal(fits(1, 3), 'wet'); assert.equal(Object.keys(TYRES).length, 4);
 });

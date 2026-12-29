@@ -2,13 +2,14 @@
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
 import * as T from '/vendor/three-racing.js?v=20261229014215';
 import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229014215';
-import { DT, makeCar, step, bump, follow, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229014215';
+import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229014215';
 import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229014215';
 import { makeSky } from '/racing/sky.js?v=20261229014215';
 import { makeModel } from '/racing/model.js?v=20261229014215';
 import { makeFx } from '/racing/fx.js?v=20261229014215';
 import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229014215';
 import { sound } from '/racing/sound.js?v=20261229014215';
+import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229014215';
 import { makeOnline } from '/racing/online.js?v=20261229014215';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
@@ -16,6 +17,7 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; 
 const saved = { track: 'pine', mode: 'race', rivals: 1, laps: 3, paint: 0, best: {}, ghost: {}, wins: {}, chase: 'mine', cam: 0, sound: true, help: null, pedal: false, units: 'mph', hour: 'track', level: 'auto', fine: {}, cap: 0, fps: false, ...read('neo-racing') };
 const save = () => { try { localStorage.setItem('neo-racing', JSON.stringify(saved)); } catch {} };
 if (!TRACKS[saved.track]) saved.track = 'pine';
+saved.rules = { tyre: 'auto', ...saved.rules, ...tidy(saved.rules) };
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const button = (text, cls, click, label) => { const b = el('button', cls, text); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', click); return b; };
 const PAINTS = ['#e01f2d', '#ff8a1f', '#f2c200', '#12a150', '#1f6bff', '#7a3cff', '#eef1f6', '#15181f'], RIVALS = [['Comet', '#2f7bff'], ['Mochi', '#ff6fae'], ['Volt', '#f7d21a'], ['Fern', '#2fae5c'], ['Dusk', '#8a4dff']];
@@ -44,8 +46,14 @@ addEventListener('resize', () => set && fit());
 
 // ---------- the track and its hour ----------
 let t = null, world = null, built = null, hourNow = 12, minuteTimer = 0;
-const hourFor = () => saved.hour === 'track' ? TRACKS[saved.track].hour : saved.hour === 'live' ? new Date().getHours() + new Date().getMinutes() / 60 : Number(saved.hour);
-function light() { hourNow = hourFor(); sky.set(hourNow, world.look); shared.uSunDir.value.copy(sky.dir); shared.uSunGlow.value.copy(sky.U.sunCol.value).multiplyScalar(sky.U.day.value * .55); beam.intensity = sky.night > .35 ? 180 * sky.night : 0; }
+let rules = PLAIN, seed = 1, cond = { rain: 0, wet: 0, mist: 0 }, shownSky = '';
+const snowy = id => id === 'aurora', hourFor = () => HOUR[rules.hour] ?? hourSet(), hourSet = () => saved.hour === 'track' ? TRACKS[saved.track].hour : saved.hour === 'live' ? new Date().getHours() + new Date().getMinutes() / 60 : Number(saved.hour);
+// The weather this moment. The sky is only redrawn when it has changed enough to see, as its reflections take a moment.
+function weather(dt = 0) {
+  const at = state === 'menu' ? (rules.weather === 'change' ? 0 : 1) : time / 1000; cond = weatherAt(rules, state === 'menu' ? 1 : seed, at, laps * t.length / 46);
+  t.now.wet = cond.wet; shared.uWet.value = cond.wet; const key = Math.round(cond.rain * 7) + '/' + cond.mist; if (key !== shownSky) light(); void dt;
+}
+function light() { hourNow = hourFor(); shownSky = Math.round(cond.rain * 7) + '/' + cond.mist; sky.set(hourNow, world.look, Math.round(cond.rain * 7) / 7, cond.mist); shared.uSunDir.value.copy(sky.dir); shared.uSunGlow.value.copy(sky.U.sunCol.value).multiplyScalar(sky.U.day.value * .55); beam.intensity = sky.night > .35 ? 180 * (1 + cond.wet * .6) * sky.night * (hourNow > 7 && hourNow < 18.5 ? .4 : 1) : 0; }
 const rest = () => new Promise(r => setTimeout(r, 30));
 let loading = Promise.resolve(); const loadTrack = () => loading = loading.catch(() => {}).then(loadNow);   // one at a time
 async function loadNow() {
@@ -84,7 +92,7 @@ async function api(data, query = '') {
 function studyGhost(text, ms) { const g = text && readGhost(text); if (!g) return null; const reach = new Float32Array(t.n + 1).fill(-1), p = {}, w = { at: 0 }; let near = -1, far = 0; for (let k = 0; k < g.n; k++) { g.at(k, p); locate(t, p.x, p.z, near, w, 20); let d = near < 0 ? 0 : w.at - near; if (d > t.n / 2) d -= t.n; if (d < -t.n / 2) d += t.n; near = w.at; far += d; const i = Math.round(far); if (i >= 0 && i <= t.n && reach[i] < 0) reach[i] = k * EVERY * DT * 1000; } let last = 0; for (let i = 0; i <= t.n; i++) { if (reach[i] < 0) { let j = i; while (j <= t.n && reach[j] < 0) j++; reach[i] = j <= t.n ? mix(last, reach[j], 1 / (j - i + 1)) : ms; } last = reach[i]; } return { g, reach, ms }; }
 async function begin(kind = saved.mode, online = null) {
   mode = kind; race = online; if (race) saved.track = race.info.track; state = 'load'; menu(); sound.wake(); await loadTrack(); if (race !== online) return; clearCars(); fx.clear();
-  time = 0; lapTimes = []; lapNo = 0; finish = []; ticks = 0; record = []; lapTicks = 0; token = null; ghostData = null; chase = null; fresh = null; wrong = 0; over = 0; laps = race ? race.info.laps : saved.laps; for (const k in held) held[k] = 0; wheel = 0; clean = true;
+  rules = mode === 'trial' ? PLAIN : tidy(race ? race.info.rules : saved.rules); seed = race ? race.info.seed : Math.floor(Math.random() * 1e4); time = 0; lapTimes = []; lapNo = 0; finish = []; ticks = 0; record = []; lapTicks = 0; token = null; ghostData = null; chase = null; fresh = null; wrong = 0; over = 0; laps = race ? race.info.laps : saved.laps; for (const k in held) held[k] = 0; wheel = 0; clean = true;
   if (race) {
     race.racers.forEach((p, i) => { const c = addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, p.k); drivers.push(makeDriver(.92, 0, 0)); Object.assign(c, p); if (p.id === rooms.net.id) me = c; else { c.tag = el('div', '', p.name); c.tag.style.setProperty('--k', p.k); $('#tags').append(c.tag); } });
   } else if (mode === 'race') {
@@ -98,6 +106,9 @@ async function begin(kind = saved.mode, online = null) {
     if (saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
     ghostModel = makeModel('#fff', { ghost: true }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   }
+  t.now = { wet: 0, wear: rules.wear ? 1 : 0, pits: mode === 'race' && (rules.wear || rules.weather === 'change'), laps }; state = 'count'; weather();
+  for (const c of cars) c.tyre = c.next = c === me && !race && saved.rules.tyre !== 'auto' ? saved.rules.tyre : mode === 'trial' ? 'medium' : fits(cond.wet, rules.wear ? laps : 1);
+  $('#tyre').hidden = !t.now.pits; for (const k of ['warned', 'soaked']) me[k] = 0;
   root.classList.toggle('pedal', !!saved.pedal); $('#hud').hidden = false; $('#order').hidden = $('#place').hidden = mode !== 'race'; placeCam(true); state = 'count'; count = race ? (race.at - rooms.net.now()) / 1000 : 3.6; given = 4; last = 0; pilot.pause(); view.focus?.(); hud(true);
   if (!saved.taught) { saved.taught = 1; save(); note(touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
 }
@@ -116,6 +127,7 @@ function crossed(c) {   // over the line: a lap done
 function tick() {
   for (const c of cars) Object.assign(c.was, { x: c.x, y: c.y, z: c.z, h: c.h });
   if (state === 'count') return;
+  if (ticks % 30 === 0) weather();
   time += DT * 1000; ticks++; if (state !== 'done') steer();
   if (mode === 'trial' && lapNo > 0) { if (lapTicks % EVERY === 0 && record.length < 5400) record.push(me.x, me.z, me.h); lapTicks++; }
   cars.forEach((c, i) => {
@@ -151,7 +163,7 @@ addEventListener('keydown', e => {
   if (state !== 'race' && state !== 'count') return;
   if (touching && KEYS[e.code]) { touching = false; root.classList.remove('touching'); }
   if (KEYS[e.code]) { held[KEYS[e.code]] = 1; e.preventDefault(); }
-  if (e.repeat) return; if (e.code === 'KeyR' && state === 'race' && !me.done) putBack(t, me); if (e.code === 'KeyC') nextCam();
+  if (e.repeat) return; if (e.code === 'KeyR' && state === 'race' && !me.done) putBack(t, me); if (e.code === 'KeyC') nextCam(); if (e.code === 'KeyT') nextTyre();
 });
 addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
 { // The steering bar: how far the thumb is from where it landed. It follows the thumb if that runs past the end.
@@ -165,6 +177,8 @@ addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
   view.addEventListener('contextmenu', e => e.preventDefault());
 }
 $('#stop').innerHTML = ICON.stop; $('#cam').innerHTML = ICON.cam; $('#stop').addEventListener('click', () => pause()); $('#cam').addEventListener('click', nextCam);
+$('#tyre').addEventListener('click', nextTyre);
+function nextTyre() { if (!t.now.pits || me.pit) return; const k = Object.keys(TYRES); me.next = k[(k.indexOf(me.next) + 1) % k.length]; hud(true); }
 function nextCam() { saved.cam = (saved.cam + 1) % 3; save(); placeCam(true); }
 addEventListener('blur', () => { for (const k in held) held[k] = 0; if (state === 'race' && !race) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!race && (state === 'race' || state === 'count')) pause(); sound.drive({}, false); } });
@@ -219,6 +233,7 @@ function draw(now, dt, live) {
     if (live && !c.gone) {
       const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h); fx.mark(i, s, c.rough > .5 || c.air ? 0 : c.skid > .15 ? .25 + c.skid * .45 : 0);
       if (state === 'race' && Math.random() < dt * 60 * .7) { const x = s.x - fx0 * 1.5 + fz0 * (Math.random() - .5) * 1.7, z = s.z - fz0 * 1.5 - fx0 * (Math.random() - .5) * 1.7; if (c.skid > .3) fx.puff(x, s.y + .15, z, .55, [.85, .87, .9], .2 * c.skid + .06, 1.1, c.vx * .25, c.vz * .25); if (c.rough > .4 && c.speed > 9) fx.puff(x, s.y + .15, z, .5, t.id === 'pine' ? [.42, .38, .24] : t.id === 'canyon' ? [.72, .45, .28] : [.95, .97, 1], .3, .9, c.vx * .2, c.vz * .2); }
+      if (cond.wet > .15 && c.speed > 12 && !snowy(t.id) && Math.abs(c.far - me.far) * t.gap < 200 && Math.random() < dt * 60 * (.35 + c.wetness)) { const x = s.x - fx0 * 2 + fz0 * (Math.random() - .5) * 1.9, z = s.z - fz0 * 2 - fx0 * (Math.random() - .5) * 1.9; fx.puff(x, s.y + .3, z, .6 + c.wetness * .5, [.72, .77, .82], (.07 + c.wetness * .16) * Math.min(1, c.speed / 40) * cond.wet, .7, c.vx * .45, c.vz * .45); }
       if (c.hit > .25 && !c.rang) { c.rang = 1; const n = Math.sign(c.lat); fx.sparks(s.x + t.sx[c.i] * n, s.y, s.z + t.sz[c.i] * n, c.vx, c.vz, 4 + c.hit * 14 | 0); if (c === me) sound.bang(c.hit); } else if (c.hit < .1) c.rang = 0;
     }
     const near = !c.gone && Math.abs(c.far - me.far) * t.gap < 420; if (near && c !== me || c === me && saved.cam !== 2) {
@@ -241,7 +256,8 @@ function draw(now, dt, live) {
   for (const b of world.group.userData.balloons || []) b.position.y = b.userData.balloon + Math.sin(time * .3 + b.position.x) * 2;
   if (saved.hour === 'live' && now - minuteTimer > 60000) { minuteTimer = now; light(); }
   sky.dome.position.copy(camera.position); sky.U.time.value = time; world.update(camera.position, night, time);
-  fx.update(live || state === 'menu' ? dt : 0, camera.position, lights, t.id === 'aurora' && set.scenery > 0, mix(.95, .3, night));
+  fx.rain(snowy(t.id) ? 0 : cond.rain, [.35, .55, .8, 1][set.scenery], camera.position, ...(live && state !== 'count' && me ? [me.vx, me.vz] : [0, 0]), time, mix(1, .3, night)); sound.rain(live && !snowy(t.id) ? cond.rain : 0);
+  fx.update(live || state === 'menu' ? dt : 0, camera.position, lights, t.id === 'aurora' && (set.scenery > 0 || cond.rain > .1), mix(.95, .3, night), snowy(t.id) ? cond.rain : 0);
   gfx.render(scene, camera, state === 'race' && me ? clamp((me.speed - 48) / 30, 0, 1) + (me.boosting ? .7 : 0) : 0);
   if (me) sound.drive(me, saved.sound && live && state !== 'done'); if (live) hud();
   if (saved.fps) { const x = $('#fps'), s = `${pilot.fps} fps, ${set === null ? '' : NAMES[Math.max(0, index())]}, ${view.width} x ${view.height}`; x.hidden = false; if (x.textContent !== s) x.textContent = s; } else $('#fps').hidden = true;
@@ -261,6 +277,11 @@ function hud(now) {
   say('#clock b', clock(state === 'count' || mode === 'trial' && !lapNo ? 0 : mode === 'trial' ? time - lapStart : me.done || time));
   if (!now && n - hudAt < 90) return; hudAt = n; say('#speed span', saved.units);
   say('#lap b', mode === 'race' ? `${clamp(lapNo, 1, laps)}/${laps}` : String(Math.max(1, lapNo)));
+  if (t.now.pits) {
+    const left = Math.max(0, Math.round((1 - me.wear) * 100)), next = TYRES[me.next].name; say('#tyre b', me.pit ? 'In the pits' : me.flat ? 'Puncture!' : TYRES[me.tyre].name + (rules.wear ? ` ${left}%` : '')); say('#tyre span', me.pit ? `${next} going on` : `Next: ${next}`); $('#tyre i').style.transform = `scaleX(${me.pit ? 1 - me.pit / PIT : rules.wear ? left / 100 : 1})`; $('#tyre').className = me.flat || rules.wear && left < 20 ? 'bad' : '';
+    const warn = me.flat ? 3 : rules.wear && me.wear > .72 ? 1 : 0; if (warn > (me.warned || 0) && !me.done && state === 'race') { note(warn === 3 ? 'Puncture! Turn right into the pits after the line' : 'Tyres are nearly done. The pits are on the right, just after the line'); me.warned = warn; } if (!warn) me.warned = 0;
+    const wrong = cond.wet > .5 && me.tyre !== 'wet' ? 1 : cond.wet < .3 && me.tyre === 'wet' ? 2 : 0; if (wrong && wrong !== me.soaked && me.next === me.tyre) { note(wrong === 1 ? 'It’s wet! Tap the tyre to pick Wet, then turn right into the pits' : 'It’s drying out. Tap the tyre to pick another, then use the pits'); } me.soaked = wrong;
+  }
   const gap = $('#clock span'); let words = '', cls = '';
   if (mode === 'race') { const all = ranks(), at = all.indexOf(me); say('#place b', String(at + 1)); say('#place span', '/' + all.length); const key = all.map(c => c.name).join(); if (key !== orderKey || now) { orderKey = key; $('#order').replaceChildren(...all.map((c, i) => { const li = el('li', c === me ? 'me' : '', `${i + 1} ${c.name}`); li.style.setProperty('--k', c.k); return li; })); } }
   else if (ghostData && lapNo > 0) { const i = clamp(me.far - (lapNo - 1) * t.n, 0, t.n), d = (time - lapStart - ghostData.reach[Math.floor(i)]) / 1000; if (i > 20 && Math.abs(d) < 60) { words = (d < 0 ? '-' : '+') + Math.abs(d).toFixed(2); cls = d < 0 ? 'up' : 'down'; } }
@@ -285,13 +306,19 @@ async function home(box = homeBox) {
   race = null; state = 'load'; menu(); $('#hud').hidden = true; $('#big').classList.remove('pop'); sound.drive({}, false); await loadTrack(); if (race) return; clearCars(); fx.clear(); me = addCar(4, 0, PAINTS[saved.paint]); state = 'menu'; last = 0; pilot.pause(); box();
 }
 function paintRow(done) { const paints = el('div', 'paints'); PAINTS.forEach((k, i) => { const b = button('', '', () => { saved.paint = i; save(); for (const x of paints.children) x.setAttribute('aria-pressed', x === b); models[0]?.paint.color.set(k); done?.(); }, ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'][i]); b.style.setProperty('--k', k); b.setAttribute('aria-pressed', i === saved.paint); paints.append(b); }); return paints; }
-let atHome = null;
 function homeBox() {
-  const drive = () => saved.mode === 'online' && !rooms.up ? 'race' : saved.mode;
-  const top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to All Apps'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
+  const drive = () => saved.mode === 'trial' ? 'trial' : 'race';
+  const two = el('div', 'row two'), top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to All Apps'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
   const tracks = el('div', 'tracks'); for (const [id, d] of Object.entries(TRACKS)) { const b = button('', '', async () => { if (saved.track === id) return; saved.track = id; save(); await home(); }, `${d.name}. ${d.about}`), c = el('canvas'); outline(c, id, 104, 88, 4, '#ffffff', '#0000'); b.setAttribute('aria-pressed', id === saved.track); b.append(c, el('b', '', d.name), el('span', '', saved.best[id] ? clock(saved.best[id]) : 'No time yet')); tracks.append(b); }
-  const more = el('div', 'fine'), go = button('Start', 'go', () => drive() === 'online' ? rooms.lobby() : begin(drive())), fill = () => { go.textContent = drive() === 'online' ? 'Find a room' : 'Start'; more.replaceChildren(...(drive() === 'online' ? [el('p', 'hint', 'Race up to 7 other people live. Join an open room, or make your own and invite friends.')] : drive() === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5']], saved.laps, v => { saved.laps = v; save(); }))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')])); };
-  fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial'], ...(rooms.up ? [['online', 'Online']] : [])], drive(), v => { saved.mode = v; save(); fill(); })), more, line('Paint', paintRow()), go); atHome = go;
+  rules = drive() === 'race' ? tidy(saved.rules) : PLAIN; weather(); light();
+  const more = el('div', 'fine'), go = button('Start', 'go', () => begin(drive())), fill = () => { more.replaceChildren(...(drive() === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5'], [10, '10']], saved.laps, v => { saved.laps = v; save(); })), line('Rules', button(tell(saved.rules, snowy(saved.track)), 'quiet', () => rulesBox(saved.rules, r => { Object.assign(saved.rules, r); save(); }, homeBox)))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')])); };
+  two.append(go, button('Race online', 'go net', () => rooms.lobby())); fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial']], drive(), v => { saved.mode = v; save(); fill(); rules = v === 'race' ? tidy(saved.rules) : PLAIN; weather(); light(); })), more, line('Paint', paintRow()), two);
+}
+// Weather, hour and tyres, for a race of your own or an online room
+function rulesBox(r, change, back, online) {
+  const snow = snowy(saved.track), hint = el('p', 'hint'), say = () => { hint.textContent = { dry: '', rain: snow ? 'Heavy snow and a slippery road. ' : 'A slippery road with puddles. Wet tyres hold best. ', fog: 'You can’t see far. ', change: 'It starts or stops raining on the way. Change tyres in the pits. ' }[r.weather] + (r.wear ? 'Tyres last about four laps, hard ones longer. Worn ones can puncture. Turn right into the pits after the line: the car stops by itself.' : ''); };
+  const S = (name, key, list) => line(name, seg(list, r[key], v => { r = { ...r, [key]: v }; change(r); rules = tidy(r); weather(); light(); say(); })); say(); rules = tidy(r); weather();
+  menu('home', head('Weather and tyres', back), S('Weather', 'weather', Object.entries(WEATHER).map(([k, v]) => [k, snow && k === 'rain' ? 'Snow' : v])), S('Time', 'hour', Object.entries(TIMES)), S('Tyre wear', 'wear', [[false, 'Off'], [true, 'On, with pits']]), online ? null : S('Start on', 'tyre', [['auto', 'Auto'], ...Object.entries(TYRES).map(([k, v]) => [k, v.name])]), hint, button('Done', 'go', back)); leave = back;
 }
 function pause() {
   if (state !== 'race' && state !== 'count' || over > 0) return;
@@ -349,20 +376,20 @@ function settings(back, tab = 'Graphics') {
     const modes = seg([['track', 'The track’s'], ['live', 'Real time'], ['pick', 'Pick']], fixed ? 'pick' : saved.hour, v => { saved.hour = v === 'pick' ? hourNow : v; save(); light(); show(); }); body.append(line('Time of day', modes), at, r); show();
   } else {
     body.append(S('Sound', 'sound', [[true, 'On'], [false, 'Off']]), S('Speed in', 'units', [['mph', 'mph'], ['km/h', 'km/h']]), line('Steering help', seg([[true, 'On'], [false, 'Off']], saved.help ?? touching, v => { saved.help = v; save(); })), line('Go pedal', seg([[false, 'Automatic'], [true, 'My thumb']], saved.pedal, v => { saved.pedal = v; save(); root.classList.toggle('pedal', v); })), line('Camera', seg([[0, 'Close'], [1, 'Far'], [2, 'Bonnet']], saved.cam, v => { saved.cam = v; save(); placeCam(true); })));
-    if (!touching) { const k = el('div', 'keys'); for (const [a, b] of [['Arrows, WASD', 'Drive'], ['Space', 'Slide, which fills your boost'], ['Shift', 'Boost'], ['R', 'Back on the road'], ['C', 'Camera'], ['Esc', 'Pause']]) k.append(el('b', '', a), el('span', '', b)); body.append(el('h3', '', 'Keys'), k, el('p', 'hint', 'A game controller works too.')); } else body.append(el('p', 'hint', 'Left thumb steers. Hold Slide in a bend to fill your boost, then hold Boost.'));
+    if (!touching) { const k = el('div', 'keys'); for (const [a, b] of [['Arrows, WASD', 'Drive'], ['Space', 'Slide, which fills your boost'], ['Shift', 'Boost'], ['R', 'Back on the road'], ['C', 'Camera'], ['T', 'Next tyres'], ['Esc', 'Pause']]) k.append(el('b', '', a), el('span', '', b)); body.append(el('h3', '', 'Keys'), k, el('p', 'hint', 'A game controller works too.')); } else body.append(el('p', 'hint', 'Left thumb steers. Hold Slide in a bend to fill your boost, then hold Boost.'));
   }
   menu(state === 'menu' ? 'home' : 'dim', head('Settings', close), seg(['Graphics', 'Light', 'Driving'].map(x => [x, x]), tab, v => settings(back, v)), body, button('Done', 'go', close)); $('.box').classList.add('wide'); leave = close;
 }
 
-const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note, PAINTS, home, begin, paints: paintRow, shut: ICON.shut, get touching() { return touching; }, get race() { return race; }, get cars() { return cars; }, get me() { return me; }, get state() { return state; }, leave(f) { leave = f; }, refresh: onlineRows, finish() { if (me.done && over > 0) return; if (state === 'done') onlineRows(); else results(); } });
+const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note, PAINTS, home, begin, rulesBox, show(r) { rules = tidy(r); weather(); }, paints: paintRow, shut: ICON.shut, get touching() { return touching; }, get race() { return race; }, get cars() { return cars; }, get me() { return me; }, get state() { return state; }, leave(f) { leave = f; }, refresh: onlineRows, finish() { if (me.done && over > 0) return; if (state === 'done') onlineRows(); else results(); } });
 view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'load'; $('#load').classList.remove('off'); $('#load span').textContent = 'The graphics stopped. Reload the page to carry on.'; });
 sound.set(saved.sound); applyGfx();
 // For the tests: look inside, drive by itself, pick a moment
-window.neoRacing = { rooms, get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
+window.neoRacing = { rooms, get cond() { return cond; }, get rules() { return rules; }, set clock(v) { time = v; weather(); }, get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
 document.fonts.load('16px "NEO Pixel 8"').catch(() => {}).then(() => home()).then(() => {
   requestAnimationFrame(frame);
   // An invite link, or a page that was reloaded while in a room
   const link = new URLSearchParams(location.search), code = (link.get('room') || '').toUpperCase(); if (code) { link.delete('room'); history.replaceState(null, '', location.pathname + (String(link) && '?' + link)); }
   if (code || rooms.net.seat) rooms.start(code);
-  rooms.check().then(up => { if (up && atHome?.isConnected) homeBox(); else if (!up && code) { rooms.stop(); note('Online rooms can’t be reached right now.'); } });
+  rooms.check().then(up => { if (!up && code) { rooms.stop(); note('Online rooms can’t be reached right now.'); } });
 }).catch(e => { console.error(e); $('#load span').textContent = 'Something went wrong while building the track. Try reloading.'; });
