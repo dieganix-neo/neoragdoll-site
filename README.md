@@ -148,7 +148,7 @@ Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.1
 - NEO OS keeps what is open in `sessionStorage['neo-os-open']`, so windows come back after a reload or a visit to another page. Games and big 3D pages come back on the taskbar only, and load when tapped.
 - `404.html` is shown for any address that doesn't exist, also under `/tools/`.
 - `og/<name>.png` (1200 x 630) is the picture shown when an app's link is shared: its card's moving screen, icon and name. A new app needs one.
-- Files with a `?v=` from `stamp.py` are kept by browsers for a week, so never skip the stamp.
+- Files with a `?v=` from `stamp.py` are kept by browsers for a week, so never skip the stamp. It also writes `functions/_lib/stamp.js`: a copy of the site answers `no-store` for any other version, or an old copy could be kept under a new name while a deploy spreads (that broke the flight simulator on 29 December 2026).
 - The Rocket League tracker only looks for the game on a computer once somebody has opened it, because Chrome asks permission for that.
 
 ## How the tools look

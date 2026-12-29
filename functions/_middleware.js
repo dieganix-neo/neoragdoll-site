@@ -1,4 +1,5 @@
 import { gamePage } from './_lib/game-page.js';
+import { STAMP } from './_lib/stamp.js';
 
 // passwords.neoragdoll.co.uk serves only the password manager and its API.
 // tag.neoragdoll.co.uk used to host a game; it now answers 404.
@@ -22,6 +23,8 @@ export async function onRequest({ request, env, next }) {
   if (url.hostname.startsWith('cat.')) return catSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) {
     const res = await next();
+    // While a new version spreads over Cloudflare, an old one can still answer for a new name. Kept for a week, that mixes old and new files, so nobody may keep it.
+    const v = url.searchParams.get('v') || ''; if (request.method === 'GET' && /^\d{14}$/.test(v) && v !== STAMP) { const other = new Response(res.body, res); other.headers.set('cache-control', 'no-store'); return other; }
     // stamp.py gives a changed file a new ?v=, so one version never changes: keep it for a week without asking again
     if (request.method !== 'GET' || res.status !== 200 || !/^\d{14}$/.test(url.searchParams.get('v') || '') || !/\.(js|css|woff2)$/.test(url.pathname)) return res;
     const kept = new Response(res.body, res);
