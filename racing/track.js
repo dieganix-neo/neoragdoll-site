@@ -51,7 +51,7 @@ export function buildTrack(id, quick) {   // quick: only the shape, without the 
   }
   const bend = [...t.h].map((h, i) => turn(t.h[mod(i - 1, n)], t.h[(i + 1) % n]) / (2 * t.gap));
   smooth(bend, 12); t.bend.set(bend);   // left is plus
-  if (quick) return t; raceLine(t);
+  if (!quick) raceLine(t);
   if (t.dirt) {   // a jump in the middle of every straight, steeper on the far side
     for (let i = 70, from = 70; i < n - 60; i++) if (Math.abs(t.bend[i]) > 1 / 120 || i === n - 61) { if (i - from > 25) { const top = Math.round((from + i) / 2); for (let k = -13; k <= 9; k++) t.y[top + k] += t.dirt * (1 + Math.cos(k / (k < 0 ? 13 : 9) * Math.PI)) / 2; (t.jumps ||= []).push(top); } from = i; }
     for (let i = 0; i < n; i++) t.slope[i] = (t.y[(i + 1) % n] - t.y[mod(i - 1, n)]) / (2 * t.gap);

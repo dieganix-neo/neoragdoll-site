@@ -15,6 +15,7 @@ import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace
 import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229024554';
 import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229024554';
 import { cleanShare } from '/racing/share.js?v=20261229024554';
+import { tidyLine, makePoints, check, define } from '/racing/editor.js?v=20261229024554';
 import { makeOnline } from '/racing/online.js?v=20261229024554';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
@@ -117,7 +118,7 @@ async function begin(kind = saved.mode, online = null, event = null) {
     me = addCar(-3, 0, myPaint(), mine()); me.k = myPaint(); me.name = 'You'; drivers.push(makeDriver(.92, 0, 0)); api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
   } else {
     me = addCar(-48, 0, myPaint(), mine()); me.k = myPaint(); me.name = 'You'; me.boost = .35; drivers.push(makeDriver(.92, 0, 0));
-    api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
+    if (!/^[mc]/.test(t.id) || TRACKS[t.id]) api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
     const duel = ev?.duel, own1 = saved.ghost[t.id] && studyGhost(saved.ghost[t.id], saved.best[t.id]); if (duel) ghostData = studyGhost(duel.ghost, duel.score); else if (saved.chase === "mine") ghostData = own1;
     if (!duel && saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
     ghostModel = makeModel('#fff', { ghost: true, look: duel ? { car: duel.car } : mine() }); ghostModel.root.visible = false; scene.add(ghostModel.root);
@@ -336,15 +337,62 @@ async function sendLink(thing, words, b) {   // keeps it on the server, then ope
   const copy = async () => { try { await navigator.clipboard.writeText(url); note('Link copied'); } catch { note('Hold the link below the button to copy it'); } };
   const fresh1 = b.cloneNode(true); b.replaceWith(fresh1); fresh1.addEventListener('click', async () => { if (touching && navigator.share) { try { await navigator.share({ title: 'NEO Racing', text: words, url }); } catch (e) { if (e.name !== 'AbortError') copy(); } } else copy(); }); copy(); return url;
 }
-const challenge = () => { const g = saved.ghost[t.id], ms = saved.best[t.id]; if (!g || !ms) return null; const b = button('Challenge a friend', 'quiet', () => sendLink({ kind: 'ghost', track: t.id, score: ms, ghost: g, car: mine().car, paint: myPaint() }, `Beat my ${clock(ms)} on ${defOf(t.id).name} in NEO Racing`, b)); return b; };
+const challenge = () => { const g = saved.ghost[t.id], ms = saved.best[t.id]; if (!g || !ms) return null; if (t.id[0] === 'm') return el('p', 'mid hint', 'Share the track first, then you can challenge friends on it.'); const b = button('Challenge a friend', 'quiet', () => sendLink({ kind: 'ghost', track: t.id, score: ms, ghost: g, car: mine().car, paint: myPaint() }, `Beat my ${clock(ms)} on ${defOf(t.id).name} in NEO Racing`, b)); return b; };
 async function opened(code) {   // somebody's link
   let d; try { const r = await fetch('/api/race?code=' + encodeURIComponent(code)); d = await r.json(); if (!r.ok) throw Error(d.error); const good = cleanShare(d); if (!good) throw Error('That link isn’t right.'); d = { ...good, name: String(d.name || 'A friend').slice(0, 16), code }; } catch (e) { note(e instanceof TypeError ? 'Can’t reach the server. Check your internet.' : e.message); return; }
-  if (d.kind === 'ghost') duelBox(d);
+  if (d.kind === 'ghost') return duelBox(d);
+  if (check(d.points, d.wide)) return note('That track can’t be driven.'); trackBox({ ...d, id: define('c' + d.code, d), theirs: true });
 }
 async function duelBox(d) {
+  if (d.track[0] === 'c' && d.track.length === 8 && !defOf(d.track)) try { const x = await (await fetch('/api/race?code=' + d.track.slice(1))).json(), good = cleanShare(x); if (good?.kind === 'track' && !check(good.points, good.wide)) define(d.track, { ...good, name: x.name }); } catch {}
   if (/^d\d/.test(d.track)) daily(d.track.slice(1)); const D = defOf(d.track); if (!D) return note('That track isn’t here any more.'); if (where() !== d.track) { course = d.track; return home(() => duelBox(d)); }
   const pic = el('canvas', 'pic'); outline(pic, d.track, 200, 150, 5, '#ffffff', '#0000');
   menu('home', head(`${d.name} challenges you`, homeBox), pic, el('p', 'mid', D.name), el('p', 'sum', clock(d.score)), el('p', 'mid hint', 'Race against the ghost of this lap. Lap after lap, until you beat it.'), button('Race the ghost', 'go', () => begin('trial', null, { kind: 'duel', track: d.track, laps: 0, rules: D.rules || PLAIN, seed: D.seed, duel: d }))); leave = homeBox;
+}
+// ---------- your own tracks ----------
+saved.tracks = (Array.isArray(saved.tracks) ? saved.tracks : []).filter(d => { const good = cleanShare({ ...d, kind: 'track' }); return good && /^[mc]\w+$/.test(d.id) && !check(good.points, good.wide); }); for (const d of saved.tracks) define(d.id, d);
+function myTracks() {
+  const list = el('div', 'rows mine'); for (const d of saved.tracks) { const b = button('', '', () => trackBox(d)), c = el('canvas'); outline(c, d.id, 88, 72, 4, '#ffffff', '#0000'); b.append(c, el('b', '', d.title), el('span', '', `${{ pine: 'Pine', canyon: 'Canyon', aurora: 'Snow' }[d.land]}, ${d.dirt ? 'dirt' : 'tarmac'}${d.name && d.id[0] === 'c' ? `, by ${d.name}` : ''}`)); list.append(b); }
+  menu('home', head('Your tracks', homeBox), saved.tracks.length ? list : el('p', 'hint', 'Draw a loop with your finger and drive it a moment later. You can send it to friends as a link.'), button('Draw a new track', 'go', () => editor())); leave = homeBox;
+}
+function trackBox(d) {
+  if (where() !== d.id || built !== d.id + set.scenery) { course = d.id; return void home(() => trackBox(d)); }
+  const kept = saved.tracks.some(x => x.id === d.id), back = () => { course = null; void home(kept ? () => myTracks() : homeBox); }, pic = el('canvas', 'pic'), row = el('div', 'row'), row2 = el('div', 'row'); outline(pic, d.id, 200, 150, 5, '#ffffff', '#0000');
+  const go = kind => begin(kind, null, { kind: 'own', track: d.id, laps: saved.laps, rules: kind === 'race' ? saved.rules : PLAIN, own: d });
+  const share = button('Share the track', 'quiet', async () => { const url = await sendLink({ ...d, kind: 'track' }, `Drive my track ${d.title} in NEO Racing`, share); if (!url || !kept || d.theirs || d.id[0] === 'c') return; const old = d.id; d.id = 'c' + url.split('/').pop(); d.name ||= saved.name || ''; define(d.id, d); for (const k of ['best', 'ghost']) if (saved[k][old]) { saved[k][d.id] = saved[k][old]; delete saved[k][old]; } course = d.id; t.id = d.id; built = d.id + set.scenery; save(); });
+  row.append(button('Race', 'go', () => go('race')), button('Time trial', 'go net', () => go('trial'))); row.className = 'row two';
+  if (kept) row2.append(button('Change it', 'quiet', () => editor(d)), button('Delete', 'quiet', () => { if (!confirm(`Delete ${d.title}?`)) return; saved.tracks = saved.tracks.filter(x => x !== d); save(); back(); }));
+  else row2.append(button('Keep this track', 'quiet', () => { const { theirs, code, ...keep } = d; void theirs; void code; saved.tracks.unshift(keep); save(); note('It’s in Tracks now'); trackBox(keep); }));
+  menu('home', head(d.title, back), pic, el('p', 'mid', `${(t.length / 1000).toFixed(1)} km of ${d.dirt ? 'dirt' : 'tarmac'}${t.under.length ? ', with a bridge' : ''}${d.theirs && d.name ? `, by ${d.name}` : ''}`), el('p', 'mid hint', saved.best[d.id] ? `Your best ${clock(saved.best[d.id])}` : `Races are ${saved.laps} lap${saved.laps > 1 ? 's' : ''}, as set on the first screen`), row, share, row2); leave = back;
+}
+// The drawing board. raw: the loop as metres, tidied after every stroke.
+function editor(d) {
+  const c = el('canvas', 'board'), x = c.getContext('2d'), SIZE = 1250, say = el('p', 'hint'), now = { line: d ? d.points.map(p => [p[0], p[1]]) : null, land: d?.land || 'pine', dirt: !!d?.dirt, hills: d?.hills ?? 1, tool: d ? 'move' : 'draw', got: null }, undo = []; let stroke = null, grab = null;
+  const at = e => { const b = c.getBoundingClientRect(); return [SIZE / 2 - (e.clientX - b.left) / b.width * SIZE, SIZE / 2 - (e.clientY - b.top) / b.height * SIZE]; }, px = p => [(SIZE / 2 - p[0]) / SIZE * c.width, (SIZE / 2 - p[1]) / SIZE * c.width];   // the same way round as the little maps
+  const path = (pts, w, k, close) => { x.lineWidth = w / SIZE * c.width; x.strokeStyle = k; x.beginPath(); for (const p of pts) x.lineTo(...px(p)); if (close) x.closePath(); x.stroke(); };
+  function paint() {
+    const k = Math.min(3, devicePixelRatio || 1), w = Math.round((c.clientWidth || 480) * k); if (c.width !== w) c.width = c.height = w; x.fillStyle = { pine: '#3f6a35', canyon: '#b9764a', aurora: '#c9d8ee' }[now.land]; x.fillRect(0, 0, w, w); x.strokeStyle = '#0002'; x.lineWidth = 1; x.beginPath(); for (let g = 0; g <= SIZE; g += 125) { const q = g / SIZE * w; x.moveTo(q, 0); x.lineTo(q, w); x.moveTo(0, q); x.lineTo(w, q); } x.stroke(); x.lineJoin = x.lineCap = 'round';
+    if (now.line) { const bad = now.got?.problem; path(now.line, 27, bad ? '#ff4a4a' : '#ffffff', true); path(now.line, 19, now.dirt ? '#7d5f42' : '#3a3d45', true); const p = now.got?.points; if (p && !stroke && !grab) { const a = px(now.shown[0]), b = px(now.shown[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); x.save(); x.translate(...a); x.rotate(h); const s = w / SIZE; x.fillStyle = '#ff8a2b'; x.fillRect(-5 * s, -20 * s, 10 * s, 40 * s); x.beginPath(); x.moveTo(62 * s, 0); x.lineTo(24 * s, -20 * s); x.lineTo(24 * s, 20 * s); x.fill(); x.restore(); } }
+    if (stroke) path(stroke, 16, '#fff', false); if (!now.line && !stroke) { x.fillStyle = now.land === 'aurora' ? '#0b1020' : '#fff'; x.font = `${16 * k}px "NEO Pixel 8"`; x.textAlign = 'center'; x.fillText('Draw a loop here', w / 2, w / 2); }
+  }
+  function build() {   // tidies, checks and says how it went
+    if (now.line) { now.got = makePoints(now.line, now.hills); if (!now.got.problem) { const p = now.got.line, mx = (Math.min(...p.map(q => q[0])) + Math.max(...p.map(q => q[0]))) / 2, mz = (Math.min(...p.map(q => q[1])) + Math.max(...p.map(q => q[1]))) / 2; now.line = p; now.shown = now.got.points.map(q => [q[0] + mx, q[1] + mz]); } }
+    say.textContent = !now.line ? 'One line, all the way round. The start goes on the straightest bit.' : now.got.problem || `${(now.got.long / 1000).toFixed(1)} km${now.got.bridge ? ', with a bridge' : ''}. Ready to drive.`; say.className = now.got?.problem ? 'hint bad' : 'hint'; done.disabled = !now.got?.points; back1.disabled = !undo.length; paint();
+  }
+  const push = () => { undo.push(now.line); if (undo.length > 30) undo.shift(); };
+  c.addEventListener('pointerdown', e => { e.preventDefault(); if (stroke || grab) return; c.setPointerCapture?.(e.pointerId); const p = at(e); if (now.tool === 'draw' || !now.line) stroke = [p]; else { let best = 90, i = -1; now.line.forEach((q, k) => { const v = Math.hypot(q[0] - p[0], q[1] - p[1]); if (v < best) { best = v; i = k; } }); if (i >= 0) { push(); grab = { i, from: p, was: now.line }; } } });
+  c.addEventListener('pointermove', e => { const p = at(e); if (stroke) { const l = stroke.at(-1); if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 8) stroke.push(p); paint(); } else if (grab) { const n = grab.was.length, dx = p[0] - grab.from[0], dz = p[1] - grab.from[1], wide = Math.max(4, Math.round(n / 14)); now.line = grab.was.map((q, k) => { const o = Math.min(mod(k - grab.i, n), mod(grab.i - k, n)); if (o > wide) return q; const f = (1 + Math.cos(o / wide * Math.PI)) / 2; return [q[0] + dx * f, q[1] + dz * f]; }); paint(); } });
+  const end = () => { if (stroke) { const s = stroke; stroke = null; let long = 0; for (let i = 1; i < s.length; i++) long += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); if (long > 500) { push(); now.line = tidyLine(s); move.setTool('move'); } else note('Draw a bigger loop, in one line'); } else if (grab) { grab = null; now.line = tidyLine(now.line); } else return; build(); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end); for (const n of ['touchstart', 'touchmove']) c.addEventListener(n, e => e.preventDefault(), { passive: false });
+  const tools = el('div'), move = { setTool(v) { now.tool = v; tools.replaceChildren(seg([['draw', 'Draw'], ['move', 'Bend it']], v, w => { now.tool = w; })); } }; move.setTool(now.tool);
+  const name = el('input', 'text'); name.maxLength = 20; name.value = d?.title || ''; name.placeholder = 'My track'; name.setAttribute('aria-label', 'The name of the track');
+  const back1 = button('Undo', 'quiet', () => { now.line = undo.pop(); build(); }), turn = button('Turn round', 'quiet', () => { if (now.line) { push(); now.line = now.line.slice().reverse(); build(); } });
+  const done = button('Save and drive', 'go', () => {
+    const good = cleanShare({ kind: 'track', title: name.value, land: now.land, dirt: now.dirt, points: now.got.points }); if (!good) return note('This one can’t be saved.'); const { kind, ...keep } = good; void kind; keep.hills = now.hills; let n = 1; while (saved.tracks.some(q => q.id === 'm' + n) || saved.best['m' + n]) n++; keep.id = 'm' + n; define(keep.id, keep); delete outline[keep.id];
+    if (d) { delete saved.best[d.id]; delete saved.ghost[d.id]; saved.tracks[saved.tracks.indexOf(d)] = keep; } else saved.tracks.unshift(keep); if (saved.tracks.length > 30) saved.tracks.pop(); save(); trackBox(keep);
+  });
+  const side = el('div', 'fine'), two = el('div', 'row'), both = el('div', 'desk'); two.append(back1, turn); side.append(say, line('Tool', tools), line('Land', seg([['pine', 'Pine'], ['canyon', 'Canyon'], ['aurora', 'Snow']], now.land, v => { now.land = v; paint(); })), line('Road', seg([[false, 'Tarmac'], [true, 'Dirt, jumps']], now.dirt, v => { now.dirt = v; paint(); })), line('Hills', seg([[0, 'Flat'], [1, 'Some'], [2, 'Big']], now.hills, v => { now.hills = v; build(); })), line('Name', name), two, done); both.append(c, side);
+  const out = () => { if (now.line && undo.length && !confirm('Leave without saving?')) return; d ? trackBox(d) : myTracks(); }; menu('dim', head(d ? 'Change the track' : 'Draw a track', out), both); $('.box').classList.add('wide', 'editor'); leave = out; build();
 }
 function duelResults() {
   const d = ev.duel, best = lapTimes.length ? Math.min(...lapTimes) : 0, won = best && best < d.score, gap = Math.abs(best - d.score) / 1000, row = el('div', 'row'), back = won && challenge(); if (back) back.textContent = 'Send yours back'; row.append(button('Main menu', 'quiet', () => home()));
@@ -398,7 +446,7 @@ function homeBox() {
   const tracks = el('div', 'tracks'); for (const [id, d] of Object.entries(TRACKS)) { const b = button('', '', async () => { if (saved.track === id) return; saved.track = id; save(); await home(); }, `${d.name}. ${d.about}`), c = el('canvas'); outline(c, id, 104, 88, 4, '#ffffff', '#0000'); b.setAttribute('aria-pressed', id === saved.track); b.append(c, el('b', '', d.name), el('span', '', saved.best[id] ? clock(saved.best[id]) : 'No time yet')); tracks.append(b); }
   rules = drive() === 'race' ? tidy(saved.rules) : PLAIN; weather(); light();
   const more = el('div', 'fine'), go = button('Start', 'go', () => begin(drive())), fill = () => { more.replaceChildren(...(drive() === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5'], [10, '10']], saved.laps, v => { saved.laps = v; save(); })), line('Rules', button(tell(saved.rules, snowy(saved.track)), 'quiet', () => rulesBox(saved.rules, r => { Object.assign(saved.rules, r); save(); }, homeBox)))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')])); };
-  side.append(button('Garage', 'quiet', () => garage()), button('Career', 'quiet', () => career()), button('Events', 'quiet', () => events()));
+  side.append(button('Garage', 'quiet', () => garage()), button('Career', 'quiet', () => career()), button('Events', 'quiet', () => events()), button('Tracks', 'quiet', () => myTracks()));
   two.append(go, button('Race online', 'go net', () => rooms.lobby())); fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial']], drive(), v => { saved.mode = v; save(); fill(); rules = v === 'race' ? tidy(saved.rules) : PLAIN; weather(); light(); })), more, side, two);
 }
 // ---------- events ----------
@@ -425,12 +473,13 @@ function eventResults() {
     menu('dim', head(n ? `${MEDALS[n]} medal` : 'Daily track'), el('p', 'sum', best ? clock(best) : 'No lap yet'), goals(ev.goals, clock), pay, fresh ? saveForm() : saved.best[t.id] ? el('p', 'mid hint', `Your best is ${clock(saved.best[t.id])}`) : null, challenge(), button('Drive again', 'go', again), row); return;
   }
   row.lastChild.remove();
+  if (ev.kind === 'own') { const { own } = ev; row.firstChild.replaceWith(button('Back to the track', 'quiet', () => home(() => trackBox(own)))); if (mode === 'trial') { const best = lapTimes.length ? Math.min(...lapTimes) : 0; list(lapTimes.slice(-6).map((ms, i) => [i + 1, 'Lap', clock(ms)]), -1); menu('dim', head(ev.own.title), el('p', 'sum', best ? clock(best) : 'No lap yet'), saved.best[t.id] ? el('p', 'mid hint', `Your best is ${clock(saved.best[t.id])}`) : null, table, best ? challenge() : null, button('Drive again', 'go', again), row); return; } }
   if (ev.kind === 'drag') {
     const won = at === 1, R = STRIP[strip.round], last = strip.round === STRIP.length - 1; if (!ev.counted) { ev.counted = true; saved.quick = Math.min(saved.quick || 1e9, Math.round(me.done)); if (won) saved.drag = last ? 0 : strip.round + 1; save(); }
     const pay = won ? award('drag', strip.round, 100 + strip.round * 80) : earned(40); list(all.map((c, i) => [i + 1, c.name, c.done ? `${(c.done / 1000).toFixed(2)}s` : 'Still going']), at - 1);
     menu('dim', head(won ? (last ? 'Strip champion!' : 'You win!') : `${R.name} wins`), table, el('p', 'mid hint', `You crossed the line at ${Math.round(me.trap * (saved.units === 'mph' ? 2.237 : 3.6))} ${saved.units}`), pay, button(won && !last ? `Next: ${STRIP[strip.round + 1].name}` : 'Again', 'go', () => begin('drag', null, { ...ev, counted: false, round: won ? (last ? 0 : strip.round + 1) : strip.round })), row); return;
   }
-  const pay = award(t.id, Math.max(0, 4 - at), prize(at, laps, saved.rivals)); let last0 = 0; list(all.map((c, i) => { const ms = c.done || Math.max(last0 + 300, time + (laps * t.n - c.far) * t.gap / 42 * 1000); last0 = ms; return [i + 1, c.name, clock(ms)]; }), at - 1);
+  const pay = ev.kind === 'own' ? earned(Math.round(prize(at, laps, saved.rivals) * Math.min(1, t.length / 2000) / 10) * 10) : award(t.id, Math.max(0, 4 - at), prize(at, laps, saved.rivals)); let last0 = 0; list(all.map((c, i) => { const ms = c.done || Math.max(last0 + 300, time + (laps * t.n - c.far) * t.gap / 42 * 1000); last0 = ms; return [i + 1, c.name, clock(ms)]; }), at - 1);
   menu('dim', head(at === 1 ? 'You win!' : `You came ${NTH[at - 1]}`), table, pay, button('Race again', 'go', again), row);
 }
 // ---------- the garage and the career ----------

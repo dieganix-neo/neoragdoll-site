@@ -114,3 +114,13 @@ test('only whole laps and sane tracks can go behind a link', () => {
   for (const bad of [{ track: '__proto__' }, { score: 20000 }, { ghost: '<b>' }, { kind: 'x' }]) assert.equal(cleanShare({ ...g, ...bad }), null); assert.equal(cleanShare({ ...g, car: 'constructor', paint: 'red' }).car, 'gt');
   const points = Array.from({ length: 8 }, (_, i) => [i * 10.123, i, 5]), t = cleanShare({ kind: 'track', title: '<b>Hi</b>', land: 'moon', points }); assert.equal(t.title, 'bHib'); assert.equal(t.land, 'pine'); assert.equal(cleanShare({ kind: 'track', points: points.map(p => [p[0], NaN, 5]) }), null);
 });
+test('a drawn loop becomes a track you can drive, with a bridge where it crosses', async () => {
+  const D = await import('./editor.js'), loop = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
+  const shapes = { circle: loop(90, a => [300 * Math.sin(a), 300 * Math.cos(a)]), wobbly: loop(140, a => [(330 + 70 * Math.sin(5 * a)) * Math.sin(a), (330 + 70 * Math.sin(5 * a)) * Math.cos(a)]), eight: loop(180, a => [420 * Math.sin(a + .3), 260 * Math.sin(2 * a + .6)]) };
+  for (const [name, raw] of Object.entries(shapes)) for (const hills of [0, 2]) {
+    const m = D.makePoints(D.tidyLine(raw), hills); assert.equal(m.problem, undefined, `${name} ${hills}: ${m.problem}`); assert.equal(!!m.bridge, name === 'eight');
+    const good = cleanShare({ kind: 'track', title: name, land: 'canyon', points: m.points }); assert.ok(good, name); assert.ok(!D.check(good.points, good.wide)); D.define('cTESTING', good); const t = buildTrack('cTESTING'), { times, hits } = drive(t, 1, 1); assert.equal(times.length, 1, name); assert.ok(hits < 3, `${name} hits ${hits}`);
+    if (name === 'eight') { const [{ up, low }] = t.under; assert.ok(t.y[up] - t.y[low] > 5.5, `${t.y[up] - t.y[low]}`); }
+  }
+  delete SPECIAL.cTESTING; assert.ok(D.makePoints(D.tidyLine(loop(60, a => [60 * Math.sin(a), 60 * Math.cos(a)])), 1).problem);
+});
