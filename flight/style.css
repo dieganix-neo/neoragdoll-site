@@ -36,6 +36,9 @@ button:disabled{opacity:.45;cursor:default}
 #toast,#score{width:max-content;max-width:min(560px,100%);padding:8px 16px;text-align:center;background:#0a1026d0;pointer-events:none}
 #score{position:fixed;left:0;right:0;margin:auto}
 #score{top:56px;color:var(--gold);background:none;text-shadow:0 2px 0 #0a1026,2px 0 0 #0a1026,-2px 0 0 #0a1026,0 -2px 0 #0a1026}
+#coach{width:max-content;max-width:min(560px,100%);padding:10px 16px;background:#123a6ee8;box-shadow:inset 0 0 0 1px #5fb4ff}
+.lit{animation:lit 1s infinite}@keyframes lit{50%{box-shadow:inset 0 0 0 4px var(--gold);background-color:#ffd84d50}}
+.licence{display:grid;gap:2px;padding:14px 18px;background:linear-gradient(120deg,#12356b,#2b7fd6);box-shadow:inset 0 0 0 2px #ffd84d}.licence b{font-weight:400;font-size:24px;line-height:32px;color:var(--gold)}
 #radio{width:max-content;max-width:min(560px,100%);padding:6px 14px;background:#0a1026d0;box-shadow:inset 3px 0 0 var(--sky);pointer-events:none}
 #radio b{font-weight:400;color:var(--sky)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
@@ -85,6 +88,8 @@ td:first-child{color:var(--dim)}
 .keys td:first-child{color:var(--gold);white-space:nowrap;padding-right:16px}.keys td:last-child{text-align:left;color:inherit}
 .bar{height:16px;background:#ffffff20}.bar i{display:block;height:100%;width:0;background:var(--red)}
 #chart{width:100%;aspect-ratio:4/3;display:block;touch-action:manipulation;cursor:pointer}
+@media (min-width:701px){#coach,#radio,#toast{max-width:min(560px,calc(100vw - 420px))}}
+.picks .job{text-align:left}
 @media (max-width:700px){#notes{top:216px}}
 @media (max-width:700px),(max-height:480px){
   #stick{width:136px;height:136px}#stick i{inset:42px}

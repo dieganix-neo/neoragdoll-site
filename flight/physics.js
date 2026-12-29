@@ -62,7 +62,7 @@ function step(a, dt, world, easy) {
   const line = s.zero + s.lift * alpha + s.flapLift * a.flap, over = Math.max(0, Math.abs(alpha - .02) - s.stall), gone = 1 - Math.exp(-over * over * 220);
   let CL = line * (1 - gone) + gone * Math.sin(2 * alpha) * .75; const CD = s.drag + s.induced * CL * CL + s.flapDrag * a.flap + gone * 1.1 * Math.sin(alpha) ** 2 + .5 * beta * beta;
   const lost = (hurt.left + hurt.right) / 2; CL *= 1 - .4 * lost - .3 * a.ice;
-  let drag = CD + .05 * lost + .035 * a.ice + (s.folds ? .018 * a.gear : 0) + (!a.ground && a.brake ? .055 : 0); if (a.ground && a.wheels > 1 && a.brake && a.throttle < .1) { CL *= .25; drag += s.power ? .03 : .22; }                 // spoilers: the weight goes on the wheels, so they can brake
+  let drag = CD + (s.power && !s.rotor && hurt.engine >= 1 ? .02 : 0) + .05 * lost + .035 * a.ice + (s.folds ? .018 * a.gear : 0) + (!a.ground && a.brake ? .055 : 0); if (a.ground && a.wheels > 1 && a.brake && a.throttle < .1) { CL *= .25; drag += s.power ? .03 : .22; }                 // spoilers: the weight goes on the wheels, so they can brake
   a.stalled = !s.rotor && over > 0 && V > 8 && a.wheels < 2;
   const agl = a.p[1] - world.height(a.p[0], a.p[2]); if (agl < 12) CL *= 1 + .1 * (1 - agl / 12);            // the cushion of air near the ground
   const F = [0, 0, 0];
