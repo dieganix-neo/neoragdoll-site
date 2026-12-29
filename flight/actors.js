@@ -1,11 +1,11 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=20261229020150';
+import * as S from '/flight/shaders.js?v=20261229021028';
 import '/flight/fleet.js';
-import { PLANE_SHAPES, ring, Shape } from '/flight/models.js?v=20261229020150';
-import { corners } from '/flight/scene.js?v=20261229020150';
-import { Weather } from '/flight/sky.js?v=20261229020150';
-import { Cockpit } from '/flight/cockpit.js?v=20261229020150';
-import { mul, clamp } from '/flight/gfx.js?v=20261229020150';
+import { PLANE_SHAPES, ring, Shape } from '/flight/models.js?v=20261229021028';
+import { corners } from '/flight/scene.js?v=20261229021028';
+import { Weather } from '/flight/sky.js?v=20261229021028';
+import { Cockpit } from '/flight/cockpit.js?v=20261229021028';
+import { mul, clamp } from '/flight/gfx.js?v=20261229021028';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };

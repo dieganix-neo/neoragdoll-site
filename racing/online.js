@@ -1,18 +1,19 @@
 // Racing other people: the list of rooms, the room itself, and what the cars tell each other.
 // Every player drives their own car and says where it is a dozen times a second. main.js draws the others.
-import { TRACKS } from '/racing/track.js?v=20261229020150';
-import { tidy, tell } from '/racing/weather.js?v=20261229020150';
-import { makeNet, awake } from '/racing/net.js?v=20261229020150';
+import { TRACKS } from '/racing/track.js?v=20261229021028';
+import { tidy, tell } from '/racing/weather.js?v=20261229021028';
+import { tidyLook } from '/racing/garage.js?v=20261229021028';
+import { makeNet, awake } from '/racing/net.js?v=20261229021028';
 
 const EVERY = 80, LATE = 60;   // ms between two messages about the car; seconds to finish after the winner
 const near = info => ({ track: Object.hasOwn(TRACKS, info?.track) ? info.track : 'pine', laps: [1, 3, 5, 10].includes(info?.laps) ? info.laps : 3, rules: tidy(info?.rules), seed: Number.isInteger(info?.seed) ? Math.abs(info.seed) % 1e4 : 1 });
 export function makeOnline(g) {
   const { el, button, seg, line, head, menu, saved, save, note, PAINTS } = g;
   let room = null, rooms = null, list = null, fill = null, joining = '', sent = 0, first = 0, called = false;
-  const who = () => ({ name: saved.name || '', look: { paint: saved.paint } });
+  const who = () => ({ name: saved.name || '', look: g.look() });
   const net = makeNet(who, (t, m) => HEAR[t]?.(m));
   const isHost = () => room?.host === net.id, person = id => room?.people.find(p => p.id === id);
-  const paint = p => PAINTS[p?.look?.paint] || PAINTS[p?.id % PAINTS.length] || PAINTS[0];
+  const paint = p => tidyLook(p?.look).hex || PAINTS[p?.look?.paint] || PAINTS[p?.id % PAINTS.length] || PAINTS[0];
 
   const HEAR = {
     hi() { if (joining) net.send('join', { code: joining }); else if (!room && list) net.send('watch', { on: true }); },
@@ -27,7 +28,7 @@ export function makeOnline(g) {
       if (race) { for (const c of g.cars) if (c.id !== net.id && !person(c.id) && !c.left) { c.left = c.gone = true; if (!c.done) note(`${c.name} left the race`); } g.refresh(); if (!room.racing && !race.final) { race.final = true; g.finish(); } return; }
       enter(!had || had.code !== room.code);
     },
-    go(m) { fill = list = null; first = 0; called = false; sent = 0; g.begin('race', { at: m.at, info: near(m.info), racers: m.racers.map(id => ({ id, name: person(id)?.name || 'Guest', k: paint(person(id)) })) }); },
+    go(m) { fill = list = null; first = 0; called = false; sent = 0; g.begin('race', { at: m.at, info: near(m.info), racers: m.racers.map(id => ({ id, name: person(id)?.name || 'Guest', k: paint(person(id)), look: tidyLook(person(id)?.look) })) }); },
     x(m) {
       const c = g.race && g.cars.find(c => c.id === m.f), d = m.d; if (!c || c === g.me || !Array.isArray(d) || d.length !== 12 || !d.every(Number.isFinite) || c.net && d[0] <= c.net.ms) return;
       const [ms, x, z, y, h, vx, vz, spin, steer, far, bits, done] = d; c.net = { ms, x, z, y, h, vx, vz, spin, steer, far, slide: !!(bits & 1), boost: !!(bits & 2), brake: bits & 4 ? 1 : 0, gas: bits & 8 ? 1 : 0, air: !!(bits & 16) };
@@ -57,7 +58,7 @@ export function makeOnline(g) {
     if (!room) return api.lobby(); list = null;
     const top = head('', () => { net.send('leave'); room = null; back(); }), code = el('div', 'code'), people = el('ul', 'people'), rules = el('div', 'fine rules'), foot = el('div', 'fine'), count = el('p', 'hint'); let was = '';
     const url = el('p', 'hint link'); code.append(el('b'), button('Copy link', 'quiet', copy), ...(g.touching && navigator.share ? [button('Share', 'quiet', share)] : [])); top.lastChild.setAttribute('aria-label', 'Leave the room');
-    menu('home', top, code, url, count, people, nameLine(), line('Paint', g.paints(() => net.send('me', { look: { paint: saved.paint } }))), rules, foot); g.leave(null);
+    menu('home', top, code, url, count, people, nameLine(), line('Paint', g.paints(() => net.send('me', { look: g.look() }))), rules, foot); g.leave(null);
     fill = () => {
       if (!room || !people.isConnected) return; const host = isHost(), here = room.people.filter(p => !p.away).length;
       g.show(room.info.rules); top.firstChild.textContent = host ? 'Your room' : `${person(room.host)?.name || 'A'}’s room`; code.firstChild.textContent = room.code; url.textContent = link().replace('https://', ''); count.textContent = `${room.open ? 'Anyone can join' : 'Invite only'}, ${room.people.length} of ${room.most} here`;

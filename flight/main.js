@@ -1,16 +1,16 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229020150';
-import { Quality } from '/flight/quality.js?v=20261229020150';
-import { Actors } from '/flight/actors.js?v=20261229020150';
-import { islands } from '/flight/islands.js?v=20261229020150';
-import { london } from '/flight/london.js?v=20261229020150';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229020150';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229020150';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229020150';
-import { CABINS } from '/flight/cockpit.js?v=20261229020150';
-import { Hud } from '/flight/hud.js?v=20261229020150';
-import { Sound } from '/flight/sound.js?v=20261229020150';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229020150';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229021028';
+import { Quality } from '/flight/quality.js?v=20261229021028';
+import { Actors } from '/flight/actors.js?v=20261229021028';
+import { islands } from '/flight/islands.js?v=20261229021028';
+import { london } from '/flight/london.js?v=20261229021028';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229021028';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229021028';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229021028';
+import { CABINS } from '/flight/cockpit.js?v=20261229021028';
+import { Hud } from '/flight/hud.js?v=20261229021028';
+import { Sound } from '/flight/sound.js?v=20261229021028';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229021028';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };

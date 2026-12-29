@@ -1,7 +1,7 @@
 // Builds a track in 3D: ground, road, kerbs, barriers, trees and everything beside the road. All of it is made
 // here from numbers; there are no model or picture files. The shapes always come out the same for a track.
-import * as T from '/vendor/three-racing.js?v=20261229020150';
-import { mod, roadHeight, place, WET } from '/racing/track.js?v=20261229020150';
+import * as T from '/vendor/three-racing.js?v=20261229021028';
+import { mod, roadHeight, place, WET } from '/racing/track.js?v=20261229021028';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a + (b - a) * f;
 export const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -29,15 +29,15 @@ function noiseMap() {   // r, g: a slope to roughen the light with; b, a: two si
 // kind: ground, road, or nothing. Adds the light of the lamps, a haze that is brighter towards the sun, and the detail of the surface.
 export function dress(m, kind = '', extra = {}) {
   shared.uNoise.value ||= noiseMap();
-  m.customProgramCacheKey = () => kind + (extra.lamp ? 'l' : '') + (extra.water ? 'w' : '');
+  m.customProgramCacheKey = () => kind + (extra.lamp ? 'l' : '') + (extra.water ? 'w' : '') + (extra.stripe ? 's' : '');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, extra.uniforms);
-    s.vertexShader = 'varying vec3 vW;\n' + (extra.lamp ? 'attribute float lamp; varying float vLamp;\n' : '') + (kind === 'road' ? 'attribute vec3 road; varying vec3 vRoad;\n' : '') + s.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+    s.vertexShader = 'varying vec3 vW;\n' + (extra.stripe ? 'varying vec3 vO;\n' : '') + (extra.lamp ? 'attribute float lamp; varying float vLamp;\n' : '') + (kind === 'road' ? 'attribute vec3 road; varying vec3 vRoad;\n' : '') + s.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
       vec4 ww = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         ww = instanceMatrix * ww;
       #endif
-      vW = (modelMatrix * ww).xyz;` + (extra.lamp ? 'vLamp = lamp;' : '') + (kind === 'road' ? 'vRoad = road;' : ''));
+      vW = (modelMatrix * ww).xyz;` + (extra.stripe ? 'vO = position;' : '') + (extra.lamp ? 'vLamp = lamp;' : '') + (kind === 'road' ? 'vRoad = road;' : ''));
     const colour = kind === 'ground' ? `
       vec4 n1 = texture2D(uNoise, vW.xz * .021), n2 = texture2D(uNoise, vW.xz * .19); float far0 = smoothstep(160., 20., length(vW - cameraPosition));
       diffuseColor.rgb *= .62 + .5 * n1.a + .3 * (n1.b - .5) + (n2.b - .5) * .55 * far0; diffuseColor.rgb *= 1. - .3 * uWet;` : kind === 'road' ? `
@@ -55,8 +55,8 @@ export function dress(m, kind = '', extra = {}) {
     const normal = kind === 'ground' ? 'vec2 g1 = texture2D(uNoise, vW.xz * .05).rg - .5, g2 = texture2D(uNoise, vW.xz * .37).rg - .5; normal = normalize(normal + (viewMatrix * vec4(-(g1.x * .7 + g2.x * .9 * far0), 0., -(g1.y * .7 + g2.y * .9 * far0), 0.)).xyz * uBump);'
       : kind === 'road' ? 'vec2 g1 = texture2D(uNoise, vW.xz * 1.1).rg - .5; normal = normalize(normal + (viewMatrix * vec4(-g1.x, 0., -g1.y, 0.)).xyz * .3 * far0 * (1. - pud * .97) * (1. - uWet * .5)); if (pud > .01) { vec2 g2 = texture2D(uNoise, vW.xz * .9 + vec2(0., uTime * .35)).rg + texture2D(uNoise, vW.zx * 1.3 - vec2(uTime * .4, 0.)).rg - 1.; normal = normalize(normal + (viewMatrix * vec4(-g2.x, 0., -g2.y, 0.)).xyz * .05 * pud * far0); }'
       : extra.water ? 'vec2 g1 = texture2D(uNoise, vW.xz * .012 + uTime * .006).rg + texture2D(uNoise, vW.zx * .031 - uTime * .011).rg - 1.; normal = normalize(normal + (viewMatrix * vec4(-g1.x, 0., -g1.y, 0.)).xyz * .16);' : '';
-    s.fragmentShader = `varying vec3 vW; uniform sampler2D uNoise; uniform float uWet; uniform sampler2D uWater; uniform float uTime, uLamp, uWide, uLength, uBump; uniform vec3 uLampCol, uSunDir, uSunGlow;\n` + (extra.lamp ? 'varying float vLamp;\n' : '') + (kind === 'road' ? 'varying vec3 vRoad;\n' : '') + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>' + colour).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
+    s.fragmentShader = `varying vec3 vW; uniform sampler2D uNoise; uniform float uWet; uniform sampler2D uWater; uniform float uTime, uLamp, uWide, uLength, uBump; uniform vec3 uLampCol, uSunDir, uSunGlow;\n` + (extra.stripe ? 'varying vec3 vO; uniform vec3 uStripe;\n' : '') + (extra.lamp ? 'varying float vLamp;\n' : '') + (kind === 'road' ? 'varying vec3 vRoad;\n' : '') + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>' + colour + (extra.stripe ? '\nfloat so = abs(vO.x), sw = fwidth(so) + .002; diffuseColor.rgb = mix(diffuseColor.rgb, uStripe, smoothstep(.09 - sw, .09 + sw, so) * smoothstep(.31 + sw, .31 - sw, so) * step(.03, vColor.g) * step(.45, vO.y));' : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (kind === 'road' ? 'material.specularColorBlended = max(material.specularColorBlended, vec3(uWet * .09 + pud * .5));' : ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (extra.lamp ? 'totalEmissiveRadiance += diffuseColor.rgb * uLampCol * vLamp * uLamp' + (kind === 'road' ? ' * 2.4' : '') + ';' : ''))
       .replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', `

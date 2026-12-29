@@ -98,7 +98,7 @@ function autoMask(current) {
   pixels.drawImage(surface,0,0,inferenceSize,inferenceSize);
   const buffer = pixels.getImageData(0,0,inferenceSize,inferenceSize).data.buffer;
   return new Promise((resolve,reject) => {
-    worker ??= new Worker('/background-worker.js?v=20261229020150', {type:'module'});
+    worker ??= new Worker('/background-worker.js?v=20261229021028', {type:'module'});
     worker.onmessage = ({data}) => {
       if (data.status) { if (current===version) status.textContent = data.status; return; }
       if (data.error) reject(new Error(data.error));
