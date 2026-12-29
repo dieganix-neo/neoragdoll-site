@@ -98,3 +98,4 @@ td:first-child{color:var(--dim)}
   #power{height:min(176px,44vh);width:56px}#extras{left:calc(var(--l) + 64px);width:72px}#extras.two{width:152px}
   .card{padding:16px;gap:10px}
 }
+.pad-on #touch{display:none!important} /* a controller has all of these (gamepad.js) */

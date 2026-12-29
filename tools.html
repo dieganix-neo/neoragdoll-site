@@ -274,6 +274,12 @@ WebPort=49124</pre><button type="button" class="rl-btn quiet" id="rl-copy-ini">C
 <dialog id="reaction-dialog" class="sp themed" aria-labelledby="reaction-title"><div class="dialog-head"><h2 id="reaction-title">Reaction time test</h2><form method="dialog"><button aria-label="Close reaction time test">×</button></form></div><div class="sp-app"></div></dialog><script type="module" src="/reaction-test.js?v=20261229023327"></script>
 <dialog id="cps-dialog" class="sp themed" aria-labelledby="cps-title"><div class="dialog-head"><h2 id="cps-title">CPS test</h2><form method="dialog"><button aria-label="Close CPS test">×</button></form></div><div class="sp-app"></div></dialog><script type="module" src="/cps-test.js?v=20261229023327"></script>
 <dialog id="chess-dialog" class="themed" aria-labelledby="chess-title"><div class="dialog-head"><h2 id="chess-title">Chess</h2><form method="dialog"><button aria-label="Close chess">×</button></form></div><div class="ch-app"></div></dialog><script src="/tool-marks.js?v=20261229023327"></script><script src="/tools-links.js?v=20261229023327"></script>
+<script type="module">
+// Controllers on this page: walk through the apps and any open app. Games add their own scene, which goes first.
+import { scene } from '/gamepad.js?v=20261229023327';
+const open = () => [...document.querySelectorAll('dialog[open]')].pop();
+queueMicrotask(() => scene({ active: () => !document.querySelector('#chess-dialog[open],#reaction-dialog[open],#cps-dialog[open]'), root: () => open() || document.body, back() { open()?.querySelector('.dialog-head button:is(.dismiss,#close,form button)')?.click(); }, controls: () => [['arrows', 'Choose'], ['a', 'Open'], ['b', 'Back'], ['look', 'Scroll']] }));
+</script>
 <script type="module" src="/tools-glass.js?v=20261229023327"></script>
 <script type="module" src="/chess-tool.js?v=20261229023327"></script></body>
 </html>

@@ -3,11 +3,21 @@
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
 import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261229023327';
 import { forget } from '/games/kit.js?v=20261229023327';
+import { pad as controller, scene, hints } from '/gamepad.js?v=20261229023327';
 
 const LOAD = {
   blocks: () => import('/games/blocks.js?v=20261229023327'), snake: () => import('/games/snake.js?v=20261229023327'), 2048: () => import('/games/2048.js?v=20261229023327'),
   minesweeper: () => import('/games/minesweeper.js?v=20261229023327'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261229023327'), 'deep-miner': () => import('/games/deep-miner.js?v=20261229023327'),
   'caped-cat': () => import('/games/caped-cat.js?v=20261229023327'),
+};
+// Controllers: which button is which key of the game, and what the help says. The arrows and the left stick are always the arrows.
+const HANDS = {
+  blocks: { keys: { up: 'go', a: 'turn', b: 'KeyZ', x: 'hold', y: 'hold', lb: 'hold', rb: 'turn' }, says: [['arrows', 'Move'], ['a', 'Turn'], ['b', 'Turn back'], ['up', 'Drop'], ['x', 'Hold']] },
+  snake: { keys: {}, says: [['arrows', 'Turn']] }, 2048: { keys: {}, says: [['arrows', 'Slide the gems']] },
+  minesweeper: { keys: { a: 'go', x: 'KeyF', y: 'KeyF' }, says: [['arrows', 'Move'], ['a', 'Open'], ['x', 'Flag'], ['menu', 'New game and levels']] },
+  'flappy-cat': { keys: { a: 'go', b: 'go', x: 'go', y: 'go', rt: 'go', rb: 'go' }, says: [['a', 'Flap']] },
+  'deep-miner': { keys: {}, says: [['arrows', 'Dig that way']] },
+  'caped-cat': { keys: { up: null, a: 'go', x: 'hit', y: 'shoot', rt: 'shoot', b: 'dash', rb: 'dash', lb: 'dash' }, stick: 'free', says: [[['stick', 'arrows'], 'Move'], ['a', 'Jump'], ['x', 'Attack'], [['y', 'rt'], 'Shoot'], ['b', 'Dash'], [['down', 'x'], 'In the air: dive']] },
 };
 const app = document.getElementById('app'), own = document.documentElement.dataset.game, id = own || location.pathname.split('/')[3] || '';   // a game with an address of its own says its name on the page
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -30,6 +40,7 @@ function list() {
     grid.append(a);
   }
   app.className = 'list'; app.append(grid);
+  scene({ root: () => [app, document.querySelector('.top')], back() { location.href = '/tools'; }, controls: () => [['arrows', 'Choose'], ['a', 'Play'], ['b', 'Back to All Apps']] });
   const paint = now => { arts.forEach((c, i) => window.neoCards.paint(c, c.dataset.art, now, i * 1.7)); if (!still) requestAnimationFrame(paint); };
   document.fonts.load('8px "NEO Pixel 8"').finally(() => requestAnimationFrame(paint));
 }
@@ -90,7 +101,7 @@ async function play() {
   const host = {
     touch, held: new Set(), sound, el, button, quiet: () => !!saved.mute, token: () => token, best: () => saved.best[board] || 0,
     resume(old) { asked++; token = old || null; }, began: begin,
-    buzz() { try { navigator.vibrate?.(15); } catch {} },
+    buzz() { controller.rumble(.5, .7, 110); try { navigator.vibrate?.(15); } catch {} },
     toast(text) { toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on'); },
     stats(list) {
       const best = saved.best[board], all = best === undefined ? list : [...list, ['Best', shown(board, best)]];
@@ -122,11 +133,11 @@ async function play() {
     game.reset(mode, again); fit(); dirty = true; ended = 0;
     if (game.home) { state = 'menu'; uncover(); game.home(); }
     else if (game.instant) { state = 'play'; uncover(); if (!token && !game.board && !(game.once && !again && localStorage.getItem('neo-2048'))) begin(); hint(); }
-    else { state = 'ready'; over.className = 'over on ready'; over.replaceChildren(el('p', '', game.how), el('p', 'blink', touch ? 'Tap to start' : 'Press a key to start')); act = null; }
+    else { state = 'ready'; over.className = 'over on ready'; over.replaceChildren(el('p', 'no-pad', game.how), hints(HANDS[id].says), el('p', 'blink no-pad', touch ? 'Tap to start' : 'Press a key to start'), el('p', 'blink pad-only', 'Press a button to start')); act = null; }
     pauseButton.hidden = !!game.quiet;
     wake();
   }
-  function hint() { if (!saved.seen?.[id]) { (saved.seen ||= {})[id] = 1; save(); host.toast(game.how); } }
+  function hint() { if (!saved.seen?.[id]) { (saved.seen ||= {})[id] = 1; save(); host.toast(controller.on ? HANDS[id].says.map(([, does]) => does).join(', ') + '. The View or Create button shows how' : game.how); } }
   function start() { if (state !== 'ready') return; state = 'play'; uncover(); begin(); wake(); }
   function pause() {
     if (state !== 'play' || game.quiet) return;
@@ -263,6 +274,18 @@ async function play() {
     press(key, e.repeat);
   });
   addEventListener('keyup', e => host.held.delete(KEYS[e.code] || e.code));
+
+  // ---------- a controller ----------
+  let barOpen = false;   // Minesweeper and 2048 have no pause, so Menu goes to the buttons around the board
+  const hand = HANDS[id], keyOf = n => n in hand.keys ? hand.keys[n] : ['left', 'right', 'up', 'down'].includes(n) ? n : null;
+  scene({
+    stick: hand.stick || 'one', repeat: id === 'minesweeper', controls: () => [...hand.says, ['menu', id === 'minesweeper' ? 'Buttons and levels' : 'Pause']].filter(([k], i, all) => all.findIndex(q => q[0] === k) === i),
+    root() { if (state !== 'play') barOpen = false; return barOpen ? [bar, pad, document.querySelector('.top')] : state === 'play' || state === 'ready' || state === 'ending' || state === 'load' ? null : [over, bar, pad, document.querySelector('.top')]; },
+    play(n, again) { if (n === 'menu') { if (state === 'play') { if (game.quiet) barOpen = true; else pause(); } else if (state === 'ready') start(); return; } const key = keyOf(n); if (key) press(key, again); else if (state === 'ready' && !again) start(); },
+    release(n) { const key = keyOf(n); if (key) host.held.delete(key); },
+    back() { if (barOpen) barOpen = false; else if (state === 'board') leave(); else if (state === 'pause') carryOn(); },
+    pause() { if (!game?.quiet) pause(); },
+  });
 
   // ---------- fingers and the mouse ----------
   let finger = null, swipe = null;

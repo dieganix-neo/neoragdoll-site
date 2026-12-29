@@ -1,6 +1,7 @@
 // What the reaction time test and the CPS test share: the frame around them (stage, results,
 // leaderboard), taps that work with several fingers at once, the graph and the leaderboard form.
 import { average } from '/speed-rules.js?v=20261229023327';
+import { scene, hints } from '/gamepad.js?v=20261229023327';
 
 export const read = (key, fallback) => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key)) }; } catch { return { ...fallback }; } };
 export const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
@@ -122,6 +123,24 @@ export function speedTool({ dialog, opener, unit, scoreName, boards, press, open
     });
     return form;
   }
+
+  // ---------- a controller ----------
+  // While testing every big button is a tap; the bar above is only reached with the buttons below, so nothing is hit by accident
+  const busy = () => /^(run|wait|go)$/.test(dialog.dataset.state), taps = ['a', 'x', 'lt', 'rt'], close = () => dialog.querySelector('.dialog-head form button').click();
+  const says = () => [[taps.slice(0, 2), 'Tap'], ['y', 'Leaderboard'], ...(bar.querySelector('.sp-chips') ? [[['lb', 'rb'], 'Seconds']] : []), ['b', 'Close']];
+  bar.append(hints(says().slice(0, 1)));
+  scene({
+    active: () => dialog.open, controls: says,
+    root: () => view === 'play' ? null : view === 'board' ? board : [results, bar],
+    first: () => view === 'results' ? results.querySelector('.sp-again') : null,
+    play(n, again, at) {
+      if (taps.includes(n)) { const r = stage.getBoundingClientRect(); return press(at, r.left + r.width / 2, r.top + r.height / 2); }
+      if (busy()) return;
+      if (n === 'b') close(); else if (n === 'y') openBoard();
+      else if (n === 'lb' || n === 'rb') { const all = [...bar.querySelectorAll('.sp-chip')], i = all.findIndex(b => b.getAttribute('aria-pressed') === 'true'); all[i + (n === 'lb' ? -1 : 1)]?.click(); }
+    },
+    back() { if (view === 'board') back(); else show('play'); },
+  });
 
   // ---------- opening and closing ----------
   opener.addEventListener('click', () => { if (!dialog.open) dialog.showModal(); show('play'); });

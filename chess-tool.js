@@ -10,6 +10,7 @@ import { explain, acceptance } from '/chess-explain.js?v=20261229023327';
 import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20261229023327';
 import { createPuzzles } from '/chess-puzzles.js?v=20261229023327';
 import { sound } from '/chess-sound.js?v=20261229023327';
+import { scene, pad } from '/gamepad.js?v=20261229023327';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');
@@ -600,5 +601,33 @@ openBtn.addEventListener('click', () => {
   requestAnimationFrame(layout);
 });
 dlg.addEventListener('close', () => { setMode('home'); engine.stop(); trainer.stop(); });
+
+// A controller is either on the board, moving a square around, or among the buttons. It goes to the
+// board by itself when it is your move for the first time, and Y swaps.
+let here = null, onBoard = false, seen = '', could = false;
+const across = n => { const [x, y] = board.xy(here), [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[n]; board.point(here = board.sqAt((x + dx + 8) % 8, (y + dy + 8) % 8)); };
+const arrow = left => dispatchEvent(new KeyboardEvent('keydown', { key: left ? 'ArrowLeft' : 'ArrowRight' }));
+scene({
+  active: () => dlg.open, repeat: true, stick: 'one',
+  root() {
+    const can = mode !== 'home' && mode !== 'review' && !!board.opts.canMove?.();
+    if (mode !== seen) { seen = mode; onBoard = can; here = null; } else if (can && !could) onBoard = true;
+    could = can; const there = onBoard && mode !== 'home' && boardEl.getClientRects().length > 0;
+    here ||= board.orientation === 'white' ? 'e2' : 'e7'; board.point(there && pad.on ? here : null);
+    return !board.promo.hidden ? board.promo : there ? null : [app, head];
+  },
+  place: () => mode + (panel.querySelector('.primary')?.textContent || ''),
+  first: () => !board.promo.hidden ? null : app.querySelector('.ch-panel .primary') || app.querySelector('.ch-panel button'),
+  play(n, again) {
+    if (['left', 'right', 'up', 'down'].includes(n)) return across(n);
+    if (n === 'lb' || n === 'rb') return arrow(n === 'lb');
+    if (again) return;
+    if (n === 'a') { if (board.opts.canMove?.() || board.selected) board.tap(here); else onBoard = false; }
+    else if (n === 'b' && board.selected) board.select(null); else if (n === 'b' || n === 'y' || n === 'menu') onBoard = false;
+  },
+  extra(n) { if (n === 'y' && mode !== 'home') onBoard = true; else if (n === 'lb' || n === 'rb') arrow(n === 'lb'); },
+  back() { if (!board.promo.hidden) board.promo.querySelector('.x').click(); else head.querySelector('form button').click(); },
+  controls: () => [['arrows', 'Move around'], ['a', 'Pick up and put down'], ['b', 'Let go, or back'], ['y', 'Board or buttons'], [['lb', 'rb'], 'Move back and forward']],
+});
 
 window.neoChess = { mode: () => mode };

@@ -145,3 +145,5 @@ body:not(.asking) #dock{transform:translateY(130%);opacity:0;pointer-events:none
 .short #card{padding:14px 20px}.short #card h2{font-size:28px;line-height:30px;margin:4px 0}.short .hint{display:none}.short #dock{padding-bottom:18px}.short #echo{bottom:calc(100% + 18px)}
 .short #badge{width:72px;height:72px}.short #tier{font-size:40px}.short #others{margin-top:10px}.short #said{margin-top:6px}.short #points{margin-top:4px}.short #flavour{margin-top:4px}.short #next{margin-top:12px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* The keyboard for controllers covers the bottom, so the clock and what the sonar says move above it */
+.pad-typing #dock{bottom:calc(272px + env(safe-area-inset-bottom));padding-bottom:12px}

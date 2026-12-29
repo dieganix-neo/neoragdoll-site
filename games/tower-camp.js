@@ -90,6 +90,7 @@ function open(host, snd, s, cat) {
   const fresh = button(old ? 'New climb' : 'Enter the tower', old ? '' : 'fill', () => { snd.play('stairs'); s.run = null; cat.start(); });
   if (old) go.append(button(`Carry on: floor ${old.floor}`, 'fill', () => { snd.play('stairs'); cat.start(old); })); go.append(fresh);
   const keys = host.touch ? null : el('p', 'keys', 'A D move, Space jump, J hit, K shoot, Shift dash. Hold S in the air and hit to dive.');
+  if (keys) keys.classList.add('no-pad');
   host.menu('camp', title, purse, tabs, list, go, keys); fill(); host.enter(go.firstChild);
 }
 

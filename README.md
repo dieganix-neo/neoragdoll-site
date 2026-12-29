@@ -68,6 +68,18 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 
 Tests: `node --test games/games.test.mjs`.
 
+## Controllers
+
+`gamepad.js` gives every game a PS5, PS4 or Xbox controller through the browser's Gamepad API: it tells them apart by their id, draws the right buttons, walks through menus, vibrates, and has a keyboard on the screen for names and Krillion. Nothing happens until a button is pressed; touch, mouse or keys hide it again.
+
+- A game imports `scene` and tells it which menu is open (`root`), what the buttons do while playing (`play`, `release`), what goes back, and its list of controls. The comment above `scene` has the rest. Sticks and triggers are read from `pad`, vibration is `pad.rumble`, and `key('a')` is a button as a picture that follows the controller.
+- Menus need nothing extra if they are real buttons, links and inputs inside `root`. The first `.fill` or `.go` button is where a menu starts.
+- The mini games' buttons are in `HANDS` (`games/shell.js`); a new game needs a line there.
+- View or Create opens the controls, with a choice of button names for when the browser gets the controller wrong (Steam and DS4Windows say every controller is an Xbox one) and a switch for vibration. Kept in `localStorage['neo-pad']`.
+- Only the page in front listens, so of the windows in NEO OS it is the active one.
+
+Tests: `node --test gamepad.test.mjs`.
+
 ## Flight Simulator
 
 `/tools/flight-simulator` is the page in `flight/`, drawn with WebGL 2 and no library. Two places: the Ragdoll Islands (invented, made from numbers each time) and east London (the tiles of `/tools/city`, lit by the simulator's own sky).

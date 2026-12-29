@@ -139,6 +139,7 @@ export class Board {
     if (this.check) add(this.check, 'check');
     for (const d of this.dots || []) add(d.sq, d.capture ? 'cap' : 'dot');
     if (this.hover) add(this.hover, 'hover');
+    if (this.cursor) add(this.cursor, 'cursor');
     this.markLayer.innerHTML = marks.join('');
   }
   setHighlights(list) { this.highlights = list; this.renderMarks(); }
@@ -203,6 +204,15 @@ export class Board {
     this.dots = sq ? this.opts.legalMoves(sq).map(m => ({ sq: m.to, capture: !!this.pieces.get(m.to) || m.flags?.includes('e') })) : [];
     this.renderMarks();
   }
+  // One press on a square, without dragging: pick a piece up, put it down or let go of it
+  tap(sq) {
+    if (!this.promo.hidden) return;
+    const from = this.selected;
+    if (from && this.dots.some(d => d.sq === sq)) { this.select(null); this.tryMove(from, sq); }
+    else this.select(sq !== from && this.movable(sq) ? sq : null);
+  }
+  // The square a controller points at
+  point(sq) { if (this.cursor !== sq) { this.cursor = sq; this.renderMarks(); } }
   bindPointer() {
     const root = this.root;
     let drag = null;

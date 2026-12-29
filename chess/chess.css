@@ -326,3 +326,4 @@ body #chess-dialog .dialog-head{margin-bottom:0}
   #chess-dialog .dialog-head .copy-link{margin-left:auto}
   .ch-card{padding:12px}
 }
+.cb-mark.cursor{box-sizing:border-box;border:max(3px,.6cqw) solid #ffd84d;box-shadow:0 0 0 2px #000a,inset 0 0 0 2px #000a;z-index:2}
