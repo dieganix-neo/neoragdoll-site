@@ -75,6 +75,8 @@ Tests: `node --test games/games.test.mjs`.
 - `physics.js` flies the planes, `missions.js` has the ring courses and landings, `land.js` the shape of the islands. These three import nothing, so tests can use them. `land-worker.js` works the islands out in pieces.
 - `gfx.js` holds light by the hour, shadows, glow and the quality levels; `shaders.js` everything the graphics card runs. `quality.js` times a few real frames at the start to pick a level, then gives way when frames come late.
 - `scene.js` draws ground, things, lamps and clouds; `islands.js` and `london.js` fill it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
+- A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
+- `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
 - `london.js` changes the text of `city/app/shaders.js` to relight it. After changing those shaders, check East London here too.
 - Leaderboards are the games' ones: `flight-islands`, `flight-london`, `flight-landing` in `games/rules.js`. Settings and bests are in `localStorage['neo-flight']`.

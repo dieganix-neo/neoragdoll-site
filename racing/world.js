@@ -1,7 +1,7 @@
 // Builds a track in 3D: ground, road, kerbs, barriers, trees and everything beside the road. All of it is made
 // here from numbers; there are no model or picture files. The shapes always come out the same for a track.
-import * as T from '/vendor/three-racing.js?v=20261229015019';
-import { mod, roadHeight, place } from '/racing/track.js?v=20261229015019';
+import * as T from '/vendor/three-racing.js?v=20261229015541';
+import { mod, roadHeight, place } from '/racing/track.js?v=20261229015541';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a + (b - a) * f;
 export const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
