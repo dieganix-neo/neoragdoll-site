@@ -1,6 +1,6 @@
 // The drawing machine: programs, light by the hour, shadows, and turning light into a picture.
-import * as S from '/flight/shaders.js?v=20261229011218';
-import { noise as smooth } from '/flight/land.js?v=20261229011218';
+import * as S from '/flight/shaders.js?v=20261229011448';
+import { noise as smooth } from '/flight/land.js?v=20261229011448';
 export const rad = Math.PI / 180, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };

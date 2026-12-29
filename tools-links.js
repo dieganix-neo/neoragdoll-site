@@ -30,7 +30,7 @@
   function showApp(slug, name) {
     const box = document.createElement('dialog'), steps = neoApps.steps(slug);
     box.id = 'app-dialog'; box.className = 'themed'; box.setAttribute('aria-label', name); box.dataset.c = 'cyan';
-    box.innerHTML = `<div class="dialog-head"><form method="dialog"><button class="tool-back" aria-label="Back to Tools"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></form><h2></h2></div>
+    box.innerHTML = `<div class="dialog-head"><form method="dialog"><button class="tool-back" aria-label="Back to All Apps"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></form><h2></h2></div>
       <div class="panel"><p>${neoApps.about(slug)}</p>${neoApps.ways(slug).map(([to, words], i) => `<a class="go${i ? ' quiet' : ''}" href="${to}">${words}</a>`).join('')}</div>
       ${steps.length ? `<div class="panel" data-c="gold"><h3>First time on a Mac</h3><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>` : ''}`;
     box.querySelector('h2').textContent = name;
@@ -90,7 +90,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'copy-link';
-      b.setAttribute('aria-label', 'Copy a link to this tool');
+      b.setAttribute('aria-label', 'Copy a link to this app');
       b.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span>Copy link</span>';
       b.addEventListener('click', async () => {
         const label = b.querySelector('span');
@@ -108,7 +108,7 @@
       // The close button becomes a back arrow at the start of the top bar.
       head.prepend(close.closest('form') || close);
       close.classList.add('tool-back');
-      close.setAttribute('aria-label', 'Back to Tools');
+      close.setAttribute('aria-label', 'Back to All Apps');
       close.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     }
   }

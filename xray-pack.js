@@ -399,7 +399,7 @@ function start() {
     build();
   })().catch(() => {
     started = null;
-    root.replaceChildren(el('p', 'xp-none', 'The blocks didn’t load. Check your connection, then open this tool again.'));
+    root.replaceChildren(el('p', 'xp-none', 'The blocks didn’t load. Check your connection, then open this app again.'));
   });
   return started;
 }
