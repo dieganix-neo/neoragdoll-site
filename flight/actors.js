@@ -1,8 +1,8 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=1';
-import { PLANE_SHAPES, ring } from '/flight/models.js?v=1';
-import { corners } from '/flight/scene.js?v=1';
-import { mul, clamp } from '/flight/gfx.js?v=1';
+import * as S from '/flight/shaders.js?v=20261229011158';
+import { PLANE_SHAPES, ring } from '/flight/models.js?v=20261229011158';
+import { corners } from '/flight/scene.js?v=20261229011158';
+import { mul, clamp } from '/flight/gfx.js?v=20261229011158';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };

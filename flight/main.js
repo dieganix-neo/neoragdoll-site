@@ -1,14 +1,14 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=1';
-import { Quality } from '/flight/quality.js?v=1';
-import { Actors } from '/flight/actors.js?v=1';
-import { islands } from '/flight/islands.js?v=1';
-import { london } from '/flight/london.js?v=1';
-import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=1';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=1';
-import { Hud } from '/flight/hud.js?v=1';
-import { Sound } from '/flight/sound.js?v=1';
-import { BOARDS, shown, better } from '/games/rules.js?v=1';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229011158';
+import { Quality } from '/flight/quality.js?v=20261229011158';
+import { Actors } from '/flight/actors.js?v=20261229011158';
+import { islands } from '/flight/islands.js?v=20261229011158';
+import { london } from '/flight/london.js?v=20261229011158';
+import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229011158';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229011158';
+import { Hud } from '/flight/hud.js?v=20261229011158';
+import { Sound } from '/flight/sound.js?v=20261229011158';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229011158';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };

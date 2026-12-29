@@ -1,6 +1,6 @@
-import { badge } from '/krillion/art.js?v=20261229010513';
-import { makeScene, SCALE } from '/krillion/scene.js?v=20261229010513';
-import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229010513';
+import { badge } from '/krillion/art.js?v=20261229011158';
+import { makeScene, SCALE } from '/krillion/scene.js?v=20261229011158';
+import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229011158';
 
 const $ = id => document.getElementById(id), body = document.body;
 const SECONDS = 25, PROMPTS = 7;

@@ -1,8 +1,8 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js and london.js fill it in.
-import * as S from '/flight/shaders.js?v=1';
-import { THINGS } from '/flight/models.js?v=1';
-import { clamp, mix, dot } from '/flight/gfx.js?v=1';
-import { seeded } from '/flight/land.js?v=1';
+import * as S from '/flight/shaders.js?v=20261229011158';
+import { THINGS } from '/flight/models.js?v=20261229011158';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261229011158';
+import { seeded } from '/flight/land.js?v=20261229011158';
 
 const SQUARE = 1024, G = 64;                             // things are kept in squares of this many metres; a net of G by G covers one
 export class Scene {
