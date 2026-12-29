@@ -1,21 +1,22 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229013251';
-import { Quality } from '/flight/quality.js?v=20261229013251';
-import { Actors } from '/flight/actors.js?v=20261229013251';
-import { islands } from '/flight/islands.js?v=20261229013251';
-import { london } from '/flight/london.js?v=20261229013251';
-import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229013251';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229013251';
-import { Hud } from '/flight/hud.js?v=20261229013251';
-import { Sound } from '/flight/sound.js?v=20261229013251';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229013251';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229014215';
+import { Quality } from '/flight/quality.js?v=20261229014215';
+import { Actors } from '/flight/actors.js?v=20261229014215';
+import { islands } from '/flight/islands.js?v=20261229014215';
+import { london } from '/flight/london.js?v=20261229014215';
+import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229014215';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229014215';
+import { CABINS } from '/flight/cockpit.js?v=20261229014215';
+import { Hud } from '/flight/hud.js?v=20261229014215';
+import { Sound } from '/flight/sound.js?v=20261229014215';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229014215';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const touch = matchMedia('(any-pointer: coarse)').matches, COVER = [1, .6, .5], WIND = [0, 3.5, 8], coarseKeys = !matchMedia('(any-pointer: fine)').matches;
 let gfx, quality, actors, scene, hud, a = null, state = 'load', job = null, time = 0, shake = 0, lastTouch = null, airborne = 0, smoking = false, bigMap = false, pullUp = false, watching = null, toastTimer;
-const scenes = {}, sound = new Sound(), cam = { p: [0, 50, 0], dir: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], ahead: [0, 0, -1], fov: 1 }, look = { yaw: 0, pitch: 0, held: null, at: 0, x: 0, y: 0 };
+const scenes = {}, sound = new Sound(), cam = { p: [0, 50, 0], dir: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], ahead: [0, 0, -1], fov: 1 }, look = { lever: null, yaw: 0, pitch: 0, held: null, at: 0, x: 0, y: 0 };
 const keys = new Set(), stick = [0, 0], drag = { stick: null, power: null }; let braking = false;
 sound.volume = S.volume;
 
@@ -108,9 +109,14 @@ for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEve
 const power = $('power'), lever = e => { const b = power.getBoundingClientRect(); let v = clamp(1 - (e.clientY - b.y - 12) / (b.height - 24)); if (v < .04) v = 0; if (v > .97) v = 1; if (a) { a.throttle = v; draws(); } };
 power.addEventListener('pointerdown', e => { e.preventDefault(); drag.power = e.pointerId; power.setPointerCapture(e.pointerId); lever(e); }); power.addEventListener('pointermove', e => { if (e.pointerId === drag.power) lever(e); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) power.addEventListener(k, e => { if (e.pointerId === drag.power) drag.power = null; });
 $('flaps').onclick = flaps; $('look').onclick = nextView; $('smoke').onclick = smokes; $('menu').onclick = () => pause(); $('mapzone').onclick = () => chart();
-$('brake').addEventListener('pointerdown', e => { e.preventDefault(); braking = !braking; sound.tap(); draws(); }); $('brake').addEventListener('keydown', e => { if (e.code === 'Enter') { braking = !braking; draws(); } });
-const view = $('view'); view.addEventListener('pointerdown', e => { if (look.held !== null) return; sound.wake(); look.held = e.pointerId; look.x = e.clientX; look.y = e.clientY; view.setPointerCapture(e.pointerId); });
-view.addEventListener('pointermove', e => { if (e.pointerId !== look.held) return; look.yaw += (e.clientX - look.x) * .005 * (S.view === 'cockpit' ? -1 : 1); look.pitch = clamp(look.pitch + (e.clientY - look.y) * .004, -1.2, 1.2); look.x = e.clientX; look.y = e.clientY; look.at = performance.now(); }); for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, e => { if (e.pointerId === look.held) look.held = null; });
+const brakes = () => { braking = !braking; sound.tap(); draws(); }, gears = () => {}; $('brake').addEventListener('pointerdown', e => { e.preventDefault(); brakes(); }); $('brake').addEventListener('keydown', e => { if (e.code === 'Enter') { braking = !braking; draws(); } });
+/** In the cockpit a finger on a lever pulls it: the power slides, the others switch. */
+function lookAt(e) {
+  const f = innerHeight / 2 / Math.tan(cam.fov / 2); let best = 44, hit = null; for (const q of actors.cockpit.handles(a)) { const p = rotate(a.q, q.p).map((v, i) => v + a.p[i] - cam.p[i]), dot = d => p[0] * d[0] + p[1] * d[1] + p[2] * d[2], z = dot(cam.ahead); if (z < .05) continue; const d = Math.hypot(innerWidth / 2 + dot(cam.right) / z * f - e.clientX, innerHeight / 2 - dot(cam.up) / z * f - e.clientY); if (d < best) { best = d; hit = q.id; } }
+  if (hit === 'power') look.lever = 'power'; else if (hit) ({ flaps, brake: brakes, gear: gears })[hit]?.();
+}
+const view = $('view'); view.addEventListener('pointerdown', e => { if (look.held !== null) return; sound.wake(); look.held = e.pointerId; look.x = e.clientX; look.y = e.clientY; view.setPointerCapture(e.pointerId); if (S.view === 'cockpit' && state === 'fly') lookAt(e); });
+view.addEventListener('pointermove', e => { if (e.pointerId !== look.held) return; if (look.lever) { a.throttle = clamp(a.throttle - (e.clientY - look.y) / Math.max(90, innerHeight * .2)); if (a.throttle < .02) a.throttle = 0; look.y = e.clientY; draws(); return; } look.yaw += (e.clientX - look.x) * .005 * (S.view === 'cockpit' ? -1 : 1); look.pitch = clamp(look.pitch + (e.clientY - look.y) * .004, -1.2, 1.2); look.x = e.clientX; look.y = e.clientY; look.at = performance.now(); }); for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, e => { if (e.pointerId === look.held) look.held = look.lever = null; });
 addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); }); document.addEventListener('gesturestart', e => e.preventDefault());
 const USED = /^(Key[WASDQEFVBMTRP]|Arrow|Shift|Space|Escape)/;
 addEventListener('keydown', e => {
@@ -123,11 +129,12 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'fly') pause(); });
 
 // ---------------------------------------------------------------- cameras
+const head = { g: 0 };
 function aim(dt) {
   const q = a.q, f = rotate(q, [0, 0, -1]), up = rotate(q, [0, 1, 0]); let p, dir, top; cam.near = .5; actors.inside = false;
   if (look.held === null && performance.now() - look.at > 1200 && S.view !== 'orbit') { look.yaw *= Math.exp(-dt * 3); look.pitch *= Math.exp(-dt * 3); } look.yaw = ((look.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   if (state === 'home') { const s = PLANES[a.kind].cam, t = performance.now() / 1000 * .12 + 2.3 + look.yaw, y = .24 + look.pitch * .4; p = [a.p[0] + Math.cos(t) * s * .82, a.p[1] + s * clamp(y, .02, 1), a.p[2] + Math.sin(t) * s * .82]; p[1] = Math.max(p[1], scene.height(p[0], p[2]) + .7); const wide = gfx.W / gfx.H > 1.1; dir = unit([a.p[0] - p[0], a.p[1] + (wide ? .2 : -2.4) - p[1], a.p[2] - p[2]]); if (wide) { const r = unit(cross(dir, [0, 1, 0])); dir = unit(dir.map((v, i) => v - r[i] * .24)); } top = [0, 1, 0]; cam.fov = .95; }
-  else if (S.view === 'cockpit' && !a.hidden) { const r = rotate(q, [1, 0, 0]), y = clamp(-look.yaw, -2.4, 2.4), t = clamp(-look.pitch, -1, 1.2); p = rotate(q, a.spec.eye).map((v, i) => v + a.p[i]); const c = Math.cos(y), s = Math.sin(y), h = f.map((v, i) => v * c + r[i] * s); dir = unit(h.map((v, i) => v * Math.cos(t) + up[i] * Math.sin(t))); dir = unit(dir.map((v, i) => v - up[i] * .10)); top = up; cam.near = .12; actors.inside = true; cam.fov = 1.12; }
+  else if (S.view === 'cockpit' && !a.hidden) { const r = rotate(q, [1, 0, 0]), y = clamp(-look.yaw, -2.4, 2.4), t = clamp(-look.pitch, -1, 1.2); p = rotate(q, a.spec.eye).map((v, i) => v + a.p[i]); const c = Math.cos(y), s = Math.sin(y), h = f.map((v, i) => v * c + r[i] * s); dir = unit(h.map((v, i) => v * Math.cos(t) + up[i] * Math.sin(t))); dir = unit(dir.map((v, i) => v - up[i] * .15)); head.g += (clamp(a.load - 1, -2, 6) - head.g) * Math.min(1, dt * 5); const bump = a.wheels ? Math.min(a.speed / 40, 1) * .0025 : a.stalled ? .006 : 0; p = p.map((v, i) => v - up[i] * (head.g * .008 + (Math.random() - .5) * bump)); top = up; cam.near = .06; actors.inside = true; cam.fov = 1.12; }
   else if (S.view === 'tower' && !a.hidden) {
     const far = watching && Math.hypot(a.p[0] - watching[0], a.p[1] - watching[1], a.p[2] - watching[2]); if (!watching || far > 520) { const v = Math.max(a.speed * 3.4, 45), r = unit([a.v[2], 0, -a.v[0]]), s = a.speed < 5 ? unit([f[2], 0, -f[0]]) : r; watching = [a.p[0] + a.v[0] / Math.max(a.speed, 1) * v + s[0] * 24, a.p[1] + a.v[1] * 3 + 3, a.p[2] + a.v[2] / Math.max(a.speed, 1) * v + s[2] * 24]; watching[1] = Math.max(watching[1], scene.height(watching[0], watching[2]) + 2.2); }
     p = watching; const d = [a.p[0] - p[0], a.p[1] - p[1], a.p[2] - p[2]]; dir = unit(d); top = [0, 1, 0]; cam.fov = clamp(26 / Math.hypot(...d), .16, 1.05);
@@ -158,7 +165,8 @@ let still = false; const box = { x: 0, y: 0, w: 0, h: 0 };
 function hudding() {
   const w = innerWidth, h = innerHeight, small = w < 700 || h < 480; hud.size(w, h); box.w = small ? 110 : 176; box.h = small ? 90 : 144; box.x = w - box.w - 16; box.y = 12; const z = $('mapzone').style; z.left = box.x + 'px'; z.top = box.y + 'px'; z.width = box.w + 'px'; z.height = box.h + 'px';
   let target = null; if (state === 'fly' && job) { if (job.kind === 'rings') { const g = actors.gates[actors.next]; if (g) target = { p: g.p, gates: actors.gates, next: actors.next }; $('score').textContent = `Ring ${actors.next + 1} of ${actors.gates.length}   ${job.time.toFixed(1)}s`; } else { target = lastTouch ? null : { p: job.near, word: 'Runway' }; $('score').textContent = `Landing ${job.n + 1} of 3   ${job.total} points`; } $('score').hidden = false; }
-  hud.draw({ a: state === 'fly' || state === 'pause' ? a : null, scene, view: S.view, cam, target, touch: !$('touch').hidden, map: S.map, box, time: performance.now() / 1000, pullUp }); if (S.count && state !== 'load') { hud.x.textAlign = 'left'; hud.text(fpsText, 16, state === 'home' ? 16 : 84, 8, '#4fd46b'); }
+  if (actors.inside) Object.assign(actors.cockpit.more, { scene, pullUp, clock: clock(S.live ? hourNow() : S.hour), extra: target ? { gates: target.gates, next: target.next } : {} });
+  hud.draw({ glass: actors.inside && CABINS[a?.kind]?.glass === 'jet', a: state === 'fly' || state === 'pause' ? a : null, scene, view: S.view, cam, target, touch: !$('touch').hidden, map: S.map, box, time: performance.now() / 1000, pullUp }); if (S.count && state !== 'load') { hud.x.textAlign = 'left'; hud.text(fpsText, 16, state === 'home' ? 16 : 84, 8, '#4fd46b'); }
 }
 
 // ---------------------------------------------------------------- menus
@@ -226,4 +234,4 @@ const sorry = e => { console.error(e); state = 'load'; sheet(`<h2>${e?.message =
 (async () => {
   try { hud = new Hud($('hud')); gfx = new Gfx(view); quality = new Quality(gfx, S); actors = new Actors(gfx); document.fonts?.load('16px "NEO Pixel 8"'); view.addEventListener('webglcontextlost', e => { e.preventDefault(); sorry(new Error('The device stopped the 3D view.')); }); await home(); requestAnimationFrame(t => { last = t; frame(t); }); } catch (e) { sorry(e); }
 })();
-window.neoFlight = { S, force: null, go: () => nextLanding(), get a() { return a; }, get job() { return job; }, get state() { return state; }, get scene() { return scene; }, get actors() { return actors; }, gfx: () => gfx, quality: () => quality, start, tick, drawing, home, world, cam, LEVELS, ORDER, set stateTo(v) { state = v; } };
+window.neoFlight = { S, look, force: null, go: () => nextLanding(), get a() { return a; }, get job() { return job; }, get state() { return state; }, get scene() { return scene; }, get actors() { return actors; }, gfx: () => gfx, quality: () => quality, start, tick, drawing, home, world, cam, LEVELS, ORDER, set stateTo(v) { state = v; } };
