@@ -1,12 +1,13 @@
 // The leaderboard of typetest.neoragdoll.co.uk, in the same KV namespace as the videos.
-//   typetest:score:<seconds>:<name>   nothing inside; the score is in the key's metadata, so one list() reads a board
+//   typetest:score:<seconds>:<name>:<wpm>:<time>   one score; a lower one never replaces a higher one (_lib/scores.js)
 //   typetest:rate:<visitor>           how many scores a visitor saved this hour (a hash, gone after an hour)
 //   typetest:secret                   signs the start time of each test
 // The server signs when a test starts and works the speed out itself, so a score can't be sent faster than
 // it could be typed. Someone determined can still fake a believable score: the typing happens in their browser.
+import { board, keep } from '../_lib/scores.js';
 import { TIMES, wpm, accuracy } from '../../typetest/engine.js';
 
-const SHOWN = 50, KEPT = 200, PER_HOUR = 15, MAX_WPM = 250, MIN_ACCURACY = 75;
+const SHOWN = 50, PER_HOUR = 15, MAX_WPM = 250, MIN_ACCURACY = 75;
 const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 export const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
@@ -23,17 +24,8 @@ export async function sign(env, text) {
   return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
 }
 
-async function board(env, secs) {
-  const all = [];
-  let cursor;
-  do {
-    const page = await env.VIDEOS.list({ prefix: prefix(secs), cursor });
-    for (const k of page.keys) if (k.metadata) all.push({ key: k.name, ...k.metadata });
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return all.sort((a, b) => b.wpm - a.wpm || b.acc - a.acc || a.at - b.at);
-}
-const shown = all => all.slice(0, SHOWN).map(({ key, ...score }) => score);
+const order = (a, b) => b.wpm - a.wpm || b.acc - a.acc || a.at - b.at;
+const shown = all => all.slice(0, SHOWN);
 
 // Free KV allows 1,000 list() calls a day, so a board is reused for half a minute.
 const cacheKey = (request, secs) => new Request(new URL(`/api/typetest?time=${secs}`, request.url));
@@ -46,7 +38,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!TIMES.includes(secs)) return json({ error: 'No such leaderboard.' }, 400);
   const cached = await caches.default.match(cacheKey(request, secs));
   if (cached) return json(await cached.json());
-  const scores = shown(await board(env, secs));
+  const scores = shown(await board(env.VIDEOS, prefix(secs), order));
   waitUntil(remember(request, secs, scores));
   return json({ scores });
 }
@@ -97,18 +89,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   await env.VIDEOS.put(rateKey, String(used + 1), { expirationTtl: 3600 });
 
   // One line per name on each board: the best one stays.
-  const key = prefix(secs) + encodeURIComponent(name.toLowerCase());
-  let all = await board(env, secs);
-  const before = all.find(s => s.key === key);
-  const better = !before || score.wpm > before.wpm;
-  if (better) {
-    const entry = { name, ...score, at: Date.now() };
-    all = [...all.filter(s => s.key !== key), { key, ...entry }].sort((a, b) => b.wpm - a.wpm || b.acc - a.acc || a.at - b.at);
-    if (all.findIndex(s => s.key === key) < KEPT) await env.VIDEOS.put(key, '', { metadata: entry });
-    const dropped = all.splice(KEPT).filter(s => s.key !== key).slice(0, 10);
-    waitUntil(Promise.all(dropped.map(s => env.VIDEOS.delete(s.key))));
-  }
+  const { all, rank, better, best, beaten } = await keep(env.VIDEOS, prefix(secs), order, { name, ...score, at: Date.now() }, score.wpm);
+  waitUntil(Promise.all(beaten.map(k => env.VIDEOS.delete(k))));
   const scores = shown(all);
   waitUntil(remember(request, secs, scores));
-  return json({ scores, rank: all.findIndex(s => s.key === key) + 1, better, best: better ? score.wpm : before.wpm });
+  return json({ scores, rank, better, best: best.wpm });
 }

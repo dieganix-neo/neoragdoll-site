@@ -3,7 +3,7 @@
 Static site plus Cloudflare Pages Functions, hosted on Cloudflare Pages.
 
 - `index.html`, `tools.html` and the `.js` files are the site.
-- `functions/api/videos/[[path]].js` handles "Share a video" uploads and playback.
+- `functions/api/videos/[[path]].js` handles "Share a video" uploads and playback. Uploading needs the password in the Pages secret `UPLOAD_PASSWORD` (set it in Cloudflare, then redeploy; without it uploads are off). Never write it in this public repository. Locally, put it in `.dev.vars`.
 - `functions/v/[id].js` is the watch page for a shared video.
 - Videos are stored in Workers KV (binding name `VIDEOS`) and are deleted automatically 7 days after upload. Max 200 MB each.
 
@@ -17,15 +17,17 @@ Tests: `node --test 2fa/totp.test.mjs` checks the codes against the RFC 6238 tes
 
 ## Typing test
 
-`typetest/` is the typing test at typetest.neoragdoll.co.uk (also `/typetest/` on the main site and previews). `functions/api/typetest.js` keeps its leaderboard in the same KV namespace: one key per name and test length, `typetest:score:<seconds>:<name>`. Delete a key to remove a score. Previews share the live leaderboard.
+`typetest/` is the typing test at typetest.neoragdoll.co.uk (also `/typetest/` on the main site and previews). `functions/api/typetest.js` keeps its leaderboard in the same KV namespace: one key per score, `typetest:score:<seconds>:<name>:<wpm>:<time>`. Delete a name's keys to remove its score. Previews share the live leaderboard.
 
-Tests: `node --test typetest/engine.test.mjs`.
+Every leaderboard saves through `functions/_lib/scores.js`, which only adds keys and shows each name's best, so a lower score can't replace a higher one even while KV is catching up. Use it for any new leaderboard.
+
+Tests: `node --test typetest/engine.test.mjs scores.test.mjs`.
 
 `krillion/` is the rarest-answer game at krillion.neoragdoll.co.uk (also `/krillion/`). Prompts and answers are in `krillion-src/lists.txt`; `krillion-src/build.py` measures how common each answer is and writes `functions/_lib/krillion-bank.js`. Finished dives are counted in KV under `kriilion:` (its first spelling); previews only read. Tests: `node --test krillion/rules.test.mjs`.
 
 ## Reaction time and CPS tests
 
-`/tools/reaction-test` (`reaction-test.js`) and `/tools/cps-test` (`cps-test.js`) share `speed-tests.js`, `speed-tests.css` and the rules in `speed-rules.js`. `functions/api/speed.js` keeps their leaderboards in KV: one key per name and board, `speed:score:<reaction or cps-seconds>:<name>`. Delete a key to remove a score. Previews share the live leaderboards.
+`/tools/reaction-test` (`reaction-test.js`) and `/tools/cps-test` (`cps-test.js`) share `speed-tests.js`, `speed-tests.css` and the rules in `speed-rules.js`. `functions/api/speed.js` keeps their leaderboards in KV: one key per score, `speed:score:<reaction or cps-seconds>:<name>:<score>:<time>`. Delete a name's keys to remove its score. Previews share the live leaderboards.
 
 Tests: `node --test speed-rules.test.mjs`.
 
@@ -52,7 +54,7 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 `games/` holds the mini games behind the Games folder of NEO OS and `/tools/games/<name>`. `shell.js` is the frame around every game (size, start, pause, keys, fingers, sounds, leaderboard); each game is one file that only knows its own rules and drawing. `logic.js` has the rules that can be tested, `kit.js` the pixel and gem drawing.
 
 - Add a game: a file in `games/`, a line in `GAMES` and `BOARDS` (`rules.js`) and in `LOAD` (`shell.js`), a `game(...)` line in `os.js`, an icon and a small screen in `tools-cards.js` (both named `game-<name>`), and `sitemap.xml`.
-- `functions/api/games.js` keeps the leaderboards in KV: one key per name and board, `games:score:<board>:<name>`. Delete a key to remove a score. Previews share the live leaderboards.
+- `functions/api/games.js` keeps the leaderboards in KV: one key per score, `games:score:<board>:<name>:<score>:<time>`. Delete a name's keys to remove its score. Previews share the live leaderboards.
 
 ### Tower of the Caped Cat
 
@@ -73,6 +75,8 @@ Tests: `node --test games/games.test.mjs`.
 - `physics.js` flies the planes, `missions.js` has the ring courses and landings, `land.js` the shape of the islands. These three import nothing, so tests can use them. `land-worker.js` works the islands out in pieces.
 - `gfx.js` holds light by the hour, shadows, glow and the quality levels; `shaders.js` everything the graphics card runs. `quality.js` times a few real frames at the start to pick a level, then gives way when frames come late.
 - `scene.js` draws ground, things, lamps and clouds; `islands.js` and `london.js` fill it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
+- A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
+- `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
 - `london.js` changes the text of `city/app/shaders.js` to relight it. After changing those shaders, check East London here too.
 - Leaderboards are the games' ones: `flight-islands`, `flight-london`, `flight-landing` in `games/rules.js`. Settings and bests are in `localStorage['neo-flight']`.
