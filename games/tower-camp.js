@@ -1,9 +1,9 @@
 // The camp between two climbs: what the cat owns, the shop, and the cards you pick after each floor.
 // Progress is kept on this device. The game also lives at cat.neoragdoll.co.uk, and a page can't read what
 // another address keeps, so the small part (coins and what was bought) is copied in a cookie both can see.
-import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261229011158';
-import { CAPES } from '/games/tower-cape.js?v=20261229011158';
-import { ARMOUR, paint, weapon, turned } from '/games/tower-art.js?v=20261229011158';
+import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261229011218';
+import { CAPES } from '/games/tower-cape.js?v=20261229011218';
+import { ARMOUR, paint, weapon, turned } from '/games/tower-art.js?v=20261229011218';
 
 const KEY = 'neo-caped-cat', FRESH = () => ({ at: 0, coins: 0, stats: {}, levels: { sword: 1, bow: 1 }, main: 'sword', side: 'bow', cape: 'red', capes: ['red'], armour: 'none', armours: ['none'], best: 0, runs: 0, kills: 0 });
 let saved;

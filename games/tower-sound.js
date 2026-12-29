@@ -1,7 +1,7 @@
 // The sounds of the tower and its band. Every instrument is a cat (tower-meow.js): meows sing the tune,
 // a choir of ooohs holds the chords, short mews run up and down, a fast purr is the bass, hisses and paws are the drums.
-import * as cat from '/games/tower-meow.js?v=20261229011158';
-import { RATE, hz, SONGS } from '/games/tower-meow.js?v=20261229011158';
+import * as cat from '/games/tower-meow.js?v=20261229011218';
+import { RATE, hz, SONGS } from '/games/tower-meow.js?v=20261229011218';
 
 // Keeps every sound that was made. A sound is written down as [which voice, how]; a worker makes it, or this page does.
 export function voices(ctx, worker) {
@@ -39,7 +39,7 @@ export function band(ctx, out, store = voices(ctx)) {
 
 export function sound(host) {
   let ctx, master, sfx, music, cats, song = null, wanted = null, turn = 0, shift = 0, at = 0, n = 0, heat = 1, timer = 0, resting = false, hummer = null; const last = {}, noises = {}; let store;
-  const crew = () => { try { return new Worker('/games/tower-meow-worker.js?v=20261229011158', { type: 'module' }); } catch { return null; } };
+  const crew = () => { try { return new Worker('/games/tower-meow-worker.js?v=20261229011218', { type: 'module' }); } catch { return null; } };
   function wake() {
     if (ctx) { if (ctx.state !== 'running' && !resting) ctx.resume().catch(() => {}); return; }
     try {
