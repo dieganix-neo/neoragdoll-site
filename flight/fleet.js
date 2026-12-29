@@ -1,5 +1,5 @@
 // More planes, as lists of parts like the ones in models.js.
-import { Shape, oval, wheel, blades, disc, PLANE_SHAPES } from '/flight/models.js?v=20261229021947';
+import { Shape, oval, wheel, blades, disc, PLANE_SHAPES } from '/flight/models.js?v=20261229023327';
 const WHITE = '#dfe2e8', RED = '#e01822', INK = '#1a2036', DARK = '#15171c', STEEL = '#aeb4bf', GLASS = '#0e1c28';
 const hull = (st, seg) => st.map(q => oval(q, seg)), shift = (rings, x, y = 0, z = 0) => rings.map(r => r.map(p => [p[0] + x, p[1] + y, p[2] + z]));
 /** Both wings with their flaps and ailerons, and a tail. root, tip: [x, y, z of the front, depth]. */

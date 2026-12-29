@@ -70,7 +70,7 @@ async function open() {
   const mine = ++opening;
   wire();
   try {
-    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261229021947'), import('/world-map-mobs.js?v=20261229021947'), import('/world-map-hud.js?v=20261229021947')]);
+    const [viewCode, mobCode, hudCode] = await Promise.all([import('/world-map-view.js?v=20261229023327'), import('/world-map-mobs.js?v=20261229023327'), import('/world-map-hud.js?v=20261229023327')]);
     if (mine !== opening) return;
     code = { ...viewCode, ...mobCode, ...hudCode };
     view = new code.WorldView($('.wm-canvas'), API, files);
@@ -80,7 +80,7 @@ async function open() {
     await view.load();
     if (mine !== opening) return;
     controls();
-    import('/world-map-chat.js?v=20261229021947').then(c => { if (mine === opening) chat = c.startChat($('.wm-chat'), { players: () => players.map(p => p.name) }); }).catch(() => {});
+    import('/world-map-chat.js?v=20261229023327').then(c => { if (mine === opening) chat = c.startChat($('.wm-chat'), { players: () => players.map(p => p.name) }); }).catch(() => {});
     running = true;
     requestAnimationFrame(frame);
     const q = new URLSearchParams(location.pathname.startsWith('/tools/world-map') ? location.search : '');

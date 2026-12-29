@@ -1,9 +1,9 @@
 // The inside of every plane: a cabin in 3D, levers that move and can be pulled, and a panel of working instruments.
 // Everything here is measured in metres from the pilot's eye (x right, y up, -z ahead). README, "Flight Simulator".
-import * as S from '/flight/shaders.js?v=20261229021947';
-import { Shape } from '/flight/models.js?v=20261229021947';
-import { Hud } from '/flight/hud.js?v=20261229021947';
-import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261229021947';
+import * as S from '/flight/shaders.js?v=20261229023327';
+import { Shape } from '/flight/models.js?v=20261229023327';
+import { Hud } from '/flight/hud.js?v=20261229023327';
+import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261229023327';
 
 const BLACK = '#14161b', PANEL = '#39404e', GREY = '#5c6370', LIGHT = '#8d929c', RED = '#e01822', STEEL = '#aeb4bf', WHITE = '#e8eaf0', HAZARD = '#ffd84d';
 /** half: half the panel's width. roof: a closed cabin. grip: what you steer with. glass: screens in place of dials. */
