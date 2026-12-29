@@ -1,20 +1,20 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229023327';
-import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229023327';
-import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229023327';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229023327';
-import { makeSky } from '/racing/sky.js?v=20261229023327';
-import { makeModel } from '/racing/model.js?v=20261229023327';
-import { makeFx } from '/racing/fx.js?v=20261229023327';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229023327';
-import { sound } from '/racing/sound.js?v=20261229023327';
-import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229023327';
-import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229023327';
-import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229023327';
-import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229023327';
-import { makeOnline } from '/racing/online.js?v=20261229023327';
-import { pad, say as named, scene as controller } from '/gamepad.js?v=20261229023327';
+import * as T from '/vendor/three-racing.js?v=20261229024554';
+import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229024554';
+import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229024554';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229024554';
+import { makeSky } from '/racing/sky.js?v=20261229024554';
+import { makeModel } from '/racing/model.js?v=20261229024554';
+import { makeFx } from '/racing/fx.js?v=20261229024554';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229024554';
+import { sound } from '/racing/sound.js?v=20261229024554';
+import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229024554';
+import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229024554';
+import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229024554';
+import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229024554';
+import { makeOnline } from '/racing/online.js?v=20261229024554';
+import { pad, say as named, scene as controller } from '/gamepad.js?v=20261229024554';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -201,9 +201,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
 // A controller (gamepad.js reads it and walks through the menus). steer() above has the wheel and the pedals.
 let shook = 0; function shake() { const now = performance.now(), c = me; if (now - shook < 90 || !c || state !== 'race') return; const bang = Math.min(1, c.hit * 1.4 || 0), hum = c.boosting ? .35 : c.rough > .2 && c.speed > 6 ? .3 : c.skid > .4 ? .18 : 0; if (bang < .15 && !hum) return; shook = now; pad.rumble(bang > .15 ? bang : hum * .6, Math.max(bang * .6, hum), bang > .15 ? 180 : 110); }
-const film = () => { const f = $('#film'); return f && !f.hidden && f.getClientRects().length ? f : null; };   // the buttons under a replay
+const reel = () => { const f = $('#film'); return f && !f.hidden && f.getClientRects().length ? f : null; };   // the buttons under a replay
 controller({
-  root: () => $('#over').classList.contains('on') ? $('#over') : film(), back() { if (film() && !$('#over').classList.contains('on')) [...film().querySelectorAll('button')].find(b => /done|close/i.test(b.getAttribute('aria-label') || b.textContent))?.click(); else if (leave) leave(); else if (state === 'pause') carryOn(); }, pause: () => pause(),
+  root: () => $('#over').classList.contains('on') ? $('#over') : reel(), back() { if (reel() && !$('#over').classList.contains('on')) [...reel().querySelectorAll('button')].find(b => /done|close/i.test(b.getAttribute('aria-label') || b.textContent))?.click(); else if (leave) leave(); else if (state === 'pause') carryOn(); }, pause: () => pause(),
   use() { sound.wake(); if (touching) { touching = false; root.classList.remove('touching'); } },
   play(n) { if (n === 'menu') { if (state === 'race' || state === 'count') pause(); } else if (n === 'a' && strip) held.shift = 1; else if (n === 'y') nextCam(); else if (n === 'lb') nextTyre(); else if (n === 'up' && !strip && state === 'race' && !me.done) putBack(t, me); },
   controls: () => strip ? [['rt', 'Go'], ['a', 'Next gear'], ['menu', 'Pause']] : [['stick', 'Steer'], ['rt', 'Go'], ['lt', 'Brake, reverse'], [['a', 'rb'], 'Slide'], [['b', 'x'], 'Boost'], ['y', 'Camera'], ['lb', 'Next tyres'], ['up', 'Back on the road'], ['menu', 'Pause']],
