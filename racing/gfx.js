@@ -1,6 +1,6 @@
 // The picture: how good it is, and keeping it smooth. A device starts on the level its graphics chip suggests.
 // While you play, the picture's sharpness follows the frame rate; if that isn't enough the level itself changes.
-import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js?v=20261229155010';
+import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js?v=20261229155505';
 
 // sharp: most pixels per point. shadows: 0 off to 3. glow: lights bloom. scenery: 0 to 3. shine: car paint and water. smooth: samples per pixel
 export const LEVELS = {
@@ -25,7 +25,9 @@ export function guess(gl) {
 
 const quadVert = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 export function makeGfx(canvas) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+  // Some drivers turn down the wishes, so ask again with none. null: the browser won't give 3D at the moment.
+  const wish = { antialias: true, powerPreference: 'high-performance', stencil: false, alpha: false }, context = canvas.getContext('webgl2', wish) || canvas.getContext('webgl2'); if (!context) return null;
+  const renderer = new WebGLRenderer({ canvas, context, ...wish });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.shadowMap.type = PCFShadowMap; renderer.info.autoReset = false;
   const gl = renderer.getContext(), best = guess(gl), canGlow = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
   const quad = new Mesh(new PlaneGeometry(2, 2)), eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false;
@@ -53,6 +55,12 @@ export function makeGfx(canvas) {
       }
     },
     get scale() { return scale; }, setScale(s) { s = Math.round(Math.max(.5, Math.min(1, s)) * 20) / 20; if (s === scale) return false; scale = s; gfx.size(w, h, gfx.level); return true; },
+    // Every program is made ready here, one after the other with the page still running. All at once can hang a driver
+    // for so long that the browser stops it, and then refuses 3D to the whole site for a while.
+    async warm(scene, camera, step = () => {}) {
+      const reps = new Map(); scene.traverse(o => { if (!o.material) return; for (const m of [o.material].flat()) reps.set(`${m.uuid}${!!o.isInstancedMesh}${!!o.instanceColor}${o.receiveShadow}`, o); }); let n = 0;
+      for (const o of reps.values()) { if (gl.isContextLost()) return; const kids = o.children; o.children = []; renderer.setRenderTarget(main); try { await Promise.race([renderer.compileAsync(o, camera, scene), new Promise(r => setTimeout(r, 15000))]); } catch {} finally { o.children = kids; renderer.setRenderTarget(null); } step(++n / reps.size); }
+    },
     render(scene, camera, rush = 0) {
       renderer.info.reset();
       if (!main) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }

@@ -1,4 +1,4 @@
-import { box, stamp, picture, rows, clamp, lerp, hash, text, mix, INK } from '/games/kit.js?v=20261229155010';
+import { box, stamp, picture, rows, clamp, lerp, hash, text, mix, INK } from '/games/kit.js?v=20261229155505';
 
 const TALL = 176, GROUND = 14, SOLID = 22, APART = 88, CAT = { w: 20, h: 13 };
 const FUR = { k: '#2b2a2e', m: '#6a605d', d: '#4b4444', f: '#e6dcc0', c: '#fdf4e6', b: '#5b9bcb', w: '#ffffff', s: '#343a4a', p: '#8f767c', g: '#d9e4ff', h: '#a9bbf0' };
