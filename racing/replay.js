@@ -1,5 +1,5 @@
 // A race as it was driven, twenty times a second, and the cameras that film it afterwards. No three.js here.
-import { locate, mod, place, turn } from '/racing/track.js?v=20261229030557';
+import { locate, mod, place, turn } from '/racing/track.js?v=20261229031300';
 export const RATE = 6, MOST = 20 * 60 * 9;   // ticks between two samples; nine minutes at most
 const F = 9, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 

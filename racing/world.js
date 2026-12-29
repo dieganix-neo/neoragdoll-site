@@ -1,7 +1,7 @@
 // Builds a track in 3D: ground, road, kerbs, barriers, trees and everything beside the road. All of it is made
 // here from numbers; there are no model or picture files. The shapes always come out the same for a track.
-import * as T from '/vendor/three-racing.js?v=20261229030557';
-import { mod, roadHeight, place, WET } from '/racing/track.js?v=20261229030557';
+import * as T from '/vendor/three-racing.js?v=20261229031300';
+import { mod, roadHeight, place, WET } from '/racing/track.js?v=20261229031300';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a + (b - a) * f;
 export const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -98,7 +98,7 @@ export function buildWorld(t, sceneryLevel = 2) {
   const add = (g, m, o = {}) => { const mesh = new T.Mesh(g, m); mesh.receiveShadow = o.get !== false; mesh.castShadow = !!o.cast; mesh.matrixAutoUpdate = false; group.add(mesh); own.push(g, m); return mesh; };
 
   // ---------- lamps beside the road ----------
-  const every = 22, lamps = []; for (let i = 6; i < t.n - 4; i += every) lamps.push({ i, side: Math.floor(i / every) % 2 ? 1 : -1 });
+  const every = 22, lamps = []; for (let i = 6; i < t.n - 4; i += every) if (!t.under.some(({ low }) => Math.min(Math.abs(i - low), t.n - Math.abs(i - low)) < 14)) lamps.push({ i, side: Math.floor(i / every) % 2 ? 1 : -1 });
   const lampAt = (i, lat) => { let a = 0; for (const l of lamps) { let d = Math.abs(i - l.i); d = Math.min(d, t.n - d); if (d > 24) continue; const x = d * t.gap, y = lat - l.side * (t.edge - 3.2); a += 1 / (1 + (x * x + y * y) / 62) ** 2; } return a * .55; };
   const near = (x, z) => {   // how far a spot is from the road, and the road's height there
     let best = 1e9, bi = 0, sw = 0, sy = 0; for (let i = 0; i < t.n; i += 4) { if (t.bridge[i]) continue; const d = (t.x[i] - x) ** 2 + (t.z[i] - z) ** 2, w = 1 / (d * d + 40); sw += w; sy += t.y[i] * w; if (d < best) { best = d; bi = i; } }
