@@ -4,7 +4,7 @@
 //   games:rate:<visitor>         how many scores a visitor saved this hour (a hash, gone after an hour)
 // The server signs when a game starts, and refuses scores nobody could reach in the time since. Someone
 // determined can still fake a believable score: the game runs in their browser.
-import { BOARDS, better, refuse } from '../../games/rules.js';
+import { boardOf, better, refuse } from '../../games/rules.js';
 import { board as read, keep } from '../_lib/scores.js';
 import { json, sign, cleanName, rude } from './typetest.js';
 
@@ -12,7 +12,7 @@ const SHOWN = 50, PER_HOUR = 20, OLDEST = 30 * 864e5;   // a game of 2048 can wa
 const prefix = board => `games:score:${board}:`;
 const order = board => (a, b) => better(board, a.score, b.score) ? -1 : better(board, b.score, a.score) ? 1 : a.at - b.at;
 const ghostKey = board => `games:ghost:${board}`;
-const known = board => typeof board === 'string' && Object.hasOwn(BOARDS, board);
+const known = board => typeof board === 'string' && !!boardOf(board);
 
 const shown = all => all.slice(0, SHOWN);
 
@@ -22,13 +22,13 @@ const remember = (request, board, scores) => caches.default.put(cacheKey(request
   new Response(JSON.stringify({ scores }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=30' } }));
 
 // A ghost is base64: six bytes for every tenth of a second of the lap (racing/car.js)
-const goodGhost = (board, score, ghost) => BOARDS[board].ghost && typeof ghost === 'string' && /^[A-Za-z0-9+/]+=*$/.test(ghost) && Math.abs(ghost.length * .75 / 6 - score / 100) < 4;
+const goodGhost = (board, score, ghost) => boardOf(board).ghost && typeof ghost === 'string' && /^[A-Za-z0-9+/]+=*$/.test(ghost) && Math.abs(ghost.length * .75 / 6 - score / 100) < 4;
 
 export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.VIDEOS) return json({ error: 'Storage is not set up.' }, 500);
   const query = new URL(request.url).searchParams, board = query.get('board');
   if (!known(board)) return json({ error: 'No such leaderboard.' }, 400);
-  if (query.get('ghost') && BOARDS[board].ghost) return json(await env.VIDEOS.get(ghostKey(board), 'json') || {});
+  if (query.get('ghost') && boardOf(board).ghost) return json(await env.VIDEOS.get(ghostKey(board), 'json') || {});
   const cached = await caches.default.match(cacheKey(request, board));
   if (cached) return json(await cached.json());
   const scores = shown(await read(env.VIDEOS, prefix(board), order(board)));

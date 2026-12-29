@@ -29,12 +29,22 @@ export const BOARDS = {
   'race-pine': { label: 'Pine Lake', low: true, ms: true, ghost: true, min: 31000 },
   'race-canyon': { label: 'Red Canyon', low: true, ms: true, ghost: true, min: 40000 },
   'race-aurora': { label: 'Aurora Pass', low: true, ms: true, ghost: true, min: 47000 },
+  // Points for sliding, over two laps
+  'drift-pine': { label: 'Pine Lake drift', most: 3000, min: 100 },
+  'drift-canyon': { label: 'Red Canyon drift', most: 3000, min: 100 },
+  'drift-aurora': { label: 'Aurora Pass drift', most: 3000, min: 100 },
 };
-export const better = (board, a, b) => BOARDS[board].low ? a < b : a > b;
-export const shown = (board, score) => BOARDS[board].ms ? `${(score / 1000).toFixed(3)}s` : BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : (BOARDS[board].before || '') + score.toLocaleString('en-GB');
+// The daily track of NEO Racing has a board for every day, open while that date is today somewhere
+const DAILY = { label: 'Today', low: true, ms: true, ghost: true, min: 24000 };
+export function boardOf(id, now = Date.now()) {
+  if (Object.hasOwn(BOARDS, id)) return BOARDS[id]; const d = /^daily-(\d{4})(\d\d)(\d\d)$/.exec(id); if (!d) return;
+  return Math.abs(Date.parse(`${d[1]}-${d[2]}-${d[3]}T12:00Z`) - now) < 36 * 36e5 ? DAILY : undefined;
+}
+export const better = (board, a, b) => boardOf(board).low ? a < b : a > b;
+export const shown = (board, score) => boardOf(board).ms ? `${(score / 1000).toFixed(3)}s` : boardOf(board).low ? `${(score / 10).toFixed(1)}s` : (boardOf(board).before || '') + score.toLocaleString('en-GB');
 // Why a score can't go on a board, or nothing. ms: how long ago the server heard the game start.
 export function refuse(board, score, ms) {
-  const b = BOARDS[board];
+  const b = boardOf(board);
   if (!Number.isInteger(score) || score < b.min || score > (b.top || 1e7)) return 'That score can’t go on the leaderboard.';
   if (b.low ? ms < score * (b.ms ? 1 : 100) - 1500 : score > b.most * (ms / 1000 + 2)) return 'That was too quick to be a real game.';
 }

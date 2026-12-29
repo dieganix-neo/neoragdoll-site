@@ -14,11 +14,20 @@ export const TRACKS = {
     points: [[0, -170, 10], [0, -50, 10], [0, 80, 11], [-8, 190, 15], [-46, 226, 18], [-84, 190, 21], [-92, 90, 27], [-104, 10, 31], [-140, -24, 34], [-176, 10, 37], [-190, 110, 43], [-226, 220, 49], [-310, 270, 54], [-400, 230, 56], [-420, 150, 54], [-486, 116, 51], [-560, 130, 48], [-604, 90, 45], [-580, 30, 42], [-500, 0, 39], [-490, -60, 37], [-540, -110, 34], [-546, -196, 31], [-460, -250, 26], [-360, -206, 23], [-280, -120, 21], [-200, -150, 18], [-196, -250, 14], [-116, -316, 11], [-22, -274, 10]] },
 };
 
+// Tracks for the events, which aren't in the menus. land: whose scenery they use. dirt: loose ground with jumps this high.
+export const SPECIAL = {
+  strip: { name: 'Night strip', about: 'A quarter of a mile, two cars', land: 'canyon', hour: 21.6, wide: 7, room: 6.5, fastest: 1e9, finish: 402, points: [[0, -170, 8], [0, 30, 8], [0, 300, 8], [0, 580, 8], [0, 760, 8], [-50, 850, 8], [-130, 850, 8], [-180, 760, 8], [-180, 500, 8], [-180, 200, 8], [-180, -120, 8], [-130, -220, 8], [-50, -230, 8]] },
+  gulch: { name: 'Dust Gulch', about: 'Dirt, dust and big jumps', land: 'canyon', hour: 16, wide: 7.5, room: 7, dirt: 2.3, fastest: 1e9,
+    points: [[0, -190, 7], [0, -60, 7], [0, 90, 7], [-30, 210, 9], [-120, 260, 13], [-210, 210, 16], [-230, 110, 16], [-300, 50, 14], [-400, 90, 12], [-490, 40, 11], [-500, -70, 12], [-420, -130, 14], [-300, -110, 14], [-190, -140, 11], [-160, -240, 8], [-90, -310, 7], [-20, -285, 7]] },
+  woods: { name: 'Mill Woods', about: 'A forest track after the rain', land: 'pine', hour: 8.4, wide: 7, room: 6.5, dirt: 1.9, fastest: 1e9,
+    points: [[0, -190, 8], [0, -60, 8], [0, 90, 8], [-10, 220, 11], [-80, 300, 15], [-190, 290, 18], [-250, 210, 17], [-350, 200, 15], [-430, 270, 16], [-530, 240, 18], [-560, 130, 16], [-490, 50, 13], [-370, 60, 11], [-280, 20, 10], [-290, -90, 10], [-390, -150, 12], [-390, -260, 12], [-290, -310, 10], [-170, -280, 8], [-90, -330, 8], [-20, -300, 8]] },
+};
+export const defOf = id => TRACKS[id] || SPECIAL[id];
 const mod = (i, n) => ((i % n) + n) % n;
 const smooth = (a, times, reach = 1) => { const n = a.length; for (let t = 0; t < times; t++) { const b = a.slice(); for (let i = 0; i < n; i++) a[i] = (b[mod(i - reach, n)] + 2 * b[i] + b[(i + reach) % n]) / 4; } };
 
-export function buildTrack(id) {
-  const def = TRACKS[id], P = def.points, n0 = P.length, fine = [];
+export function buildTrack(id, quick) {   // quick: only the shape, without the fast line
+  const def = defOf(id), P = def.points, n0 = P.length, fine = [];
   for (let i = 0; i < n0; i++) for (let k = 0; k < 40; k++) {   // Catmull-Rom through the points
     const t = k / 40, [a, b, c, d] = [-1, 0, 1, 2].map(o => P[mod(i + o, n0)]);
     fine.push([0, 1, 2].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
@@ -34,7 +43,7 @@ export function buildTrack(id) {
   smooth(X, 24); smooth(Z, 24); smooth(Y, 260);
   let length; [pts, length] = even(X.map((x, i) => [x, Z[i], Y[i]]));
   const n = pts.length, F = () => new Float32Array(n);
-  const t = { id, ...def, n, length, gap: length / n, x: F(), y: F(), z: F(), sx: F(), sz: F(), h: F(), bend: F(), slope: F(), line: F(), pace: F(), edge: def.wide + def.room };
+  const t = { id, land: id, ...def, n, length, gap: length / n, x: F(), y: F(), z: F(), sx: F(), sz: F(), h: F(), bend: F(), slope: F(), line: F(), pace: F(), edge: def.wide + def.room };
   pts.forEach((p, i) => { t.x[i] = p[0]; t.z[i] = p[1]; t.y[i] = p[2]; });
   for (let i = 0; i < n; i++) {
     const a = mod(i - 1, n), b = (i + 1) % n, dx = t.x[b] - t.x[a], dz = t.z[b] - t.z[a], l = Math.hypot(dx, dz);
@@ -42,7 +51,12 @@ export function buildTrack(id) {
   }
   const bend = [...t.h].map((h, i) => turn(t.h[mod(i - 1, n)], t.h[(i + 1) % n]) / (2 * t.gap));
   smooth(bend, 12); t.bend.set(bend);   // left is plus
-  raceLine(t);
+  if (quick) return t; raceLine(t);
+  if (t.dirt) {   // a jump in the middle of every straight, steeper on the far side
+    for (let i = 70, from = 70; i < n - 60; i++) if (Math.abs(t.bend[i]) > 1 / 120 || i === n - 61) { if (i - from > 25) { const top = Math.round((from + i) / 2); for (let k = -13; k <= 9; k++) t.y[top + k] += t.dirt * (1 + Math.cos(k / (k < 0 ? 13 : 9) * Math.PI)) / 2; (t.jumps ||= []).push(top); } from = i; }
+    for (let i = 0; i < n; i++) t.slope[i] = (t.y[(i + 1) % n] - t.y[mod(i - 1, n)]) / (2 * t.gap);
+  }
+  if (t.finish) t.finish = Math.round(t.finish / t.gap);
   // now: the conditions of this race. The pits are beside the road just after the line, on the right.
   t.now = { wet: 0, wear: 0, pits: false, laps: 0 }; t.pit = { from: 3, to: 48, lat: -(t.wide + t.edge) / 2 };
   // Where water stands when it rains: a map of n by WET across, 0 to 1. More towards the edges, none on the line's straightest bits
@@ -55,6 +69,13 @@ export function buildTrack(id) {
     for (let k = -22; k <= 22; k++) t.bridge[mod(up + k, n)] = 1;
   }
   return t;
+}
+// Can this loop be driven? No pinched bends, and no two bits of road too close
+export function sound(points) {
+  SPECIAL.trial = { wide: 7, room: 6.5, points }; const t = buildTrack('trial', true); delete SPECIAL.trial; let wide = 0;
+  for (let i = 0; i < t.n; i++) { if (Math.abs(t.bend[i]) > 1 / 21 || Math.abs(t.slope[i]) > .13 || t.y[i] < 2) return false; wide = Math.max(wide, Math.abs(t.bend[i])); }
+  for (let i = 0; i < t.n; i += 3) for (let j = i + 40; j < t.n; j += 3) if (t.n - j + i > 40 && Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < 34) return false;
+  return wide > 1 / 60 && t.length > 1500 && t.length < 2900;
 }
 export const WET = 16;
 export const waterAt = (t, at, lat) => Math.abs(lat) > t.wide ? 0 : Math.max(0, Math.min(1, (t.water[mod(Math.round(at), t.n) * WET + Math.min(WET - 1, Math.floor((lat / t.wide + 1) / 2 * WET))] - .35) * 3));
