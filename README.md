@@ -66,6 +66,19 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 
 Tests: `node --test games/games.test.mjs`.
 
+## Flight Simulator
+
+`/tools/flight-simulator` is the page in `flight/`, drawn with WebGL 2 and no library. Two places: the Ragdoll Islands (invented, made from numbers each time) and east London (the tiles of `/tools/city`, lit by the simulator's own sky).
+
+- `physics.js` flies the planes, `missions.js` has the ring courses and landings, `land.js` the shape of the islands. These three import nothing, so tests can use them. `land-worker.js` works the islands out in pieces.
+- `gfx.js` holds light by the hour, shadows, glow and the quality levels; `shaders.js` everything the graphics card runs. `quality.js` times a few real frames at the start to pick a level, then gives way when frames come late.
+- `scene.js` draws ground, things, lamps and clouds; `islands.js` and `london.js` fill it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
+- `london.js` changes the text of `city/app/shaders.js` to relight it. After changing those shaders, check East London here too.
+- Leaderboards are the games' ones: `flight-islands`, `flight-london`, `flight-landing` in `games/rules.js`. Settings and bests are in `localStorage['neo-flight']`.
+- `?place=london` and `?mode=rings` or `landing` open the menu on that choice. `window.neoFlight.force = { x, y }` holds the stick, for a test pilot.
+
+Tests: `node --test flight/flight.test.mjs`.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.

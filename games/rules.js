@@ -21,12 +21,16 @@ export const BOARDS = {
   'flappy-cat': { label: 'Flappy Cat', most: 1.1, min: 1 },
   'caped-cat': { label: 'Caped Cat', most: .25, min: 1, before: 'Floor ' },
   'deep-miner': { label: 'Deep Miner', most: 150, min: 1 },
+  // The flight simulator (/flight/)
+  'flight-islands': { label: 'Down the river', low: true, min: 1200 },
+  'flight-london': { label: 'Mile End to York Road', low: true, min: 600 },
+  'flight-landing': { label: 'Landings', most: 40, top: 3000, min: 1 },
 };
 export const better = (board, a, b) => BOARDS[board].low ? a < b : a > b;
 export const shown = (board, score) => BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : (BOARDS[board].before || '') + score.toLocaleString('en-GB');
 // Why a score can't go on a board, or nothing. ms: how long ago the server heard the game start.
 export function refuse(board, score, ms) {
   const b = BOARDS[board];
-  if (!Number.isInteger(score) || score < b.min || score > 1e7) return 'That score can’t go on the leaderboard.';
+  if (!Number.isInteger(score) || score < b.min || score > (b.top || 1e7)) return 'That score can’t go on the leaderboard.';
   if (b.low ? ms < score * 100 - 1500 : score > b.most * (ms / 1000 + 2)) return 'That was too quick to be a real game.';
 }
