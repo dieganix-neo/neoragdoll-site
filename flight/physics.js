@@ -81,7 +81,7 @@ function step(a, dt, world, easy) {
   const flying = a.wheels < 2;
   if (easy) {
     if (flying) {
-      const bank = a.stick[0] * s.reach * Math.PI / 180, path = Math.asin(clamp(a.v[1] / Math.max(Math.hypot(...a.v), 1))), slowest = Math.sqrt(2 * a.mass * G / (rho * s.area * (s.zero + s.lift * s.stall * .9 + s.flapLift * a.flap))), want = Math.min(a.stick[1] * (s.climb || (s.power ? .42 : .5)), Math.max((V / slowest - 1.15) * 1.1, -.22));
+      const bank = a.stick[0] * s.reach * Math.PI / 180, path = Math.asin(clamp((a.v[1] - (s.winch ? wind[1] : 0)) / Math.max(Math.hypot(...a.v), 1))), slowest = Math.sqrt(2 * a.mass * G / (rho * s.area * (s.zero + s.lift * s.stall * .9 + s.flapLift * a.flap))), want = Math.min(a.stick[1] * (s.climb || (s.power ? .42 : .5)), Math.max((V / slowest - 1.15) * 1.1, -.22));
       roll = clamp((bank - now.bank) * 1.9 + a.w[2] * .28);
       const curve = G * Math.tan(clamp(now.bank, -1.3, 1.3)) * Math.sin(now.bank) / Math.max(V, 20);
       let rate = clamp((want - path) * 1.5, -.5, .5) * clamp(k, .5, 1.2) + curve;

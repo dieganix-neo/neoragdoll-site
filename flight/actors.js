@@ -1,16 +1,17 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=20261229015738';
+import * as S from '/flight/shaders.js?v=20261229021028';
 import '/flight/fleet.js';
-import { PLANE_SHAPES, ring, Shape } from '/flight/models.js?v=20261229015738';
-import { corners } from '/flight/scene.js?v=20261229015738';
-import { Cockpit } from '/flight/cockpit.js?v=20261229015738';
-import { mul, clamp } from '/flight/gfx.js?v=20261229015738';
+import { PLANE_SHAPES, ring, Shape } from '/flight/models.js?v=20261229021028';
+import { corners } from '/flight/scene.js?v=20261229021028';
+import { Weather } from '/flight/sky.js?v=20261229021028';
+import { Cockpit } from '/flight/cockpit.js?v=20261229021028';
+import { mul, clamp } from '/flight/gfx.js?v=20261229021028';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };
 export const pose = (p, [x, y, z, w]) => new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, ...p, 1]);
 export class Actors {
-  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); }
+  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); this.weather = new Weather(gfx); }
   mesh(shape) { const gl = this.gfx.gl, q = shape.pack(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); this.gfx.buffer(q.data); corners(gl); gl.bindVertexArray(null); return { vao, n: q.count }; }
   model(kind) { if (this.made[kind]) return this.made[kind]; const d = PLANE_SHAPES[kind](); return this.made[kind] = { cabin: this.mesh(d.cabin), parts: d.parts.map(p => ({ ...p, s: this.mesh(p.s) })), props: (d.props || (d.prop ? [d.prop] : [])).map(p => ({ blades: this.mesh(p.s), disc: this.mesh(p.disc), at: p.at, lie: p.lie, rate: p.rate || 1 })), flames: d.flames || (d.flame ? [[...d.flame, .24]] : []), lights: d.lights }; }
   put(u, q, m) { const gl = this.gfx.gl; gl.uniformMatrix4fv(u.model, false, m); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); }
@@ -35,7 +36,7 @@ export class Actors {
       if (!this.puffSet) { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); } this.puffSet = { vao, b }; }
       gl.bindVertexArray(this.puffSet.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.puffSet.b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW); const u = gfx.use('cloud', S.cloudV, S.cloudF); gl.uniformMatrix3fv(u.turn, false, gfx.turn); gl.uniform1f(u.close, .012); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.puffs.length);
     }
-    gl.blendFunc(gl.ONE, gl.ONE); if (this.sparks?.length) { const L = this.sparks.filter(q => q.age > 0), d = new Float32Array(L.length * 8); L.forEach((q, i) => { const k = (1 - q.age / q.life) * (2.2 + Math.random()); d.set([...q.p, 1.3, 1.6 * k, .9 * k, .4 * k, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('spark', S.lampV.replace('k > 1.5 ? 1. : night', '1.'), S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
+    this.weather.draw(a); gl.blendFunc(gl.ONE, gl.ONE); if (this.sparks?.length) { const L = this.sparks.filter(q => q.age > 0), d = new Float32Array(L.length * 8); L.forEach((q, i) => { const k = (1 - q.age / q.life) * (2.2 + Math.random()); d.set([...q.p, 1.3, 1.6 * k, .9 * k, .4 * k, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('spark', S.lampV.replace('k > 1.5 ? 1. : night', '1.'), S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
     if (a && !a.hidden && !this.inside) { const L = this.model(a.kind).lights, d = new Float32Array(L.length * 8), M = this.M; L.forEach(([x, y, z, r, g, b], i) => { const on = i === 2 ? (gfx.time % 1.2 < .08 ? 1.5 : 0) : .8; d.set([M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14], .25, r * on, g * on, b * on, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('lamp', S.lampV, S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
   }
   lampSet() { const gl = this.gfx.gl, vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); } return { vao, b }; }
