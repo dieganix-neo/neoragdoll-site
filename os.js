@@ -36,6 +36,7 @@
     tool('world-map', 'Live World Map', 'world', 'green', 960, 760, 'minecraft server chat 3d players mobs'),
     tool('nether-calculator', 'Nether calculator', 'nether', 'purple', 760, 552, 'minecraft portal coordinates'),
     tool('notes', 'Notes', 'notes', 'gold', 680, 720, 'write text notepad list places coordinates minecraft'),
+    tool('racing', 'NEO Racing', 'racing', 'orange', 1180, 820, 'game race car cars driving 3d drift track lap time trial ghost'),
     tool('reaction-test', 'Reaction time', 'reaction', 'gold', 760, 720, 'speed reflex test'),
     tool('rocket-league', 'Rocket League Tracker', 'rank', 'blue', 760, 800, 'rl mmr rank'),
     tool('seed-map', 'Seed Map', 'seed', 'green', 960, 760, 'minecraft biomes villages structures'),
@@ -70,7 +71,7 @@
   const usual = { classic: ['chess', 'caped-cat', 'typing-test', 'settings'], dock: [] };
   // What is on the desktop now, in order. An app that has left the site is skipped.
   const onDesktop = () => { const own = saved.desk[root.dataset.look]; return (Array.isArray(own) ? own : usual[root.dataset.look]).filter(id => id !== 'shortcuts' && by(id)); };
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['racing', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
   const note = a => a.link ? 'Opens in a new tab' : a.get ? neoApps.note(a.id) : a.does ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');

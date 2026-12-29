@@ -1,0 +1,333 @@
+// The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
+// world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
+import * as T from '/vendor/three-racing.js?v=20261229010513';
+import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229010513';
+import { DT, makeCar, step, bump, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229010513';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229010513';
+import { makeSky } from '/racing/sky.js?v=20261229010513';
+import { makeModel } from '/racing/model.js?v=20261229010513';
+import { makeFx } from '/racing/fx.js?v=20261229010513';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229010513';
+import { sound } from '/racing/sound.js?v=20261229010513';
+
+const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
+const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
+const saved = { track: 'pine', mode: 'race', rivals: 1, laps: 3, paint: 0, best: {}, ghost: {}, wins: {}, chase: 'mine', cam: 0, sound: true, help: null, pedal: false, units: 'mph', hour: 'track', level: 'auto', fine: {}, cap: 0, fps: false, ...read('neo-racing') };
+const save = () => { try { localStorage.setItem('neo-racing', JSON.stringify(saved)); } catch {} };
+if (!TRACKS[saved.track]) saved.track = 'pine';
+const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+const button = (text, cls, click, label) => { const b = el('button', cls, text); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', click); return b; };
+const PAINTS = ['#e01f2d', '#ff8a1f', '#f2c200', '#12a150', '#1f6bff', '#7a3cff', '#eef1f6', '#15181f'], RIVALS = [['Comet', '#2f7bff'], ['Mochi', '#ff6fae'], ['Volt', '#f7d21a'], ['Fern', '#2fae5c'], ['Dusk', '#8a4dff']];
+const LEVEL = [{ skill: .8, wait: .0011 }, { skill: .9, wait: .0008 }, { skill: 1, wait: .0003 }];
+const svg = d => `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = { stop: svg('M2 1h3v10H2zM7 1h3v10H7z'), cam: svg('M4 2h4v1h1v1h2v6H1V4h2V3h1zM5 5v1H4v2h1v1h2V8h1V6H7V5z'), gear: svg('M5 0h2v2h1v1h1V2h1v1h-.0v1H9v1h1v0h2v2h-2v1H9v1h1v1H9v0H8v1H7v1H5v-1H4V9H3v1H2V9h1V8H2V7H0V5h2V4h1V3H2V2h1v1h1V2h1zM5 4v1H4v2h1v1h2V7h1V5H7V4z'), cup: svg('M3 1h6v1h2v3h-1v1H9v1H8v1H7v1h1v1h1v1H3v-1h1V9h1V8H4V7H3V6H2V5H1V2h2zM2 3v2h1V3zm7 0v2h1V3z'), back: svg('M7 2h2v2H7v2H5v0H7v2h2v2H7V9H6V8H5V7H4V5h1V4h1V3h1z'), shut: svg('M2 1h2v1h1v1h2V2h1V1h2v2H9v1H8v1H7v2h1v1h1v1h1v2H8v-1H7V9H5v1H4v1H2V9h1V8h1V7h1V5H4V4H3V3H2z') };
+
+// ---------- the picture ----------
+const view = $('#view'); let gfx;
+try { gfx = makeGfx(view); } catch { $('#load span').textContent = 'This browser can’t draw 3D. Try a newer one, or turn on hardware acceleration.'; $('#load div').hidden = true; throw new Error('No WebGL'); }
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .25, 5200), sky = makeSky(gfx.renderer, scene), fx = makeFx(scene), pilot = makePilot(gfx);
+const beam = new T.SpotLight('#fff1d6', 0, 110, .54, 1, .75); scene.add(beam, beam.target);
+sky.sun.shadow.bias = -.0004; sky.sun.shadow.normalBias = .05;
+let auto = typeof saved.auto === 'number' ? clamp(saved.auto, 0, 3) : gfx.best, set = null;
+const index = () => saved.level === 'auto' ? auto : saved.level === 'custom' ? NAMES.indexOf(saved.from || 'medium') : NAMES.indexOf(saved.level);
+const wanted = () => ({ ...LEVELS[NAMES[Math.max(0, index())]], ...(saved.level === 'custom' ? saved.fine : {}) });
+function applyGfx() {
+  const old = set; set = wanted();
+  const s = sky.sun; s.castShadow = set.shadows > 0; gfx.renderer.shadowMap.enabled = true;
+  if (!old || old.shadows !== set.shadows) { const px = [512, 1024, 2048, 4096][set.shadows], r = [40, 46, 62, 74][set.shadows]; s.shadow.mapSize.set(px, px); s.shadow.map?.dispose(); s.shadow.map = null; Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 420 }); s.shadow.camera.updateProjectionMatrix(); }
+  if (!old || old.view !== set.view) { sky.detail(set.view); world?.view(set.view); }
+  fit();
+}
+function fit() { const w = innerWidth, h = innerHeight; gfx.size(w, h, set); camera.aspect = w / h; camera.updateProjectionMatrix(); fx.tall(view.height / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.15); }
+addEventListener('resize', () => set && fit());
+
+// ---------- the track and its hour ----------
+let t = null, world = null, built = null, hourNow = 12, minuteTimer = 0;
+const hourFor = () => saved.hour === 'track' ? TRACKS[saved.track].hour : saved.hour === 'live' ? new Date().getHours() + new Date().getMinutes() / 60 : Number(saved.hour);
+function light() { hourNow = hourFor(); sky.set(hourNow, world.look); shared.uSunDir.value.copy(sky.dir); shared.uSunGlow.value.copy(sky.U.sunCol.value).multiplyScalar(sky.U.day.value * .55); beam.intensity = sky.night > .35 ? 180 * sky.night : 0; }
+const rest = () => new Promise(r => setTimeout(r, 30));
+async function loadTrack() {
+  const key = saved.track + set.scenery; if (built === key) { light(); return; }
+  $('#load').classList.remove('off'); const bar = v => { $('#load i').style.transform = `scaleX(${v})`; }; bar(.1); await rest();
+  if (world) { world.dispose(); for (const m of signs) { m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } signs = []; }
+  t = buildTrack(saved.track); bar(.3); await rest();
+  world = buildWorld(t, set.scenery); world.view(set.view); scene.add(world.group); bar(.75); await rest();
+  paintSigns(); light(); drawMap(); built = key; fx.clear(); bar(.9); await rest();
+  try { gfx.renderer.compile(scene, camera); } catch {}
+  bar(1); await rest(); pilot.pause(); $('#load').classList.add('off');
+}
+// Boards beside the road and over the line, written in the site's own font
+let signs = [];
+function paintSigns() {
+  const board = (words, w, h, back, ink, wide, tall) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = back; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff18'; x.beginPath(); x.moveTo(0, 0); x.lineTo(w * .4, 0); x.lineTo(w * .22, h); x.lineTo(0, h); x.fill(); x.fillStyle = ink; let px = Math.floor(h * .62 / 8) * 8; x.textAlign = 'center'; x.textBaseline = 'middle'; do x.font = `${px}px "NEO Pixel 8"`; while (x.measureText(words).width > w * .92 && (px -= 8) > 8); x.fillText(words, w / 2, h / 2 + px * .04);
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const m = new T.Mesh(new T.PlaneGeometry(wide, tall), new T.MeshStandardMaterial({ map, roughness: .5, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .12, side: T.FrontSide })); signs.push(m); world.group.add(m); return m; };
+  const s = world.group.userData.sign; for (const f of [1, -1]) { const m = board(f > 0 ? 'NEO RACING' : 'NEORAGDOLL.CO.UK', 1024, 96, '#14161f', '#ffffff', s.wide, 1.45); m.position.set(s.x - Math.sin(s.h) * .53 * f, s.y, s.z - Math.cos(s.h) * .53 * f); m.rotation.y = s.h + (f > 0 ? Math.PI : 0); }
+  const ads = [['NEO', '#ff3346', '#fff'], ['CAPED CAT', '#2a1a44', '#ffd84d'], ['KRILLION', '#0c2f52', '#ff7a7a'], ['NEO CLIPS', '#111522', '#ff5a4a'], ['DEEP MINER', '#3b2a1c', '#7fe3ff'], ['NEO LAUNCHER', '#1c4a24', '#fff']];
+  world.group.userData.boards.forEach((b, i) => { const [w, back, ink] = ads[i % ads.length], m = board(w, 512, 128, back, ink, 8.4, 2.1); m.position.set(b.x, b.y, b.z); const to = place(t, b.n - 22, 0); m.rotation.y = Math.atan2(to.x - b.x, to.z - b.z) * 1; const k = board('', 16, 16, '#22252e', '#fff', 8.4, 2.1); k.position.copy(m.position); k.rotation.y = m.rotation.y + Math.PI; });
+}
+
+// ---------- cars ----------
+let cars = [], models = [], shadows = [], drivers = [], me = null, ghost = null, ghostModel = null, ghostData = null;
+function clearCars() { for (const m of models) m.dispose(); shadows.forEach(s => { s.geometry.dispose(); s.material.dispose(); s.removeFromParent(); }); ghostModel?.dispose(); models = []; shadows = []; cars = []; drivers = []; ghostModel = null; }
+function addCar(at, lat, paint) { const c = makeCar(t, at, lat), m = makeModel(paint, { shine: set.shine }), s = fx.shadow(); c.was = { x: c.x, y: c.y, z: c.z, h: c.h }; m.root.add(s); scene.add(m.root); cars.push(c); models.push(m); shadows.push(s); return c; }
+
+// ---------- a race ----------
+let state = 'load', mode = 'race', time = 0, count = 0, laps = 3, lapStart = 0, lapTimes = [], lapNo = 0, finish = [], record = [], ticks = 0, lapTicks = 0, token = null, chase = null, given = 0, wrong = 0, fresh = null, over = 0, clean = true;
+const board = () => 'race-' + saved.track;
+async function api(data, query = '') {
+  let r; try { r = await fetch('/api/games' + query, data && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); } catch { throw Error('Can’t reach the leaderboard. Check your internet.'); }
+  const out = await r.json().catch(() => ({})); if (!r.ok) throw Error(out.error || 'The leaderboard isn’t working right now.'); return out;
+}
+// How long the ghost took to reach each bit of road, for the gap on screen
+function studyGhost(text, ms) { const g = text && readGhost(text); if (!g) return null; const reach = new Float32Array(t.n + 1).fill(-1), p = {}, w = { at: 0 }; let near = -1, far = 0; for (let k = 0; k < g.n; k++) { g.at(k, p); locate(t, p.x, p.z, near, w, 20); let d = near < 0 ? 0 : w.at - near; if (d > t.n / 2) d -= t.n; if (d < -t.n / 2) d += t.n; near = w.at; far += d; const i = Math.round(far); if (i >= 0 && i <= t.n && reach[i] < 0) reach[i] = k * EVERY * DT * 1000; } let last = 0; for (let i = 0; i <= t.n; i++) { if (reach[i] < 0) { let j = i; while (j <= t.n && reach[j] < 0) j++; reach[i] = j <= t.n ? mix(last, reach[j], 1 / (j - i + 1)) : ms; } last = reach[i]; } return { g, reach, ms }; }
+async function begin(kind = saved.mode) {
+  mode = kind; state = 'load'; menu(); sound.wake(); await loadTrack(); clearCars(); fx.clear();
+  time = 0; lapTimes = []; lapNo = 0; finish = []; ticks = 0; record = []; lapTicks = 0; token = null; ghostData = null; chase = null; fresh = null; wrong = 0; over = 0; laps = saved.laps; for (const k in held) held[k] = 0; wheel = 0; clean = true;
+  if (mode === 'race') {
+    const L = LEVEL[saved.rivals];
+    RIVALS.forEach(([, k], i) => { addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, k); drivers.push(makeDriver(L.skill * (1.012 - i * .014), [(-.9), .8, 0, -.4, .5][i], L.wait)); });
+    me = addCar(-3 - 5 * 4, -2.6, PAINTS[saved.paint]); drivers.push(makeDriver(.92, 0, 0)); cars.forEach((c, i) => { c.name = RIVALS[i]?.[0] || 'You'; c.k = RIVALS[i]?.[1] || PAINTS[saved.paint]; });
+  } else {
+    me = addCar(-48, 0, PAINTS[saved.paint]); me.name = 'You'; me.boost = .35; drivers.push(makeDriver(.92, 0, 0));
+    api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
+    const mine = saved.ghost[t.id] && studyGhost(saved.ghost[t.id], saved.best[t.id]); if (saved.chase === 'mine') ghostData = mine;
+    if (saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
+    ghostModel = makeModel('#fff', { ghost: true }); ghostModel.root.visible = false; scene.add(ghostModel.root);
+  }
+  root.classList.toggle('pedal', !!saved.pedal); $('#hud').hidden = false; $('#order').hidden = $('#place').hidden = mode !== 'race'; placeCam(true); state = 'count'; count = 3.6; given = 4; last = 0; pilot.pause(); view.focus?.(); hud(true);
+  if (!saved.taught) { saved.taught = 1; save(); note(touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
+}
+const rolling = () => Math.min(42, sample(t, t.pace, mod(me.at, t.n)));   // a time trial starts on the move
+function crossed(c) {   // over the line: a lap done
+  const ms = time - lapStart;
+  if (lapNo > 0) {
+    lapTimes.push(ms);
+    if (mode === 'trial') {
+      const old = saved.best[t.id], best = ms >= TRACKS[t.id].fastest && (!old || ms < old);
+      if (best && record.length > 30) { const g = packGhost(record); saved.best[t.id] = Math.round(ms); saved.ghost[t.id] = g; saved.bestAt = Date.now(); save(); fresh = { score: Math.round(ms), ghost: g }; if (saved.chase === 'mine' || !ghostData) ghostData = studyGhost(g, ms); big(clock(ms), old ? 'New best lap' : 'Your first time'); sound.tune([660, 880, 1175]); } else { big(clock(ms), `Best ${clock(saved.best[t.id] || ms)}`); sound.beep(520, .15); }
+    } else if (lapNo < laps) { sound.beep(660, .15); if (lapNo === laps - 1) big('Last lap'); }
+  }
+  lapNo++; lapStart = time; record = []; lapTicks = 0; void c;
+}
+function tick() {
+  for (const c of cars) Object.assign(c.was, { x: c.x, y: c.y, z: c.z, h: c.h });
+  if (state === 'count') return;
+  time += DT * 1000; ticks++; steer();
+  if (mode === 'trial' && lapNo > 0) { if (lapTicks % EVERY === 0 && record.length < 5400) record.push(me.x, me.z, me.h); lapTicks++; }
+  cars.forEach((c, i) => {
+    const before = c.far, ahead = (c.far - me.far) * t.gap, input = c === me && !c.done && !demo ? hands : think(t, c, drivers[i], cars, c === me ? 0 : ahead);
+    if (c.done && c !== me) input.gas = Math.min(input.gas, .55); step(t, c, input);
+    const lap = Math.floor(c.far / t.n); if (c.lap === undefined) c.lap = -1;
+    if (lap > c.lap) { c.lap = lap; void before; if (c === me) { if (!c.done) crossed(c); } if (mode === 'race' && lap === laps && !c.done) { c.done = time; finish.push(c); if (c === me) ended(); } }
+  });
+  for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) { const hard = bump(cars[a], cars[b]); if (hard > 1.5 && (cars[a] === me || cars[b] === me)) { sound.bang(clamp(hard / 10, .2, 1)); fx.sparks((cars[a].x + cars[b].x) / 2, me.y, (cars[a].z + cars[b].z) / 2, me.vx, me.vz, 6); } }
+}
+function ended() { const at = finish.indexOf(me) + 1; big(['1st', '2nd', '3rd', '4th', '5th', '6th'][at - 1], at === 1 ? 'You win!' : 'Finished'); sound.tune(at === 1 ? [523, 659, 784, 1046] : [523, 659]); if (at === 1) { const k = t.id + saved.rivals; saved.wins[k] = (saved.wins[k] || 0) + 1; save(); } over = 3.2; }
+const ranks = () => [...cars].sort((a, b) => (a.done || 1e12) - (b.done || 1e12) || b.far - a.far);
+
+// ---------- hands on the wheel ----------
+const held = {}, hands = { steer: 0, gas: 0, brake: 0, slide: false, boost: false }; let wheel = 0, touching = matchMedia('(pointer: coarse)').matches, demo = false;
+root.classList.toggle('touching', touching);
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'slide', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost' };
+function steer() {
+  let s = (held.left ? 1 : 0) - (held.right ? 1 : 0) + wheel, gas = held.gas ? 1 : 0, brake = held.brake ? 1 : 0, slide = !!held.slide, boost = !!held.boost;
+  for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.buttons.length > 7) { const x = p.axes[0] || 0, dz = Math.abs(x) < .1 ? 0 : (Math.abs(x) - .1) / .9 * Math.sign(x); s -= dz + (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0); gas = Math.max(gas, p.buttons[7].value); brake = Math.max(brake, p.buttons[6].value); slide ||= p.buttons[0].pressed || p.buttons[5].pressed; boost ||= p.buttons[1].pressed || p.buttons[2].pressed; }
+  if (touching && !saved.pedal && !brake) gas = 1;
+  hands.steer = clamp(s, -1, 1); if (saved.help ?? touching) hands.steer = help(t, me, hands.steer); hands.gas = gas; hands.brake = brake; hands.slide = slide; hands.boost = boost;
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input')) return; sound.wake();
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'race' || state === 'count') pause(); else if (leave) leave(); else if (state === 'pause') carryOn(); return; }
+  if (e.code === 'KeyM' && !e.repeat) { saved.sound = !saved.sound; save(); sound.set(saved.sound); note(saved.sound ? 'Sound on' : 'Sound off'); return; }
+  if (state !== 'race' && state !== 'count') return;
+  if (touching && KEYS[e.code]) { touching = false; root.classList.remove('touching'); }
+  if (KEYS[e.code]) { held[KEYS[e.code]] = 1; e.preventDefault(); }
+  if (e.repeat) return; if (e.code === 'KeyR' && state === 'race' && !me.done) putBack(t, me); if (e.code === 'KeyC') nextCam();
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
+{ // The steering bar: how far the thumb is from where it landed. It follows the thumb if that runs past the end.
+  const bar = $('#wheel'), knob = $('#wheel i'); let id = null, from = 0; const show = () => { knob.style.transform = `translateX(${-wheel * 84}px)`; };
+  bar.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); sound.wake(); id = e.pointerId; from = e.clientX; try { bar.setPointerCapture(id); } catch {} });
+  bar.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const reach = 62; let d = e.clientX - from; if (Math.abs(d) > reach) { from = e.clientX - Math.sign(d) * reach; d = Math.sign(d) * reach; } const v = d / reach; wheel = -Math.sign(v) * Math.abs(v) ** 1.25; show(); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(n, e => { if (e.pointerId === id) { id = null; wheel = 0; show(); } });
+  for (const b of document.querySelectorAll('#pedals div')) { const k = b.dataset.k; b.addEventListener('pointerdown', e => { e.preventDefault(); sound.wake(); try { b.setPointerCapture(e.pointerId); } catch {} held[k] = 1; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { held[k] = 0; b.classList.remove('on'); }); }
+  for (const n of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) $('#hud').addEventListener(n, e => { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false });
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touching) { touching = true; root.classList.add('touching'); } sound.wake(); }, true);
+  view.addEventListener('contextmenu', e => e.preventDefault());
+}
+$('#stop').innerHTML = ICON.stop; $('#cam').innerHTML = ICON.cam; $('#stop').addEventListener('click', () => pause()); $('#cam').addEventListener('click', nextCam);
+function nextCam() { saved.cam = (saved.cam + 1) % 3; save(); placeCam(true); }
+addEventListener('blur', () => { for (const k in held) held[k] = 0; if (state === 'race') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'race' || state === 'count') pause(); sound.drive({}, false); } });
+addEventListener('neo-rest', () => { if (state === 'race') pause(); });
+
+// ---------- the camera ----------
+const cam = { x: 0, y: 0, z: 0, h: 0, fov: 62, shake: 0, lift: 0 };
+function placeCam(now) { if (now) cam.snap = true; }
+function moveCam(c, dt) {
+  const kind = saved.cam, back = [6.5, 9, 0][kind], up = [2.4, 3.6, 0][kind], v = Math.max(0, c.speed);
+  const drift = v > 8 ? clamp(Math.atan2(c.side, v), -.5, .5) * .5 : 0, want = c.h + drift; let d = (want - cam.h) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318;
+  cam.h = cam.snap ? want : cam.h + d * (1 - Math.exp(-dt * 7.5)); const slope = c.tilt || 0; cam.lift = cam.snap ? slope : mix(cam.lift, slope, 1 - Math.exp(-dt * 5)); cam.snap = false; cam.shake = Math.max(c.hit * .5, cam.shake * Math.exp(-dt * 8)); const sh = cam.shake * .12 + (c.boosting ? .012 : 0) + c.rough * Math.min(1, v / 30) * .02, r = () => (Math.random() - .5) * sh * 2;
+  const fx0 = Math.sin(cam.h), fz0 = Math.cos(cam.h);
+  if (kind === 2) { camera.position.set(c.x + Math.sin(c.h) * .55, c.y + 1.12, c.z + Math.cos(c.h) * .55); camera.lookAt(c.x + Math.sin(c.h) * 20 + r(), c.y + .9 + cam.lift * 20 + r(), c.z + Math.cos(c.h) * 20); }
+  else { const b = back + v * .012; camera.position.set(c.x - fx0 * b + r(), c.y + up - cam.lift * b * .8 + r(), c.z - fz0 * b + r()); const g = world.heightAt(camera.position.x, camera.position.z) + .5; if (camera.position.y < g && Math.abs(c.lat) > 0 && !t.bridge[c.i]) camera.position.y = Math.max(camera.position.y, Math.min(g, c.y + 5)); camera.lookAt(c.x + fx0 * 5, c.y + 1.05 + cam.lift * 5, c.z + fz0 * 5); }
+  const f = (kind === 2 ? 74 : 60) + v * .17 + (c.boosting ? 9 : 0), tall = innerHeight > innerWidth ? 14 : 0; cam.fov = mix(cam.fov, f + tall, 1 - Math.exp(-dt * 4)); if (Math.abs(camera.fov - cam.fov) > .02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+}
+// Behind the menu: the camera goes round your car on the grid
+function showroom(now, c) { const a = now * .00016 + 2.5, wide = innerWidth > innerHeight; camera.position.set(c.x + Math.sin(c.h + a) * 5.7, c.y + 1.45 + Math.sin(now * .0003) * .35, c.z + Math.cos(c.h + a) * 5.7); const side = wide ? 1.55 : 0, dx = camera.position.x - c.x, dz = camera.position.z - c.z, l = Math.hypot(dx, dz); camera.lookAt(c.x - dz / l * side, c.y + (wide ? .55 : -1), c.z + dx / l * side); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } }
+
+// ---------- every frame ----------
+let last = 0, acc = 0, lastDraw = 0, drawn = { h: 0 }; const lights = [], P = new T.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (state === 'load' || !world || document.hidden) { last = 0; return; }
+  const cap = Number(saved.cap); if (cap && now - lastDraw < 1000 / cap - 3) return;
+  const raw = last ? now - last : 16.7, dt = Math.min(.1, raw / 1000); last = now; lastDraw = now;
+  const ask = pilot.frame(raw, saved.level === 'auto', cap || (pilot.fps > 75 ? 60 : 0)); if (ask && saved.level === 'auto') tune(ask);
+  const live = state === 'race' || state === 'count';
+  if (live) {
+    if (state === 'count') { count -= dt; const n = Math.ceil(count); if (n < given && n <= 3) { given = n; if (n > 0) { big(String(n)); sound.beep(440, .18); } else { big('Go!'); sound.beep(880, .4); state = 'race'; if (mode === 'trial') { const v = rolling(); me.vx = Math.sin(me.h) * v; me.vz = Math.cos(me.h) * v; } } } }
+    acc += dt; while (acc >= DT) { tick(); acc -= DT; }
+    if (over > 0 && (over -= dt) <= 0) results();
+  }
+  draw(now, dt, live);
+}
+function tune(ask) {
+  if (ask === 'less' && auto > 0) { pilot.fail(auto - 1); saved.most = auto - 1; auto--; gfx.setScale(1); }
+  else if (ask === 'more' && auto < Math.min(3, pilot.ceiling, saved.most ?? 3) && state !== 'race' && auto <= gfx.best) auto++; else return;   // going up only between races, as it takes a moment
+  saved.auto = auto; save(); applyGfx(); pilot.pause();
+}
+function draw(now, dt, live) {
+  const f = live && state === 'race' ? acc / DT : 1, night = sky.night, time = now / 1000; lights.length = 0;
+  cars.forEach((c, i) => {
+    const w = c.was, o = models[i]; let dh = c.h - w.h; if (dh > Math.PI) dh -= 6.28318; if (dh < -Math.PI) dh += 6.28318;
+    const s = Object.assign(c.see ||= {}, c, { x: mix(w.x, c.x, f), y: mix(w.y, c.y, f), z: mix(w.z, c.z, f), h: w.h + dh * f, see: null, was: null }); s.tilt = c.air ? (c.tilt || 0) * .98 : sample(t, t.slope, c.at) * Math.cos(c.h - t.h[c.i]); c.tilt = s.tilt;
+    o.show(s, live || state === 'menu' ? dt : 0, s.tilt, night, time); o.root.visible = !(c === me && saved.cam === 2 && state !== 'menu');
+    const L = world.lampAt(c.at, c.lat) * night; o.paint.emissive.set(c.k || PAINTS[saved.paint]).multiplyScalar(L * .16);
+    shadows[i].material.opacity = clamp(.8 - (c.y - s.y) * .3, 0, .8) * (set.shadows ? .55 : 1);
+    if (live) {
+      const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h); fx.mark(i, s, c.rough > .5 || c.air ? 0 : c.skid > .15 ? .25 + c.skid * .45 : 0);
+      if (state === 'race' && Math.random() < dt * 60 * .7) { const x = s.x - fx0 * 1.5 + fz0 * (Math.random() - .5) * 1.7, z = s.z - fz0 * 1.5 - fx0 * (Math.random() - .5) * 1.7; if (c.skid > .3) fx.puff(x, s.y + .15, z, .55, [.85, .87, .9], .2 * c.skid + .06, 1.1, c.vx * .25, c.vz * .25); if (c.rough > .4 && c.speed > 9) fx.puff(x, s.y + .15, z, .5, t.id === 'pine' ? [.42, .38, .24] : t.id === 'canyon' ? [.72, .45, .28] : [.95, .97, 1], .3, .9, c.vx * .2, c.vz * .2); }
+      if (c.hit > .25 && !c.rang) { c.rang = 1; const n = Math.sign(c.lat); fx.sparks(s.x + t.sx[c.i] * n, s.y, s.z + t.sz[c.i] * n, c.vx, c.vz, 4 + c.hit * 14 | 0); if (c === me) sound.bang(c.hit); } else if (c.hit < .1) c.rang = 0;
+    }
+    const near = Math.abs(c.far - me.far) * t.gap < 420; if (near && c !== me || c === me && saved.cam !== 2) {
+      const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h), spot = (a, b, h, size, r, g, bl, al) => lights.push({ x: s.x + fx0 * a + fz0 * b, y: s.y + h + s.tilt * a, z: s.z + fz0 * a - fx0 * b, size, r, g, b: bl, a: al * (set.glow ? .45 : 1) }), br = c.brake > .1 ? 1 : 0, facing = (camera.position.x - s.x) * fx0 + (camera.position.z - s.z) * fz0;
+      if (facing > 0 ? night > .3 : night > .3 || br) for (const b of [.72, -.72]) facing > 0 ? spot(2.2, b, .56, 2.2, 1.6, 1.5, 1.3, night * .5) : spot(-2.32, b, .77, br ? 1.5 : 1, 2.4, .12, .14, .22 + br * .42);
+      if (c.boosting) spot(-2.7, 0, .4, 1.9, .5, 1.3, 2.4, .55);
+    }
+  });
+  const c = me?.see || me;
+  if (c) {
+    if (state === 'menu') showroom(now, c); else moveCam(c, dt);
+    if (ghostModel) { const g = ghostData, on = g && lapNo > 0 && state !== 'menu'; ghostModel.root.visible = !!on; if (on) { const p = g.g.at((time0() / 1000 / DT) / EVERY, drawn), i = Math.round(sampleAt(p.x, p.z)); drawn.y = t.y[mod(i, t.n)]; drawn.speed = 40; if (drawn.done || Math.hypot(p.x - c.x, p.z - c.z) < 1.5) ghostModel.root.visible = false; ghostModel.show(drawn, dt, t.slope[mod(i, t.n)], night, time); } }
+    const s = sky.sun, r = [40, 46, 62, 74][set.shadows], ahead = state === 'menu' ? 0 : r * .62, texel = r * 2 / s.shadow.mapSize.x; P.set(c.x + Math.sin(c.h) * ahead, c.y, c.z + Math.cos(c.h) * ahead);
+    // moved in whole shadow pixels, so edges don't shimmer
+    s.target.position.copy(P); s.position.copy(P).addScaledVector(sky.dir, 200); s.updateMatrixWorld(); s.target.updateMatrixWorld(); s.shadow.camera.position.copy(s.position); s.shadow.camera.lookAt(P); s.shadow.camera.updateMatrixWorld(); { const q = P.clone().applyMatrix4(new T.Matrix4().copy(s.shadow.camera.matrixWorld).setPosition(0, 0, 0).invert()), d = new T.Vector3(Math.round(q.x / texel) * texel - q.x, Math.round(q.y / texel) * texel - q.y, 0).applyMatrix4(new T.Matrix4().copy(s.shadow.camera.matrixWorld).setPosition(0, 0, 0)); s.position.add(d); s.target.position.add(d); }
+    if (beam.intensity) { beam.position.set(c.x + Math.sin(c.h) * 1.9, c.y + .85, c.z + Math.cos(c.h) * 1.9); beam.target.position.set(c.x + Math.sin(c.h) * 24, c.y + .1 + (c.tilt || 0) * 24, c.z + Math.cos(c.h) * 24); }
+  }
+  if (night > .3) for (const g of world.glows) { const d = Math.hypot(g.x - camera.position.x, g.z - camera.position.z); if (d < 380) lights.push({ x: g.x, y: g.y, z: g.z, size: g.size, r: shared.uLampCol.value.r * 2, g: shared.uLampCol.value.g * 2, b: shared.uLampCol.value.b * 2, a: night * .42 }); }
+  for (const b of world.group.userData.balloons || []) b.position.y = b.userData.balloon + Math.sin(time * .3 + b.position.x) * 2;
+  if (saved.hour === 'live' && now - minuteTimer > 60000) { minuteTimer = now; light(); }
+  sky.dome.position.copy(camera.position); sky.U.time.value = time; world.update(camera.position, night, time);
+  fx.update(live || state === 'menu' ? dt : 0, camera.position, lights, t.id === 'aurora' && set.scenery > 0, mix(.95, .3, night));
+  gfx.render(scene, camera, state === 'race' && me ? clamp((me.speed - 48) / 30, 0, 1) + (me.boosting ? .7 : 0) : 0);
+  if (me) sound.drive(me, saved.sound && live); if (live) hud();
+  if (saved.fps) { const x = $('#fps'), s = `${pilot.fps} fps, ${set === null ? '' : NAMES[Math.max(0, index())]}, ${view.width} x ${view.height}`; x.hidden = false; if (x.textContent !== s) x.textContent = s; } else $('#fps').hidden = true;
+}
+const time0 = () => time - lapStart + (state === 'race' ? acc * 1000 : 0), ghostSpot = { at: 0, i: 0 }; let ghostNear = -1;
+function sampleAt(x, z) { locate(t, x, z, ghostNear, ghostSpot, 30); ghostNear = ghostSpot.at; if ((t.x[ghostSpot.i] - x) ** 2 + (t.z[ghostSpot.i] - z) ** 2 > 900) ghostNear = -1; return ghostSpot.at; }
+
+// ---------- what the screen says ----------
+const said = {}; const say = (sel, v) => { if (said[sel] !== v) { said[sel] = v; $(sel).textContent = v; } };
+let hudAt = 0, orderKey = '';
+function hud(now) {
+  const n = performance.now(); say('#speed b', String(Math.round(Math.abs(me.speed) * (saved.units === 'mph' ? 2.237 : 3.6)))); $('#tank i').style.transform = `scaleX(${me.boost.toFixed(3)})`; $('#tank').classList.toggle('full', me.boosting);
+  say('#clock b', clock(state === 'count' || mode === 'trial' && !lapNo ? 0 : mode === 'trial' ? time - lapStart : me.done || time));
+  if (!now && n - hudAt < 90) return; hudAt = n; say('#speed span', saved.units);
+  say('#lap b', mode === 'race' ? `${clamp(lapNo, 1, laps)}/${laps}` : String(Math.max(1, lapNo)));
+  const gap = $('#clock span'); let words = '', cls = '';
+  if (mode === 'race') { const all = ranks(), at = all.indexOf(me); say('#place b', String(at + 1)); say('#place span', '/' + all.length); const key = all.map(c => c.name).join(); if (key !== orderKey || now) { orderKey = key; $('#order').replaceChildren(...all.map((c, i) => { const li = el('li', c === me ? 'me' : '', `${i + 1} ${c.name}`); li.style.setProperty('--k', c.k); return li; })); } }
+  else if (ghostData && lapNo > 0) { const i = clamp(me.far - (lapNo - 1) * t.n, 0, t.n), d = (time - lapStart - ghostData.reach[Math.floor(i)]) / 1000; if (i > 20 && Math.abs(d) < 60) { words = (d < 0 ? '-' : '+') + Math.abs(d).toFixed(2); cls = d < 0 ? 'up' : 'down'; } }
+  if (gap.textContent !== words) gap.textContent = words; if (gap.className !== cls) gap.className = cls;
+  const back = Math.cos(me.h - t.h[me.i]) < -.3 && me.speed > 4; wrong = back ? wrong + 1 : 0; if (wrong === 12) { big('Wrong way'); wrong = -20; } if (me.slow > 4 && state === 'race' && !me.done && me.rough) { me.slow = 0; note(touching ? 'Stuck? Pause, then Back on the road' : 'Stuck? Press R'); }
+  const x = map.c, k = map.k, spot = (c, col, r) => { x.fillStyle = '#0b1020'; x.beginPath(); x.arc(...map.at(c.x, c.z), r + 2 * k, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(...map.at(c.x, c.z), r, 0, 7); x.fill(); };
+  x.clearRect(0, 0, map.w, map.w); x.drawImage(map.base, 0, 0); if (ghostModel?.root.visible) spot(drawn, '#7fe3ff', 4 * k); for (const c of cars) if (c !== me) spot(c, c.k, 4 * k); spot(me, '#ffffff', 5.5 * k);
+}
+const map = {};
+function outline(c, id, w, h, thick, ink, back) { const tr = id === t?.id ? t : outline[id] ||= buildTrack(id), x = c.getContext('2d'), k = Math.min(3, devicePixelRatio || 1); c.width = w * k; c.height = h * k; const x0 = Math.min(...tr.x), x1 = Math.max(...tr.x), z0 = Math.min(...tr.z), z1 = Math.max(...tr.z), s = Math.min((w - thick * 2 - 4) / (x1 - x0), (h - thick * 2 - 4) / (z1 - z0)) * k, at = (a, b) => [w * k / 2 - (a - (x0 + x1) / 2) * s, h * k / 2 - (b - (z0 + z1) / 2) * s]; x.lineJoin = 'round'; const go = (lw, col) => { x.lineWidth = lw * k; x.strokeStyle = col; x.beginPath(); for (let i = 0; i < tr.n; i += 3) x.lineTo(...at(tr.x[i], tr.z[i])); x.closePath(); x.stroke(); }; go(thick + 4, back); go(thick, ink); x.fillStyle = '#ff8a2b'; const [a, b] = at(tr.x[0], tr.z[0]); x.fillRect(a - 3 * k, b - 3 * k, 6 * k, 6 * k); return { at, k }; }
+function drawMap() { const base = document.createElement('canvas'), o = outline(base, t.id, 176, 176, 5, '#ffffff', '#0b1020c0'), c = $('#map'); c.width = c.height = base.width; Object.assign(map, { base, c: c.getContext('2d'), w: base.width, k: o.k, at: o.at }); }
+function big(text, small) { const b = $('#big'); b.replaceChildren(text); if (small) b.append(el('small', '', small)); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); b.style.animationDuration = small ? '2.4s' : ''; }
+function note(text) { const b = $('#note'); b.textContent = text; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
+
+// ---------- menus ----------
+let leave = null;
+function menu(cls, ...parts) { const o = $('#over'); leave = null; if (!cls) { o.className = ''; o.replaceChildren(); return; } o.className = 'on ' + cls; const box = el('div', 'box'); box.append(...parts.filter(Boolean)); o.replaceChildren(box); o.scrollTop = 0; return box; }
+const seg = (list, now, pick, label) => { const d = el('div', 'seg'); d.setAttribute('role', 'group'); if (label) d.setAttribute('aria-label', label); for (const [v, name] of list) { const b = button(name, '', () => { for (const x of d.children) x.setAttribute('aria-pressed', x === b); pick(v); }); b.setAttribute('aria-pressed', v === now); d.append(b); } return d; };
+const line = (name, thing) => { const d = el('div', 'line'); d.append(el('span', '', name), thing); return d; };
+const head = (text, close) => { const d = el('div', 'top'); d.append(el('h2', '', text)); if (close) { const b = button('', 'sq', close, 'Close'); b.innerHTML = ICON.shut; d.append(b); } return d; };
+async function home() {
+  state = 'load'; menu(); $('#hud').hidden = true; $('#big').classList.remove('pop'); sound.drive({}, false); await loadTrack(); clearCars(); fx.clear(); me = addCar(4, 0, PAINTS[saved.paint]); state = 'menu'; last = 0; pilot.pause(); homeBox();
+}
+function homeBox() {
+  const top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to Tools'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
+  const tracks = el('div', 'tracks'); for (const [id, d] of Object.entries(TRACKS)) { const b = button('', '', async () => { if (saved.track === id) return; saved.track = id; save(); await home(); }, `${d.name}. ${d.about}`), c = el('canvas'); outline(c, id, 104, 88, 4, '#ffffff', '#0000'); b.setAttribute('aria-pressed', id === saved.track); b.append(c, el('b', '', d.name), el('span', '', saved.best[id] ? clock(saved.best[id]) : 'No time yet')); tracks.append(b); }
+  const paints = el('div', 'paints'); PAINTS.forEach((k, i) => { const b = button('', '', () => { saved.paint = i; save(); for (const x of paints.children) x.setAttribute('aria-pressed', x === b); models[0]?.paint.color.set(k); }, ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'][i]); b.style.setProperty('--k', k); b.setAttribute('aria-pressed', i === saved.paint); paints.append(b); });
+  const more = el('div', 'fine'), fill = () => more.replaceChildren(...(saved.mode === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5']], saved.laps, v => { saved.laps = v; save(); }))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')]));
+  fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial']], saved.mode, v => { saved.mode = v; save(); fill(); })), more, line('Paint', paints), button('Start', 'go', () => begin()));
+}
+function pause() {
+  if (state !== 'race' && state !== 'count' || over > 0) return; const was = state; state = 'pause'; sound.drive({}, false); pauseBox(was);
+}
+let before = 'race';
+function pauseBox(was = before) {
+  before = was; const row = el('div', 'row'); row.append(button('Start again', 'quiet', () => begin(mode)), button('Settings', 'quiet', () => settings(() => pauseBox())));
+  menu('dim', head('Paused'), button('Carry on', 'go', carryOn), was === 'race' ? button('Back on the road', 'quiet', () => { putBack(t, me); placeCam(true); carryOn(); }) : null, row, mode === 'trial' && lapTimes.length ? button('Finish and see my laps', 'quiet', results) : null, button('Main menu', 'quiet', home)); leave = carryOn;
+}
+function carryOn() { menu(); state = before; last = 0; acc = 0; pilot.pause(); for (const k in held) held[k] = 0; }
+function results() {
+  state = 'done'; over = 0; sound.drive({}, false); const row = el('div', 'row'); row.append(button('Main menu', 'quiet', home));
+  if (mode === 'race') {
+    row.prepend(button('Leaderboard', 'quiet', () => scores(results))); const all = ranks(), at = all.indexOf(me) + 1, table = el('table'); let last0 = 0; all.forEach((c, i) => { const tr = table.insertRow(); if (c === me) tr.className = 'me'; const ms = c.done || Math.max(last0 + 300, time + (laps * t.n - c.far) * t.gap / 42 * 1000); last0 = ms; for (const v of [i + 1, c.name, clock(ms)]) tr.append(el('td', '', String(v))); });
+    menu('dim', head(at === 1 ? 'You win!' : `You came ${['1st', '2nd', '3rd', '4th', '5th', '6th'][at - 1]}`), table, el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`), button('Race again', 'go', () => begin('race')), row); return;
+  }
+  const best = lapTimes.length ? Math.min(...lapTimes) : 0, table = el('table'); lapTimes.slice(-8).forEach((ms, i) => { const tr = table.insertRow(); if (ms === best) tr.className = 'me'; for (const v of [Math.max(0, lapTimes.length - 8) + i + 1, 'Lap', clock(ms)]) tr.append(el('td', '', String(v))); });
+  row.prepend(button('Leaderboard', 'quiet', () => scores(results))); const rows = el('div', 'rows'); rows.append(table);
+  menu('dim', head(TRACKS[t.id].name), el('p', 'sum', clock(best)), fresh ? saveForm() : el('p', 'mid hint', `Your best is ${clock(saved.best[t.id] || best)}`), rows, button('Drive again', 'go', () => begin('trial')), row);
+}
+function saveForm() {
+  const box = el('div', 'fine'), form = el('form', 'save'), name = el('input'), go = el('button', 'quiet', 'Save time'), say = el('p', 'mid hint', 'A new best. Put it on the leaderboard?'), mine = fresh, pass = token, on = board(); go.type = 'submit'; name.maxLength = 16; name.placeholder = 'Your name'; name.autocomplete = 'nickname'; name.spellcheck = false; name.setAttribute('aria-label', 'Your name for the leaderboard'); name.value = saved.name || read('neo-games').name || read('neo-speed').name || ''; say.setAttribute('role', 'status'); form.append(name, go); box.append(say, form);
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); if (!pass) { say.textContent = 'The leaderboard couldn’t be reached when you started, so this can’t be saved.'; return; }
+    saved.name = name.value.trim(); save(); go.disabled = true; say.textContent = 'Saving...';
+    try { const r = await api({ action: 'save', board: on, token: pass, name: name.value, score: mine.score, ...(mine.ghost.length < 11000 && { ghost: mine.ghost }) }); fresh = null; say.textContent = r.better ? `Saved. You’re #${r.rank}.` : `Your best, ${clock(r.best)}, still stands at #${r.rank}.`; form.replaceChildren(button('See the leaderboard', 'quiet', () => scores(results, saved.track, r.scores))); form.firstChild.style.flex = 1; } catch (err) { say.textContent = err.message; go.disabled = false; }
+  }); return box;
+}
+function scores(back, id = saved.track, rows) {
+  const box = el('div', 'rows'), tell = s => box.replaceChildren(el('p', 'mid hint', s)); menu('dim', head('Leaderboard', back), seg(Object.entries(TRACKS).map(([k, d]) => [k, d.name]), id, v => scores(back, v)), box, el('p', 'mid hint', 'Best laps from time trials'), button('Back', 'go', back)); leave = back;
+  const fill = list => { if (!list.length) return tell('No times yet. Be the first!'); const table = el('table'), who = (saved.name || '').toLowerCase(); list.forEach((s, i) => { const tr = table.insertRow(); if (who && s.name.toLowerCase() === who) tr.className = 'me'; for (const v of [i + 1, s.name, clock(s.score)]) tr.append(el('td', '', String(v))); }); box.replaceChildren(table); };
+  if (rows) return fill(rows); tell('Loading...'); api(null, '?board=race-' + id).then(r => { if (box.isConnected) fill(r.scores); }, e => tell(e.message));
+}
+function settings(back, tab = 'Graphics') {
+  const close = async () => { if (state === 'menu' && built !== saved.track + set.scenery) await home(); else back(); }, body = el('div', 'fine'), redo = () => settings(back, tab), S = (name, key, list) => line(name, seg(list, saved[key], v => { saved[key] = v; save(); if (key === 'sound') sound.set(v); }));
+  if (tab === 'Graphics') {
+    const now = wanted(), one = (name, key, list) => line(name, seg(list, now[key], v => { if (saved.level !== 'custom') { saved.from = NAMES[Math.max(0, index())]; saved.fine = {}; saved.level = 'custom'; } saved.fine[key] = v; save(); gfx.setScale(1); applyGfx(); redo(); }));
+    const what = { auto: `Matches your device and keeps it smooth. Now on ${NAMES[auto]}${gfx.scale < 1 ? `, ${Math.round(gfx.scale * 100)}% sharp` : ''}.`, custom: 'Your own mix. Auto puts it back.' }[saved.level] || 'Stays on this level, whatever the frame rate.';
+    body.append(line('Quality', seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High'], ['ultra', 'Ultra']], saved.level, v => { saved.level = v; save(); gfx.setScale(1); applyGfx(); pilot.pause(); redo(); })), el('p', 'hint', what), el('h3', '', 'Fine tune'),
+      one('Sharpness', 'sharp', [[.75, 'Soft'], [1, '1x'], [1.25, '1.25x'], [1.75, '1.75x'], [3, 'Full']]), one('Shadows', 'shadows', [[0, 'Off'], [1, 'Low'], [2, 'High'], [3, 'Ultra']]), one('Glow', 'glow', [[0, 'Off'], [1, 'On']]), one('Paint shine', 'shine', [[0, 'Simple'], [2, 'Glossy']]), one('Scenery', 'scenery', [[0, 'Few'], [1, 'Some'], [2, 'Many'], [3, 'Most']]), one('Distance', 'view', [[0, 'Near'], [1, 'Mid'], [2, 'Far'], [3, 'Furthest']]), one('Smooth edges', 'smooth', [[0, 'Off'], [1, 'On']]),
+      S('Frame rate', 'cap', [[30, '30'], [60, '60'], [0, 'No limit']]), S('Show fps', 'fps', [[false, 'Off'], [true, 'On']]), state !== 'menu' && built !== saved.track + set.scenery ? el('p', 'hint', 'Scenery changes from the next race.') : '');
+  } else if (tab === 'Light') {
+    const fixed = typeof saved.hour === 'number', r = el('input'), at = el('p', 'mid'), show = () => { const h = hourFor(); at.textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; r.value = h; }; r.type = 'range'; r.min = 0; r.max = 23.75; r.step = .25; r.setAttribute('aria-label', 'Hour'); let due = 0;
+    r.addEventListener('input', () => { saved.hour = Number(r.value); show(); for (const b of modes.children) b.setAttribute('aria-pressed', b.textContent === 'Pick'); cancelAnimationFrame(due); due = requestAnimationFrame(light); }); r.addEventListener('change', save);
+    const modes = seg([['track', 'The track’s'], ['live', 'Real time'], ['pick', 'Pick']], fixed ? 'pick' : saved.hour, v => { saved.hour = v === 'pick' ? hourNow : v; save(); light(); show(); }); body.append(line('Time of day', modes), at, r); show();
+  } else {
+    body.append(S('Sound', 'sound', [[true, 'On'], [false, 'Off']]), S('Speed in', 'units', [['mph', 'mph'], ['km/h', 'km/h']]), line('Steering help', seg([[true, 'On'], [false, 'Off']], saved.help ?? touching, v => { saved.help = v; save(); })), line('Go pedal', seg([[false, 'Automatic'], [true, 'My thumb']], saved.pedal, v => { saved.pedal = v; save(); root.classList.toggle('pedal', v); })), line('Camera', seg([[0, 'Close'], [1, 'Far'], [2, 'Bonnet']], saved.cam, v => { saved.cam = v; save(); placeCam(true); })));
+    if (!touching) { const k = el('div', 'keys'); for (const [a, b] of [['Arrows, WASD', 'Drive'], ['Space', 'Slide, which fills your boost'], ['Shift', 'Boost'], ['R', 'Back on the road'], ['C', 'Camera'], ['Esc', 'Pause']]) k.append(el('b', '', a), el('span', '', b)); body.append(el('h3', '', 'Keys'), k, el('p', 'hint', 'A game controller works too.')); } else body.append(el('p', 'hint', 'Left thumb steers. Hold Slide in a bend to fill your boost, then hold Boost.'));
+  }
+  menu(state === 'menu' ? 'home' : 'dim', head('Settings', close), seg(['Graphics', 'Light', 'Driving'].map(x => [x, x]), tab, v => settings(back, v)), body, button('Done', 'go', close)); $('.box').classList.add('wide'); leave = close;
+}
+
+view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'load'; $('#load').classList.remove('off'); $('#load span').textContent = 'The graphics stopped. Reload the page to carry on.'; });
+sound.set(saved.sound); applyGfx();
+// For the tests: look inside, drive by itself, pick a moment
+window.neoRacing = { get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
+document.fonts.load('16px "NEO Pixel 8"').catch(() => {}).then(home).then(() => requestAnimationFrame(frame)).catch(e => { console.error(e); $('#load span').textContent = 'Something went wrong while building the track. Try reloading.'; });
