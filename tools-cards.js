@@ -662,7 +662,13 @@
     full: `............ .wwww..wwww. .w........w. .w........w. .w........w. ............ ............ .w........w. .w........w. .w........w. .wwww..wwww. ............`,
   });
   const drawn = {};
+  // The apps used last, newest first, by their id in os.js. The homepage and All Apps both add to it.
+  window.neoRecent = {
+    list() { const all = read('neo-recent', []); return Array.isArray(all) ? all : []; },
+    add(id) { try { localStorage.setItem('neo-recent', JSON.stringify([id, ...this.list().filter(i => i !== id)].slice(0, 8))); } catch {} },
+  };
   window.neoCards = {
+    draw: (canvas, art) => picture(canvas.getContext('2d'), rows(ICONS[art]), 0, 0),
     icon: art => drawn[art] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 12; picture(c.getContext('2d'), rows(ICONS[art]), 0, 0); return c.toDataURL(); })(),
     has: art => !!SCREENS[art] && art !== 'letters',   // that one needs the tool's own script
     note: art => Object.values(CARDS).find(c => c.art === art)?.note || '',
@@ -728,7 +734,8 @@
     for (const { target, contentRect } of list) {
       const card = cards.find(k => k.screen === target), dpr = Math.min(3, window.devicePixelRatio || 1);
       if (!contentRect.width) continue;
-      card.w = Math.ceil(contentRect.width / 2); card.h = Math.ceil(contentRect.height / 2); card.r = 2 * dpr;
+      card.r = contentRect.width < 200 ? Math.max(1, Math.round(1.34 * dpr)) : 2 * dpr;   // on a phone two fit side by side: finer pixels, still whole ones
+      card.w = Math.ceil(contentRect.width * dpr / card.r); card.h = Math.ceil(contentRect.height * dpr / card.r);
       target.width = Math.round(contentRect.width * dpr); target.height = Math.round(contentRect.height * dpr);
       draw(card, performance.now());
     }

@@ -221,5 +221,6 @@
   });
   document.addEventListener('visibilitychange', restart); still.addEventListener('change', restart);
   resize(); restart();
+  addEventListener('neo-cards', () => { measure(); if (still.matches) restart(); });   // searching moves the cards
   addEventListener('DOMContentLoaded', () => new ResizeObserver(() => { measure(); if (still.matches) restart(); }).observe(document.body));
 })();

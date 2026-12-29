@@ -20,7 +20,14 @@ export async function onRequest({ request, env, next }) {
   if (url.hostname.startsWith('krillion.')) return divingSite(url, request, env, next);
   if (/^\/krillion\/?$/.test(url.pathname)) return divingPage(url, request, env);   // the Tools page links here, and previews have no krillion. address
   if (url.hostname.startsWith('cat.')) return catSite(url, request, env, next);
-  if (!url.hostname.startsWith('passwords.')) return next();
+  if (!url.hostname.startsWith('passwords.')) {
+    const res = await next();
+    // stamp.py gives a changed file a new ?v=, so one version never changes: keep it for a week without asking again
+    if (request.method !== 'GET' || res.status !== 200 || !/^\d{14}$/.test(url.searchParams.get('v') || '') || !/\.(js|css|woff2)$/.test(url.pathname)) return res;
+    const kept = new Response(res.body, res);
+    kept.headers.set('cache-control', 'public, max-age=604800, immutable');
+    return kept;
+  }
   if (url.pathname === '/api/vault' || url.pathname === '/api/icon') return next();
   if (url.pathname === '/neo-passwords-extension.zip') return next();
   if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();

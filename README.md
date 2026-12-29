@@ -90,6 +90,7 @@ Tests: `node --test gamepad.test.mjs`.
 - Detail follows the level (`detail` 0 to 3 and `grass` in `LEVELS`, `DETAIL` in the shaders). `scenery.js` has the shapes seen from near and how far each reaches (`NEAR`), `dress.js` puts them round the big things of `islands.js`: roofs, balconies, gardens, cars, hedges, rocks. A square is dressed only when the plane is near. Grass is not stored: `grassV` works out every blade on the graphics card. `farm()` in `dress.js` and `FARM` in `shaders.js` are the same sum, so change both.
 - A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
 - Easy mode is forgiving on purpose: `turn` in `PLANES` is how fast full stick swings each plane round, `scrape()` lets a belly or wing slide instead of crash, planes float, and flat roofs (`roofs()` in `scene.js`) can be landed on. Real mode has none of that.
+- When the device stops the 3D view (`stopped` in `main.js`), the game takes a lighter level (`S.cap`), loads again and puts you back. The large programs are listed in `PROGRAMS` (`shaders.js`) and made ready one by one by `Gfx.warm`, so that a slow driver is not stopped by the browser.
 - Weather is in `weather.js` (numbers per weather, wind, rising air, storms, grey light) and `sky.js` (rain, snow, lightning). It only counts in free flight.
 - `jobs.js` has the career's job board and prices, and `Mission`, the rules of every mission; `work.js` draws their menus. A new special mission: an entry in `SPECIAL`, its places in `special()` and its rules in `Mission.update`. The career is saved in the browser only (`neo-flight`, `career`).
 - `lessons.js` has the flying school. A step is a sentence and a test for having done it; the tests have a pupil who flies every lesson by reading those sentences, so change both together.
@@ -137,6 +138,15 @@ Tests: `node --test racing/racing.test.mjs` and `node --test rooms-server/rooms.
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.
 
 Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.13&weather=downpour`. Weather can be `clear`, `cloudy`, `overcast`, `drizzle`, `rain`, `downpour`, `storm`, `hail`, `flurries`, `snow`, `blizzard`, `mist` or `fog`.
+
+## All Apps, wrong addresses and link previews
+
+- `tools-find.js` is the search on `/tools` and the row of apps used last (`localStorage['neo-recent']`, shared with the homepage). A new app needs a line in `APPS` there. The cards are in the order they have in `tools.html`.
+- NEO OS keeps what is open in `sessionStorage['neo-os-open']`, so windows come back after a reload or a visit to another page. Games and big 3D pages come back on the taskbar only, and load when tapped.
+- `404.html` is shown for any address that doesn't exist, also under `/tools/`.
+- `og/<name>.png` (1200 x 630) is the picture shown when an app's link is shared: its card's moving screen, icon and name. A new app needs one.
+- Files with a `?v=` from `stamp.py` are kept by browsers for a week, so never skip the stamp.
+- The Rocket League tracker only looks for the game on a computer once somebody has opened it, because Chrome asks permission for that.
 
 ## How the tools look
 

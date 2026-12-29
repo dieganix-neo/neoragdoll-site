@@ -26,7 +26,6 @@
 .icons button{flex:none;width:112px;min-height:104px;padding:12px 4px 4px!important;text-align:center;pointer-events:auto;text-shadow:0 1px 0 #000,0 0 6px #000,0 0 2px #000}
 .icons button:hover{background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff40}
 .icons .px{margin:0 auto 8px;filter:drop-shadow(0 3px 6px #0009)}
-.icons .add{color:var(--dim)!important}
 
 /* The menu of a right-click or a long press */
 .pop{position:absolute;z-index:100001;--k:10px;--tint:#0a1022}
@@ -203,7 +202,13 @@
   [data-look=dock] .chip.only-dock{display:none!important}
   [data-look=dock] .menu{bottom:96px;height:min(488px,calc(var(--tall,100dvh) - 108px));--k:20px}
   .launch{padding:20px 16px 12px}.hits2{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(4,auto)}#os .cell{min-height:112px;padding:12px 0;gap:8px}
-  .clock{padding:0 12px}.grip,.win-btns [data-do=max]{display:none!important}.win-bar{padding-left:16px}
+  .clock{padding:0 16px;font-size:16px}.clock br,.clock .day{display:none}
+  /* Icons in rows, like a phone's home screen, and a taskbar whose last icon fades out when there are more */
+  .icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));align-content:start;gap:12px 8px;overflow:hidden auto;padding-top:env(safe-area-inset-top)}
+  .icons button{width:auto;touch-action:pan-y!important}
+  .tasks{flex:1;padding-right:12px;mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}
+  [data-look=dock] .tasks{padding-right:0;mask-image:none;-webkit-mask-image:none}
+  .grip,.win-btns [data-do=max]{display:none!important}.win-bar{padding-left:16px}
 }
 @media(max-width:389px){[data-look=dock] .gem,[data-look=dock] .task{width:52px}}
 @media(prefers-reduced-motion:reduce){#os *{transition:none!important}}
