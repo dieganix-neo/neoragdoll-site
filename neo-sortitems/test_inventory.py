@@ -89,7 +89,7 @@ class Player:
                         self.playing.set()
                     if kind == self.KEEP_ALIVE:
                         self.send(28, rest)
-                    elif b'/sortinv' in rest or b'Inventory sorter' in rest or b'Armour and layout' in rest:
+                    elif b'/sortinv' in rest or b'Inventory Sorter' in rest or b'Armour & Layout' in rest:
                         self.packets.append(rest)
         except (OSError, EOFError):
             pass
@@ -326,7 +326,7 @@ def run(rc):
     bob.packets.clear()
     bob.command('sortinv settings')
     time.sleep(1)
-    check(any(b'Inventory sorter' in p for p in bob.packets), 'the settings menu opens for a player without mods')
+    check(any(b'Inventory Sorter' in p for p in bob.packets), 'the settings menu opens for a player without mods')
     bob.command('sortinv save radius=20 armor=off')
     time.sleep(1)
     check('"radius": "20"' in (BUILD / 'server-inventory/config/neo-sortinv.json').read_text(), 'saving from the menu')
