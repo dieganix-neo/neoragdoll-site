@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 // The game's files import each other by their address on the site
 registerHooks({ resolve: (name, about, next) => next(name.startsWith('/racing/') ? new URL('..' + name.split('?')[0], import.meta.url).href : name, about) });
-const { buildTrack, TRACKS } = await import('./track.js');
+const { buildTrack, TRACKS, SPECIAL } = await import('./track.js');
 const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY, TYRES, fits } = await import('./car.js');
 const { sky, tidy } = await import('./weather.js');
-const { BOARDS, refuse } = await import('../games/rules.js');
-const G = await import('./garage.js'), C = await import('./career.js');
-const tracks = Object.keys(TRACKS).map(buildTrack);
+const { BOARDS, refuse, boardOf } = await import('../games/rules.js');
+const G = await import('./garage.js'), C = await import('./career.js'), E = await import('./events.js');
+const tracks = Object.keys(TRACKS).map(id => buildTrack(id));
 
 function drive(t, skill, laps) {
   const c = makeCar(t, -40, 0), d = makeDriver(skill, 0, 0), times = []; let time = 0, last = 0, lap = -1, hits = 0;
@@ -85,4 +85,21 @@ test('upgrades cost coins and make the car quicker, and every setup still gets r
 test('the career counts points, opens the next cup for the top three, and its rivals finish every race', () => {
   const c = C.tidyCareer(), names = ['You', 'Vex', 'Comet', 'Mochi', 'Volt', 'Fern']; assert.ok(!C.open(c, 1)); assert.equal(C.finishRace(c, names), 0); C.finishRace(c, names); assert.equal(C.finishRace(c, names), 1); assert.equal(c.points.You, 30); assert.ok(C.open(c, 1) && !C.open(c, 2)); C.pickCup(c, 1); assert.deepEqual(c.points, {});
   for (const cup of C.CUPS) { assert.equal(cup.before.length, cup.races.length); for (const r of cup.races) { const w = sky(tidy(r.rules), 3, 0, 1).wet, x = race(tracks.find(t => t.id === r.track), r.laps, { wet: w, wear: r.rules.wear ? 1 : 0, pits: r.rules.wear }, fits(w, r.laps), cup.skill, G.rivalSpec(cup.parts)); assert.ok(x.hits < 3 && x.time < 800, `${cup.name} ${r.track} ${x.hits} ${x.time}`); } }
+});
+test('every day has its own track: drivable, the same for everyone, with goals a good driver can reach', () => {
+  const seen = new Set(); for (let k = 0; k < 40; k++) { const day = E.today(Date.UTC(2026, 11, 29 + k * 9)), id = E.daily(day); seen.add(JSON.stringify(SPECIAL[id].points)); assert.equal(E.daily(day), id); if (k > 5) continue;
+    const t = buildTrack(id), wet = SPECIAL[id].rules.weather === 'rain' ? 1 : 0, r = race(t, 2, { wet }, fits(wet, 1), 1), goals = E.lapGoals(E.target(t, wet ? .92 : 1)); assert.equal(r.hits, 0, id); assert.ok(r.time / 2 * 1000 < goals[1], `${id} ${r.time / 2} ${goals}`); assert.ok(r.time / 2 * 1000 > SPECIAL[id].fastest * 1.15); }
+  assert.equal(seen.size, 40); const now = Date.UTC(2026, 11, 29, 3); assert.ok(boardOf('daily-20261229', now)); assert.ok(!boardOf('daily-20261225', now) && !boardOf('daily-2026122', now) && !boardOf('constructor'));
+});
+test('dirt tracks have jumps, and drivers get round them', () => {
+  for (const id of ['gulch', 'woods']) { const t = buildTrack(id), c = makeCar(t, -3, 0), d = makeDriver(.95, 0, 0); let air = 0, hits = 0; assert.ok(t.jumps.length > 3); for (let i = 0; i < 120 * 150 && c.far < 2 * t.n; i++) { step(t, c, think(t, c, d, [])); air += c.air; hits += c.hit > .5; } assert.ok(c.far >= 2 * t.n && air > 40 && !hits, `${id} ${c.far / t.n} ${air} ${hits}`); }
+});
+test('drifting: slides score, longer ones more, the barrier takes the run away', () => {
+  const d = E.makeDrift(), c = { slide: true, side: 8, speed: 25, lat: 0, hit: 0 }; for (let i = 0; i < 240; i++) E.drift(d, c, 7); const two = d.run; for (let i = 0; i < 240; i++) E.drift(d, c, 7); assert.ok(d.run > two * 2.2); c.slide = false; let kept; for (let i = 0; i < 200; i++) kept = E.drift(d, c, 7) || kept; assert.equal(kept, 'kept'); const total = d.total; assert.ok(total > 1000);
+  c.slide = true; for (let i = 0; i < 240; i++) E.drift(d, c, 7); c.hit = .6; assert.equal(E.drift(d, c, 7), 'lost'); assert.equal(d.total, total); assert.equal(E.medal(total, [10, total + 1, 1e6]), 1); assert.equal(E.medal(50, [90, 60, 40]), 2);
+});
+test('drag: good starts and gear changes win, and each rival is quicker than the last', () => {
+  const go = (spec, f) => { const d = E.makeDrag(spec); let ms = 0; while (d.s < E.MILE && ms < 40000) { f(d, ms); ms += DT * 1000; } return ms; }, me = (rpm, at) => go(G.specOf(), (d, ms) => { if (!ms) { d.rpm = rpm; E.launch(d); } E.pull(d, 1, d.rpm > at); });
+  assert.ok(me(.7, .9) < me(.4, .9) && me(.7, .9) < me(.99, .9) && me(.7, .9) < me(.7, .7) && me(.7, .9) < me(.7, 1));
+  const times = E.STRIP.map(r => { const s = { ...G.rivalSpec(r.parts) }; for (const [q, v] of Object.entries(G.CARS[r.car].add)) s[q] += v; return go(s, (d, ms) => E.rival(d, r.skill, ms)); }); for (let i = 1; i < 4; i++) assert.ok(times[i] < times[i - 1], String(times)); assert.ok(me(.7, .9) < times[1]);
 });

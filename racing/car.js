@@ -11,7 +11,7 @@ const LASTS = 4.2;   // laps
 export const STOCK = { power: 1, top: 1, grip: 1, brake: 1, boost: 1, turn: 1, slide: 1 };
 export const fits = (wet, left) => wet > .4 ? 'wet' : left > 4 ? 'hard' : 'medium';   // the sensible tyre
 // What is left of the grip: the tyre, how worn it is, a puncture and the weather
-export const gripOf = (t, c) => { const y = TYRES[c.tyre], w = t.now.wet; return c.spec.grip * (y.dry + (y.wet - y.dry) * w) * (1 - .15 * Math.min(1.2, c.wear) ** 1.6) * (c.flat ? .82 : 1); };
+export const gripOf = (t, c) => { const y = TYRES[c.tyre], w = t.now.wet; return c.spec.grip * (t.dirt ? .8 : 1) * (y.dry + (y.wet - y.dry) * w) * (1 - .15 * Math.min(1.2, c.wear) ** 1.6) * (c.flat ? .82 : 1); };
 export const inPits = (t, c) => c.at > t.pit.from && c.at < t.pit.to && c.lat < -t.wide - .4;
 
 export function makeCar(t, at, lat) {
@@ -27,8 +27,8 @@ export function step(t, c, input) {
   const { spec } = c, grip = gripOf(t, c), water = t.now.wet > .05 ? waterAt(t, c.at, c.lat) * t.now.wet : 0, top = TOP * spec.top * (c.flat ? .74 : 1); c.wetness = water;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), sx = fz, sz = -fx;
   let f = c.vx * fx + c.vz * fz, s = c.vx * sx + c.vz * sz;
-  const v = Math.abs(f), off = t.now.pits && inPits(t, c) ? 0 : clamp((Math.abs(c.lat) - t.wide - .3) / 1.2, 0, 1), hold = GRIP * grip * (1 - .28 * water * clamp(v / 30, .3, 1)) * (1 - .42 * off) * (1 + v * v * 5e-5);
-  c.rough = off; c.gas = input.gas; c.brake = input.brake;
+  const v = Math.abs(f), off = t.now.pits && inPits(t, c) ? 0 : clamp((Math.abs(c.lat) - t.wide - .3) / 1.2, 0, 1), hold = GRIP * grip * (1 - .28 * water * clamp(v / 30, .3, 1)) * (1 - (t.dirt ? .2 : .42) * off) * (1 + v * v * 5e-5);
+  c.rough = t.dirt ? Math.max(.45, off) : off; c.gas = input.gas; c.brake = input.brake;
   c.steer += clamp(clamp(input.steer + (c.flat ? (c.flat % 2 ? .1 : -.1) * Math.min(1, v / 20) : 0), -1, 1) - c.steer, -DT * 6 * spec.turn, DT * 6 * spec.turn);
 
   // Sliding: the back lets go while the button is held, and grips again once the car points where it goes

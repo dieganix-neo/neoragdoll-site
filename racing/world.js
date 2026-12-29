@@ -45,17 +45,18 @@ export function dress(m, kind = '', extra = {}) {
       float lat = vRoad.x, along = vRoad.y, e = abs(lat), px = fwidth(lat) + .004, pa = fwidth(along) + .004;
       float rub = exp(-pow((lat - vRoad.z) / 1.7, 2.)) * (.75 + .5 * (n1.a - .5));
       diffuseColor.rgb *= (.78 + .4 * n1.a + (n2.b - .5) * .26 + (n3.b - .5) * .5 * far0) * (1. - .4 * rub);
-      float seam = smoothstep(px + .02, 0., abs(lat - .4 + (n1.r - .5) * .5)) * .3; diffuseColor.rgb *= 1. - seam;
+      float seam = smoothstep(px + .02, 0., abs(lat - .4 + (n1.r - .5) * .5)) * .3; diffuseColor.rgb *= 1. - seam * (1. - uDirt);
       float edge = smoothstep(px, 0., abs(e - (uWide - .42)) - .1), start = 0., grid = 0.;
       if (along < 1.65) { vec2 q = vec2(lat, along) / .82; float ch = mod(floor(q.x) + floor(q.y), 2.); start = 1.; diffuseColor.rgb = mix(vec3(.02), vec3(.8), ch); }
       if (along > uLength - 60.) { float back = uLength - along, k = mod(back - 3.4, 8.), row = floor((back - 3.4) / 8.); if (row >= 0. && row < 6.) { float side0 = lat; for (int i = 0; i < 2; i++) { float x0 = i == 0 ? 2.6 : -2.6, off = i == 0 ? 0. : 4., kk = mod(back - 3.4 - off, 8.); float bx = abs(side0 - x0); if (bx < 1.45) grid = max(grid, max(smoothstep(pa, 0., abs(kk - .1) - .09), step(kk, 1.6) * smoothstep(px, 0., abs(bx - 1.36) - .08))); } } }
+      if (uDirt > .5) { edge = 0.; grid = 0.; float rut = smoothstep(.55, 0., abs(abs(lat - vRoad.z * .7) - .85)) + .6 * smoothstep(.5, 0., abs(abs(lat + 1.7) - .8)); diffuseColor.rgb *= (.72 + .55 * n2.b) * (1. - .3 * min(rut, 1.)) * (1. - .25 * smoothstep(uWide - 1.6, uWide, e + n1.a * 1.6)); }
       float wear = .72 + .4 * n2.b; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74), max(edge, grid) * wear * (1. - start));
       float pud = smoothstep(.35, .62, texture2D(uWater, vec2(along / uLength, lat / (2. * uWide) + .5)).r + (n2.b - .5) * .35) * uWet; diffuseColor.rgb *= (1. - .5 * uWet) * (1. - .55 * pud);` : '';
     const rough = kind === 'road' ? 'roughnessFactor = mix(roughnessFactor, .62, rub * .7) + (n2.b - .5) * .16; roughnessFactor = mix(roughnessFactor, .5, max(edge, grid)); roughnessFactor = mix(mix(roughnessFactor, .3 + (n2.b - .5) * .2, uWet), .03, pud);' : '';
     const normal = kind === 'ground' ? 'vec2 g1 = texture2D(uNoise, vW.xz * .05).rg - .5, g2 = texture2D(uNoise, vW.xz * .37).rg - .5; normal = normalize(normal + (viewMatrix * vec4(-(g1.x * .7 + g2.x * .9 * far0), 0., -(g1.y * .7 + g2.y * .9 * far0), 0.)).xyz * uBump);'
       : kind === 'road' ? 'vec2 g1 = texture2D(uNoise, vW.xz * 1.1).rg - .5; normal = normalize(normal + (viewMatrix * vec4(-g1.x, 0., -g1.y, 0.)).xyz * .3 * far0 * (1. - pud * .97) * (1. - uWet * .5)); if (pud > .01) { vec2 g2 = texture2D(uNoise, vW.xz * .9 + vec2(0., uTime * .35)).rg + texture2D(uNoise, vW.zx * 1.3 - vec2(uTime * .4, 0.)).rg - 1.; normal = normalize(normal + (viewMatrix * vec4(-g2.x, 0., -g2.y, 0.)).xyz * .05 * pud * far0); }'
       : extra.water ? 'vec2 g1 = texture2D(uNoise, vW.xz * .012 + uTime * .006).rg + texture2D(uNoise, vW.zx * .031 - uTime * .011).rg - 1.; normal = normalize(normal + (viewMatrix * vec4(-g1.x, 0., -g1.y, 0.)).xyz * .16);' : '';
-    s.fragmentShader = `varying vec3 vW; uniform sampler2D uNoise; uniform float uWet; uniform sampler2D uWater; uniform float uTime, uLamp, uWide, uLength, uBump; uniform vec3 uLampCol, uSunDir, uSunGlow;\n` + (extra.stripe ? 'varying vec3 vO; uniform vec3 uStripe;\n' : '') + (extra.lamp ? 'varying float vLamp;\n' : '') + (kind === 'road' ? 'varying vec3 vRoad;\n' : '') + s.fragmentShader
+    s.fragmentShader = `varying vec3 vW; uniform sampler2D uNoise; uniform float uWet; uniform sampler2D uWater; uniform float uTime, uLamp, uWide, uLength, uBump, uDirt; uniform vec3 uLampCol, uSunDir, uSunGlow;\n` + (extra.stripe ? 'varying vec3 vO; uniform vec3 uStripe;\n' : '') + (extra.lamp ? 'varying float vLamp;\n' : '') + (kind === 'road' ? 'varying vec3 vRoad;\n' : '') + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>' + colour + (extra.stripe ? '\nfloat so = abs(vO.x), sw = fwidth(so) + .002; diffuseColor.rgb = mix(diffuseColor.rgb, uStripe, smoothstep(.09 - sw, .09 + sw, so) * smoothstep(.31 + sw, .31 - sw, so) * step(.03, vColor.g) * step(.45, vO.y));' : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (kind === 'road' ? 'material.specularColorBlended = max(material.specularColorBlended, vec3(uWet * .09 + pud * .5));' : ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (extra.lamp ? 'totalEmissiveRadiance += diffuseColor.rgb * uLampCol * vLamp * uLamp' + (kind === 'road' ? ' * 2.4' : '') + ';' : ''))
@@ -65,7 +66,7 @@ export function dress(m, kind = '', extra = {}) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + uSunGlow * pow(max(dot(fv, uSunDir), 0.), 7.), fd);
       #endif
       #include <tonemapping_fragment>`)   // three.js puts fog after tone mapping, which greys the haze; here it goes first
-    if (!s.uniforms.uWide) Object.assign(s.uniforms, { uWide: { value: 7 }, uLength: { value: 1 } }); if (!s.uniforms.uWater) s.uniforms.uWater = shared.uNoise;
+    if (!s.uniforms.uWide) Object.assign(s.uniforms, { uWide: { value: 7 }, uLength: { value: 1 } }); if (!s.uniforms.uDirt) s.uniforms.uDirt = { value: 0 }; if (!s.uniforms.uWater) s.uniforms.uWater = shared.uNoise;
     if (!s.uniforms.uBump) s.uniforms.uBump = { value: 1 };
   };
   return m;
@@ -92,7 +93,7 @@ const cols = {}; export const col = k => cols[k] ||= new T.Color(k);
 const shade = (k, f) => new T.Color(k).multiplyScalar(f);
 
 export function buildWorld(t, sceneryLevel = 2) {
-  const look = LOOKS[t.id], group = new T.Group(), rnd = seeded(77 + t.id.length * 13), own = [], glows = [], lit = [];
+  const look = LOOKS[t.land], group = new T.Group(), rnd = seeded(77 + t.id.length * 13), own = [], glows = [], lit = [];
   shared.uLampCol.value.set(look.lamp);
   const add = (g, m, o = {}) => { const mesh = new T.Mesh(g, m); mesh.receiveShadow = o.get !== false; mesh.castShadow = !!o.cast; mesh.matrixAutoUpdate = false; group.add(mesh); own.push(g, m); return mesh; };
 
@@ -108,13 +109,13 @@ export function buildWorld(t, sceneryLevel = 2) {
   // ---------- the shape of the land ----------
   const LAKE = { x: -128, z: -52, rx: 74, rz: 150, y: 2.6 };
   const wild = (x, z, far) => {
-    if (t.id === 'pine') { const h = 4 + fbm(x * .0052 + 3, z * .0052 + 8) * 46 - 14 + ease(330, 1400, far) * (90 + 330 * fbm(x * .0016, z * .0016 + 4) ** 1.5); return h; }
-    if (t.id === 'canyon') { const n = fbm(x * .0042 + 9, z * .0042 + 2, 5) + ease(200, 900, far) * .22, m = clamp((n - .47) * 6.5, 0, 2.99), k = Math.floor(m), f = m - k; return 3 + fbm(x * .02, z * .02) * 7 + (k + ease(.0, .3, f) * 1) * 27 * ease(.47, .52, n) + fbm(x * .05, z * .05) * 3; }
+    if (t.land === 'pine') { const h = 4 + fbm(x * .0052 + 3, z * .0052 + 8) * 46 - 14 + ease(330, 1400, far) * (90 + 330 * fbm(x * .0016, z * .0016 + 4) ** 1.5); return h; }
+    if (t.land === 'canyon') { const n = fbm(x * .0042 + 9, z * .0042 + 2, 5) + ease(200, 900, far) * .22, m = clamp((n - .47) * 6.5, 0, 2.99), k = Math.floor(m), f = m - k; return 3 + fbm(x * .02, z * .02) * 7 + (k + ease(.0, .3, f) * 1) * 27 * ease(.47, .52, n) + fbm(x * .05, z * .05) * 3; }
     const r = 1 - Math.abs(fbm(x * .0036 + 5, z * .0036 + 1, 5) * 2 - 1); return 8 + r * r * 74 + fbm(x * .02, z * .02) * 6 - 16 + ease(260, 1200, far) * (120 + 340 * r * r);
   };
   const landAt = (x, z) => {
-    const q = near(x, z), far = Math.max(0, q.d - 60); let h = wild(x, z, q.d); const w = ease(t.edge + 3, t.edge + (t.id === 'canyon' ? 62 : 84), q.d);
-    if (t.id === 'canyon') h = Math.max(h, 2);
+    const q = near(x, z), far = Math.max(0, q.d - 60); let h = wild(x, z, q.d); const w = ease(t.edge + 3, t.edge + (t.land === 'canyon' ? 62 : 84), q.d);
+    if (t.land === 'canyon') h = Math.max(h, 2);
     h = mix(q.d < t.edge + 8 ? Math.min(q.y, q.low) - .95 : q.y - .6, h, w); void far;
     if (t.id === 'pine') { const e = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + (fbm(x * .02, z * .02) - .5) * .35; if (e < 1.35) h = mix(LAKE.y - 7, h, ease(.72, 1.35, e)); }
     return [h, q];
@@ -126,16 +127,16 @@ export function buildWorld(t, sceneryLevel = 2) {
   const land = new T.BufferGeometry(); land.setAttribute('position', new T.BufferAttribute(pos, 3)); land.setAttribute('color', new T.BufferAttribute(kol, 3)); land.setAttribute('lamp', new T.BufferAttribute(lam, 1));
   const all = []; for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; if ((i + j) % 2) all.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); else all.push(a, a + W, a + W + 1, a, a + W + 1, a + 1); }
   land.setIndex(all); land.computeVertexNormals(); const nor = land.attributes.normal.array;
-  const C = (h) => new T.Color(h), P = t.id === 'pine' ? [C('#5c8a35'), C('#41702b'), C('#7d7a68'), C('#a8a596'), C('#b3a272')] : t.id === 'canyon' ? [C('#d3a06d'), C('#bf7d50'), C('#b05c38'), C('#dca878'), C('#96482d')] : [C('#e9f1fb'), C('#d3e0f2'), C('#6d7687'), C('#aab6c9'), C('#ffffff')], tmp = new T.Color();
+  const C = (h) => new T.Color(h), P = t.land === 'pine' ? [C('#5c8a35'), C('#41702b'), C('#7d7a68'), C('#a8a596'), C('#b3a272')] : t.land === 'canyon' ? [C('#d3a06d'), C('#bf7d50'), C('#b05c38'), C('#dca878'), C('#96482d')] : [C('#e9f1fb'), C('#d3e0f2'), C('#6d7687'), C('#aab6c9'), C('#ffffff')], tmp = new T.Color();
   const paint = (x, y, z, ny, out) => {
     const n = fbm(x * .03, z * .03, 3);
-    if (t.id === 'canyon') { const band = noise(y * .42 + n * 1.2, 3.3); out.copy(P[0]).lerp(P[1], ease(.35, .7, n)); const cliff = ease(.86, .62, ny); if (cliff > 0) out.lerp(tmp.copy(P[2]).lerp(P[3], ease(.45, .75, band)).lerp(P[4], ease(.35, .15, band)), cliff); }
-    else if (t.id === 'pine') { out.copy(P[0]).lerp(P[1], ease(.35, .65, n)); out.lerp(tmp.copy(P[2]).lerp(P[3], n), Math.max(ease(.84, .68, ny), ease(150, 230, y + n * 60))); if (y < LAKE.y + 1.4 && Math.abs(x - LAKE.x) < 130 && Math.abs(z - LAKE.z) < 230) out.lerp(P[4], ease(LAKE.y + 1.4, LAKE.y + .4, y)); if (y > 235) out.lerp(P[3], 0).lerp(tmp.set('#f4f8ff'), ease(235, 290, y + n * 50) * ease(.5, .8, ny)); }
+    if (t.land === 'canyon') { const band = noise(y * .42 + n * 1.2, 3.3); out.copy(P[0]).lerp(P[1], ease(.35, .7, n)); const cliff = ease(.86, .62, ny); if (cliff > 0) out.lerp(tmp.copy(P[2]).lerp(P[3], ease(.45, .75, band)).lerp(P[4], ease(.35, .15, band)), cliff); }
+    else if (t.land === 'pine') { out.copy(P[0]).lerp(P[1], ease(.35, .65, n)); out.lerp(tmp.copy(P[2]).lerp(P[3], n), Math.max(ease(.84, .68, ny), ease(150, 230, y + n * 60))); if (t.id === 'pine' && y < LAKE.y + 1.4 && Math.abs(x - LAKE.x) < 130 && Math.abs(z - LAKE.z) < 230) out.lerp(P[4], ease(LAKE.y + 1.4, LAKE.y + .4, y)); if (y > 235) out.lerp(P[3], 0).lerp(tmp.set('#f4f8ff'), ease(235, 290, y + n * 50) * ease(.5, .8, ny)); }
     else { out.copy(P[0]).lerp(P[1], ease(.3, .7, n)); out.lerp(tmp.copy(P[2]).lerp(P[3], n), ease(.8, .6, ny)); }
     return out;
   };
   const kc = new T.Color(); for (let k = 0; k < W * H; k++) { paint(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], nor[k * 3 + 1], kc); kol.set([kc.r, kc.g, kc.b], k * 3); }
-  const bump = { uBump: { value: t.id === 'aurora' ? .45 : .8 } }, groundMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: t.id === 'aurora' ? .72 : .96, metalness: 0 }), 'ground', { lamp: true, uniforms: bump });
+  const bump = { uBump: { value: t.land === 'aurora' ? .45 : .8 } }, groundMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: t.land === 'aurora' ? .72 : .96, metalness: 0 }), 'ground', { lamp: true, uniforms: bump });
   // in tiles, so what is behind you isn't drawn
   const TI = 24; for (let j = 0; j < H - 1; j += TI) for (let i = 0; i < W - 1; i += TI) {
     const idx = [], b = new T.Sphere(), pts = []; for (let y = j; y < Math.min(j + TI, H - 1); y++) for (let x = i; x < Math.min(i + TI, W - 1); x++) { const q = (y * (W - 1) + x) * 6; for (let k = 0; k < 6; k++) idx.push(all[q + k]); }
@@ -154,9 +155,9 @@ export function buildWorld(t, sceneryLevel = 2) {
     { const N = g.attributes.normal; for (let q = 0; q < c0; q++) { const a = q, b = n * c0 + q, v = new T.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }
     return add(g, m, more);
   };
-  const w = t.wide, e = t.edge, tar = t.id === 'canyon' ? '#6f665f' : t.id === 'pine' ? '#65676c' : '#5a606c';
+  const w = t.wide, e = t.edge, tar = t.dirt ? (t.land === 'pine' ? '#7d5f42' : '#b57a4e') : t.land === 'canyon' ? '#6f665f' : t.land === 'pine' ? '#65676c' : '#5a606c';
   const wetMap = new T.DataTexture(Uint8Array.from({ length: t.n * WET * 4 }, (_, i) => clamp(t.water[Math.floor(Math.floor(i / 4) % t.n) * WET + Math.floor(i / 4 / t.n)] * 200, 0, 255)), t.n, WET, T.RGBAFormat); wetMap.wrapS = T.RepeatWrapping; wetMap.magFilter = wetMap.minFilter = T.LinearFilter; wetMap.needsUpdate = true; own.push(wetMap);
-  const roadMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: t.id === 'aurora' ? .74 : .86, metalness: 0 }), 'road', { lamp: true, uniforms: { uWide: { value: w }, uLength: { value: t.n * t.gap }, uWater: { value: wetMap } } });
+  const roadMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: t.land === 'aurora' ? .74 : .86, metalness: 0 }), 'road', { lamp: true, uniforms: { uWide: { value: w }, uLength: { value: t.n * t.gap }, uDirt: { value: t.dirt ? 1 : 0 }, uWater: { value: wetMap } } });
   strip(() => [w, w / 2, 0, -w / 2, -w].map(l => [l, 0, tar]), roadMat, { road: true });
   const vc = new T.Color(), concrete = col('#8d8a84'), verge = (i, lat, dark) => t.bridge[i] ? concrete : paint(t.x[i] + t.sx[i] * lat, 60, t.z[i] + t.sz[i] * lat, 1, new T.Color()).multiplyScalar(dark);
   for (const s of [1, -1]) strip(i => { const b = t.bridge[i], a = [[w, 0, verge(i, w * s, .74)], [w + 1.4, .0, verge(i, (w + 1.4) * s, .9)], [e, 0, verge(i, e * s, 1)], [e + (b ? .5 : 1.5), b ? .0 : -.05, verge(i, (e + 1.5) * s, 1)], [e + (b ? .52 : 9), b ? -1.7 : -2.6, verge(i, (e + 9) * s, 1)]].map(([l, u, k]) => [l * s, u, k]); return s > 0 ? a.reverse() : a; }, groundMat); void vc;
@@ -165,7 +166,7 @@ export function buildWorld(t, sceneryLevel = 2) {
   const solid = new Pot(), glow = new Pot(), metal = new Pot(), at = (i, lat, up = 0) => { i = mod(Math.round(i), t.n); return [t.x[i] + t.sx[i] * lat, roadHeight(t, i, lat) + up, t.z[i] + t.sz[i] * lat]; }, bright = (k, f) => new T.Color(k).multiplyScalar(f);
   // Kerbs, on the inside of a bend and where you run wide out of it
   const kerbed = [new Uint8Array(t.n), new Uint8Array(t.n)];
-  for (let i = 0; i < t.n; i++) if (Math.abs(t.bend[i]) > 1 / 130) { const inside = t.bend[i] > 0 ? 0 : 1; for (let k = -6; k <= 6; k++) kerbed[inside][mod(i + k, t.n)] = 1; for (let k = 4; k < 16; k++) kerbed[1 - inside][mod(i + k, t.n)] = 1; }
+  if (!t.dirt) for (let i = 0; i < t.n; i++) if (Math.abs(t.bend[i]) > 1 / 130) { const inside = t.bend[i] > 0 ? 0 : 1; for (let k = -6; k <= 6; k++) kerbed[inside][mod(i + k, t.n)] = 1; for (let k = 4; k < 16; k++) kerbed[1 - inside][mod(i + k, t.n)] = 1; }
   for (const s of [0, 1]) for (let i = 0; i < t.n; i++) if (kerbed[s][i]) { const g = s ? -1 : 1, k = look.kerb[i % 2], a = w - .06, b = w + .55, c = w + 1.15, j = i + 1, l = lampAt(i, w * g), q = (A, B, D, E) => g > 0 ? solid.quad(A, B, D, E, k, l) : solid.quad(E, D, B, A, k, l); q(at(i, a * g, .015), at(j, a * g, .015), at(j, b * g, .1), at(i, b * g, .1)); q(at(i, b * g, .1), at(j, b * g, .1), at(j, c * g, .05), at(i, c * g, .05)); }
   // Barriers
   const shape = look.rail === 'steel' ? [[0, .3], [.09, .4], [.01, .52], [.09, .64], [0, .76], [-.03, .76]] : [[.28, 0], [.16, .3], [.06, .92], [-.12, .92]];
@@ -200,6 +201,11 @@ export function buildWorld(t, sceneryLevel = 2) {
     { const q = (i, j, a, b, up, k) => solid.quad(at(j, b, up), at(j, a, up), at(i, a, up), at(i, b, up), k, .35), A = -w - .9, B = -e + .9; for (let i = 1; i < 50; i++) { q(i, i + 1, A, B, .02, i % 2 ? '#4b4e55' : '#484b52'); q(i, i + 1, A - .1, A - .28, .035, '#e9edf5'); } for (let b = 0; b < 7; b++) { const i = 6 + b * 6, k = ['#ff3346', '#ffd84d', '#5fd8ff', '#4fd46b'][b % 4]; for (const [i0, i1, a, c] of [[i - 2, i + 2, A - .7, A - .9], [i - 2, i + 2, B + .2, B], [i - 2, i - 1.9, A - .7, B]]) { if (i1 - i0 < 1) { const p = at(i0, 0, .035), f = [Math.sin(t.h[i0]) * .22, Math.cos(t.h[i0]) * .22], L1 = at(i0, a, .035), R1 = at(i0, c, .035); void p; solid.quad([R1[0] + f[0], R1[1], R1[2] + f[1]], [L1[0] + f[0], L1[1], L1[2] + f[1]], L1, R1, k, .35); } else for (let j = i0; j < i1; j++) q(j, j + 1, a, c, .035, k); } } }
     for (let b = 0; b < 7; b++) { const i = 6 + b * 6, p = at(i, -e - 7, 0); p[1] = t.y[i] - 1.5; solid.box(...p, 9, 6, 11.6, t.h[i], b % 2 ? '#dfe3ea' : '#cfd4dd', .3); solid.box(p[0], p[1] + 6, p[2], 9.6, .4, 12, t.h[i], '#232733', .3); const f = at(i, -e - 2.44, 0); solid.box(f[0], p[1] + 1, f[2], .1, 3.1, 9, t.h[i], '#1b1e28', .4); const u = at(i, -e - 2.4, 0); glow.quad(...[[-4.2, 5], [-4.2, 5.35], [4.2, 5.35], [4.2, 5]].map(([z, y]) => [u[0] + Math.sin(t.h[i]) * z, p[1] + y, u[2] + Math.cos(t.h[i]) * z]).reverse(), bright(['#ff3346', '#ffd84d', '#5fd8ff', '#4fd46b'][b % 4], 1.6)); }
   }
+  if (t.finish) {   // the end of the drag strip: a chequered line, a beam and lights beside both lanes
+    const i = t.finish, L = at(i, w + 1.6), R = at(i, -w - 1.6), h = t.h[i], y = Math.max(L[1], R[1]); for (const p of [L, R]) solid.box(p[0], p[1] - .5, p[2], .6, 7, .6, h, '#1a1d27', .9); solid.box((L[0] + R[0]) / 2, y + 5.6, (L[2] + R[2]) / 2, 2 * w + 3.6, 1, .5, h, '#1a1d27', .9);
+    const n = 14, f = [Math.sin(h), Math.cos(h)]; for (let q = 0; q < n * 2; q++) for (let k = 0; k < 2; k++) { const s = 2 * w / (n * 2), a = at(i, w - q * s, .02), b = at(i, w - (q + 1) * s, .02), z = k * .5, P = (p, v) => [p[0] + f[0] * v, p[1], p[2] + f[1] * v]; solid.quad(P(b, z + .5), P(a, z + .5), P(a, z), P(b, z), (q + k) % 2 ? '#f2f2f2' : '#14161c', .4); if (k === 0 && q % 2 === 0) { const m = at(i, w - q * s, 6), g = P(m, -.27); solid.box(g[0], g[1], g[2], .42, .42, .04, h, q % 4 ? '#14161c' : '#f2f2f2', .9); } }
+    for (let q = 10; q < i; q += 10) for (const s of [e - .1, -e + .1]) { const p = at(q, s, 1.05); glow.box(...p, .12, .16, .7, t.h[q], bright(q % 50 ? '#5fd8ff' : '#ff8a2b', 2.6)); }
+  }
   // Boards along the road, painted in main (canvas text)
   const boards = []; for (let i = 90; i < t.n - 60; i += 74) if (!t.bridge[i] && Math.abs(t.bend[i]) < 1 / 160) boards.push({ i, side: i % 4 ? 1 : -1 });
   group.userData.boards = boards.map(b => { const p = at(b.i, (e + 2.6) * b.side, 0); for (const o of [-3.4, 3.4]) { const f = at(b.i + o / t.gap, (e + 2.7) * b.side, -.6); metal.rod(f, [f[0], p[1] + 3.6, f[2]], .09, '#5c626e', 6, .09, .3); } return { x: p[0], y: p[1] + 2.5, z: p[2], h: t.h[b.i] + (b.side > 0 ? Math.PI / 2 : -Math.PI / 2) + (b.side > 0 ? .35 : -.35), n: b.i }; });
@@ -220,22 +226,22 @@ export function buildWorld(t, sceneryLevel = 2) {
 
   // ---------- trees, rocks and small things ----------
   // In squares of land. Near squares show the full shapes, far ones a simple version.
-  const kinds = t.id === 'pine' ? [pine('#2f5f2d', '#3f7a35', 0), leafy()] : t.id === 'canyon' ? [cactus(), bush('#8f8a4a')] : [pine('#2f4a45', '#3f5f57', 1), pine('#345049', '#4a6c60', 1)];
-  const rock = rocky(t.id === 'canyon' ? '#a8512f' : t.id === 'pine' ? '#7d7d78' : '#66708a', t.id === 'aurora'), tuft = t.id === 'aurora' ? null : grass(t.id === 'pine' ? '#79a345' : '#b99a58');
+  const kinds = t.land === 'pine' ? [pine('#2f5f2d', '#3f7a35', 0), leafy()] : t.land === 'canyon' ? [cactus(), bush('#8f8a4a')] : [pine('#2f4a45', '#3f5f57', 1), pine('#345049', '#4a6c60', 1)];
+  const rock = rocky(t.land === 'canyon' ? '#a8512f' : t.land === 'pine' ? '#7d7d78' : '#66708a', t.land === 'aurora'), tuft = t.land === 'aurora' ? null : grass(t.land === 'pine' ? '#79a345' : '#b99a58');
   const plant = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }), ''), squares = new Map(), size = 110;
   const many = [.35, .6, 1, 1.35][sceneryLevel], M = new T.Matrix4(), q4 = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), S = new T.Vector3(), V = new T.Vector3();
   const put = (kind, x, y, z, s, sy = s, turnBy = rnd() * 6.283) => { const key = Math.floor(x / size) + ',' + Math.floor(z / size); if (!squares.has(key)) squares.set(key, {}); (squares.get(key)[kind] ||= []).push([x, y, z, s, sy, turnBy]); };
-  const x0 = Math.min(...t.x) - 210, x1 = Math.max(...t.x) + 210, z0 = Math.min(...t.z) - 210, z1 = Math.max(...t.z) + 210, tries = (t.id === 'canyon' ? 2600 : 9000) * many;
+  const x0 = Math.min(...t.x) - 210, x1 = Math.max(...t.x) + 210, z0 = Math.min(...t.z) - 210, z1 = Math.max(...t.z) + 210, tries = (t.land === 'canyon' ? 2600 : 9000) * many;
   for (let k = 0; k < tries; k++) {
     const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()), r1 = rnd(), r2 = rnd(), r3 = rnd(), q = near(x, z); if (q.d < e + 4.5 || q.d > 260) continue;
     let clear = true; for (let i = 0; i < t.n; i += 4) if (t.bridge[i] && Math.hypot(t.x[i] - x, t.z[i] - z) < e + 5) clear = false; if (!clear) continue;
     if ((q.i < 60 || q.i > t.n - 8) && q.d < 34) continue;   // the stands and the pits
-    const y = heightAt(x, z); if (t.id === 'pine' && y < LAKE.y + .8 || steep(x, z) < (t.id === 'canyon' ? .9 : .72)) continue;
-    if (fbm(x * .014 + 40, z * .014, 3) < (t.id === 'canyon' ? .3 : .4) - .12 * (q.d < 40)) continue;
-    const kind = r1 < (t.id === 'pine' ? .8 : t.id === 'canyon' ? .42 : .5) ? 0 : 1, s = (t.id === 'canyon' ? .8 : .85) + r2 * .75; put(kind, x, y - .15, z, s, s * (.85 + r3 * .35));
+    const y = heightAt(x, z); if (t.id === 'pine' && y < LAKE.y + .8 || steep(x, z) < (t.land === 'canyon' ? .9 : .72)) continue;
+    if (fbm(x * .014 + 40, z * .014, 3) < (t.land === 'canyon' ? .3 : .4) - .12 * (q.d < 40)) continue;
+    const kind = r1 < (t.land === 'pine' ? .8 : t.land === 'canyon' ? .42 : .5) ? 0 : 1, s = (t.land === 'canyon' ? .8 : .85) + r2 * .75; put(kind, x, y - .15, z, s, s * (.85 + r3 * .35));
   }
-  for (let k = 0; k < 900 * many; k++) { const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()), s = .4 + rnd() ** 3 * (t.id === 'canyon' ? 5 : 3), q = near(x, z); if (q.d < e + 3 + s * 2 || (q.i < 60 || q.i > t.n - 8) && q.d < 34) continue; put(2, x, heightAt(x, z) - .1 * s, z, s, s * (.7 + rnd() * .4)); }
-  if (tuft && sceneryLevel) for (let i = 0; i < t.n; i++) if (!t.bridge[i]) for (let k = 0; k < [0, 3, 7, 12][sceneryLevel] * (t.id === 'canyon' ? .3 : 1); k++) { const s = rnd() < .5 ? 1 : -1, lat = (w + 1.7 + rnd() ** 1.4 * (t.room + 3)) * s, p = at(i + rnd(), lat); if (Math.abs(Math.abs(lat) - e) < .3 || s < 0 && i < 52 && lat > -e) continue; if (Math.abs(lat) > e + .5) p[1] -= .05; put(3, p[0], p[1] - .03, p[2], .55 + rnd() * .7); }
+  for (let k = 0; k < 900 * many; k++) { const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()), s = .4 + rnd() ** 3 * (t.land === 'canyon' ? 5 : 3), q = near(x, z); if (q.d < e + 3 + s * 2 || (q.i < 60 || q.i > t.n - 8) && q.d < 34) continue; put(2, x, heightAt(x, z) - .1 * s, z, s, s * (.7 + rnd() * .4)); }
+  if (tuft && sceneryLevel) for (let i = 0; i < t.n; i++) if (!t.bridge[i]) for (let k = 0; k < [0, 3, 7, 12][sceneryLevel] * (t.land === 'canyon' ? .3 : 1); k++) { const s = rnd() < .5 ? 1 : -1, lat = (w + 1.7 + rnd() ** 1.4 * (t.room + 3)) * s, p = at(i + rnd(), lat); if (Math.abs(Math.abs(lat) - e) < .3 || s < 0 && i < 52 && lat > -e) continue; if (Math.abs(lat) > e + .5) p[1] -= .05; put(3, p[0], p[1] - .03, p[2], .55 + rnd() * .7); }
   const shapes = [...kinds, rock, tuft], tint = new T.Color(), cells = [], tuftMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }), '');
   for (const s of shapes) if (s) own.push(s.near, s.far);
   for (const [key, set] of squares) {
@@ -257,7 +263,7 @@ export function buildWorld(t, sceneryLevel = 2) {
   const bulb = new Pot(); for (const [q, h] of lit) bulb.box(q[0], q[1] - .03, q[2], .8, .05, .24, h, '#ffffff'); const bulbMat = new T.MeshBasicMaterial({ color: look.lamp, fog: false }); add(bulb.geo(), bulbMat, { get: false });
   add(solid.geo(), paintMat, { cast: true }); add(metal.geo(), metalMat, { cast: true }); add(glow.geo(), glowMat, { get: false });
   if (t.id === 'pine') { const m = dress(new T.MeshStandardMaterial({ color: '#12333c', roughness: .06, metalness: .35, envMapIntensity: 1.5 }), '', { water: true }), g = new T.PlaneGeometry(330, 520).rotateX(-Math.PI / 2).translate(LAKE.x, LAKE.y, LAKE.z); add(g, m); }
-  if (t.id === 'pine') for (let k = 0; k < 5; k++) balloon(group, own, [-260 + k * 130, 85 + (k * 37 % 50), 380 - (k * 211 % 700)], ['#ff3346', '#ffd84d', '#4f86ff', '#ff9a3d', '#b48cff'][k]);
+  if (t.land === 'pine') for (let k = 0; k < 5; k++) balloon(group, own, [-260 + k * 130, 85 + (k * 37 % 50), 380 - (k * 211 % 700)], ['#ff3346', '#ffd84d', '#4f86ff', '#ff9a3d', '#b48cff'][k]);
 
   const levels = { view: [[50, 330, 0], [85, 520, 60], [140, 760, 95], [240, 1200, 140]][sceneryLevel] };
   return { t, look, group, glows, people, heightAt,
