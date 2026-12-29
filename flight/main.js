@@ -1,33 +1,32 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229030100';
-import { Quality } from '/flight/quality.js?v=20261229030100';
-import { Actors } from '/flight/actors.js?v=20261229030100';
-import { islands } from '/flight/islands.js?v=20261229030100';
-import { london } from '/flight/london.js?v=20261229030100';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229030100';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229030100';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229030100';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229030100';
-import { Tower, spoken } from '/flight/tower.js?v=20261229030100';
-import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229030100';
-import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229030100';
-import { Mission } from '/flight/jobs.js?v=20261229030100';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229030100';
-import { CABINS } from '/flight/cockpit.js?v=20261229030100';
-import { Hud } from '/flight/hud.js?v=20261229030100';
-import { Sound } from '/flight/sound.js?v=20261229030100';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229030100';
-import { pad as hand, scene as controller } from '/gamepad.js?v=20261229030100';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229031300';
+import { Quality } from '/flight/quality.js?v=20261229031300';
+import { Actors } from '/flight/actors.js?v=20261229031300';
+import { islands } from '/flight/islands.js?v=20261229031300';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229031300';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229031300';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229031300';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229031300';
+import { Tower, spoken } from '/flight/tower.js?v=20261229031300';
+import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229031300';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229031300';
+import { Mission } from '/flight/jobs.js?v=20261229031300';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229031300';
+import { CABINS } from '/flight/cockpit.js?v=20261229031300';
+import { Hud } from '/flight/hud.js?v=20261229031300';
+import { Sound } from '/flight/sound.js?v=20261229031300';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229031300';
+import { pad as hand, scene as controller } from '/gamepad.js?v=20261229031300';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
-const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
+const S = { mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const touch = matchMedia('(any-pointer: coarse)').matches, coarseKeys = !matchMedia('(any-pointer: fine)').matches;
 let crew = null, guest = null; const away = what => { if (!crew?.room || crew.mine || !crew.flying) return false; if (what) { crew.tell({ press: what }); sound.tap(); } return true; };
 const guestHere = () => !!crew?.room && !crew.captain;
 let work = null, tower = null, wanted = null, snap = null, shots = [], acting = false; const open = () => S.mode !== 'rings' && S.mode !== 'landing';
 let gfx, quality, actors, scene, hud, a = null, state = 'load', job = null, time = 0, shake = 0, lastTouch = null, airborne = 0, smoking = false, bigMap = false, pullUp = false, watching = null, toastTimer;
-const scenes = {}, sound = new Sound(), cam = { p: [0, 50, 0], dir: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], ahead: [0, 0, -1], fov: 1 }, look = { lever: null, yaw: 0, pitch: 0, held: null, at: 0, x: 0, y: 0 };
+const sound = new Sound(), cam = { p: [0, 50, 0], dir: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], ahead: [0, 0, -1], fov: 1 }, look = { lever: null, yaw: 0, pitch: 0, held: null, at: 0, x: 0, y: 0 };
 const keys = new Set(), stick = [0, 0], drag = { stick: null, power: null }; let braking = false;
 sound.volume = S.volume; if (!WEATHER[S.weather]) S.weather = 'fair';
 
@@ -38,16 +37,16 @@ async function api(data, query = '') { let r; try { r = await fetch('/api/games'
 const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 const clock = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
 
-// ---------------------------------------------------------------- places
-async function visit(name) {
-  if (scenes[name]) { scene = scenes[name]; } else {
-    sheet(`<h2>${name === 'london' ? 'Building East London' : 'Raising the islands'}</h2><p class="dim">${name === 'london' ? 'This is a 13 MB download the first time.' : 'This takes a few seconds.'}</p><div class="bar"><i></i></div>`, 'mid');
-    const bar = $('sheet').querySelector('.bar i'); const made = await (name === 'london' ? london : islands)(gfx, k => { bar.style.width = k * 100 + '%'; }); scene = scenes[name] = made; made.actors = k => actors.draw(k); made.actorsOver = () => actors.over();
+// ---------------------------------------------------------------- the islands
+async function visit() {
+  if (!scene) {
+    sheet('<h2>Raising the islands</h2><p class="dim">This takes a few seconds.</p><div class="bar"><i></i></div>', 'mid');
+    const bar = $('sheet').querySelector('.bar i'); scene = await islands(gfx, k => { bar.style.width = k * 100 + '%'; }); scene.actors = k => actors.draw(k); scene.actorsOver = () => actors.over();
   }
-  S.place = name; $('credit').hidden = !scene.credit; scene.hillKey = ''; scene.gathered = ''; scene.fresh = true; hud.sheetOf = null;
+  scene.hillKey = ''; scene.gathered = ''; scene.fresh = true; hud.sheetOf = null;
 }
 const world = {
-  height: (x, z) => { const g = scene.height(x, z); return g > 1 || S.place !== 'islands' ? g : deck(x, z) ?? g; }, deck: (x, z) => S.place === 'islands' && deck(x, z) !== null, water: (x, z) => scene.water(x, z), rough: (x, z) => scene.rough(x, z), hit: p => scene.hit(p) || (S.place === 'islands' ? island(p) : null),
+  height: (x, z) => { const g = scene.height(x, z); return g > 1 ? g : deck(x, z) ?? g; }, deck: (x, z) => deck(x, z) !== null, water: (x, z) => scene.water(x, z), rough: (x, z) => scene.rough(x, z), hit: p => scene.hit(p) || island(p),
   wind(p) {
     const agl = p[1] - scene.height(p[0], p[2]); if (job && job.side !== undefined) { const q = .75 + .25 * Math.sin(time * .7 + p[0] * .004) + .15 * Math.sin(time * 1.9 + p[2] * .01), low = clamp(agl / 30, .35, 1), h = job.strip.heading; return [Math.cos(h) * job.side * q * low, 0, Math.sin(h) * job.side * q * low]; }
     const w = sky(); if (!open()) return [0, 0, 0]; const v = windAt(w, p, time, agl); if (time !== liftAt) { liftAt = time; lifted = lift(p, { height: world.height, water: world.water, wind: [w.wind * .8, w.wind * .6], day: gfx.light.el > 5 && w.dull < .4 ? clamp(gfx.light.el / 25) : 0, top: gfx.base }); } v[1] = lifted; return v;
@@ -112,10 +111,10 @@ function stranded(dt) { const dead = a.fuel <= 0 || a.hurt.engine >= 1 && (!a.sp
 function start() {
   if (S.mode === 'lessons') { sound.wake(); save(); return wanted?.steps ? teach(wanted) : menu(); }
   if (S.mode === 'career' || S.mode === 'missions') { sound.wake(); save(); return wanted ? launch(wanted) : menu(); }
-  sound.wake(); save(); const L = S.place;
+  sound.wake(); save();
   if (S.mode === 'free') {
     job = null; guest = null; const s = scene.strips.find(q => q.id === S.from);
-    if (s) { ready(standing(S.plane, s)); toast(hint(a.spec), 7); } else { const [x, z, h] = L === 'london' ? [600, 3000, 60] : [-300, 4200, 35]; ready(plane(S.plane, [x, 380, z], h * rad, PLANES[S.plane].vref * 1.1)); a.throttle = a.engine = a.spec.rotor ? .5 : .75; draws(); }
+    if (s) { ready(standing(S.plane, s)); toast(hint(a.spec), 7); } else { const [x, z, h] = [-300, 4200, 35]; ready(plane(S.plane, [x, 380, z], h * rad, PLANES[S.plane].vref * 1.1)); a.throttle = a.engine = a.spec.rotor ? .5 : .75; draws(); }
   } else if (S.mode === 'rings') {
     const c = COURSES[L]; job = { kind: 'rings', ...c, time: 0, token: null }; const [x, y, z, h] = c.start; ready(plane(c.plane, [x, y, z], h * rad, 72)); a.throttle = a.engine = 1; actors.gates = c.gates; ask(job); toast('Fly through every ring', 3);
   } else { job = { kind: 'landing', n: 0, total: 0, parts: [], token: null }; ask(job); nextLanding(); }
@@ -140,7 +139,7 @@ function along_(dt) {
 }
 function tick(dt) {
   if (away()) return along_(dt); if (crew?.room && crew.flying) crew.send(a, time, performance.now());
-  const before = [...a.p], was = a.wheels; input(dt); weather(dt); fly(a, dt, world, S.easy); time += dt; if (S.place === 'islands') { const w = deckhand(a, dt); if (w) { toast({ wire: 'You caught the wire!', bolter: 'You missed the wires! Full power, and go round again', catapult: 'Catapult!' }[w], 3); if (w !== 'bolter') { shake = Math.max(shake, .5); sound.burst(700, .8, 1.4); } draws(); } } const speed = Math.hypot(...a.v); a.spin += (a.engine * 26 + a.speed * .1 + 1.5) * dt * (a.engine > .01 || a.speed > 3 ? 1 : .0);
+  const before = [...a.p], was = a.wheels; input(dt); weather(dt); fly(a, dt, world, S.easy); time += dt; { const w = deckhand(a, dt); if (w) { toast({ wire: 'You caught the wire!', bolter: 'You missed the wires! Full power, and go round again', catapult: 'Catapult!' }[w], 3); if (w !== 'bolter') { shake = Math.max(shake, .5); sound.burst(700, .8, 1.4); } draws(); } } const speed = Math.hypot(...a.v); a.spin += (a.engine * 26 + a.speed * .1 + 1.5) * dt * (a.engine > .01 || a.speed > 3 ? 1 : .0);
   if (a.crashed) { if (crew?.room) { crew.sent = 0; crew.send(a, time, performance.now()); } return crash(); }
   if (a.wheels) { if (!was && airborne > 1.5 && a.touch) { sound.chirp(); lastTouch = { ...a.touch, air: airborne }; for (let i = 0; i < 6; i++) actors.smoke([a.p[0] + Math.random() * 2 - 1, a.p[1] - 1, a.p[2] + Math.random() * 2 - 1], { size: .7, grow: 3, life: 1.6, solid: .5 }); if (open() && !a.wire && !job?.lesson) toast(landed(lastTouch), 4); } if (a.ground) airborne = 0; } else airborne += dt;
   const up = a.p[1] - world.height(a.p[0], a.p[2]); if (a.spec.folds && S.easy && !a.gearHand) { const want = up > 45 && a.speed > a.spec.vref * .62 && a.flaps < .9 && !(up < 160 && a.speed < a.spec.vref && a.v[1] < 0); if (want !== a.gearUp) { a.gearUp = want; draws(); } }
@@ -261,7 +260,7 @@ const hourOf = () => job?.hour ?? guest?.hour ?? (S.live ? hourNow() : S.hour);
 function light() { const h = hourOf(); const w = sky(), f = actors.weather.flash > .02 ? actors.weather.flash : 0; if (Math.abs(h - litAt) > .004) { litAt = h; clean = lightAt(h); scene.fresh = true; litBy = ''; } const by = w.name + f; if (by !== litBy) { litBy = by; gfx.light = dull(clean, w.dull, f); } }
 let clean = null, litBy = '';
 function drawing(dt) {
-  gfx.size(innerWidth, innerHeight); const wx = sky(); gfx.cover = wx.cover; gfx.base = wx.base ? wx.base + (S.place === 'london' ? -100 : 0) : S.place === 'london' ? 1100 : 1500; gfx.haze = Math.max(wx.see ? 3 / wx.see : 0, S.place === 'london' ? 1 / 16000 : 1 / 42000); gfx.aurora = wx.dull > .3 ? 0 : S.place === 'london' ? .5 : 1; gfx.time += dt; const w = wx.wind * .5 + 3; gfx.drift[0] += w * .8 * dt; gfx.drift[1] += w * .6 * dt; light(); aim(dt); actors.tick(dt); gfx.eye = cam.p; scene.hills(); scene.gather();
+  gfx.size(innerWidth, innerHeight); const wx = sky(); gfx.cover = wx.cover; gfx.base = wx.base || 1500; gfx.haze = Math.max(wx.see ? 3 / wx.see : 0, 1 / 42000); gfx.aurora = wx.dull > .3 ? 0 : 1; gfx.time += dt; const w = wx.wind * .5 + 3; gfx.drift[0] += w * .8 * dt; gfx.drift[1] += w * .6 * dt; light(); aim(dt); actors.tick(dt); gfx.eye = cam.p; scene.hills(); scene.gather();
   gfx.render(cam, scene, { p: a.p, size: S.view === 'cockpit' ? 70 : clamp(26 + (a.p[1] - scene.height(a.p[0], a.p[2])) * .25, 26, 80) });
   if (snap) { snap = null; try { const c = document.createElement('canvas'), h = Math.min(gfx.H, gfx.W * .66) * .62, w = h * 1.5; c.width = 360; c.height = 240; c.getContext('2d').drawImage(view, (view.width - w * view.width / gfx.W) / 2, (view.height - h * view.height / gfx.H) / 2, w * view.width / gfx.W, h * view.height / gfx.H, 0, 0, 360, 240); shots.push(c.toDataURL('image/jpeg', .85)); } catch {} }
 }
@@ -287,20 +286,19 @@ function hudding() {
 function sheet(html, how = '') { const s = $('sheet'); s.className = html ? 'on ' + how : ''; s.innerHTML = html ? `<div class="card${how.includes('wide') ? ' wide' : ''}">${html}</div>` : ''; if (html) { still = false; s.querySelector('.card').scrollTop = 0; } }
 const pick = (key, list, cls = '') => `<div class="picks ${cls}" role="group">${list.map(([v, t]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${String(S[key]) === String(v)}">${t}</button>`).join('')}</div>`;
 async function home() {
-  state = 'load'; job = null; guest = null; hush(); if (crew?.room) { if (crew.captain) { crew.flying = false; crew.tell({ menu: 1 }); } else { crew.close(); crew = null; } } actors.props = []; if (S.mode === 'career' || S.mode === 'missions' || S.mode === 'lessons') S.place = 'islands'; controls(); if (S.place === 'london' && S.mode === 'landing') S.mode = 'free'; try { await visit(S.place); } catch (e) { console.error(e); if (S.place === 'london') { S.place = 'islands'; await visit('islands'); toast('East London did not load. Check your internet.', 5); } else throw e; }
-  if (S.place === 'islands') work ||= new Work(S, scene.strips); if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES[S.place].plane : S.mode === 'landing' ? 'sparrow' : S.mode === 'career' ? work.c.plane : S.plane; ready(standing(kind, S.mode === 'career' ? work.here : scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); drawing(0); if (!quality.measured) { quality.measure(() => drawing(0)); save(); drawing(0); } scene.eager = false; state = 'home'; menu();
+  state = 'load'; job = null; guest = null; hush(); if (crew?.room) { if (crew.captain) { crew.flying = false; crew.tell({ menu: 1 }); } else { crew.close(); crew = null; } } actors.props = []; controls(); await visit();
+  work ||= new Work(S, scene.strips); if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES.islands.plane : S.mode === 'landing' ? 'sparrow' : S.mode === 'career' ? work.c.plane : S.plane; ready(standing(kind, S.mode === 'career' ? work.here : scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); drawing(0); if (!quality.measured) { quality.measure(() => drawing(0)); save(); drawing(0); } scene.eager = false; state = 'home'; menu();
 }
 function menu() {
-  const rings = COURSES[S.place], best = b => S.best[b] !== undefined ? ` Your best: ${shown(b, S.best[b])}.` : ''; S.modeText = undefined;
+  const rings = COURSES.islands, best = b => S.best[b] !== undefined ? ` Your best: ${shown(b, S.best[b])}.` : ''; S.modeText = undefined;
   sheet(`<div class="head"><a class="back home" href="/tools" aria-label="Back to All Apps">◀</a><h1>Flight Simulator</h1></div>
     ${pick('mode', MODES)}
-    ${S.mode === 'free' || S.mode === 'rings' ? pick('place', [['islands', 'Ragdoll Islands'], ['london', 'East London']], 'two') : ''}
     ${S.mode === 'lessons' ? `${S.lessons ? '' : '<p>New here? Start with take-off. Each lesson takes a few minutes.</p>'}<div class="picks two">${LESSONS.map((l, i) => `<button class="job" data-do="lesson" data-n="${i}"><span>${i + 1}. ${l.name}</span><span>${stars(S.lessons?.[l.id] || 0)}</span></button>`).join('')}</div>` : S.mode === 'career' ? work.career() : S.mode === 'missions' ? work.missions() : S.mode === 'free' ? `<button data-do="hangar" class="plane"><span>${PLANES[S.plane].name}</span><span class="gold">Change plane</span></button><p class="dim">${PLANES[S.plane].about}</p><button data-do="where" class="plane"><span>${S.from === 'air' ? 'In the air' : scene.strips.find(s => s.id === S.from).name}</span><span class="gold">Change start</span></button><button data-do="skies" class="plane"><span>${WEATHER[S.weather].name}, ${S.live ? 'real time' : clock(S.hour)}</span><span class="gold">Change weather</span></button>` : S.mode === 'rings' ? `<h3>${rings.name}</h3><p class="dim">${rings.about} You fly the Swift.${best(rings.board)}</p>` : `<h3>Three landings, each harder</h3><p class="dim">Touch down softly, on the line and near the start of the runway. You fly the Sparrow.${best('flight-landing')}</p>`}
     ${S.mode === 'career' || S.mode === 'missions' || S.mode === 'lessons' ? '' : '<button class="go" data-do="start">Fly</button>'}${S.mode === 'free' ? `<button data-do="friends">${crew?.room ? `Your crew: ${crew.room.people.length}` : 'Fly with a friend'}</button>` : ''}<div class="row"><button data-do="settings">Settings</button><button data-do="help">How to fly</button>${open() ? '' : `<button data-do="board" data-board="${S.mode === 'rings' ? rings.board : 'flight-landing'}">Leaderboard</button>`}</div>`);
 }
 const MODES = [['free', 'Free flight'], ['career', 'Career'], ['missions', 'Missions'], ['lessons', 'Lessons'], ['rings', 'Rings'], ['landing', 'Landings']];
 // ---------------------------------------------------------------- flying together
-const flightInfo = () => ({ place: S.place, weather: S.weather, hour: +hourNowOr().toFixed(2), plane: S.plane, on: true }), hourNowOr = () => S.live ? hourNow() : S.hour;
+const flightInfo = () => ({ place: 'islands', weather: S.weather, hour: +hourNowOr().toFixed(2), plane: S.plane, on: true }), hourNowOr = () => S.live ? hourNow() : S.hour;
 const pilotName = () => (S.name || read('neo-games').name || read('neo-racing').name || 'Pilot').slice(0, 16), link = () => `${location.hostname === 'localhost' ? location.origin : 'https://neoragdoll.co.uk'}/fly/${crew.room.code}`;
 function crewed() { return new Crew(pilotName, {
   news: (t, big) => { toast(t, big ? 6 : 3); if (big) sound.gate(3); }, change: swapped => { controls(); if (swapped && crew?.flying) { if (crew.mine) { a.auto = null; braking = !!a.brake; stick[0] = stick[1] = 0; toast('You have the controls', 3); sound.gate(4); } else toast(`${crew.name(crew.pilot)} has the controls`, 3); drawn = ''; draws(); } if ($('crewbox')) friends(); },
@@ -312,7 +310,7 @@ function crewed() { return new Crew(pilotName, {
 /** Climb into a friend's plane, on the ground or in the air. */
 let boarding = false;
 async function board_plane(m) {
-  if (boarding) return; boarding = true; try { const i = crew.room.info || {}; S.mode = 'free'; job = null; if (scene.place !== (i.place === 'london' ? 1 : 0)) { state = 'load'; await visit(i.place === 'london' ? 'london' : 'islands'); } if (!crew?.room) return; guest = { weather: WEATHER[i.weather] ? i.weather : 'fair', hour: Number.isFinite(i.hour) ? clamp(i.hour, 0, 23.95) : 10.5 }; m = crew.last || m; ready(unpack(m)); time = m.t; crew.flying = true; state = 'fly'; last = performance.now(); sheet(''); controls(); toast(`You are in ${crew.name(crew.room.host)}’s ${a.spec.name}. Ask to fly when you want the controls`, 6); } finally { boarding = false; }
+  if (boarding) return; boarding = true; try { const i = crew.room.info || {}; S.mode = 'free'; job = null; if (!scene) await visit(); if (!crew?.room) return; guest = { weather: WEATHER[i.weather] ? i.weather : 'fair', hour: Number.isFinite(i.hour) ? clamp(i.hour, 0, 23.95) : 10.5 }; m = crew.last || m; ready(unpack(m)); time = m.t; crew.flying = true; state = 'fly'; last = performance.now(); sheet(''); controls(); toast(`You are in ${crew.name(crew.room.host)}’s ${a.spec.name}. Ask to fly when you want the controls`, 6); } finally { boarding = false; }
 }
 function friends(note = '') {
   const r = crew?.room, waiting = crew && !r; sheet(`<div class="head" id="crewbox"><h2>Fly together</h2>${r && !crew.captain ? '' : '<button data-do="back">Done</button>'}</div>${note ? `<p class="gold">${esc(note)}</p>` : ''}${r ? `<p>Send this link to a friend. They sit next to you in the same plane, and you can hand each other the controls.</p><p class="huge">${esc(r.code)}</p><p class="dim">${esc(link().replace('https://', ''))}</p><div class="row"><button class="go" data-do="copy">Copy link</button>${navigator.share ? '<button data-do="share">Share</button>' : ''}</div><h3>Crew</h3><table>${r.people.map(p => `<tr><td>${esc(p.name)}</td><td>${p.away ? 'Away' : p.id === r.host ? 'Captain' : 'Co-pilot'}</td></tr>`).join('')}</table>${crew.captain ? '<p class="dim">Press Fly in the menu when you are ready. Friends can also get in while you are in the air.</p>' : '<p class="dim">Waiting for the captain to take off.</p>'}<button data-do="unfriend">${crew.captain ? 'Close the cockpit' : 'Leave the crew'}</button>` : waiting ? '<p class="dim">Connecting...</p><button data-do="unfriend">Cancel</button>' : `<p>Two or more people in one plane. One flies, the others work the flaps and wheels, look around, and can take over.</p><label class="set"><span>Your name</span><span class="save"><input id="me" maxlength="16" autocomplete="nickname" value="${esc(pilotName())}"></span></label><button class="go" data-do="captain">Invite a friend</button><h3>Or join one</h3><div class="save"><input id="code" maxlength="5" placeholder="Code" aria-label="Code" autocapitalize="characters" autocomplete="off"><button data-do="join">Join</button></div>`}`);
@@ -338,7 +336,7 @@ function settings(at = 0) {
     <h3>Graphics</h3>${pick('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['custom', 'Custom']])}<p class="dim">${own === 'auto' ? 'Auto fits the picture to how powerful your device is.' : own === 'custom' ? 'Your own mix.' : 'Fixed. Choose Auto to let it adjust.'} <span id="level">${levelText()}</span></p>
     <h3>Fine tune</h3>${range('sharpness', 'Resolution', .6, 2.5, .05, L.sharpness, Math.round(L.sharpness / Math.min(devicePixelRatio || 1, 2.5) * 100) + '%')}
     ${range('trees', 'Trees', .1, 2, .05, L.trees, Math.round(L.trees * 100) + '%')}${range('far', 'How far you see detail', 1500, 9000, 100, L.far, (L.far / 1000).toFixed(1) + ' km')}${range('puffs', 'Cloud detail', .3, 2, .05, L.clouds, Math.round(L.clouds * 100) + '%')}
-    <p>Shadows</p>${tune('shadows', words.shadows.map((t, i) => [i, t]))}<p>Smooth edges</p>${tune('smooth', [[0, 'Off'], [2, '2x'], [4, '4x']])}<p>Glow</p>${tune('bloom', [[0, 'Off'], [1, 'On']])}<p>Sun rays</p>${tune('shafts', [[0, 'Off'], [1, 'On']])}
+    <p>Buildings and ground</p>${tune('detail', ['Simple', 'Good', 'Rich', 'Full'].map((t, i) => [i, t]))}<p>Grass</p>${tune('grass', [[0, 'Off'], [.5, 'Some'], [1, 'Lots']])}<p>Shadows</p>${tune('shadows', words.shadows.map((t, i) => [i, t]))}<p>Smooth edges</p>${tune('smooth', [[0, 'Off'], [2, '2x'], [4, '4x']])}<p>Glow</p>${tune('bloom', [[0, 'Off'], [1, 'On']])}<p>Sun rays</p>${tune('shafts', [[0, 'Off'], [1, 'On']])}
     <p>Most frames a second</p>${pick('fps', [[30, '30'], [60, '60'], [0, 'No limit']])}<p>Show frame rate</p>${pick('count', [[true, 'On'], [false, 'Off']], 'two')}
     <h3>Sky</h3>${range('hour', 'Time of day', 0, 23.95, .05, S.live ? hourNow() : S.hour, S.live ? 'Real time' : clock(S.hour))}<div class="picks">${HOURS.map(([t, h]) => `<button data-hour="${h}" aria-pressed="${!S.live && Math.abs(S.hour - h) < .03}">${t}</button>`).join('')}<button data-hour="live" aria-pressed="${S.live}">Real time</button></div>
     <h3>Weather</h3>${pick('weather', Object.entries(WEATHER).map(([k, w]) => [k, w.name]))}<p class="dim">${WEATHER[S.weather].about}</p>
@@ -347,7 +345,7 @@ function settings(at = 0) {
 }
 const HOURS = [['Sunrise', 5.8], ['Day', 11], ['Golden', 18.9], ['Sunset', 20.2], ['Night', 23]];
 const refresh = () => $('sheet').querySelector('h2')?.textContent === 'Weather' ? skies() : settings($('sheet').querySelector('.card').scrollTop);
-function setTune(k, v) { if (S.quality !== 'custom') { const l = gfx.level; S.tune = {}; for (const q of ['sharpness', 'smooth', 'shadows', 'trees', 'far', 'clouds', 'bloom', 'shafts']) S.tune[q] = l[q]; S.tune.sharpness = +gfx.scale.toFixed(2); S.base = quality.name; S.quality = 'custom'; } S.tune[k] = v; quality.apply(); still = false; save(); }
+function setTune(k, v) { if (S.quality !== 'custom') { const l = gfx.level; S.tune = {}; for (const q of ['sharpness', 'smooth', 'shadows', 'trees', 'far', 'clouds', 'detail', 'grass', 'bloom', 'shafts']) S.tune[q] = l[q]; S.tune.sharpness = +gfx.scale.toFixed(2); S.base = quality.name; S.quality = 'custom'; } S.tune[k] = v; quality.apply(); still = false; save(); }
 function help() {
   sheet(`<div class="head"><h2>How to fly</h2><button data-do="back">Done</button></div>${touch ? `<h3>Touch</h3><table class="keys"><tr><td>Take off</td><td>Slide the power to the top. At about ${Math.round(PLANES[S.plane].vref * .62 * KNOT)} knots, pull the stick towards you.</td></tr><tr><td>Turn</td><td>Push the stick left or right. Let go to fly level.</td></tr><tr><td>Land</td><td>Flaps down, power low, aim for the start of the runway. Pull gently just above it, then brake.</td></tr><tr><td>Look</td><td>Drag anywhere on the view.</td></tr></table>` : ''}
     <h3>Keyboard</h3><table class="keys"><tr><td>W S, up down</td><td>Nose down and up</td></tr><tr><td>A D, left right</td><td>Roll</td></tr><tr><td>Q E</td><td>Rudder</td></tr><tr><td>Shift</td><td>More power</td></tr><tr><td>Space</td><td>Less power, then brakes</td></tr><tr><td>F, G, B</td><td>Flaps, wheels, brakes</td></tr><tr><td>O, I</td><td>Autopilot, wing heat</td></tr><tr><td>X, C</td><td>Flares, photo or water</td></tr><tr><td>V, T, M</td><td>View, smoke, map</td></tr><tr><td>R, P</td><td>Restart, pause</td></tr><tr><td>Y</td><td>Give, take or ask for the controls (flying together)</td></tr></table><p class="dim">The lights by the runway: two white and two red means you are coming down just right. More red means too low.</p>`, (state === 'home' ? '' : 'mid ') + 'wide');
@@ -358,13 +356,13 @@ async function board_(board, scores, words_) {
 }
 function chart() {                                       // the whole map; tap an airfield to fly from there
   if (state === 'fly') { state = 'pause'; still = false; controls(); sound.tick({ plane: a, on: false }); }
-  sheet(`<div class="head"><h2>${scene.name}</h2><button data-do="resume">Keep flying</button></div><canvas id="chart"></canvas><p class="dim">${job ? 'The gold square is where to go next.' : 'Tap an airfield to start from its runway.'}</p>`, 'mid wide'); const c = $('chart'), w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio || 1, 2), old = [hud.x]; c.width = w * k; c.height = h * k; const x = c.getContext('2d'); x.scale(k, k); hud.x = x; const spot = hud.map(scene, a, 0, 0, w, h, scene.place ? 13000 : 33000, { names: true, middle: scene.place ? [2300, 0, 2900] : [-300, 0, 0], gates: actors.gates.length ? actors.gates : job?.m?.target(a) ? [job.m.target(a)] : [], next: actors.next, area: job?.m?.lost && !job.m.found ? job.spec.area : null, marks: (job?.m?.fires || []).filter(f => f.hot > 0).map(f => ({ x: f.x, z: f.z, col: '#ff5a2a' })), storms: cells }); hud.x = old[0];
+  sheet(`<div class="head"><h2>${scene.name}</h2><button data-do="resume">Keep flying</button></div><canvas id="chart"></canvas><p class="dim">${job ? 'The gold square is where to go next.' : 'Tap an airfield to start from its runway.'}</p>`, 'mid wide'); const c = $('chart'), w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio || 1, 2), old = [hud.x]; c.width = w * k; c.height = h * k; const x = c.getContext('2d'); x.scale(k, k); hud.x = x; const spot = hud.map(scene, a, 0, 0, w, h, 33000, { names: true, middle: [-300, 0, 0], gates: actors.gates.length ? actors.gates : job?.m?.target(a) ? [job.m.target(a)] : [], next: actors.next, area: job?.m?.lost && !job.m.found ? job.spec.area : null, marks: (job?.m?.fires || []).filter(f => f.hot > 0).map(f => ({ x: f.x, z: f.z, col: '#ff5a2a' })), storms: cells }); hud.x = old[0];
   c.onclick = e => { if (job || guestHere()) return; const b = c.getBoundingClientRect(); for (const s of scene.strips) { const [u, v] = spot(s.x, s.z); if (Math.hypot(e.clientX - b.x - u, e.clientY - b.y - v) < 40) { S.from = s.id; start(); return; } } };
 }
 let backTo = null; const leave = () => { if (state === 'home') menu(); else if (state === 'pause') paused(); else home(); };
 $('sheet').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (b.type === 'submit' && b.closest('form')) return; sound.wake(); sound.tap();
-  if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'radio') setTower(); if (k === 'place') return home(); if (k === 'mode' && v !== 'free' && v !== 'rings' && S.place !== 'islands') return home(); if (k === 'mode' && v === 'career') { ready(standing(work.c.plane, work.here)); return menu(); } if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return k === 'plane' ? hangar() : menu(); } if (k === 'care' && a) { a.care = v && open(); a.hurt = whole(); a.fuel = 1; a.heat = .4; } if (k === 'from') return where(); still = false; return refresh(); }
+  if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'radio') setTower(); if (k === 'mode' && v === 'career') { ready(standing(work.c.plane, work.here)); return menu(); } if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return k === 'plane' ? hangar() : menu(); } if (k === 'care' && a) { a.care = v && open(); a.hurt = whole(); a.fuel = 1; a.heat = .4; } if (k === 'from') return where(); still = false; return refresh(); }
   if (d.tune) { setTune(d.tune, +d.value); return refresh(); } if (d.hour) { if (d.hour === 'live') S.live = !S.live; else { S.live = false; S.hour = +d.hour; } save(); still = false; return refresh(); }
   ({ start, resume, fresh: () => { if (job) job.over = true; start(); }, friends: () => friends(), captain: () => meet(() => crew.make({ ...flightInfo(), on: false })), join: () => { const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 5) return friends('A code has five letters.'); meet(() => crew.join(c)); }, unfriend: () => { crew?.close(); crew = null; guest = null; home(); }, copy: async () => { try { await navigator.clipboard.writeText(link()); b.textContent = 'Copied'; } catch { b.textContent = 'Copy it by hand'; } }, share: () => navigator.share({ title: 'Flight Simulator', text: 'Come and fly with me', url: link() }).catch(() => {}),
     again, mission: () => { wanted = work.next(d.kind); start(); }, lesson: () => { wanted = LESSONS[+d.n]; start(); }, another: () => { wanted = work.next(job.spec.kind); start(); }, job: () => { wanted = work.jobs[+d.n]; start(); }, shop: () => shop(), take: () => { work.take(d.kind); save(); ready(standing(work.c.plane, work.here)); shop(); }, buy: () => { if (work.buy(d.kind)) { sound.done(); save(); ready(standing(work.c.plane, work.here)); } shop(); }, wipe: () => { if (b.dataset.sure) { S.career = null; new Work(S, scene.strips); save(); ready(standing('sparrow', work.here)); shop(); } else { b.dataset.sure = 1; b.textContent = 'Lose all money and planes? Press again'; } },
@@ -374,7 +372,7 @@ $('sheet').addEventListener('input', e => { const t = e.target, v = +t.value, ou
 addEventListener('resize', () => { still = false; });
 
 // ---------------------------------------------------------------- begin
-const q = new URLSearchParams(location.search); if (q.get('place') === 'london' || q.get('place') === 'islands') S.place = q.get('place'); if (!MODES.some(m => m[0] === S.mode)) S.mode = 'free'; if (MODES.some(m => m[0] === q.get('mode'))) S.mode = q.get('mode');
+const q = new URLSearchParams(location.search); delete S.place; if (!MODES.some(m => m[0] === S.mode)) S.mode = 'free'; if (MODES.some(m => m[0] === q.get('mode'))) S.mode = q.get('mode');
 const sorry = e => { console.error(e); state = 'load'; sheet(`<h2>${e?.message === 'no-webgl' ? 'This browser can’t draw 3D' : 'Something went wrong'}</h2><p class="dim">${e?.message === 'no-webgl' ? 'The flight simulator needs WebGL 2. Try an up to date Chrome, Edge, Firefox or Safari.' : esc(String(e?.message || e).slice(0, 200))}</p><div class="row"><button onclick="location.reload()">Reload</button></div>`, 'mid'); };
 (async () => {
   try { hud = new Hud($('hud')); gfx = new Gfx(view); quality = new Quality(gfx, S); actors = new Actors(gfx); document.fonts?.load('16px "NEO Pixel 8"'); view.addEventListener('webglcontextlost', e => { e.preventDefault(); sorry(new Error('The device stopped the 3D view.')); }); await home(); requestAnimationFrame(t => { last = t; frame(t); }); if (/^[A-Za-z]{5}$/.test(q.get('crew') || '')) { history.replaceState(null, '', location.pathname); meet(() => crew.join(q.get('crew'))); } } catch (e) { sorry(e); }

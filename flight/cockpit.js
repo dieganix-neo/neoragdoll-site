@@ -1,9 +1,9 @@
 // The inside of every plane: a cabin in 3D, levers that move and can be pulled, and a panel of working instruments.
 // Everything here is measured in metres from the pilot's eye (x right, y up, -z ahead). README, "Flight Simulator".
-import * as S from '/flight/shaders.js?v=20261229030100';
-import { Shape } from '/flight/models.js?v=20261229030100';
-import { Hud } from '/flight/hud.js?v=20261229030100';
-import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261229030100';
+import * as S from '/flight/shaders.js?v=20261229031300';
+import { Shape } from '/flight/models.js?v=20261229031300';
+import { Hud } from '/flight/hud.js?v=20261229031300';
+import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261229031300';
 
 const BLACK = '#14161b', PANEL = '#39404e', GREY = '#5c6370', LIGHT = '#8d929c', RED = '#e01822', STEEL = '#aeb4bf', WHITE = '#e8eaf0', HAZARD = '#ffd84d';
 /** half: half the panel's width. roof: a closed cabin. grip: what you steer with. glass: screens in place of dials. */
@@ -92,7 +92,7 @@ export class Panel {
   }
   engines(a, C, v, x, y, w, h) { const c = this.hud.x; this.screen(x, y, w, h); const bars = this.gauges(a, C); const W = w / bars.length; bars.forEach(([name, val, text, red], i) => { const X = x + i * W + W / 2, top = y + 30, len = h - 64; c.fillStyle = '#1d2536'; c.fillRect(X - 9, top, 18, len); c.fillStyle = red ? '#ff3346' : GREEN; const f = Math.max(0, Math.min(1, val)); c.fillRect(X - 9, top + len * (1 - f), 18, len * f); c.fillStyle = DIM; c.font = FONT(8); c.textAlign = 'center'; c.fillText(name, X, y + 18); c.fillStyle = red ? '#ff3346' : INK; c.fillText(text, X, y + h - 14); }); }
   gauges(a) { const n = (w, k) => [w, a.engine * (a.hurt[k] >= 1 ? .06 : 1), Math.round(a.engine * (a.hurt[k] >= 1 ? 6 : 100)) + '%', a.hurt[k] >= 1]; return [...(a.spec.twin ? [n('ENG 1', 'engine'), n('ENG 2', 'engine2')] : [n('POWER', 'engine')]), ['TEMP', a.heat / 1.2, Math.round(40 + a.heat * 80), a.heat > .92], ['FUEL', a.fuel, Math.round(a.fuel * 100) + '%', a.fuel < .15], ['FLAPS', a.flap, Math.round(a.flap * 40), a.hurt.flaps >= 1]]; }
-  moving(a, C, more, x, y, w, h) { const q = this.hud; this.screen(x, y, w, h); if (more.scene) { q.map(more.scene, a, x, y, w, h, more.scene.place ? 5200 : 12000, more.extra || {}); q.text(more.scene.place ? '5 KM' : '12 KM', x + 10, y + h - 8, 8, CYAN); } }
+  moving(a, C, more, x, y, w, h) { const q = this.hud; this.screen(x, y, w, h); if (more.scene) { q.map(more.scene, a, x, y, w, h, 12000, more.extra || {}); q.text(more.scene.place ? '5 KM' : '12 KM', x + 10, y + h - 8, 8, CYAN); } }
   screens(a, C, v, more) { this.flying(a, v, 262, 26, 240, 250); this.moving(a, C, more, 524, 26, 214, 170); this.engines(a, C, v, 524, 216, 214, 92); }
   lights(a, C, more) {
     const c = this.hud.x, list = this.warnings(a, more); c.font = FONT(8); c.textAlign = 'center'; list.forEach(([t, on, col], i) => { const x = 168 + (i % 2) * 40 - 20, y = 28 + (i >> 1) * 28; c.fillStyle = on ? col : '#12151c'; c.fillRect(x, y, 37, 25); c.strokeStyle = '#3a4152'; c.lineWidth = 1.5; c.strokeRect(x, y, 37, 25); c.fillStyle = on ? '#0a0c12' : '#5a6276'; c.fillText(t, x + 19, y + 16); });

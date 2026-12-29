@@ -32,7 +32,7 @@
     tool('cps-test', 'CPS test', 'cps', 'cyan', 760, 720, 'clicks per second speed'),
     tool('file-compressor', 'File compressor', 'compress', 'orange', 760, 520, 'smaller shrink size zip'),
     tool('file-converter', 'File converter', 'convert', 'cyan', 760, 520, 'png jpg mp3 mp4 image audio video'),
-    { ...tool('flight-simulator', 'Flight Simulator', 'flight', 'blue', 1080, 760, 'plane fly pilot jet airport game london islands'), does: 'Fly over islands and east London' },
+    { ...tool('flight-simulator', 'Flight Simulator', 'flight', 'blue', 1080, 760, 'plane fly pilot jet airport game islands'), does: 'Fly over the Ragdoll Islands' },
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },
     tool('world-map', 'Live World Map', 'world', 'green', 960, 760, 'minecraft server chat 3d players mobs'),
     tool('nether-calculator', 'Nether calculator', 'nether', 'purple', 760, 552, 'minecraft portal coordinates'),

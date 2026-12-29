@@ -1,16 +1,16 @@
 // The drawing machine: programs, light by the hour, shadows, and turning light into a picture.
-import * as S from '/flight/shaders.js?v=20261229030100';
-import { noise as smooth } from '/flight/land.js?v=20261229030100';
+import * as S from '/flight/shaders.js?v=20261229031300';
+import { noise as smooth } from '/flight/land.js?v=20261229031300';
 export const rad = Math.PI / 180, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 // ---------------------------------------------------------------- how good it looks
 export const LEVELS = {
-  low: { sharpness: 1, smooth: 0, shadows: 0, trees: .3, far: 2200, clouds: .45, bloom: 0, shafts: 0, hills: 512 },
-  medium: { sharpness: 1.25, smooth: 2, shadows: 1, trees: .6, far: 3600, clouds: .75, bloom: 1, shafts: 0, hills: 512 },
-  high: { sharpness: 1.6, smooth: 4, shadows: 2, trees: 1, far: 5200, clouds: 1, bloom: 1, shafts: 1, hills: 1024 },
-  ultra: { sharpness: 2, smooth: 4, shadows: 3, trees: 1.6, far: 7500, clouds: 1.35, bloom: 1, shafts: 1, hills: 1024 },
+  low: { sharpness: 1, smooth: 0, shadows: 0, trees: .3, far: 2200, clouds: .45, detail: 0, grass: 0, bloom: 0, shafts: 0, hills: 512 },
+  medium: { sharpness: 1.25, smooth: 2, shadows: 1, trees: .6, far: 3600, clouds: .75, detail: 1, grass: 0, bloom: 1, shafts: 0, hills: 512 },
+  high: { sharpness: 1.6, smooth: 4, shadows: 2, trees: 1, far: 5200, clouds: 1, detail: 2, grass: .5, bloom: 1, shafts: 1, hills: 1024 },
+  ultra: { sharpness: 2, smooth: 4, shadows: 3, trees: 1.6, far: 7500, clouds: 1.35, detail: 3, grass: 1, bloom: 1, shafts: 1, hills: 1024 },
 };
 export const ORDER = ['low', 'medium', 'high', 'ultra'], SHADE = [0, 1024, 2048, 4096];
 
@@ -55,14 +55,14 @@ export class Gfx {
   }
   texture({ data = null, w, h, inside = this.gl.RGBA8, format = this.gl.RGBA, type = this.gl.UNSIGNED_BYTE, mips = false, wrap = this.gl.CLAMP_TO_EDGE, filter = this.gl.LINEAR }) {
     const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, type, data);
-    if (mips) { gl.generateMipmap(gl.TEXTURE_2D); if (this.aniso) gl.texParameteri(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
+    if (mips) { gl.generateMipmap(gl.TEXTURE_2D); if (this.aniso) gl.texParameteri(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return t;
   }
   buffer(data, target = this.gl.ARRAY_BUFFER, how = this.gl.STATIC_DRAW) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, how); return b; }
   /** A program, made the first time it is needed at this shadow quality. */
   program(name, v, f) {
-    const key = name + this.level.shadows, had = this.programs[key]; if (had) return had;
-    const gl = this.gl, p = gl.createProgram(), cut = s => s.replace('precision highp float;', `#define SHADE ${this.level.shadows}\nprecision highp float;`);
+    const key = name + this.level.shadows + (this.level.detail | 0), had = this.programs[key]; if (had) return had;
+    const gl = this.gl, p = gl.createProgram(), cut = s => s.replace('precision highp float;', `#define SHADE ${this.level.shadows}\n#define DETAIL ${this.level.detail | 0}\nprecision highp float;`);
     for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, cut(src)); gl.compileShader(s); gl.attachShader(p, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(s)); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
     const u = {}; gl.useProgram(p); for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const q = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[q] = gl.getUniformLocation(p, q); if (q in UNITS && u[q]) gl.uniform1i(u[q], UNITS[q]); }

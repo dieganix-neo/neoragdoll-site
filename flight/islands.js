@@ -1,8 +1,10 @@
 // Puts the Ragdoll Islands together: the ground from land.js, then the city, towns, woods, boats and landmarks.
-import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229030100';
-import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229030100';
-import { Scene } from '/flight/scene.js?v=20261229030100';
-import { mix } from '/flight/gfx.js?v=20261229030100';
+import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229031300';
+import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229031300';
+import { dress } from '/flight/dress.js?v=20261229031300';
+import { PLANES } from '/flight/physics.js?v=20261229031300';
+import { Scene } from '/flight/scene.js?v=20261229031300';
+import { mix } from '/flight/gfx.js?v=20261229031300';
 
 export async function islands(gfx, progress) {
   const h = new Float32Array(N * N), use = new Uint8Array(N * N * 4), piece = 64, jobs = []; for (let i = 0; i < N; i += piece) jobs.push([i, Math.min(i + piece, N)]);
@@ -10,10 +12,10 @@ export async function islands(gfx, progress) {
   await new Promise(done => {
     let left = total; const next = w => { const j = jobs.shift(); if (j) w.postMessage(j); else w.terminate(); }, one = () => { progress(1 - --left / total); if (!left) done(); };
     const slow = () => { const j = jobs.shift(); if (!j) return; put(rows(...j)); one(); setTimeout(slow); };
-    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229030100', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
+    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229031300', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
   });
   const field = fieldOf({ h, use, n: N, cell: CELL, ox: ORIGIN, oz: ORIGIN, outside: -60 }), bridges = pave(field);
-  return new Scene(gfx, field, { place: 0, name: 'Ragdoll Islands', strips: [...STRIPS, ...DOCKS, CARRIER], places: PLACES, fill: fill(field, bridges), water: (x, z) => field.raw(x, z) < 0, rough: (x, z) => !paved(x, z) });
+  return new Scene(gfx, field, { name: 'Ragdoll Islands', strips: [...STRIPS, ...DOCKS, CARRIER], places: PLACES, fill: fill(field, bridges), dress: dress(field, gfx.tile), water: (x, z) => field.raw(x, z) < 0, rough: (x, z) => !paved(x, z) });
 }
 const local = (s, x, z) => { const dx = x - s.x, dz = z - s.z, c = Math.sin(s.heading), n = -Math.cos(s.heading); return [dx * c + dz * n, -dx * n + dz * c]; };
 const paved = (x, z) => STRIPS.some(s => { const [a, b] = local(s, x, z); return Math.abs(a) < s.length / 2 + 1 && Math.abs(b) < s.width / 2 + 1 || Math.abs(a) < 175 && b > 0 && b < s.width / 2 + 114; });
@@ -32,7 +34,9 @@ function fill(field, bridges) {
     const c = Math.sin(s.heading), n = -Math.cos(s.heading), at = (a, b) => [s.x + c * a - n * b, s.z + n * a + c * b], turn = -s.heading, W = s.width / 2, small = s.length < 2000;
     for (let i = 0; i < (small ? 2 : 4); i++) { const [x, z] = at(-120 + i * 62, W + 142); put(x, z, add => add('hangar', x, s.y - .2, z, turn - Math.PI / 2 + Math.PI, 38, 15, 40, [[1, .32, .36], [1, 1, 1]][i % 2], 'box', 'hangar')); }
     { const [x, z] = at(small ? 60 : 150, W + 138); put(x, z, add => { add('control', x, s.y, z, 0, 1, small ? .7 : 1.15, 1); add('ghost', x, s.y - 30, z, 0, 6, 30 + 28 * (small ? .7 : 1.15), 6, [1, 1, 1], 'box', 'control tower'); }); }
-    if (!small) for (let i = 0; i < 2; i++) { const [x, z] = at(-10 + i * 190 - 300, W + 170); put(x, z, add => add('tower', x, s.y - .5, z, turn, 60, 14, 130, [.8, .84, .9], 'box')); }
+    if (!small) for (let i = 0; i < 2; i++) { const [x, z] = at(-300 - i * 145, W + 170); put(x, z, add => add('tower', x, s.y - .5, z, turn, 60, 14, 130, [.8, .84, .9], 'box')); }
+    // Planes that stand there: airliners at the big airfields, small ones at the others
+    for (const a of small ? [-50, -30, 20] : [-90, -35]) { const kind = small ? 'sparrow' : 'albatross', [x, z] = at(a, W + (small ? 96 : 84)); put(x, z, add => { add(small ? 'parkedSmall' : 'parked', x, s.y - PLANES[kind].wheels[1][1], z, turn - Math.PI / 2 + (small ? Math.PI : 0), 1, 1, 1); if (small) add('ghost', x, s.y, z, turn, 9, 2.4, 7, [1, 1, 1], 'box', 'plane'); else { add('ghost', x, s.y, z, turn, 34, 6, 5, [1, 1, 1], 'box', 'plane'); add('ghost', x, s.y + 1, z, turn, 6, 3, 32, [1, 1, 1], 'box', 'plane'); } }); }
     for (let a = -s.length / 2; a <= s.length / 2 + 1; a += 50) for (const b of [-W - .8, W + .8]) { const [x, z] = at(a, b), end = Math.abs(a) > s.length / 2 - 300; put(x, z, (_, lamp) => lamp(x, s.y + .5, z, .9, end ? [1, .75, .25] : [1, .95, .8])); }
     for (const e of [-1, 1]) { for (let b = -W; b <= W; b += W / 4) { const [x, z] = at(e * (s.length / 2 + 2), b); put(x, z, (_, lamp) => lamp(x, s.y + .5, z, 1.1, [.1, 1, .3])); } for (let k = 1; k <= 7; k++) for (const b of [-3, 0, 3]) { const [x, z] = at(e * (s.length / 2 + k * 40), b); if (raw(x, z) > .5) put(x, z, (_, lamp) => lamp(x, height(x, z) + 1.2, z, 1.2, [1, .97, .9])); }
       for (let k = 0; k < 4; k++) { const [x, z] = at(e * (s.length / 2 - 180), (-W - 10 - k * 6) * e); put(x, z, (_, lamp) => lamp(x, s.y + 1, z, Math.tan((2.3 + k * .45) * Math.PI / 180), [1, 1, 1], 3)); } }

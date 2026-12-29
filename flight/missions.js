@@ -4,8 +4,6 @@ const course = (list, r) => list.map(([x, y, z], i) => { const a = list[Math.max
 export const COURSES = {
   islands: { board: 'flight-islands', plane: 'swift', name: 'Down the river', about: 'From the hills, through the city and under the Longspan Bridge.', start: [-880, 270, -4150, 140],
     gates: course([[-250, 165, -3400], [280, 150, -2960], [800, 140, -2540], [1400, 130, -1850], [2250, 105, -1130], [2810, 78, -420], [2740, 70, 480], [2960, 62, 1350], [3600, 52, 2300], [4420, 44, 3250], [4900, 34, 4350], [5400, 30, 5700], [6250, 70, 6900], [7600, 130, 7200], [8900, 120, 6900], [9700, 70, 5600]], 30) },
-  london: { board: 'flight-london', plane: 'swift', name: 'Mile End to York Road', about: 'Along the A11, past the stadium and the Orbit, to York Road.', start: [150, 150, 3080, 80],
-    gates: course([[1000, 110, 2900], [1560, 95, 2590], [2060, 100, 2400], [2430, 92, 2320], [2620, 105, 2010], [2500, 118, 1640], [2150, 105, 1290], [2010, 110, 760], [2350, 125, 330], [2950, 140, 420], [3560, 115, 560], [4180, 95, 640], [4640, 95, 900], [4860, 110, 1600], [4700, 90, 2400], [4350, 50, 3330]], 28) },
 };
 /** The three landings: which field, from which end, and the wind across the runway in metres a second. */
 export const LANDINGS = [

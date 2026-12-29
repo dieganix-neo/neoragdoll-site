@@ -620,7 +620,7 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
     } },
-    'flight-open': { art: 'flight', note: 'Islands and east London', live() {
+    'flight-open': { art: 'flight', note: 'Ragdoll Islands', live() {
       const s = read('neo-flight');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best flight', glow: 'gold' };
     } },
