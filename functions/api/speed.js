@@ -1,26 +1,17 @@
 // The leaderboards of the reaction time and CPS tests, kept like the typing test's.
-//   speed:score:<board>:<name>   nothing inside; the score is in the key's metadata, so one list() reads a board
+//   speed:score:<board>:<name>:<score>:<time>   one score; a worse one never replaces a better one (_lib/scores.js)
 //   speed:rate:<visitor>         how many scores a visitor saved this hour (a hash, gone after an hour)
 // The server signs when a test starts and works the score out itself from every single tap. Someone
 // determined can still fake a believable score: the tapping happens in their browser.
 import { BOARDS, judge, shortest, better } from '../../speed-rules.js';
+import { board as read, keep } from '../_lib/scores.js';
 import { json, sign, cleanName, rude } from './typetest.js';
 
-const SHOWN = 50, KEPT = 200, PER_HOUR = 20;
+const SHOWN = 50, PER_HOUR = 20;
 const prefix = board => `speed:score:${board}:`;
 const order = board => (a, b) => better(board, a.score, b.score) ? -1 : better(board, b.score, a.score) ? 1 : a.at - b.at;
 
-async function read(env, board) {
-  const all = [];
-  let cursor;
-  do {
-    const page = await env.VIDEOS.list({ prefix: prefix(board), cursor });
-    for (const k of page.keys) if (k.metadata) all.push({ key: k.name, ...k.metadata });
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return all.sort(order(board));
-}
-const shown = all => all.slice(0, SHOWN).map(({ key, ...score }) => score);
+const shown = all => all.slice(0, SHOWN);
 
 // Free KV allows 1,000 list() calls a day, so a board is reused for half a minute.
 const cacheKey = (request, board) => new Request(new URL(`/api/speed?board=${board}`, request.url));
@@ -33,7 +24,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!BOARDS.includes(board)) return json({ error: 'No such leaderboard.' }, 400);
   const cached = await caches.default.match(cacheKey(request, board));
   if (cached) return json(await cached.json());
-  const scores = shown(await read(env, board));
+  const scores = shown(await read(env.VIDEOS, prefix(board), order(board)));
   waitUntil(remember(request, board, scores));
   return json({ scores });
 }
@@ -71,18 +62,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   await env.VIDEOS.put(rateKey, String(used + 1), { expirationTtl: 3600 });
 
   // One line per name on each board: the best one stays.
-  const key = prefix(board) + encodeURIComponent(name.toLowerCase());
-  let all = await read(env, board);
-  const before = all.find(s => s.key === key);
-  const improved = !before || better(board, score, before.score);
-  if (improved) {
-    const entry = { name, score, at: Date.now() };
-    all = [...all.filter(s => s.key !== key), { key, ...entry }].sort(order(board));
-    if (all.findIndex(s => s.key === key) < KEPT) await env.VIDEOS.put(key, '', { metadata: entry });
-    const dropped = all.splice(KEPT).filter(s => s.key !== key).slice(0, 10);
-    waitUntil(Promise.all(dropped.map(s => env.VIDEOS.delete(s.key))));
-  }
+  const { all, rank, better: improved, best, beaten } = await keep(env.VIDEOS, prefix(board), order(board), { name, score, at: Date.now() }, score);
+  waitUntil(Promise.all(beaten.map(k => env.VIDEOS.delete(k))));
   const scores = shown(all);
   waitUntil(remember(request, board, scores));
-  return json({ scores, rank: all.findIndex(s => s.key === key) + 1, better: improved, best: improved ? score : before.score });
+  return json({ scores, rank, better: improved, best: best.score });
 }

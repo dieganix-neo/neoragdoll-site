@@ -1,15 +1,15 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229014215';
-import { Quality } from '/flight/quality.js?v=20261229014215';
-import { Actors } from '/flight/actors.js?v=20261229014215';
-import { islands } from '/flight/islands.js?v=20261229014215';
-import { london } from '/flight/london.js?v=20261229014215';
-import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229014215';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229014215';
-import { CABINS } from '/flight/cockpit.js?v=20261229014215';
-import { Hud } from '/flight/hud.js?v=20261229014215';
-import { Sound } from '/flight/sound.js?v=20261229014215';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229014215';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229015019';
+import { Quality } from '/flight/quality.js?v=20261229015019';
+import { Actors } from '/flight/actors.js?v=20261229015019';
+import { islands } from '/flight/islands.js?v=20261229015019';
+import { london } from '/flight/london.js?v=20261229015019';
+import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229015019';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229015019';
+import { CABINS } from '/flight/cockpit.js?v=20261229015019';
+import { Hud } from '/flight/hud.js?v=20261229015019';
+import { Sound } from '/flight/sound.js?v=20261229015019';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229015019';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
