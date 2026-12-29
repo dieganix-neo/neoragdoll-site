@@ -125,7 +125,7 @@ function step(a, dt, world, easy) {
   const [x, y, z, w] = a.q, [p, q, r] = a.w, h = dt / 2; a.q = [x + h * (w * p + y * r - z * q), y + h * (w * q + z * p - x * r), z + h * (w * r + x * q - y * p), w - h * (x * p + y * q + z * r)]; const len = Math.hypot(...a.q); a.q = a.q.map(v => v / len);
   // Anything but a wheel on something solid is the end of the flight
   for (let i = 0; i < s.hull.length; i++) {
-    const c = s.hull[i], o = rotate(a.q, c), pt = [a.p[0] + o[0], a.p[1] + o[1], a.p[2] + o[2]], low = pt[1] < world.height(pt[0], pt[2]) - .05, why = low ? (world.water?.(pt[0], pt[2]) ? 'water' : 'ground') : world.hit?.(pt); if (!why) continue;
+    const c = s.hull[i], o = rotate(a.q, c), pt = [a.p[0] + o[0], a.p[1] + o[1], a.p[2] + o[2]], low = pt[1] < world.height(pt[0], pt[2]) - .05, why = low ? (world.deck?.(pt[0], pt[2]) ? 'carrier' : world.water?.(pt[0], pt[2]) ? 'water' : 'ground') : world.hit?.(pt); if (!why) continue;
     // A wing tip that brushes something is torn, and you may still get home
     const side = i === 1 ? 'left' : i === 2 ? 'right' : null; if (a.care && side && !s.rotor && hurt[side] < .75) { if (!(a.brushed > a.time - .7)) { a.brushed = a.time; hurt[side] = Math.min(1, hurt[side] + (why === 'tree' ? .3 : .45)); a.v = a.v.map(v => v * .9); a.w[1] += side === 'left' ? .5 : -.5; a.news.push(side); } continue; }
     a.crashed = why; return;

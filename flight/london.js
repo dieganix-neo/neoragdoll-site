@@ -1,9 +1,9 @@
 // East London: the city model of /tools/city seen from the air, with painted suburbs, the Thames and an airfield round it.
-import * as C from '/city/app/shaders.js?v=20261229021028';
-import { MODELS, build } from '/city/app/models.js?v=20261229021028';
-import { FRAME, LIGHT } from '/flight/shaders.js?v=20261229021028';
-import { Scene, seen } from '/flight/scene.js?v=20261229021028';
-import { fieldOf } from '/flight/land.js?v=20261229021028';
+import * as C from '/city/app/shaders.js?v=20261229021404';
+import { MODELS, build } from '/city/app/models.js?v=20261229021404';
+import { FRAME, LIGHT } from '/flight/shaders.js?v=20261229021404';
+import { Scene, seen } from '/flight/scene.js?v=20261229021404';
+import { fieldOf } from '/flight/land.js?v=20261229021404';
 
 const T = 256, V = 1, N = 1024, CELL = 16, OX = -22 * 256, OZ = -25 * 256;
 const STRIP = { id: 'london', name: 'NEO Field', x: 4350, z: 3330, heading: 88 * Math.PI / 180, length: 1250, width: 32, y: 8 };
@@ -34,7 +34,7 @@ export async function london(gfx, progress) {
   const queue = index.tiles.slice(), total = queue.length; let had = 0;
   await new Promise((done, fail) => {
     const workers = [], next = w => { const q = queue.shift(); if (!q) return w.terminate(); w.q = q; w.postMessage({ id: 1, near: false, ground: C.GROUND, url: `/city/tiles/${q[0]}_${q[1]}a.bin?v=${V}` }); };
-    for (let i = 0; i < 4; i++) { const w = new Worker('/city/app/tile-worker.js?v=20261229021028', { type: 'module' }); w.tries = 0; workers.push(w); w.onerror = e => fail(new Error(e.message || 'a part stopped')); w.onmessage = ({ data: d }) => { if (d.error) { if (++w.tries > 4) return fail(new Error(d.error)); queue.push(w.q); setTimeout(() => next(w), 700); return; } const [x, z, lo, hi] = w.q; tiles.set(x + '_' + z, { X: x * T, Z: z * T, lo, hi, ...upload(d) }); progress(++had / total); next(w); if (had === total) done(); }; next(w); }
+    for (let i = 0; i < 4; i++) { const w = new Worker('/city/app/tile-worker.js?v=20261229021404', { type: 'module' }); w.tries = 0; workers.push(w); w.onerror = e => fail(new Error(e.message || 'a part stopped')); w.onmessage = ({ data: d }) => { if (d.error) { if (++w.tries > 4) return fail(new Error(d.error)); queue.push(w.q); setTimeout(() => next(w), 700); return; } const [x, z, lo, hi] = w.q; tiles.set(x + '_' + z, { X: x * T, Z: z * T, lo, hi, ...upload(d) }); progress(++had / total); next(w); if (had === total) done(); }; next(w); }
   });
   function upload(d) {
     const t = { h: d.height, base: d.base, solid: d.solid, runs: [], heights: gfx.texture({ data: d.height, w: 33, h: 33, inside: gl.R16I, format: gl.RED_INTEGER, type: gl.SHORT, filter: gl.NEAREST }), colours: gfx.texture({ data: d.colour, w: T, h: T, mips: true }) };
