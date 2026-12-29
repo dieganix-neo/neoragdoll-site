@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "NEO",
   "short_name": "NEO",
   "start_url": "/",
@@ -6,8 +7,40 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "NEO OS is a desktop in your browser. Open free apps in windows: a chess coach, 3D racing, a flight simulator, pixel games, a live Minecraft map, notes, converters and more.",
+  "shortcuts": [
+    {
+      "name": "All Apps",
+      "url": "/tools"
+    },
+    {
+      "name": "Chess",
+      "url": "/?app=chess"
+    },
+    {
+      "name": "Notes",
+      "url": "/?app=notes"
+    },
+    {
+      "name": "Caped Cat",
+      "url": "/?app=caped-cat"
+    }
   ]
 }

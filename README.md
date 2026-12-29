@@ -137,6 +137,15 @@ The sky follows the real sun, moon and weather where the visitor is. Weather com
 
 Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.13&weather=downpour`. Weather can be `clear`, `cloudy`, `overcast`, `drizzle`, `rain`, `downpour`, `storm`, `hail`, `flurries`, `snow`, `blizzard`, `mist` or `fog`.
 
+## All Apps, wrong addresses and link previews
+
+- `tools-find.js` is the search on `/tools` and the row of apps used last (`localStorage['neo-recent']`, shared with the homepage). A new app needs a line in `APPS` there. The cards are in the order they have in `tools.html`.
+- NEO OS keeps what is open in `sessionStorage['neo-os-open']`, so windows come back after a reload or a visit to another page. Games and big 3D pages come back on the taskbar only, and load when tapped.
+- `404.html` is shown for any address that doesn't exist, also under `/tools/`.
+- `og/<name>.png` (1200 x 630) is the picture shown when an app's link is shared: its card's moving screen, icon and name. A new app needs one.
+- Files with a `?v=` from `stamp.py` are kept by browsers for a week, so never skip the stamp.
+- The Rocket League tracker only looks for the game on a computer once somebody has opened it, because Chrome asks permission for that.
+
 ## How the tools look
 
 `tool-look.css` holds what the tools on `/tools` share: glass panels with a coloured top edge (`.panel`), fields, buttons and the pixel trims. A panel's colour is `data-c="green"` (or red, blue, purple, gold, orange, pink, cyan). Each tool has a theme of its own on top of that; the moving pixel pictures between two panels are drawn in `tool-marks.js`.

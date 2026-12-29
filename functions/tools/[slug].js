@@ -45,12 +45,16 @@ export async function onRequestGet({ request, params, env }) {
   if (Object.hasOwn(DOWNLOADS, slug)) return new Response(null, { status: 302, headers: { location: downloadFor(slug, request), 'cache-control': 'no-cache', vary: 'user-agent' } });
   const tool = TOOLS[slug];
   const url = new URL(request.url);
-  if (!tool) return Response.redirect(new URL('/tools', url), 302);
+  if (!tool) {
+    const lost = await env.ASSETS.fetch(new URL('/404', url));
+    return new Response(lost.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
   if (params.slug !== slug) return Response.redirect(new URL('/tools/' + slug + url.search, url), 301);
   const page = await env.ASSETS.fetch(new URL('/tools', url));
   const [name, description] = tool;
   const title = `${name} · All Apps · NEO`;
   const canonical = `https://neoragdoll.co.uk/tools/${slug}`;
+  const picture = `https://neoragdoll.co.uk/og/${slug}.png`;
   const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value); } });
   return new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(title); } })
@@ -60,6 +64,9 @@ export async function onRequestGet({ request, params, env }) {
     .on('meta[property="og:url"]', setAttr('content', canonical))
     .on('meta[name="twitter:title"]', setAttr('content', title))
     .on('meta[name="twitter:description"]', setAttr('content', description))
+    .on('meta[property="og:image"]', setAttr('content', picture))
+    .on('meta[property="og:image:alt"]', setAttr('content', name))
+    .on('meta[name="twitter:image"]', setAttr('content', picture))
     .on('link[rel="canonical"]', setAttr('href', canonical))
     .on('body', setAttr('data-open-tool', slug))
     .transform(new Response(page.body, { status: 200, headers: page.headers }));

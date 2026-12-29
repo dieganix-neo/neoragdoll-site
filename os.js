@@ -12,6 +12,8 @@
   // ---------- what it remembers: the look, and where each window was ----------
   const saved = (() => { try { return JSON.parse(localStorage.getItem('neo-os')) || {}; } catch { return {}; } })();
   saved.at ||= {};
+  // What is open, for this tab only: it all comes back after a visit to another page or a reload
+  const wasOpen = (() => { try { return JSON.parse(sessionStorage.getItem('neo-os-open')) || []; } catch { return []; } })();
   const save = () => { try { localStorage.setItem('neo-os', JSON.stringify(saved)); } catch {} };
   // The desktop's shortcuts, once changed: { classic: [app ids], dock: [app ids] }
   if (!saved.desk || typeof saved.desk !== 'object') saved.desk = {};
@@ -209,12 +211,17 @@
     for (const w of wins.values()) w.el.classList.toggle('on', w === active);
     // Nobody can see the sky behind a window that fills the screen, so it rests (stars.js)
     root.classList.toggle('sky-rest', [...wins.values()].some(w => !w.el.hidden && !w.leaving && (w.snap === 'max' || small.matches)));
+    keepOpen();
     // A game in another window waits, and the keys go to the one in front
-    for (const w of wins.values()) if (w !== active && w.app.folder) w.body.querySelector('iframe').contentWindow?.dispatchEvent(new Event('neo-rest'));
+    for (const w of wins.values()) if (w !== active && w.app.folder) w.body.querySelector('iframe')?.contentWindow?.dispatchEvent(new Event('neo-rest'));
     setTimeout(keys);
     showTasks();
   }
-  const keys = () => { if (active?.app.folder && !menuOpen()) active.body.querySelector('iframe').contentWindow?.focus(); };
+  const keys = () => { if (active?.app.folder && !menuOpen()) active.body.querySelector('iframe')?.contentWindow?.focus(); };
+  function keepOpen() {
+    const list = [...wins.values()].sort((a, b) => a.el.style.zIndex - b.el.style.zIndex).map(w => ({ id: w.app.id, away: w.el.hidden || !!w.leaving }));
+    try { sessionStorage.setItem('neo-os-open', JSON.stringify(list)); } catch {}
+  }
   const next = () => [...wins.values()].filter(w => !w.el.hidden && !w.leaving).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
   const animate = (node, frames, ms, then) => {
     if (still.matches) { then?.(); return; }
@@ -223,12 +230,14 @@
   };
   const SMALLER = { opacity: 0, scale: .94 }, FULL = { opacity: 1, scale: 1 };
 
-  function open(id, query = '') {
+  // asleep: only on the taskbar, and its page loads when it is first shown
+  function open(id, query = '', asleep = false) {
     const app = by(id);
     if (!app) return;
     closeMenu();
     if (app.go) { location.href = app.go; return; }
     if (app.link) { window.open(app.link, '_blank', 'noopener'); return; }
+    if (app.page && !asleep) neoRecent.add(id);
     const old = wins.get(id);
     if (old) { show(old); return; }
     const was = saved.at[id], r = room(), n = wins.size % 6, w = Math.min(app.w, r.w - 32), h = Math.min(app.h, r.h - 32);
@@ -237,15 +246,18 @@
     const box = el(`<section class="win glass" role="dialog" aria-label="${app.name}" style="--c:${app.c}">${pane}<header class="win-bar"><i class="win-edge"></i><div class="win-name">${pic(app, 24)}<span>${app.name}</span></div>${app.page ? '<button class="win-link" aria-label="Copy a link to this"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></button>' : ''}<div class="win-btns"><button data-do="min" aria-label="Minimise"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 6h10"/></svg></button><button data-do="max" aria-label="Maximise"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1.5 1.5h9v9h-9z"/></svg></button><button data-do="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9l-9 9"/></svg></button></div></header><div class="win-body"></div>${['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'].map(e => `<i class="grip" data-e="${e}"></i>`).join('')}</section>`);
     const win = { app, el: box, at, snap: was?.snap || null, body: box.querySelector('.win-body') };
     wins.set(id, win);
-    if (app.page) frame(win, query); else (app.own || download)(win);
+    win.asleep = asleep;
+    if (!asleep) fillWin(win, query);
     os.append(box);
     box.addEventListener('pointerdown', () => { closeMenu(); if (active !== win) focus(win); }, true);
     box.querySelector('.win-btns').addEventListener('click', e => { const what = e.target.closest('button')?.dataset.do; if (what) ({ min: hide, max: grow, close })[what](win); });
     box.querySelector('.win-link')?.addEventListener('click', e => copyLink(win, e.currentTarget));
     moving(win); sizing(win);
+    if (asleep) { box.hidden = true; return; }
     place(win); focus(win);
     animate(box, [SMALLER, FULL], 180);
   }
+  function fillWin(win, query = '') { win.asleep = false; if (win.app.page) frame(win, query); else (win.app.own || download)(win); }
 
   function frame(win, query) {
     const f = document.createElement('iframe');
@@ -265,6 +277,7 @@
   function show(win) {
     const hidden = win.el.hidden || win.leaving;
     win.leaving = false; win.el.hidden = false;
+    if (win.asleep) fillWin(win);
     place(win); focus(win);
     if (hidden) animate(win.el, [{ opacity: 0, scale: .9 }, FULL], 180);
   }
@@ -493,6 +506,15 @@
 
   document.body.append(os);
   build(); tick(); showTasks(); showIcons(); lift();
+  // Windows left open come back as they were. Big 3D pages wait on the taskbar, so a tab that ran out of
+  // memory can't do it again by itself, and so does everything on a phone, where a window hides the desktop.
+  const heavy = a => a.folder || ['racing', 'flight-simulator', 'world-map', 'krillion'].includes(a.id);
+  const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  for (const { id, away } of Array.isArray(wasOpen) ? wasOpen : []) {
+    const a = by(id);
+    if (a && !a.go && !a.link && !wins.has(id)) open(id, '', !!away || heavy(a) || small.matches && !reloaded);
+  }
+  showTasks(); keepOpen();
   const ask = new URLSearchParams(location.search), first = ask.get('app');
   if (first && by(first) && !by(first).link) { ask.delete('app'); open(first, String(ask) && '?' + ask); }
   window.neoOS = { open };

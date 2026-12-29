@@ -1,7 +1,7 @@
-import { badge } from '/krillion/art.js?v=20261229150949';
-import { makeScene, SCALE } from '/krillion/scene.js?v=20261229150949';
-import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229150949';
-import { scene as controller } from '/gamepad.js?v=20261229150949';
+import { badge } from '/krillion/art.js?v=20261229154127';
+import { makeScene, SCALE } from '/krillion/scene.js?v=20261229154127';
+import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229154127';
+import { scene as controller } from '/gamepad.js?v=20261229154127';
 
 const $ = id => document.getElementById(id), body = document.body;
 const SECONDS = 25, PROMPTS = 7;

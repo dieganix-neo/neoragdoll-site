@@ -1,6 +1,6 @@
 // Fly or walk through east London, York Road to Mile End Park, in 1/32 metre blocks. How the pieces are made: city-src/README.md.
-import { MODELS, REACH, build } from '/city/app/models.js?v=20261229150949';
-import { GROUND, groundV, groundF, meshV, meshF, thingV, thingF, skyV, skyF, depthF, depthMeshF } from '/city/app/shaders.js?v=20261229150949';
+import { MODELS, REACH, build } from '/city/app/models.js?v=20261229154127';
+import { GROUND, groundV, groundF, meshV, meshF, thingV, thingF, skyV, skyF, depthF, depthMeshF } from '/city/app/shaders.js?v=20261229154127';
 
 const V = 1;                                             // change when the files in /city/tiles change
 const $ = id => document.getElementById(id), canvas = $('view'), rad = Math.PI / 180, T = 256;
@@ -314,7 +314,7 @@ async function start() {
   for (const [x, z, lo, hi] of index.tiles) tiles.set(x + '_' + z, { x, z, X: x * T, Z: z * T, lo, hi, away: 0, rise: 0 });
   const q = new URLSearchParams(location.search), time = times.find(t => t.toLowerCase() === q.get('time')); if (time) setTime(time);
   const place = PLACES[Object.keys(PLACES).find(p => p.toLowerCase().replace(' ', '-') === q.get('place'))]; placedAt = place || PLACES['Bow Flyover']; cam.p = placedAt.slice(0, 3); cam.p[1] += 9; cam.yaw = placedAt[3] * rad; cam.pitch = placedAt[4] * rad;
-  for (let i = 0; i < Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker('/city/app/tile-worker.js?v=20261229150949', { type: 'module' }); w.onmessage = arrived; w.onerror = e => say('The city did not load (' + (e.message || 'a part stopped') + ').'); workers.push(w); }
+  for (let i = 0; i < Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker('/city/app/tile-worker.js?v=20261229154127', { type: 'module' }); w.onmessage = arrived; w.onerror = e => say('The city did not load (' + (e.message || 'a part stopped') + ').'); workers.push(w); }
   stream(); for (const t of tiles.values()) ask(t, false); pump();
   const wait = setInterval(() => { const n = [...tiles.values()].filter(t => t.far).length; if (n > 12) { say(''); clearInterval(wait); } }, 100);
   requestAnimationFrame(frame);

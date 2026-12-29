@@ -10,6 +10,7 @@ export function gamePage(page, name, address, own) {
     .on('meta[property="og:title"]', set('content', title))
     .on('meta[property="og:description"]', set('content', game.about))
     .on('meta[property="og:url"]', set('content', address))
+    .on('meta[property="og:image"]', set('content', `https://neoragdoll.co.uk/og/${name}.png`))
     .on('link[rel="canonical"]', set('href', address));
   if (own) out.on('html', set('data-game', name));
   return out.transform(new Response(page.body, { status: 200, headers: page.headers }));

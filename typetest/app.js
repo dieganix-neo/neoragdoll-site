@@ -1,6 +1,6 @@
-import { wordMaker } from "/typetest/words.js?v=20261229150949";
-import { Typing, TIMES, wpm, accuracy, consistency } from "/typetest/engine.js?v=20261229150949";
-import { drawChart } from "/typetest/chart.js?v=20261229150949";
+import { wordMaker } from "/typetest/words.js?v=20261229154127";
+import { Typing, TIMES, wpm, accuracy, consistency } from "/typetest/engine.js?v=20261229154127";
+import { drawChart } from "/typetest/chart.js?v=20261229154127";
 
 const $ = id => document.getElementById(id);
 const body = document.body;
