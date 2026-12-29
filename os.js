@@ -67,7 +67,7 @@
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
-  const usual = { classic: ['world-map', 'chess', 'games', 'caped-cat', 'typing-test', 'settings'], dock: [] };
+  const usual = { classic: ['chess', 'caped-cat', 'typing-test', 'settings'], dock: [] };
   // What is on the desktop now, in order. An app that has left the site is skipped.
   const onDesktop = () => { const own = saved.desk[root.dataset.look]; return (Array.isArray(own) ? own : usual[root.dataset.look]).filter(id => id !== 'shortcuts' && by(id)); };
   const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
