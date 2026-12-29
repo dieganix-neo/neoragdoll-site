@@ -7,7 +7,7 @@ const { buildTrack, TRACKS, SPECIAL } = await import('./track.js');
 const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY, TYRES, fits } = await import('./car.js');
 const { sky, tidy } = await import('./weather.js');
 const { BOARDS, refuse, boardOf } = await import('../games/rules.js');
-const G = await import('./garage.js'), C = await import('./career.js'), E = await import('./events.js');
+const G = await import('./garage.js'), C = await import('./career.js'), E = await import('./events.js'), R = await import('./replay.js'), { cleanShare } = await import('./share.js');
 const tracks = Object.keys(TRACKS).map(id => buildTrack(id));
 
 function drive(t, skill, laps) {
@@ -102,4 +102,15 @@ test('drag: good starts and gear changes win, and each rival is quicker than the
   const go = (spec, f) => { const d = E.makeDrag(spec); let ms = 0; while (d.s < E.MILE && ms < 40000) { f(d, ms); ms += DT * 1000; } return ms; }, me = (rpm, at) => go(G.specOf(), (d, ms) => { if (!ms) { d.rpm = rpm; E.launch(d); } E.pull(d, 1, d.rpm > at); });
   assert.ok(me(.7, .9) < me(.4, .9) && me(.7, .9) < me(.99, .9) && me(.7, .9) < me(.7, .7) && me(.7, .9) < me(.7, 1));
   const times = E.STRIP.map(r => { const s = { ...G.rivalSpec(r.parts) }; for (const [q, v] of Object.entries(G.CARS[r.car].add)) s[q] += v; return go(s, (d, ms) => E.rival(d, r.skill, ms)); }); for (let i = 1; i < 4; i++) assert.ok(times[i] < times[i - 1], String(times)); assert.ok(me(.7, .9) < times[1]);
+});
+test('a replay shows the race as it was, and the film cameras stay above ground', () => {
+  const t = tracks[1], c = makeCar(t, -3, 0), d = makeDriver(1, 0, 0), tape = R.makeTape([c]), real = []; for (let i = 0; i < 120 * 50; i++) { if (i % R.RATE === 0) tape.add([c]); real.push([c.x, c.y, c.z, c.h]); step(t, c, think(t, c, d, [])); }
+  const crew = R.makeCrew(t, () => 0), kinds = new Set(), o = makeCar(t, 0, 0); let cuts = 0;
+  for (let i = 0; i < 120 * 49; i += 7) { tape.pose(t, 0, i / 120, o); const [x, y, z] = real[i]; assert.ok(Math.hypot(o.x - x, o.y - y, o.z - z) < .12, `${i}`); const e = crew.film(o, i / 120, 7 / 120); kinds.add(e.kind); cuts += e.cut; assert.ok(Number.isFinite(e.x + e.y + e.z + e.fov) && e.y > .4 && e.fov > 5 && e.fov < 90); assert.ok(Math.hypot(e.x - o.x, e.z - o.z) < 190); }
+  assert.ok(kinds.size >= 5 && cuts > 6 && cuts < 30, `${[...kinds]} ${cuts}`);
+});
+test('only whole laps and sane tracks can go behind a link', () => {
+  const ghost = packGhost(Array.from({ length: 440 * 3 }, (_, i) => i % 50)), g = { kind: 'ghost', track: 'pine', score: 44000, ghost, car: 'i3', paint: '#ffffff', extra: 1 }; assert.deepEqual(Object.keys(cleanShare(g)), ['kind', 'track', 'score', 'ghost', 'car', 'paint']);
+  for (const bad of [{ track: '__proto__' }, { score: 20000 }, { ghost: '<b>' }, { kind: 'x' }]) assert.equal(cleanShare({ ...g, ...bad }), null); assert.equal(cleanShare({ ...g, car: 'constructor', paint: 'red' }).car, 'gt');
+  const points = Array.from({ length: 8 }, (_, i) => [i * 10.123, i, 5]), t = cleanShare({ kind: 'track', title: '<b>Hi</b>', land: 'moon', points }); assert.equal(t.title, 'bHib'); assert.equal(t.land, 'pine'); assert.equal(cleanShare({ kind: 'track', points: points.map(p => [p[0], NaN, 5]) }), null);
 });
