@@ -1,6 +1,6 @@
 // The instruments, the map and the arrows, drawn on one canvas over the view.
-import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229025406';
-import { ROADS } from '/flight/land.js?v=20261229025406';
+import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229030557';
+import { ROADS } from '/flight/land.js?v=20261229030557';
 const FONT = n => `${n}px "NEO Pixel 8", monospace`, W = '#f4f6ff', DIM = '#aab3cf', RED = '#ff3346', GOLD = '#ffd84d', D = Math.PI / 180, TAU = Math.PI * 2;
 const pad = (n, k) => String(n).padStart(k, '0');
 export class Hud {
@@ -26,17 +26,16 @@ export class Hud {
 
   // ---------- the map ----------
   chart(scene) {
-    if (this.sheetOf === scene) return this.sheet; this.sheetOf = scene; const f = scene.field, n = 1024, s = f.n / n, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true }), im = x.createImageData(n, n), P = im.data; const London = scene.place === 1;
+    if (this.sheetOf === scene) return this.sheet; this.sheetOf = scene; const f = scene.field, n = 1024, s = f.n / n, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true }), im = x.createImageData(n, n), P = im.data;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) { const k = Math.min(j * s, f.n - 1) * f.n + Math.min(i * s, f.n - 1), h = f.h[k], u = k * 4; let q;
-      if (h < 0) q = h > -14 && !London ? [38, 112, 150] : [22, 62, 104]; else { q = London ? [74, 80, 92] : [96, 138, 70]; if (!London) { if (f.use[u + 3] > 120) q = [172, 162, 88]; if (f.use[u + 1] > 90) q = [48, 92, 48]; if (f.use[u + 2] > 120) q = [150, 152, 162]; if (h > 300) q = [128, 122, 112]; if (h > 720) q = [238, 242, 250]; if (h < 3.5) q = [222, 204, 154]; } else if (f.use[u + 2] < 100) q = [70, 118, 60]; const l = 1 + Math.max(-.45, Math.min(.45, (f.h[Math.min(k + 1, f.h.length - 1)] - h + (f.h[Math.min(k + f.n, f.h.length - 1)] - h)) * -.028)); q = q.map(v => v * l); } P[o] = q[0]; P[o + 1] = q[1]; P[o + 2] = q[2]; P[o + 3] = 255; }
+      if (h < 0) q = h > -14 ? [38, 112, 150] : [22, 62, 104]; else { q = [96, 138, 70]; if (f.use[u + 3] > 120) q = [172, 162, 88]; if (f.use[u + 1] > 90) q = [48, 92, 48]; if (f.use[u + 2] > 120) q = [150, 152, 162]; if (h > 300) q = [128, 122, 112]; if (h > 720) q = [238, 242, 250]; if (h < 3.5) q = [222, 204, 154]; const l = 1 + Math.max(-.45, Math.min(.45, (f.h[Math.min(k + 1, f.h.length - 1)] - h + (f.h[Math.min(k + f.n, f.h.length - 1)] - h)) * -.028)); q = q.map(v => v * l); } P[o] = q[0]; P[o + 1] = q[1]; P[o + 2] = q[2]; P[o + 3] = 255; }
     x.putImageData(im, 0, 0); const K = n / (f.n * f.cell), at = (a, b) => [(a - f.ox) * K, (b - f.oz) * K];
-    if (London) for (const t of scene.tiles.values()) { const [a, b] = at(t.X, t.Z); x.fillStyle = '#8b8f9c'; x.fillRect(a, b, 256 * K + .6, 256 * K + .6); if (!t.solid) continue; x.fillStyle = '#c9ccd6'; for (let j = 0; j < 256; j += 16) for (let i = 0; i < 256; i += 16) if (t.solid[(j + 8) * 256 + i + 8]) x.fillRect(a + i * K, b + j * K, 1, 1); }
-    else { x.strokeStyle = '#3b3f4c'; x.lineWidth = 1.4; for (const r of ROADS) { x.beginPath(); r.forEach((p, i) => { const [a, b] = at(...p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); } }
+    { x.strokeStyle = '#3b3f4c'; x.lineWidth = 1.4; for (const r of ROADS) { x.beginPath(); r.forEach((p, i) => { const [a, b] = at(...p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); } }
     for (const q of scene.strips) { const [a, b] = at(q.x, q.z); x.save(); x.translate(a, b); x.rotate(q.heading); x.fillStyle = q.water ? '#5fb4ff' : q.deck ? '#8d96a3' : '#15171c'; x.fillRect(-2.5, -q.length * K / 2, 5, q.length * K); x.fillStyle = '#fff'; x.fillRect(-.6, -q.length * K / 2, 1.2, q.length * K); x.restore(); }
     this.sheet = c; this.K = K; return c;
   }
   map(scene, a, x, y, w, h, wide, extra = {}) {               // wide: metres across. Returns where a map point is on the screen.
-    const c = this.x, f = scene.field, img = this.chart(scene), k = w / wide, P = extra.middle || a.p, spot = (p, q) => [x + w / 2 + (p - P[0]) * k, y + h / 2 + (q - P[2]) * k]; c.save(); c.beginPath(); const b = 12; c.moveTo(x + b, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - b); c.lineTo(x + w - b, y + h); c.lineTo(x, y + h); c.lineTo(x, y + b); c.closePath(); c.fillStyle = scene.place ? '#4a505c' : '#163e68'; c.fill(); c.save(); c.clip();
+    const c = this.x, f = scene.field, img = this.chart(scene), k = w / wide, P = extra.middle || a.p, spot = (p, q) => [x + w / 2 + (p - P[0]) * k, y + h / 2 + (q - P[2]) * k]; c.save(); c.beginPath(); const b = 12; c.moveTo(x + b, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - b); c.lineTo(x + w - b, y + h); c.lineTo(x, y + h); c.lineTo(x, y + b); c.closePath(); c.fillStyle = '#163e68'; c.fill(); c.save(); c.clip();
     const [ox, oy] = spot(f.ox, f.oz), s = k / this.K; c.imageSmoothingEnabled = s < 3; c.drawImage(img, ox, oy, 1024 * s, 1024 * s);
     for (const q of extra.storms || []) { const [u, v] = spot(q.x, q.z); for (const [f, col] of [[1.1, '#ffd84d38'], [.8, '#ff8a3a50'], [.45, '#ff334670']]) { c.beginPath(); c.arc(u, v, q.r * f * k, 0, TAU); c.fillStyle = col; c.fill(); } }
     for (const q of extra.thermals || []) { const [u, v] = spot(q.x, q.z); c.beginPath(); c.arc(u, v, Math.max(3, q.r * k), 0, TAU); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.stroke(); }
@@ -59,7 +58,7 @@ export class Hud {
       if (a.care) this.health(a, X + gap + r + (small ? 8 : 14), y - r, r * 2, small);
     } else if (s.glass) this.glass(a, s.cam, n, kn, ft);
     if (!tall && !inside) this.tape(w / 2, small ? 8 : 14, small ? 180 : 320, n.heading);
-    if (s.map) this.map(scene, a, s.box.x, s.box.y, s.box.w, s.box.h, scene.place ? 3600 : 6500, { ...s.extra, ...(s.target ? { gates: s.target.gates, next: s.target.next } : {}) });
+    if (s.map) this.map(scene, a, s.box.x, s.box.y, s.box.w, s.box.h, 6500, { ...s.extra, ...(s.target ? { gates: s.target.gates, next: s.target.next } : {}) });
     if (s.frame) this.finder(s.frame, small); if (s.target) this.arrow(s.target.p, s.cam, s.target.word, a);
     if (s.wind && s.map) this.text(s.wind, s.box.x + s.box.w, s.box.y + s.box.h + 18, 8, W, 'right'); if (s.list) this.list(s.list, small); if (a.auto) this.text(`AUTO  ${String(Math.round(a.auto.heading / D + 360) % 360).padStart(3, '0')}  ${Math.round(a.auto.height * FOOT / 10) * 10} FT  ${Math.round(a.auto.speed * KNOT)} KN`, w / 2, small ? 76 : 88, 16, '#4fd46b', 'center');
     const warn = a.stalled ? 'STALL: push the nose down' : s.pullUp ? 'PULL UP' : ''; if (warn && (s.time * 2.5 | 0) % 2 === 0) this.text(warn, w / 2, h * .3, 24, RED, 'center');
