@@ -91,7 +91,17 @@ Tests: `node --test flight/flight.test.mjs`.
 - `vendor/three-racing.js` is three.js 0.188 with only the parts the game uses (esbuild, tree-shaken; the list is its last line).
 - `neoRacing` in the console has `demo(true)` (drives by itself) and `warp(seconds)`.
 
-Tests: `node --test racing/racing.test.mjs`.
+### Online rooms
+
+People race each other through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about racing, so another game can use it too. The game shows Online only while that server answers.
+
+- `online.js` has the room list, the room and what the cars tell each other; `net.js` the connection, which comes back by itself and works out the server's time so every race starts at the same moment.
+- Everyone drives their own car and sends where it is 12 times a second. `follow()` in `car.js` moves the others' cars on from what they last said.
+- `/race/CODE` is an invite link: it opens the game in that room.
+- Put the server on Cloudflare (once): the button in `rooms-server/README.md`. That makes a copy of the folder as a repository of its own, which is what Cloudflare runs from then on. A change here has to go there too.
+- Try it here: `npm install && npm run dev` in `rooms-server/`; the game on `localhost` uses port 8799.
+
+Tests: `node --test racing/racing.test.mjs` and `node --test rooms-server/rooms.test.mjs`.
 
 ## The homepage sky
 

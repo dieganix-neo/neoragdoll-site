@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 // The game's files import each other by their address on the site
 registerHooks({ resolve: (name, about, next) => next(name.startsWith('/racing/') ? new URL('..' + name.split('?')[0], import.meta.url).href : name, about) });
 const { buildTrack, TRACKS } = await import('./track.js');
-const { makeCar, step, think, makeDriver, bump, help, packGhost, readGhost, clock, DT, EVERY } = await import('./car.js');
+const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY } = await import('./car.js');
 const { BOARDS, refuse } = await import('../games/rules.js');
 const tracks = Object.keys(TRACKS).map(buildTrack);
 
@@ -42,4 +42,16 @@ test('cars that meet are pushed apart, and momentum is shared', () => {
 test('a ghost comes back as it was driven', () => {
   const list = []; for (let i = 0; i < 50; i++) list.push(i * 3.1 - 60, -i * 2, Math.sin(i) * 3.1); const g = readGhost(packGhost(list)), o = {}; assert.equal(g.n, 50); g.at(7, o); assert.ok(Math.abs(o.x - list[21]) < .1 && Math.abs(o.h - list[23]) < .001); assert.equal(readGhost('%%%'), null); assert.equal(EVERY * DT, .1);
   assert.equal(clock(61234.9), '1:01.234');
+});
+test('someone else’s car stays close to where it really is, with messages 80 ms apart that arrive 120 ms late', () => {
+  for (const t of tracks) {
+    const real = makeCar(t, -3, 0), seen = makeCar(t, -3, 0), d = makeDriver(1, 0, 0), post = []; let net = null, worst = 0, sum = 0, n = 0;
+    for (let i = 0; i < 120 * 40; i++) {
+      const ms = i * DT * 1000; step(t, real, think(t, real, d, []));
+      if (i % 10 === 0) { const { x, z, y, h, vx, vz, spin, steer, far, air } = real; post.push({ ms, x, z, y, h, vx, vz, spin, steer, far, air, slide: false, boost: false, brake: 0, gas: 1 }); }
+      while (post.length && post[0].ms <= ms - 120) net = post.shift(); if (!net) continue; follow(t, seen, net, ms);
+      if (i > 240) { const e = Math.hypot(real.x - seen.x, real.z - seen.z); worst = Math.max(worst, e); sum += e; n++; assert.ok(Math.abs(real.far - seen.far) < 3); }
+    }
+    assert.ok(worst < 1.6 && sum / n < .5, `${t.id} ${worst} ${sum / n}`);
+  }
 });

@@ -1,0 +1,9 @@
+{
+  "name": "neo-rooms",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Makes the address and its DNS record by itself
+  "routes": [{ "pattern": "rooms.neoragdoll.co.uk", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomServer"] }]
+}

@@ -77,6 +77,18 @@ export function bump(a, b) {
   return hard;
 }
 
+// Someone else's car in an online race. n: what they last said, ms: the race's clock now. It carries on from there
+// the way it was turning, and slides over to where that says it is, so a late message is hard to see.
+export function follow(t, c, n, ms) {
+  const lag = clamp((ms - n.ms) / 1000, 0, .5), arc = (a, x, z) => [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)], a = clamp(n.spin * lag, -.6, .6);
+  const [mx, mz] = arc(a / 2, n.vx, n.vz), x = n.x + mx * lag, z = n.z + mz * lag, h = n.h + a, k = 1 - Math.exp(-DT * 9);
+  [c.vx, c.vz] = ms - n.ms > 1000 ? [0, 0] : arc(a, n.vx, n.vz); c.x += c.vx * DT; c.z += c.vz * DT;
+  const far = Math.hypot(x - c.x, z - c.z) > 12; if (far) { c.x = x; c.z = z; c.h = h; } else { c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.h = turn(0, c.h + n.spin * DT + turn(c.h, h) * k); }
+  const fx = Math.sin(c.h), fz = Math.cos(c.h); c.speed = c.vx * fx + c.vz * fz; c.side = c.vx * fz - c.vz * fx; c.spin = n.spin; c.steer += (n.steer - c.steer) * k; c.far = n.far + Math.hypot(mx, mz) * lag / t.gap;
+  locate(t, c.x, c.z, far ? mod(n.far, t.n) : c.at, c); const ground = roadHeight(t, c.at, c.lat); c.air = n.air; c.y = n.air ? Math.max(ground, c.y + (n.y - c.y) * k) : ground;
+  c.slide = n.slide; c.boosting = n.boost; c.brake = n.brake; c.gas = n.gas; c.rough = clamp((Math.abs(c.lat) - t.wide - .3) / 1.2, 0, 1); c.skid = c.air ? 0 : clamp((Math.abs(c.side) - 3.2) / 6, 0, 1); c.hit = 0;
+}
+
 // A driver: follows the fast line at a share of the fast speed, and goes round whoever is in front.
 // skill 1 is as quick as the line allows. shy: how far it keeps to one side. gap: samples ahead of you.
 export function think(t, c, d, cars, gap = 0) {

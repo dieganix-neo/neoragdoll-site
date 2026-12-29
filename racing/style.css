@@ -55,7 +55,7 @@ html:not(.pedal) #pedals [data-k=gas]{display:none}
 #big.pop{animation:pop .9s both}
 #big small{display:block;font-size:32px;line-height:40px;color:var(--gold)}
 @keyframes pop{0%{opacity:0;transform:scale(1.5)}18%,75%{opacity:1;transform:none}100%{opacity:0}}
-#note{position:fixed;left:50%;top:calc(112px + var(--t));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 16px;background:var(--glass);text-align:center;opacity:0;pointer-events:none}
+#note{position:fixed;z-index:4;left:50%;top:calc(112px + var(--t));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 16px;background:var(--glass);text-align:center;opacity:0;pointer-events:none}
 #note.on{animation:note 3.6s}
 @keyframes note{0%,100%{opacity:0}8%,85%{opacity:1}}
 
@@ -100,7 +100,19 @@ td:first-child{width:32px;color:var(--dim)}td:last-child{text-align:right;color:
 .sum{font-size:48px;line-height:56px;text-align:center;color:var(--gold)}
 .mid{text-align:center}
 .save{display:flex;gap:8px}.save input{flex:1;min-width:0;height:48px;padding:0 12px;border:1px solid #ffffff40;background:#0006;-webkit-user-select:text;user-select:text}
+.save .text,.line .text{width:100%;height:48px;min-width:0;padding:0 12px;border:1px solid #ffffff40;background:#0006;-webkit-user-select:text;user-select:text}
 .fine{display:grid;gap:8px}
+/* online rooms */
+.rooms{display:grid;gap:8px;align-content:start;max-height:min(40vh,320px)}
+.rooms button{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 12px;border:0;text-align:left;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff28}
+.rooms button:hover{background:#ffffff28}.rooms i{font-style:normal;color:var(--dim)}.rooms button>:nth-child(even){text-align:right}.rooms span{color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+.code{display:flex;align-items:center;gap:16px}.code b{flex:1;font-size:40px;line-height:48px;letter-spacing:8px;color:var(--gold);-webkit-user-select:text;user-select:text}
+.link{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.fine.rules .line{grid-template-columns:96px minmax(0,1fr)}
+.people{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.people li{display:flex;align-items:center;gap:8px;min-width:0;height:40px;padding-left:16px;background:linear-gradient(90deg,var(--k) 8px,#ffffff14 8px)}.people .me{background:linear-gradient(90deg,var(--k) 8px,#ff8a2b38 8px)}
+.people b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.people span{color:var(--dim);padding-right:10px}.people .sq{width:40px;height:40px;background:none;flex:none}.people .sq svg{width:12px;height:12px}
+#tags div{position:absolute;left:0;top:0;padding:0 8px;white-space:nowrap;background:#0b1020b0;border-bottom:3px solid var(--k);will-change:transform}
 .fine .line{grid-template-columns:120px minmax(0,1fr)}
 .fine h3{font-size:16px;color:var(--c);margin-top:4px}
 .hint{color:var(--dim)}
@@ -112,6 +124,6 @@ input[type=range]{width:100%;height:40px;accent-color:var(--c)}
 #load div{width:240px;height:8px;background:#ffffff20}#load i{display:block;height:100%;width:100%;background:var(--c);transform-origin:0 0;transform:scaleX(.05);transition:transform .2s}
 
 @media(max-width:700px){#order{display:none}#map{width:112px;height:112px}#place b{font-size:32px;line-height:40px}#clock b{font-size:24px}.box{padding:16px;gap:12px}.line{grid-template-columns:72px minmax(0,1fr)}.fine .line{grid-template-columns:96px minmax(0,1fr)}.touching #pedals{grid-template-columns:80px 80px;gap:8px}#pedals div{height:72px}#wheel::before{width:176px;height:72px}#wheel i{left:calc(var(--l) + 60px);width:56px;height:56px}.tracks canvas{width:80px;height:68px}#big{font-size:64px}.touching #speed{bottom:calc(200px + var(--b))}}
-@media(max-width:480px){.top h1{font-size:24px}.touching #speed{left:var(--l);transform:none;bottom:calc(128px + var(--b))}}
+@media(max-width:480px){.people{grid-template-columns:1fr}.top h1{font-size:24px}.touching #speed{left:var(--l);transform:none;bottom:calc(128px + var(--b))}}
 @media(max-height:560px){#order{display:none}#map{width:112px;height:112px}.box{padding:14px 20px;gap:10px}#over.on{align-items:start}#pedals div{height:64px}#wheel::before{bottom:calc(20px + var(--b))}#wheel i{bottom:calc(28px + var(--b))}.touching #speed{bottom:calc(8px + var(--b))}#big{top:14%}}
 @media(prefers-reduced-motion:reduce){.box,#big.pop{animation-duration:.01s}#big.pop{animation:none}}
