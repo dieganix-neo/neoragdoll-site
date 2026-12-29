@@ -97,7 +97,7 @@ Tests: `node --test gamepad.test.mjs`.
 - Weather is in `weather.js` (numbers per weather, wind, rising air, storms, grey light) and `sky.js` (rain, snow, lightning). It only counts in free flight.
 - `jobs.js` has the career's job board and prices, and `Mission`, the rules of every mission; `work.js` draws their menus. A new special mission: an entry in `SPECIAL`, its places in `special()` and its rules in `Mission.update`. The career is saved in the browser only (`neo-flight`, `career`).
 - `lessons.js` has the flying school. A step is a sentence and a test for having done it; the tests have a pupil who flies every lesson by reading those sentences, so change both together.
-- `crew.js` is flying together, through the same rooms server as racing (`rooms-server/`, game name `flight`). The one with the controls works out the flight and sends it 12 times a second; the others follow. `/fly/CODE` is the invite link. Only free flight can be flown together. Local test: any WebSocket server around `rooms-server/src/rooms.js` on port 8799.
+- `crew.js` is flying together, through the rooms server (`rooms-server/`, game name `flight`). The one with the controls works out the flight and sends it 12 times a second; the others follow. `/fly/CODE` is the invite link. Only free flight can be flown together. Local test: any WebSocket server around `rooms-server/src/rooms.js` on port 8799.
 - `ports.js` has the docks, the carrier, its wires and catapult; `tower.js` decides what the radio says. A new runway: `STRIPS` in `land.js` (six at most, or raise the arrays in `shaders.js`).
 - `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
@@ -106,35 +106,17 @@ Tests: `node --test gamepad.test.mjs`.
 
 Tests: `node --test flight/flight.test.mjs`.
 
-## NEO Racing
+## Online rooms
 
-`/tools/racing` is a 3D racing game; the files are in `racing/`. Everything in it is made from numbers: there are no model, picture or sound files.
+People meet in the Flight Simulator through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.
 
-- When the device stops the 3D view (`webglcontextlost` in `main.js`), the game takes one level less (`lighter`, `saved.most`) and loads again. If the browser refuses 3D for a while, it keeps asking. `gfx.warm` makes the graphics programs ready one by one, so a slow driver isn't stopped by the browser.
-- `track.js` has the three tracks (points in metres), the racing line and how fast each bend can be taken. `car.js` is the driving, the rivals and the ghosts. Neither knows about the picture, so the tests run them in Node.
-- `world.js` builds the land, road and scenery, `sky.js` the light for any hour, `plants.js` the trees, grass, rocks and cactuses (leaves are pictures drawn at the start on one sheet, `AT`), `model.js` the car (`door`, `bonnet` and `seat` in `SHAPES` place its lines and driver), `fx.js` smoke, sparks and tyre marks, `sound.js` the sounds, `main.js` the rest.
-- `garage.js` has the cars you can own, their parts, tuning, prices and prize money; `career.js` the cups, points and what Vex says. A car's body is a list of curves in `SHAPES` in `model.js`: a new car needs an entry there and one in `CARS`. Time trials and rooms with equal cars use the standard car's numbers whatever body you drive.
-- `events.js` has the daily track (made from the date, the same for everyone, with its own board `daily-<date>`), drift scoring and the drag strip. Tracks that belong to events are in `SPECIAL` in `track.js`: `land` says whose scenery they use, `dirt` makes the ground loose and adds jumps.
-- `replay.js` records every race and films it afterwards. `share.js` says what may go behind a link; `functions/api/race.js` keeps it for a year, and `/race/<code>` opens it (five letters are an online room, seven a shared lap or track).
-- `editor.js` turns a drawn loop into a track: tidies the line, puts the start on the straightest bit, adds hills and one bridge, and says what is wrong if it can't be driven. Your tracks are kept in the browser (`m1`, `m2`...); a shared one is `c<CODE>`, and `check()` tests every track that comes from a link. They have no leaderboard.
-- `weather.js` has a race's rules (weather, hour, tyre wear) and what the weather does when; the same seed gives everyone in a room the same rain. Tyres, punctures and the pits are in `car.js`, puddles are laid out in `track.js` so the car and the picture agree on them.
-- `gfx.js` picks one of four levels from the graphics chip, then follows the frame rate: first sharpness, then the level. Going up a level waits until you are not racing. Settings has every part of it by hand.
-- Add a track: an entry in `TRACKS` (`track.js`) and `LOOKS` (`world.js`), and a `race-<name>` board in `games/rules.js` with the shortest believable lap.
-- Leaderboards are the games' (`functions/api/games.js`), in milliseconds. The fastest lap's ghost is in `games:ghost:<board>`; delete that key too when you remove a first place.
-- `vendor/three-racing.js` is three.js 0.188 with only the parts the game uses (esbuild, tree-shaken; the list is its last line).
-- `neoRacing` in the console has `demo(true)` (drives by itself) and `warp(seconds)`.
-
-### Online rooms
-
-People race each other through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about racing, so another game can use it too. When that server doesn't answer, the room list says so.
-
-- `online.js` has the room list, the room and what the cars tell each other; `net.js` the connection, which comes back by itself and works out the server's time so every race starts at the same moment.
-- Everyone drives their own car and sends where it is 12 times a second. `follow()` in `car.js` moves the others' cars on from what they last said.
-- `/race/CODE` is an invite link: it opens the game in that room.
+- `rooms-net.js` is the connection. It comes back by itself and works out the server's time.
 - Put the server on Cloudflare (once): the button in `rooms-server/README.md`. That makes a copy of the folder as a repository of its own, which is what Cloudflare runs from then on. A change here has to go there too.
-- Try it here: `npm install && npm run dev` in `rooms-server/`; the game on `localhost` uses port 8799.
+- Try it here: `npm install && npm run dev` in `rooms-server/`; a game on `localhost` uses port 8799.
 
-Tests: `node --test racing/racing.test.mjs` and `node --test rooms-server/rooms.test.mjs`.
+Tests: `node --test rooms-server/rooms.test.mjs`.
+
+NEO Racing, a 3D racing game at `/tools/racing`, used it first. It was removed on 29 December 2026; its last version is in git at commit `8085527` (`racing/`, `vendor/three-racing.js`, `functions/api/race.js`, `functions/race/`, `functions/tools/racing.js`). Its scores and shared laps are still in the store (`games:score:race-*`, `drift-*`, `daily-*`, `games:ghost:*`, `race:share:*`).
 
 ## The homepage sky
 

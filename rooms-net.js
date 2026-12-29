@@ -1,10 +1,10 @@
 // The line to rooms.neoragdoll.co.uk (rooms-server/): connects, comes back by itself after a drop with the
-// same seat, and works out what time it is on the server, so everyone's race starts at the same moment.
+// same seat, and works out what time it is on the server, so things start for everyone at the same moment.
 const local = location.hostname === 'localhost', HOST = local ? 'localhost:8799' : 'rooms.neoragdoll.co.uk', S = local ? '' : 's';
 export const awake = () => fetch(`http${S}://${HOST}/`, { signal: AbortSignal.timeout?.(8000) }).then(r => r.ok, () => false);
 
 // hear(type, message): everything the server says, and 'off' when the line drops
-export function makeNet(who, hear, game = 'racing') {
+export function makeNet(who, hear, game) {
   let ws = null, want = false, wait = 500, retry = 0, beat = 0, heard = 0, trips = [];
   const key = { get: () => { try { return sessionStorage.getItem(`neo-${game}-seat`) || undefined; } catch {} }, set: v => { try { v ? sessionStorage.setItem(`neo-${game}-seat`, v) : sessionStorage.removeItem(`neo-${game}-seat`); } catch {} } };
   const net = {
