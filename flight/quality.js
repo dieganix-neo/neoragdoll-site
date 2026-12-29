@@ -1,5 +1,5 @@
 // How good the picture is: chosen for the device by timing real frames, then kept smooth. Anything can be set by hand.
-import { LEVELS, ORDER } from '/flight/gfx.js?v=20261229031624';
+import { LEVELS, ORDER } from '/flight/gfx.js?v=20261229033228';
 export class Quality {
   constructor(gfx, saved) { this.gfx = gfx; this.saved = saved; saved.quality ||= 'auto'; saved.tune ||= {}; this.auto = saved.auto || 'medium'; this.fit = 1; this.slow = 0; this.good = 0; this.fails = 0; this.count = 0; this.ms = 16; this.apply(); }
   get name() { return this.saved.quality === 'auto' ? this.auto : this.saved.quality; }

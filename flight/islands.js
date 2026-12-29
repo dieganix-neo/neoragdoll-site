@@ -1,10 +1,10 @@
 // Puts the Ragdoll Islands together: the ground from land.js, then the city, towns, woods, boats and landmarks.
-import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229031624';
-import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229031624';
-import { dress } from '/flight/dress.js?v=20261229031624';
-import { PLANES } from '/flight/physics.js?v=20261229031624';
-import { Scene } from '/flight/scene.js?v=20261229031624';
-import { mix } from '/flight/gfx.js?v=20261229031624';
+import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229033228';
+import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229033228';
+import { dress } from '/flight/dress.js?v=20261229033228';
+import { PLANES } from '/flight/physics.js?v=20261229033228';
+import { Scene } from '/flight/scene.js?v=20261229033228';
+import { mix } from '/flight/gfx.js?v=20261229033228';
 
 export async function islands(gfx, progress) {
   const h = new Float32Array(N * N), use = new Uint8Array(N * N * 4), piece = 64, jobs = []; for (let i = 0; i < N; i += piece) jobs.push([i, Math.min(i + piece, N)]);
@@ -12,7 +12,7 @@ export async function islands(gfx, progress) {
   await new Promise(done => {
     let left = total; const next = w => { const j = jobs.shift(); if (j) w.postMessage(j); else w.terminate(); }, one = () => { progress(1 - --left / total); if (!left) done(); };
     const slow = () => { const j = jobs.shift(); if (!j) return; put(rows(...j)); one(); setTimeout(slow); };
-    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229031624', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
+    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229033228', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
   });
   const field = fieldOf({ h, use, n: N, cell: CELL, ox: ORIGIN, oz: ORIGIN, outside: -60 }), bridges = pave(field);
   return new Scene(gfx, field, { name: 'Ragdoll Islands', strips: [...STRIPS, ...DOCKS, CARRIER], places: PLACES, fill: fill(field, bridges), dress: dress(field, gfx.tile), water: (x, z) => field.raw(x, z) < 0, rough: (x, z) => !paved(x, z) });
@@ -53,12 +53,12 @@ function fill(field, bridges) {
   for (let i = 0; i < 21; i++) { const x = 300 + (i % 7) * 560 + (i / 7 | 0) * 190, z = 9000 + (i / 7 | 0) * 620; if (raw(x, z) < -3) put(x, z, (add, lamp) => { add('mast', x, 0, z, .3, 1, 1, 1); add('rotor', x - Math.sin(.3) * 5, 90, z - Math.cos(.3) * 5, .3, 1, 1, 1); add('ghost', x, 0, z, 0, 5, 92, 5, [1, 1, 1], 'box', 'wind turbine'); lamp(x, 93, z, 1.6, [1, .05, .03], 1); }); }
   // The long bridge: a deck on two towers with cables
   { const L = SPAN.long, tow = L * .3, Y = SPAN.y, ends = [-L / 2, L / 2];
-    for (let t = ends[0]; t < ends[1]; t += 50) { const [x, z] = along(t + 25); put(x, z, (add, lamp) => { add('deck', x, Y, z, SPAN.turn, 24, 1.6, 50.5, [1, 1, 1], ''); add('cable', x, Y - 2, z, SPAN.turn, 24, 3.4, 50.5, [.9, .9, .92], 'box', 'bridge'); for (const s of [-10, 10]) { const [a, b] = along(t, s); lamp(a, Y + 7, b, .8, [1, .8, .5]); } }); }
+    for (let t = ends[0]; t < ends[1]; t += 50) { const [x, z] = along(t + 25); put(x, z, (add, lamp) => { add('deck', x, Y, z, SPAN.turn, 24, 1.6, 50.5, [1, 1, 1], ''); add('cable', x, Y - 2, z, SPAN.turn, 24, 3.4, 50.5, [.9, .9, .92]); add('ghost', x, Y - 3.7, z, SPAN.turn, 24, 3.76, 50.5, [1, 1, 1], 'box', 'bridge'); for (const s of [-10, 10]) { const [a, b] = along(t, s); lamp(a, Y + 7, b, .8, [1, .8, .5]); } }); }
     for (const e of [-1, 1]) { const [x, z] = along(e * tow); put(x, z, (add, lamp) => { add('pylon', x, 0, z, SPAN.turn, 1, 1, 1); for (const s of [-13, 13]) { const [a, b] = along(e * tow, s); add('ghost', a, -5, b, SPAN.turn, 5, 132, 6, [1, .2, .27], 'box', 'bridge'); lamp(a, 130, b, 1.8, [1, .05, .03], 1); } }); }
     const sag = t => { const k = Math.abs(t) < tow ? t / tow : 1 - (Math.abs(t) - tow) / (L / 2 - tow); return Math.abs(t) < tow ? Y + 8 + (126 - Y - 8) * k * k : Y + (126 - Y) * k ** 1.3; };
     for (let t = ends[0]; t < ends[1]; t += 13) for (const s of [-11.5, 11.5]) { const [x, z] = along(t + 6.5, s), a = sag(t), b = sag(t + 13), m = (a + b) / 2; put(x, z, add => { add('cable', x, m, z, SPAN.turn, .9, Math.abs(b - a) + .9, 13.2, [1, .22, .28]); if (m - Y > 1) add('cable', x, (m + Y) / 2, z, SPAN.turn, .16, m - Y, .16, [.8, .82, .86]); }); }
     for (const e of ends) for (let k = 0; k < 9; k++) { const t = e + Math.sign(e) * k * 60, [x, z] = along(t + Math.sign(e) * 30), g = height(x, z), y = mix(Y, g + 1, k / 8), y2 = mix(Y, g + 1, (k + 1) / 8); put(x, z, add => { if (y > g) { add('deck', x, (y + y2) / 2, z, SPAN.turn, 24, 1.8, 61); if (y - g > 5) add('pier', x, g - 4, z, SPAN.turn, 14, (y + y2) / 2 - g + 2.6, 4, [1, 1, 1], 'box', 'bridge'); } }); } }
-  for (let i = 0; i < bridges.length; i += 4) { const [a, b, c, d] = bridges.slice(i, i + 4), L = Math.hypot(c - a, d - b), turn = Math.atan2(c - a, d - b), y = Math.max(height(a, b), height(c, d), 6) + 1; for (let k = 0; k < L / 40; k++) { const t = (k + .5) / Math.ceil(L / 40), x = mix(a, c, t), z = mix(b, d, t); put(x, z, (add, lamp) => { add('deck', x, y, z, turn, 15, 1.2, L / Math.ceil(L / 40) + .5); add('pier', x, -8, z, turn, 10, y + 7, 3, [1, 1, 1], 'box', 'bridge'); lamp(x, y + 6, z, .7, [1, .8, .5]); }); } }
+  for (let i = 0; i < bridges.length; i += 4) { const [a, b, c, d] = bridges.slice(i, i + 4), L = Math.hypot(c - a, d - b), turn = Math.atan2(c - a, d - b), y = Math.max(height(a, b), height(c, d), 6) + 1; for (let k = 0; k < L / 40; k++) { const t = (k + .5) / Math.ceil(L / 40), x = mix(a, c, t), z = mix(b, d, t); put(x, z, (add, lamp) => { add('deck', x, y, z, turn, 15, 1.2, L / Math.ceil(L / 40) + .5); add('ghost', x, y - 1.9, z, turn, 15, 1.95, L / Math.ceil(L / 40) + .5, [1, 1, 1], 'box', 'bridge'); add('pier', x, -8, z, turn, 10, y + 7, 3, [1, 1, 1], 'box', 'bridge'); lamp(x, y + 6, z, .7, [1, .8, .5]); }); } }
   for (const [x, z, y, c] of [[-900, 1500, 420, [1, .2, .27]], [-3600, 3200, 520, [.36, .7, 1]], [900, 4300, 380, [1, .75, .1]], [8200, 6300, 460, [.75, .5, 1]], [11000, 4600, 390, [.3, .85, .45]], [-8900, 7400, 350, [1, .5, .75]]]) put(x, z, (add, lamp) => { add('balloon', x, y, z, x, 1.25, 1.25, 1.25, c); add('ghost', x, y, z, 0, 14, 34, 14, [1, 1, 1], 'box', 'balloon'); lamp(x, y + 5, z, 1.5, [1, .55, .15]); });
   const inTown = [[CITY.x, CITY.z, CITY.r], ...TOWNS];
 

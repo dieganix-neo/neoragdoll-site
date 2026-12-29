@@ -2,27 +2,27 @@
 // Metres, seconds, kilograms. The world: x east, y up, z south. A plane: x right, y up, -z out of the nose.
 export const G = 9.81, KNOT = 1.9438, FOOT = 3.2808;
 // The size of each plane, how strong its engines are and how it answers the stick. Optional: folds (wheels that go up), dial (end of the speed dial, knots),
-// size (how spread out its weight is), climb (steepest path in easy mode), limit (g before the wings suffer), never (top safe speed), minutes (fuel at full power),
+// turn (easy mode: how fast full stick turns it, radians a second), size (how spread out its weight is), climb (steepest path in easy mode), limit (g before the wings suffer), never (top safe speed), minutes (fuel at full power),
 // burner (extra thrust), twin (metres from the middle to an engine), floats, rotor, winch.
 export const PLANES = {
   sparrow: { name: 'Sparrow', group: 'Small', about: 'Calm and slow. Best for learning.', mass: 1100, area: 16, power: 132e3, thrust: 3500, lift: 5, zero: .32, stall: .27, drag: .031, induced: .055, flapLift: .55, flapDrag: .05, vref: 50,
-    pitch: 5.2, roll: 5.5, yaw: 2.6, firm: 9, arrow: 3.2, damp: [3.6, 4.2, 2.4], reach: 62, limit: 4.4, never: 85, minutes: 40, dial: 160, eye: [0, .74, -.15], wheels: [[0, -1.32, -1.75], [-1.3, -1.32, .55], [1.3, -1.32, .55]], hull: [[0, -.2, -2.7], [-5.4, .95, 0], [5.4, .95, 0], [0, .1, 4.9], [0, -.7, 0], [0, 1.2, 0]], cam: 13 },
+    pitch: 5.2, roll: 5.5, yaw: 2.6, firm: 9, arrow: 3.2, damp: [3.6, 4.2, 2.4], reach: 62, limit: 4.4, never: 85, minutes: 40, dial: 160, eye: [0, .74, -.15], wheels: [[0, -1.32, -1.75], [-1.3, -1.32, .55], [1.3, -1.32, .55]], hull: [[0, -.2, -2.7], [-5.4, .95, 0], [5.4, .95, 0], [0, .1, 4.9], [0, -.7, 0], [0, 1.2, 0]], cam: 13, turn: .8 },
   swift: { name: 'Swift', group: 'Small', about: 'A stunt plane. Quick, loops and rolls.', mass: 720, area: 10.5, power: 235e3, thrust: 5600, lift: 5, zero: .14, stall: .29, drag: .034, induced: .062, flapLift: .3, flapDrag: .05, vref: 62,
-    pitch: 9, roll: 16, yaw: 4, firm: 9, arrow: 4, damp: [4, 4.8, 3], reach: 72, limit: 9.5, never: 135, minutes: 28, dial: 240, eye: [0, .82, .55], wheels: [[0, -1.12, -1.55], [-1.05, -1.12, .5], [1.05, -1.12, .5]], hull: [[0, 0, -2.6], [-3.9, -.1, 0], [3.9, -.1, 0], [0, .2, 3.9], [0, -.55, 0], [0, 1, .5]], cam: 11 },
+    pitch: 9, roll: 16, yaw: 4, firm: 9, arrow: 4, damp: [4, 4.8, 3], reach: 72, limit: 9.5, never: 135, minutes: 28, dial: 240, eye: [0, .82, .55], wheels: [[0, -1.12, -1.55], [-1.05, -1.12, .5], [1.05, -1.12, .5]], hull: [[0, 0, -2.6], [-3.9, -.1, 0], [3.9, -.1, 0], [0, .2, 3.9], [0, -.55, 0], [0, 1, .5]], cam: 11, turn: .95 },
   heron: { name: 'Heron', group: 'Small', about: 'A seaplane. Lands on any water, and on runways.', mass: 2300, area: 27, power: 430e3, thrust: 11500, lift: 5, zero: .36, stall: .28, drag: .046, induced: .05, flapLift: .6, flapDrag: .05, vref: 54, floats: true,
-    pitch: 4.2, roll: 4.2, yaw: 2.2, firm: 8, arrow: 2.8, damp: [3.4, 3.9, 2.2], reach: 58, limit: 4.4, never: 88, minutes: 45, dial: 180, size: 2.6, eye: [0, .95, -1.35], wheels: [[0, -2.02, -2.7], [-1.45, -2.02, .9], [1.45, -2.02, .9]], hull: [[0, -.1, -4.1], [-7.4, 1.45, 0], [7.4, 1.45, 0], [0, .6, 5.6], [0, -.9, 0], [0, 1.6, 0]], cam: 18 },
+    pitch: 4.2, roll: 4.2, yaw: 2.2, firm: 8, arrow: 2.8, damp: [3.4, 3.9, 2.2], reach: 58, limit: 4.4, never: 88, minutes: 45, dial: 180, size: 2.6, eye: [0, .95, -1.35], wheels: [[0, -2.02, -2.7], [-1.45, -2.02, .9], [1.45, -2.02, .9]], hull: [[0, -.1, -4.1], [-7.4, 1.45, 0], [7.4, 1.45, 0], [0, .6, 5.6], [0, -.9, 0], [0, 1.6, 0]], cam: 18, turn: .7 },
   kite: { name: 'Kite', group: 'Small', about: 'A glider with no engine. A winch pulls you up; then find rising air under clouds and over hills.', mass: 480, area: 13, power: 0, thrust: 0, winch: 6200, lift: 5.7, zero: .4, stall: .25, drag: .011, induced: .018, flapLift: .3, flapDrag: .03, vref: 34,
-    pitch: 4.6, roll: 4, yaw: 2.4, firm: 8, arrow: 2.6, damp: [3.6, 3.6, 2.4], reach: 55, limit: 5.3, never: 72, minutes: 1e6, dial: 140, size: 1.9, climb: .12, eye: [0, .42, -1.2], wheels: [[0, -.68, -1.9], [-.5, -.68, .45], [.5, -.68, .45]], hull: [[0, 0, -3.2], [-8.6, .85, 0], [8.6, .85, 0], [0, .1, 4.4], [0, -.42, 0], [0, .8, -.6]], cam: 17 },
+    pitch: 4.6, roll: 4, yaw: 2.4, firm: 8, arrow: 2.6, damp: [3.6, 3.6, 2.4], reach: 55, limit: 5.3, never: 72, minutes: 1e6, dial: 140, size: 1.9, climb: .12, eye: [0, .42, -1.2], wheels: [[0, -.68, -1.9], [-.5, -.68, .45], [.5, -.68, .45]], hull: [[0, 0, -3.2], [-8.6, .85, 0], [8.6, .85, 0], [0, .1, 4.4], [0, -.42, 0], [0, .8, -.6]], cam: 17, turn: .75 },
   hummingbird: { name: 'Hummingbird', group: 'Small', about: 'A helicopter. Hovers with the power at half, and lands anywhere flat.', mass: 2200, area: 10, power: 5e5, thrust: 0, rotor: true, vref: 40, drag: .3, stall: .3, lift: 0, zero: 0, induced: 0, flapLift: 0, flapDrag: 0, firm: 0, arrow: 0, damp: [2, 2, 2],
     pitch: 5, roll: 5, yaw: 3, reach: 40, limit: 3.6, never: 88, minutes: 35, dial: 180, size: 1.8, eye: [0, .18, -1.35], wheels: [[0, -1.62, -1.9], [-1.15, -1.62, .9], [1.15, -1.62, .9]], hull: [[0, -.3, -2.9], [-4.6, 1.75, 0], [4.6, 1.75, 0], [0, .9, 6.9], [0, -1, 0], [0, 1.9, 0]], cam: 16 },
   kestrel: { name: 'Kestrel', group: 'Jets', about: 'A training jet. Fast, needs a long runway.', mass: 4300, area: 19, power: 0, thrust: 19500, lift: 4.6, zero: .16, stall: .27, drag: .03, induced: .075, flapLift: .5, flapDrag: .06, vref: 95, folds: true,
-    pitch: 6.5, roll: 10, yaw: 2.6, firm: 9, arrow: 3.6, damp: [3.8, 4.4, 2.6], reach: 66, limit: 8, never: 260, minutes: 24, dial: 480, eye: [0, 1.02, -2.35], wheels: [[0, -1.5, -3.6], [-1.35, -1.5, .9], [1.35, -1.5, .9]], hull: [[0, -.1, -6], [-4.6, -.2, 2], [4.6, -.2, 2], [0, .3, 5.6], [0, -.75, 0], [0, 1.2, -1.5]], cam: 18 },
+    pitch: 6.5, roll: 10, yaw: 2.6, firm: 9, arrow: 3.6, damp: [3.8, 4.4, 2.6], reach: 66, limit: 8, never: 260, minutes: 24, dial: 480, eye: [0, 1.02, -2.35], wheels: [[0, -1.5, -3.6], [-1.35, -1.5, .9], [1.35, -1.5, .9]], hull: [[0, -.1, -6], [-4.6, -.2, 2], [4.6, -.2, 2], [0, .3, 5.6], [0, -.75, 0], [0, 1.2, -1.5]], cam: 18, turn: .68 },
   peregrine: { name: 'Peregrine', group: 'Jets', about: 'A fighter jet. Full power lights the afterburner: enormous push, enormous thirst.', mass: 9800, area: 29, power: 0, thrust: 62000, burner: 1.75, lift: 4, zero: .12, stall: .36, drag: .036, induced: .11, flapLift: .5, flapDrag: .05, vref: 120, folds: true, flares: true,
-    pitch: 8, roll: 15, yaw: 3, firm: 8, arrow: 3.8, damp: [4.2, 4.8, 3.2], reach: 74, limit: 10, never: 430, minutes: 20, dial: 900, eye: [0, 1.12, -3.9], wheels: [[0, -1.75, -4], [-1.45, -1.75, 1.3], [1.45, -1.75, 1.3]], hull: [[0, -.1, -7.8], [-5, -.05, 2.6], [5, -.05, 2.6], [0, .2, 7.1], [0, -.95, 0], [0, 1.3, -3]], cam: 24 },
+    pitch: 8, roll: 15, yaw: 3, firm: 8, arrow: 3.8, damp: [4.2, 4.8, 3.2], reach: 74, limit: 10, never: 430, minutes: 20, dial: 900, eye: [0, 1.12, -3.9], wheels: [[0, -1.75, -4], [-1.45, -1.75, 1.3], [1.45, -1.75, 1.3]], hull: [[0, -.1, -7.8], [-5, -.05, 2.6], [5, -.05, 2.6], [0, .2, 7.1], [0, -.95, 0], [0, 1.3, -3]], cam: 24, turn: .75 },
   albatross: { name: 'Albatross', group: 'Big', about: 'An airliner with 150 seats. Heavy and slow to answer: plan ahead, and let the autopilot help.', mass: 58e3, area: 124, power: 0, thrust: 215e3, twin: 5.6, lift: 5.2, zero: .32, stall: .25, drag: .03, induced: .042, flapLift: .95, flapDrag: .06, vref: 108, folds: true,
-    pitch: 2.1, roll: 2.6, yaw: 1, firm: 4.2, arrow: 1.7, damp: [2.6, 2.6, 2], reach: 32, limit: 2.8, never: 235, minutes: 70, dial: 480, size: 8, climb: .22, eye: [0, 1.35, -14.3], wheels: [[0, -3.35, -11.5], [-3.6, -3.35, 1.8], [3.6, -3.35, 1.8]], hull: [[0, -.3, -17.4], [-17, .3, 4.5], [17, .3, 4.5], [0, 1.2, 17.6], [0, -2.1, 0], [0, 2.2, 0], [-5.6, -2.5, -1], [5.6, -2.5, -1]], cam: 56 },
+    pitch: 2.1, roll: 2.6, yaw: 1, firm: 4.2, arrow: 1.7, damp: [2.6, 2.6, 2], reach: 32, limit: 2.8, never: 235, minutes: 70, dial: 480, size: 8, climb: .22, eye: [0, 1.35, -14.3], wheels: [[0, -3.35, -11.5], [-3.6, -3.35, 1.8], [3.6, -3.35, 1.8]], hull: [[0, -.3, -17.4], [-17, .3, 4.5], [17, .3, 4.5], [0, 1.2, 17.6], [0, -2.1, 0], [0, 2.2, 0], [-5.6, -2.5, -1], [5.6, -2.5, -1]], cam: 56, turn: .34 },
   pelican: { name: 'Pelican', group: 'Big', about: 'A cargo plane with four propellers. Carries anything, and lands on short fields.', mass: 34e3, area: 152, power: 10.6e6, thrust: 205e3, twin: 5, lift: 5.2, zero: .36, stall: .27, drag: .036, induced: .042, flapLift: 1, flapDrag: .07, vref: 80, folds: true,
-    pitch: 2.4, roll: 2.7, yaw: 1.1, firm: 4.6, arrow: 1.8, damp: [2.7, 2.7, 2], reach: 34, limit: 3, never: 165, minutes: 70, dial: 320, size: 7, climb: .26, eye: [0, 1.7, -9.9], wheels: [[0, -2.75, -9], [-2.2, -2.75, 1.4], [2.2, -2.75, 1.4]], hull: [[0, -.2, -13.2], [-19.5, 2.6, -1], [19.5, 2.6, -1], [0, 2.6, 14.4], [0, -2.1, 0], [0, 2.9, 0]], cam: 52 },
+    pitch: 2.4, roll: 2.7, yaw: 1.1, firm: 4.6, arrow: 1.8, damp: [2.7, 2.7, 2], reach: 34, limit: 3, never: 165, minutes: 70, dial: 320, size: 7, climb: .26, eye: [0, 1.7, -9.9], wheels: [[0, -2.75, -9], [-2.2, -2.75, 1.4], [2.2, -2.75, 1.4]], hull: [[0, -.2, -13.2], [-19.5, 2.6, -1], [19.5, 2.6, -1], [0, 2.6, 14.4], [0, -2.1, 0], [0, 2.9, 0]], cam: 52, turn: .38 },
 };
 const clamp = (v, a = -1, b = 1) => v < a ? a : v > b ? b : v;
 export const rotate = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
@@ -46,9 +46,11 @@ export function plane(kind, p, heading, speed = 0, pitch = 0) {
 }
 
 const STEP = 1 / 240;
-/** world: height(x, z), wind(p) -> [x, y, z], and hit(p) -> why this point is inside something, or null. */
+/** The top of what you can stand on at x, z: the ground, or a roof or bridge that y is not far below. */
+function floor(a, world, x, y, z) { let h = world.height(x, z); for (const b of a.roofs || []) { const top = b[1] + b[6]; if (top <= h || y < top - 1.6) continue; const u = x - b[0], w = z - b[2]; if (Math.abs(u * b[3] - w * b[4]) < b[5] && Math.abs(u * b[4] + w * b[3]) < b[7]) h = top; } return h; }
+/** world: height(x, z), wind(p) -> [x, y, z], hit(p) -> why this point is inside something, or null, and roofs(p) -> flat tops near p that can be landed on. */
 export function fly(a, dt, world, easy = true) {
-  a.left = Math.min((a.left || 0) + dt, .1);
+  a.left = Math.min((a.left || 0) + dt, .1); a.roofs = world.roofs?.(a.p);
   while (a.left >= STEP) { a.left -= STEP; if (!a.crashed) step(a, STEP, world, easy); }
 }
 function step(a, dt, world, easy) {
@@ -91,6 +93,10 @@ function step(a, dt, world, easy) {
     } else { yaw = clamp(a.stick[0] + a.rudder); roll = clamp(-now.bank * 3); pull = clamp(a.stick[1] - (V > s.vref * .62 ? -.12 : 0)); }
   } else if (!flying) yaw = clamp(a.rudder + a.stick[0] * .6);
   const ease = Math.min(1, dt * 14); a.surfaces[0] += (clamp(roll) - a.surfaces[0]) * ease; a.surfaces[1] += (clamp(pull, -1.2, 1.2) - a.surfaces[1]) * ease; a.surfaces[2] += (clamp(yaw) - a.surfaces[2]) * ease;
+  // Easy mode helps the turn along: full stick swings the whole flight round, and the air brake makes it tighter still
+  if (easy && flying && !s.rotor && s.turn) { const lean = Math.abs(now.bank) * 180 / Math.PI / s.reach, much = clamp((Math.min(lean, Math.abs(a.stick[0])) - .3) / .6, 0, 1), want = s.turn * (a.brake ? 1.45 : 1) * clamp(k * 1.4, 0, 1), own = G * Math.tan(clamp(Math.abs(now.bank), 0, 1.3)) / Math.max(V, 20), more = Math.sign(now.bank) * (now.bank * a.stick[0] > 0 ? 1 : 0) * much * Math.max(0, want - own);
+    if (more && Math.abs(a.stick[1]) < .1 && a.v[1] < 0 && a.speed > s.vref * .6) a.v[1] *= 1 - Math.min(1, dt * 1.2 * much);      // and holds its height in the turn
+    a.swing = (a.swing || 0) + (more - (a.swing || 0)) * Math.min(1, dt * 4); if (Math.abs(a.swing) > 1e-4) { const t = a.swing * dt, c = Math.cos(t), n = Math.sin(t), [vx, , vz] = a.v, [x, y, z, w] = a.q, h = -t / 2, S = Math.sin(h), C = Math.cos(h); a.v[0] = vx * c - vz * n; a.v[2] = vx * n + vz * c; a.q = [C * x + S * z, C * y + S * w, C * z - S * x, C * w - S * y]; } } else a.swing = 0;
   const [ail, ele, rud] = a.surfaces, limp = 1 - gone * .7;
   // Turning: x nose up, y nose left, z left wing down
   const shove = world.shake?.(a.p) || 0, wob = k => Math.sin(a.time * k) + Math.sin(a.time * k * 1.7 + 2) + Math.sin(a.time * k * 2.9 + 4); let M = [
@@ -104,12 +110,13 @@ function step(a, dt, world, easy) {
   // Wheels: springs with grip
   a.wheels = 0; const m = a.mass, size = s.size || (s.power ? 1.9 : 3.2), out = !s.folds || a.gear > .9, ahead = rotate(a.q, [0, 0, -1]), flat = Math.hypot(ahead[0], ahead[2]) || 1; const P = [0, 0, 0];
   for (let i = 0; i < 3 && out; i++) {
-    const arm = rotate(a.q, s.wheels[i]), x = a.p[0] + arm[0], z = a.p[2] + arm[2], deep = world.height(x, z) - (a.p[1] + arm[1]);
-    if (deep <= 0) continue; a.wheels++;
+    const arm = rotate(a.q, s.wheels[i]), x = a.p[0] + arm[0], z = a.p[2] + arm[2], top = floor(a, world, x, a.p[1] + arm[1], z), wet = top < world.height(x, z) + .3 && !!world.water?.(x, z) && !world.deck?.(x, z), swim = wet && easy && !s.floats ? (s.hull[4][1] - s.wheels[1][1]) * .98 : 0; let deep = top - swim - (a.p[1] + arm[1]);      // easy mode: every plane floats, on its belly
+    if (deep <= 0) continue; if (easy && a.throttle < .1) { const slow = 1 - Math.min(1, dt * (wet ? .3 : .16)); a.v[0] *= slow; a.v[2] *= slow; } if (a.belly) { a.p[1] += Math.max(0, deep - .1); deep = Math.min(deep, .1); a.belly = false; } a.wheels++;
     const spin = rotate(a.q, a.w), at = [a.v[0] + spin[1] * arm[2] - spin[2] * arm[1], a.v[1] + spin[2] * arm[0] - spin[0] * arm[2], a.v[2] + spin[0] * arm[1] - spin[1] * arm[0]];
     if (!a.ground && !a.touch) a.touch = { sink: -a.v[1], speed: V, bank: now.bank, pitch: now.pitch, p: [...a.p], heading: now.heading, time: a.time };
-    const wet = world.water?.(x, z) && !world.deck?.(x, z); if (wet && !s.floats) { a.crashed = 'water'; return; } a.afloat = !!wet;
-    if (-at[1] > 6.5) { a.crashed = 'hard'; return; } if (a.care && -at[1] > 3.6 && !(a.bumped > a.time - 1)) { a.bumped = a.time; hurt.gear = Math.min(1, hurt.gear + (-at[1] - 3) * .22); a.news.push('gear'); }
+    if (wet && !s.floats && !easy) { a.crashed = 'water'; return; } a.afloat = !!wet;
+    if (easy && a.v[1] < -4 && (a.v[1] > -13 || a.soft > a.time - 8)) { a.v[1] = -3; a.w[0] *= .3; a.w[2] *= .3; if (a.care && !(a.bumped > a.time - 1)) { a.bumped = a.time; a.news.push('bump'); } continue; }   // easy mode: the legs swallow a hard landing
+    if (-at[1] > (easy ? a.soft > a.time - 8 ? 40 : 13 : 6.5)) { a.crashed = 'hard'; return; } if (a.care && !easy && -at[1] > 3.6 && !(a.bumped > a.time - 1)) { a.bumped = a.time; hurt.gear = Math.min(1, hurt.gear + (-at[1] - 3) * .22); a.news.push('gear'); }
     const N = Math.max(0, m * G / 3 * (deep / .11) - at[1] * m * 2.6);
     const steer = i ? 0 : -a.surfaces[2] * .5 / (1 + V / 9), fx = ahead[0] / flat, fz = ahead[2] / flat, c = Math.cos(steer), n = Math.sin(steer), dx = fx * c + fz * n, dz = fz * c - fx * n;
     const along = at[0] * dx + at[2] * dz, across = at[0] * -dz + at[2] * dx, grip = N * (wet ? .3 : .85), slow = clamp(along * m * 3, -1, 1) * N * (wet ? Math.min(.05 + Math.abs(along) * .012, .24) * (V > s.vref * .55 ? .35 : 1) + (i ? a.brake * .1 : 0) : .018 + (i ? a.brake * .5 * (1 - hurt.gear * .7) : 0) + (world.rough?.(x, z) ? .05 : 0)), hold = clamp(across * m * 5, -grip, grip);
@@ -125,11 +132,23 @@ function step(a, dt, world, easy) {
   const [x, y, z, w] = a.q, [p, q, r] = a.w, h = dt / 2; a.q = [x + h * (w * p + y * r - z * q), y + h * (w * q + z * p - x * r), z + h * (w * r + x * q - y * p), w - h * (x * p + y * q + z * r)]; const len = Math.hypot(...a.q); a.q = a.q.map(v => v / len);
   // Anything but a wheel on something solid is the end of the flight
   for (let i = 0; i < s.hull.length; i++) {
-    const c = s.hull[i], o = rotate(a.q, c), pt = [a.p[0] + o[0], a.p[1] + o[1], a.p[2] + o[2]], low = pt[1] < world.height(pt[0], pt[2]) - .05, why = low ? (world.deck?.(pt[0], pt[2]) ? 'carrier' : world.water?.(pt[0], pt[2]) ? 'water' : 'ground') : world.hit?.(pt); if (!why) continue;
+    const c = s.hull[i], o = rotate(a.q, c), pt = [a.p[0] + o[0], a.p[1] + o[1], a.p[2] + o[2]], top = floor(a, world, pt[0], pt[1], pt[2]), low = pt[1] < top - .05, why = low ? (world.deck?.(pt[0], pt[2]) ? 'carrier' : top < world.height(pt[0], pt[2]) + .3 && world.water?.(pt[0], pt[2]) ? 'water' : 'ground') : world.hit?.(pt); if (!why) continue;
+    if (easy && !(a.care && !low && (i === 1 || i === 2) && !s.rotor && Math.hypot(...a.v) > s.vref * .7 && hurt[i === 1 ? 'left' : 'right'] < .75) && scrape(a, world, pt, low ? top : null, why, dt)) continue;
     // A wing tip that brushes something is torn, and you may still get home
     const side = i === 1 ? 'left' : i === 2 ? 'right' : null; if (a.care && side && !s.rotor && hurt[side] < .75) { if (!(a.brushed > a.time - .7)) { a.brushed = a.time; hurt[side] = Math.min(1, hurt[side] + (why === 'tree' ? .3 : .45)); a.v = a.v.map(v => v * .9); a.w[1] += side === 'left' ? .5 : -.5; a.news.push(side); } continue; }
     a.crashed = why; return;
   }
+}
+/** Easy mode: a belly, nose or wing that meets the ground slides on it, and slow bumps only stop you. False when it was a real crash. */
+function scrape(a, world, pt, top, why, dt) {
+  const s = a.spec, v = Math.hypot(...a.v), H = world.height; if (top === null) { if (v > s.vref * 1.1 && !(a.bumped > a.time - .5)) return false; const roof = (a.roofs || []).some(b => { const over = b[1] + b[6] - pt[1], u = pt[0] - b[0], w = pt[2] - b[2]; return over > 0 && over < 6 && Math.abs(u * b[3] - w * b[4]) < b[5] && Math.abs(u * b[4] + w * b[3]) < b[7]; });
+    if (roof) { a.p[1] += 9 * dt; a.v[1] = Math.max(a.v[1], 1); a.v[0] *= 1 - dt; a.v[2] *= 1 - dt; return true; }      // just under the edge of a roof: up and over it
+    if (!(a.bumped > a.time - .5)) { a.bumped = a.time; a.news.push('bump'); a.v = why === 'tree' && v > 9 ? a.v.map(q => q * .7) : a.v.map((q, i) => i === 1 ? q * .5 : -q * .3); a.w = a.w.map(q => q * .2); } a.soft = a.time; return true; }
+  const x = pt[0], z = pt[2], flat = top > H(x, z) + .3, sx = flat ? 0 : (H(x - 4, z) - H(x + 4, z)) / 8, sz = flat ? 0 : (H(x, z - 4) - H(x, z + 4)) / 8, l = Math.hypot(sx, 1, sz), n = [sx / l, 1 / l, sz / l], into = -(a.v[0] * n[0] + a.v[1] * n[1] + a.v[2] * n[2]), now = angles(a.q); if (into > Math.max(14, s.vref * .4) && !(a.soft > a.time - 8) || Math.abs(now.bank) > 1.6) return false;
+  if (!(a.bumped > a.time - 1) && into > 3) { a.bumped = a.time; a.news.push('bump'); }
+  a.p[1] += Math.min(top - pt[1], .25); if (into > 0) for (let i = 0; i < 3; i++) a.v[i] += n[i] * into; const slow = 1 - Math.min(1, dt * (why === 'water' ? .8 : .5)); a.v[0] *= slow; a.v[2] *= slow; if (v < 2 && a.throttle < .1) a.v[0] = a.v[2] = 0;
+  const hold = 1 - Math.min(1, dt * 6); a.w = a.w.map(q => q * hold); a.w[0] += (Math.atan((sx * Math.sin(now.heading) - sz * Math.cos(now.heading)) * -1) + .03 - now.pitch) * dt * 14; a.w[2] += now.bank * dt * 14;
+  if (s.folds && a.gear < .95) { a.belly = true; if (a.gearUp) { a.gearUp = false; a.gearHand = false; } } a.slid = a.time; return true;
 }
 /** A helicopter: the rotor lifts along its own axis, so leaning is moving. */
 function rotor(a, F, air, V, now, dt, easy, well, thin, agl) {
