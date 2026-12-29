@@ -43,6 +43,7 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 
 - Two looks, Classic (taskbar) and Dock, picked in Settings and kept in `localStorage['neo-os']` with each window's place.
 - A window frames the tool's own page. The frame is named `neo-os`; `tools.html` then sets the class `in-os` and leaves out its sky and top bar (end of `tool-look.css`). `/tools` and every direct link work as before. `/?app=chess` opens the desktop with an app open.
+- Visitors pick their own desktop shortcuts: the Add shortcuts window, or a right-click or long press on any app. Kept per look in `localStorage['neo-os'].desk`; until changed, a look shows its `usual` list.
 - 2FA, Passwords and the server dashboard refuse to be framed, on purpose, so they open in a new tab.
 - No `backdrop-filter` in `os.css`: blurring a moving sky makes an iPad lag. When a window fills the screen the sky stops drawing (`sky-rest`).
 
@@ -64,10 +65,6 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 - `document.querySelector('.stage canvas').game` has `peek()` and `jumpTo(floor, cards)` for trying a floor.
 
 Tests: `node --test games/games.test.mjs`.
-
-## Spider-Neo
-
-`/tools/game-city` is an original web-swinging game in an invented city, with active-ragdoll physics, missions, guns and cars. The page is `game-city/`, the builder and checks are `game-city-src/` ([how it works](game-city-src/README.md)). Everything in `game-city/data/` is generated, so change the builder, not the data.
 
 ## The homepage sky
 

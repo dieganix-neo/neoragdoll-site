@@ -40,7 +40,6 @@
 
   // The mini games are drawn like the tools
   Object.assign(ICONS, {
-    city: `............ .......ww... .......wk... ..gg...ww... ..gy...wk... ..gg.rrww... ..yg.ryww... ..gg.rrwk... ..gy.yrww... ssssssssssss skkykkykkykk ssssssssssss`,
     games: `............ ............ .yyyy....... .yyyyyyyyyy. .yyyyyyyyyy. .oooooooooo. .okkooooroo. .kkkkoocoog. .okkooooyoo. .oooooooooo. .oooooooooo. ............`,
     'game-blocks': `............ ....pppp.... ....pppp.... ..pppppppp.. ..pppppppp.. ............ yyyy....cccc yyyy....cccc yyyyrrrrcccc yyyyrrrrcccc rrrrrrrrcccc rrrrrrrrcccc`,
     'game-snake': `............ .gggggggg... .gggggggg... .......gg... ..ggggggg... ..ggggggg... ..gg........ ..ggggggg.r. ..gggggkg.rr ............ ............ ............`,
@@ -271,13 +270,6 @@
       for (let i = 0; i < at; i++) { const v = (22 + hash(i, Math.floor(t / 7) % 5) * 22) * clamp(at - i); box(c, 12 + i * wide, h - 8 - v, wide - 2, v, '#5fd8ff'); }
       text(c, (at < n ? 7 + hash(Math.floor(t * 4), 3) * 4 : 9.4).toFixed(1), 12, 24, at < n ? '#f4f6ff' : '#ffd84d', 16);
       text(c, 'CPS', w - 12, 22, '#8b93ad', 8, 'right');
-    },
-    city(c, t, w, h) {
-      // A skyline at dusk: windows switch on and off, and a train crosses in front of it.
-      for (let i = 0; i < 12; i++) box(c, hash(i, 2) * w, hash(i, 5) * h * .45, 1, 1, '#5b6a9c');
-      const n = Math.ceil(w / 15); for (let i = 0; i < n; i++) { const H = 16 + Math.floor(hash(i, 1) * 30), x = i * 15 + 1, y = h - 17 - H; box(c, x, y, 13, H, ['#26324f', '#2f2a48', '#1f3a48'][i % 3]); box(c, x, y, 13, 1, '#46557f'); for (let a = 0; a < 3; a++) for (let b = 0; b < H / 5 - 1; b++) if (hash(i * 3 + a, b + Math.floor((t + hash(i, b) * 9) / 9)) > .45) box(c, x + 2 + a * 4, y + 3 + b * 5, 2, 3, '#ffd98a'); }
-      box(c, 0, h - 17, w, 3, '#7a5a44'); for (let i = 0; i < w / 14; i++) box(c, i * 14, h - 14, 4, 14, '#5e4434'); box(c, 0, h - 3, w, 3, '#15301f');
-      const x = (t * 34) % (w + 190) - 95; for (let k = 0; k < 3; k++) { const X = Math.round(x - k * 30); box(c, X, h - 26, 28, 9, '#e8ecf2'); box(c, X, h - 20, 28, 2, '#e07a1a'); for (let j = 0; j < 4; j++) box(c, X + 3 + j * 6, h - 24, 4, 3, '#2a3a5a'); }
     },
     server(c, t, w, h) {
       // A small rack with working lights, and one square for every place on the server, filled by a face for each player.
@@ -608,7 +600,6 @@
       const s = read('neo-games');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best score', glow: 'gold' };
     } },
-    'gamecity-open': { art: 'city', note: 'Swing round a city on webs' },
     'server-open': { art: 'server', note: 'Minecraft dashboard', live() {
       if (online.up) return playing() || { text: 'Online, nobody on' };
       if (online.up === false) return { text: 'Offline right now' };
@@ -630,6 +621,7 @@
   Object.assign(ICONS, {
     pass: `............ ....yyyy.... ...yy..yy... ...yy..yy... ...yyyyyy... .....yy..... .....yy..... .....yy..... .....yyyy... .....yy..... .....yyyy... ............`,
     find: `............ ...wwww..... ..w....w.... .w......w... .w......w... .w......w... .w......w... ..w....w.... ...wwwwww... ........ww.. .........ww. ............`,
+    plus: `............ .cccccccccc. .c........c. .c........c. .c...ww...c. .c...ww...c. .c.wwwwww.c. .c.wwwwww.c. .c...ww...c. .c...ww...c. .cccccccccc. ............`,
     gear: `............ .....ww..... ..w.ww.w.... ..wwwwwwww.. ...ww..ww... .www....www. .www....www. ...ww..ww... ..wwwwwwww.. ..w..ww..w.. .....ww..... ............`,
     tiles: `............ .wwww..wwww. .w..w..w..w. .w..w..w..w. .wwww..wwww. ............ ............ .wwww..wwww. .w..w..w..w. .w..w..w..w. .wwww..wwww. ............`,
     full: `............ .wwww..wwww. .w........w. .w........w. .w........w. ............ ............ .w........w. .w........w. .w........w. .wwww..wwww. ............`,
