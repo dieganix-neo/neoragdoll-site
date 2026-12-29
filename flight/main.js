@@ -1,15 +1,15 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229015541';
-import { Quality } from '/flight/quality.js?v=20261229015541';
-import { Actors } from '/flight/actors.js?v=20261229015541';
-import { islands } from '/flight/islands.js?v=20261229015541';
-import { london } from '/flight/london.js?v=20261229015541';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229015541';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229015541';
-import { CABINS } from '/flight/cockpit.js?v=20261229015541';
-import { Hud } from '/flight/hud.js?v=20261229015541';
-import { Sound } from '/flight/sound.js?v=20261229015541';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229015541';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229015651';
+import { Quality } from '/flight/quality.js?v=20261229015651';
+import { Actors } from '/flight/actors.js?v=20261229015651';
+import { islands } from '/flight/islands.js?v=20261229015651';
+import { london } from '/flight/london.js?v=20261229015651';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229015651';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229015651';
+import { CABINS } from '/flight/cockpit.js?v=20261229015651';
+import { Hud } from '/flight/hud.js?v=20261229015651';
+import { Sound } from '/flight/sound.js?v=20261229015651';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229015651';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };

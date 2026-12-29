@@ -1,5 +1,5 @@
 // The light: where the sun and moon are at any hour, the sky they make, and the reflections every surface takes from it.
-import { Mesh, SphereGeometry, ShaderMaterial, BackSide, Color, Vector3, Scene, DirectionalLight, FogExp2, PMREMGenerator } from '/vendor/three-racing.js?v=20261229015541';
+import { Mesh, SphereGeometry, ShaderMaterial, BackSide, Color, Vector3, Scene, DirectionalLight, FogExp2, PMREMGenerator } from '/vendor/three-racing.js?v=20261229015651';
 
 // hour: [above, horizon, light, how bright the light is, how bright the shade is, exposure, stars]
 const HOURS = [
@@ -49,18 +49,21 @@ export function makeSky(renderer, scene) {
   const mix = (a, b, f) => a + (b - a) * f, A = new Color(), B = new Color();
   const sky = { sun, dome, U, night: 0, dir: new Vector3(), exposure: 1,
     detail(level) { mat.defines.OCT = [2, 3, 4, 5][level]; mat.defines.BANDS = [6, 10, 18, 26][level]; mat.needsUpdate = true; },
-    set(hour, look) {
+    // storm: 0 clear to 1 pouring. mist: 0 to 1
+    set(hour, look, storm = 0, mist = 0) {
       hour = ((hour % 24) + 24) % 24; const i = HOURS.findIndex((h, k) => hour <= HOURS[k + 1][0]), a = HOURS[i], b = HOURS[i + 1], f = (hour - a[0]) / (b[0] - a[0]);
       const blend = (k, out) => out.copy(A.set(a[k])).lerp(B.set(b[k]), f), n = k => mix(a[k], b[k], f);
       blend(1, U.up.value); blend(2, U.low.value); blend(3, U.sunCol.value); U.stars.value = n(7);
       const u = (hour - 5.55) / 14, up = Math.sin(u * Math.PI) * .98, round = u * Math.PI + look.turn; U.sun.value.set(Math.cos(round) * Math.cos(up), Math.sin(up), Math.sin(round) * Math.cos(up)).normalize();
       const m = look.turn + 2.2 + (hour > 12 ? hour - 24 : hour) * .06; U.moon.value.set(Math.cos(m) * .8, .55, Math.sin(m) * .8).normalize();
       const isDay = hour > 5.5 && hour < 19.6; U.day.value = isDay ? Math.min(1, n(4) / 2) : Math.max(0, Math.min(1, U.sun.value.y * 8 + 1)) * .4; sky.dir.copy(isDay ? U.sun.value : U.moon.value); if (sky.dir.y < .1) { sky.dir.y = .1; sky.dir.normalize(); }
-      if (look.haze && isDay) { U.low.value.lerp(A.set(look.haze), .35); }
-      U.cloud.value = look.cloud; U.aurora.value = (look.aurora || 0) * Math.max(0, U.stars.value - .2) * 1.25;
-      sun.color.copy(U.sunCol.value); sun.intensity = n(4); sky.night = Math.max(0, Math.min(1, isDay ? 1 - n(4) / 2.4 : 1)); sky.exposure = renderer.toneMappingExposure = n(6);
+      const dull = Math.max(storm, mist * .8); let sunny = 1 - dull * .82;
+      if (dull) { for (const k of [U.up.value, U.low.value]) { const g = k.r * .3 + k.g * .5 + k.b * .2; k.lerp(A.setRGB(g * .8, g * .86, g * .94), dull * .85).multiplyScalar(1 - .3 * storm); } U.up.value.lerp(U.low.value, dull * .5); U.sunCol.value.lerp(A.setRGB(.75, .8, .88), dull * .7); U.day.value *= 1 - dull * .9; U.stars.value *= 1 - dull; }
+      if (look.haze && isDay) { U.low.value.lerp(A.set(look.haze), .35 * (1 - dull)); }
+      U.cloud.value = mix(look.cloud, .97, dull); U.aurora.value = (look.aurora || 0) * Math.max(0, U.stars.value - .2) * 1.25;
+      sun.color.copy(U.sunCol.value); sun.intensity = n(4) * sunny; sky.night = Math.max(0, Math.min(1, isDay ? 1 - n(4) / 2.4 : 1)); sky.night = Math.max(sky.night, dull * .55); sky.exposure = renderer.toneMappingExposure = n(6);
       U.floorCol.value.set(look.floor).multiplyScalar(.12 + .32 * Math.min(1, n(4) / 3.4)).lerp(U.low.value, .25);
-      scene.fog.color.copy(U.low.value).lerp(U.up.value, .12).multiplyScalar(isDay ? .92 : .8); scene.fog.density = look.fog;
+      scene.fog.color.copy(U.low.value).lerp(U.up.value, .12).multiplyScalar(isDay ? .92 : .8); scene.fog.density = look.fog + storm * .0021 + mist * .013;
       scene.environmentIntensity = n(5) * (isDay ? 1 : 1.5);
       pm ||= new PMREMGenerator(renderer); const old = env, tm = renderer.toneMapping; env = pm.fromScene(small, 0, .1, 100); scene.environment = env.texture; old?.dispose();
     } };

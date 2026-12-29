@@ -16,15 +16,15 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261229015541" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/font/neo-pixel.css?v=20261229015541">
-<link rel="stylesheet" href="/racing/style.css?v=20261229015541">
+<link rel="preload" href="/font/neo-pixel-8.woff2?v=20261229015651" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261229015651">
+<link rel="stylesheet" href="/racing/style.css?v=20261229015651">
 <script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
 </head>
 <body>
 <canvas id="view" aria-label="The race"></canvas>
 <div id="hud" hidden>
-  <div id="left"><div id="place"><b></b><span></span></div><div id="lap"><span>Lap</span><b></b></div><ol id="order"></ol></div>
+  <div id="left"><div id="place"><b></b><span></span></div><div id="lap"><span>Lap</span><b></b></div><button id="tyre" hidden aria-label="Choose the next tyres"><b></b><span></span><i></i></button><ol id="order"></ol></div>
   <div id="clock"><b></b><span></span></div>
   <div id="right"><canvas id="map" aria-hidden="true"></canvas><nav><button class="sq" id="cam" aria-label="Change the camera"></button><button class="sq" id="stop" aria-label="Pause"></button></nav></div>
   <div id="speed"><b>0</b><span>mph</span><div id="tank" aria-label="Boost"><i></i></div></div>
@@ -37,6 +37,6 @@
 <div id="note" role="status"></div>
 <main id="over"></main>
 <div id="load"><b>NEO Racing</b><span role="status">Building the track</span><div><i></i></div></div>
-<script type="module" src="/racing/main.js?v=20261229015541"></script>
+<script type="module" src="/racing/main.js?v=20261229015651"></script>
 </body>
 </html>
