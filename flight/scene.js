@@ -1,13 +1,14 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js fills it in.
-import * as S from '/flight/shaders.js?v=20261229162844';
-import { THINGS } from '/flight/models.js?v=20261229162844';
-import { NEAR } from '/flight/scenery.js?v=20261229162844';
-import { clamp, mix, dot } from '/flight/gfx.js?v=20261229162844';
-import { seeded } from '/flight/land.js?v=20261229162844';
+import * as S from '/flight/shaders.js?v=20261229163222';
+import { THINGS } from '/flight/models.js?v=20261229163222';
+import { NEAR } from '/flight/scenery.js?v=20261229163222';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261229163222';
+import { seeded } from '/flight/land.js?v=20261229163222';
 
 // By the detail level: how far small things reach, and to where trees are drawn in full
-const REACH = [0, 700, 1500, 2000], FULL = [0, 0, 150, 240], TREES = { pine: 'pineFine', oak: 'oakFine' };
+const REACH = [0, 700, 1500, 2000], FULL = [0, 0, 150, 240], TREES = { pine: 'pineFine', oak: 'oakFine' }, MID = { pine: 'pineMid', oak: 'oakMid' }, FAR = { pine: 'farPine', oak: 'farOak' };
 const SQUARE = 1024, G = 64;                             // things are kept in squares of this many metres; a net of G by G covers one
+const PARKED = { parked: 1, parkedSmall: 1 };                // drawn with the paint of the planes
 export class Scene {
   /** field: from land.js (heights, land use). info: { strips, fill(cx, cz, add, lamp), extra } */
   constructor(gfx, field, info) {
@@ -85,10 +86,10 @@ export class Scene {
       if (!this.squares.has(i + '_' + j) && performance.now() - start > (this.eager ? 1e9 : 5)) { this.waiting = true; continue; } const q = this.square(i, j);
       for (const k in q.kinds) {
         const src = q.kinds[k], tree = k === 'pine' || k === 'oak'; let use = src.length, name = k;
-        if (tree) { if (d > L.far) continue; use = Math.floor(src.length / 12 * Math.min(1, L.trees * (d < 900 ? 1 : d < 2000 ? .6 : .34))) * 12; if (d > 850 * Math.sqrt(L.trees)) name = k === 'pine' ? 'farPine' : 'farOak'; } else if (d > (k === 'house' ? far * .55 : k === 'parked' ? 6000 : k === 'parkedSmall' ? 2500 : far)) continue;
+        if (tree) { if (d > L.far) continue; use = Math.floor(src.length / 12 * Math.min(1, L.trees * (d < 900 ? 1 : d < 2000 ? .6 : .34))) * 12; if (d > 850 * Math.sqrt(L.trees)) name = FAR[k]; else if (L.detail) name = MID[k]; } else if (d > (k === 'house' ? far * .55 : k === 'parked' ? 6000 : k === 'parkedSmall' ? 2500 : far)) continue;
         if (use) (mine[name] ||= []).push([src, use, d]);
       }
-      if (L.detail && d < Math.min(REACH[L.detail], 850 * Math.sqrt(L.trees))) { const c = this.dressed?.get(i + '_' + j + '_' + L.detail); if (c && !c.work) { for (const k in TREES) if (c.kinds[k]) (mine[k] ||= []).push([c.kinds[k], this.treesIn(c.kinds[k]), d]); } }
+      if (L.detail && d < Math.min(REACH[L.detail], 850 * Math.sqrt(L.trees))) { const c = this.dressed?.get(i + '_' + j + '_' + L.detail); if (c && !c.work) { for (const k in TREES) if (c.kinds[k]) (mine[MID[k]] ||= []).push([c.kinds[k], this.treesIn(c.kinds[k]), d]); } }
       if (q.lamps.length && (d < 6500 || q.lamps.length < 800)) lamps.push(q.lamps);
     }
     this.lists = {}; for (const k in mine) { let n = 0, near = 0; for (const [, use, d] of mine[k]) { n += use; if (d < 1000) near = n; } const out = new Float32Array(n); let at = 0; for (const [src, use] of mine[k]) { out.set(use === src.length ? src : src.subarray(0, use), at); at += use; } this.lists[k] = this.upload(k, out, near / 12); }
@@ -101,11 +102,14 @@ export class Scene {
     gl.bindBuffer(gl.ARRAY_BUFFER, q.b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); q.n = data.length / 12; q.near = near; q.verts = s.n; return q;
   }
   things(shadow) {
-    const { gfx } = this, gl = gfx.gl, L = gfx.level, u = gfx.use(shadow ? 'thingShadow' : 'thing', S.thingV, shadow ? S.blackF : S.thingF), full = FULL[L.detail] || 0, reach = REACH[L.detail] || 0;
+    const { gfx } = this, gl = gfx.gl, L = gfx.level, u = gfx.use(shadow ? 'thingShadow' : 'thing', S.thingV, shadow ? S.thingBlackF : S.thingF), full = FULL[L.detail] || 0, reach = REACH[L.detail] || 0;
+    if (gfx.multi && !shadow) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     for (const list of [this.lists, this.small]) for (const k in list) {
-      const q = list[k], n = shadow ? q.near : q.n; if (!n) continue; const fine = k === 'pineFine' || k === 'oakFine';
-      gl.uniform2f(u.band, !shadow && TREES[k] ? full : 0, fine ? full : list === this.small ? reach * (NEAR[k] ?? .5) : 1e6); gl.bindVertexArray(q.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, q.verts, n);
+      const q = list[k], n = shadow ? q.near : q.n; if (!n || !shadow && PARKED[k]) continue; const fine = k === 'pineFine' || k === 'oakFine';
+      gl.uniform2f(u.band, !shadow && (TREES[k] || k === 'pineMid' || k === 'oakMid') ? full : 0, fine ? full : list === this.small ? reach * (NEAR[k] ?? .5) : 1e6); gl.bindVertexArray(q.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, q.verts, n);
     }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (!shadow && (this.lists.parked?.n || this.lists.parkedSmall?.n)) { const p = gfx.use('parked', S.thingV, S.parkedF); gl.uniform2f(p.band, 0, 1e6); for (const k in PARKED) { const q = this.lists[k]; if (q?.n) { gl.bindVertexArray(q.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, q.verts, q.n); } } }
   }
   /** Blades of grass round the eye, made by the graphics card from the shape of the land. */
   grass() {

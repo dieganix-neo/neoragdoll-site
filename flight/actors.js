@@ -1,11 +1,11 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=20261229162844';
+import * as S from '/flight/shaders.js?v=20261229163222';
 import '/flight/fleet.js';
-import { PLANE_SHAPES, THINGS, ring, Shape } from '/flight/models.js?v=20261229162844';
-import { corners } from '/flight/scene.js?v=20261229162844';
-import { Weather } from '/flight/sky.js?v=20261229162844';
-import { Cockpit } from '/flight/cockpit.js?v=20261229162844';
-import { mul, clamp } from '/flight/gfx.js?v=20261229162844';
+import { PLANE_SHAPES, THINGS, ring, Shape } from '/flight/models.js?v=20261229163222';
+import { corners } from '/flight/scene.js?v=20261229163222';
+import { Weather } from '/flight/sky.js?v=20261229163222';
+import { Cockpit } from '/flight/cockpit.js?v=20261229163222';
+import { mul, clamp } from '/flight/gfx.js?v=20261229163222';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };
@@ -13,13 +13,13 @@ export const pose = (p, [x, y, z, w]) => new Float32Array([1 - 2 * (y * y + z * 
 export class Actors {
   constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); this.weather = new Weather(gfx); }
   mesh(shape) { const gl = this.gfx.gl, q = shape.pack(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); this.gfx.buffer(q.data); corners(gl); gl.bindVertexArray(null); return { vao, n: q.count }; }
-  model(kind) { if (this.made[kind]) return this.made[kind]; const d = PLANE_SHAPES[kind](); return this.made[kind] = { cabin: this.mesh(d.cabin), parts: d.parts.map(p => ({ ...p, s: this.mesh(p.s) })), props: (d.props || (d.prop ? [d.prop] : [])).map(p => ({ blades: this.mesh(p.s), disc: this.mesh(p.disc), at: p.at, lie: p.lie, rate: p.rate || 1 })), flames: d.flames || (d.flame ? [[...d.flame, .24]] : []), lights: d.lights }; }
+  model(kind) { if (this.made[kind]) return this.made[kind]; const d = PLANE_SHAPES[kind](); return this.made[kind] = { cabin: this.mesh(d.cabin), glass: this.mesh(d.glass), crew: this.mesh(d.crew), parts: d.parts.map(p => ({ ...p, s: this.mesh(p.s) })), props: (d.props || (d.prop ? [d.prop] : [])).map(p => ({ blades: this.mesh(p.s), disc: this.mesh(p.disc), at: p.at, lie: p.lie, rate: p.rate || 1 })), flames: d.flames || (d.flame ? [[...d.flame, .24]] : []), lights: d.lights }; }
   put(u, q, m) { const gl = this.gfx.gl; gl.uniformMatrix4fv(u.model, false, m); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); }
   draw(kind) {
     const a = this.plane, { gfx } = this, gl = gfx.gl, shadow = kind !== 'view', u = gfx.use(shadow ? 'planeShadow' : 'plane', S.planeV, shadow ? S.blackF : S.planeF); if (!shadow) gl.uniform1f(u.fade, 1);
     if (a && !a.hidden) {
       const d = this.model(a.kind), M = this.M = pose(a.p, a.q), [ail, ele, rud] = a.surfaces, turn = { left: ail * .35, right: -ail * .35, elevator: -ele * .4, tail: -ele * .2, flap: a.flap * .6, rudder: rud * .4 };
-      if (shadow || !this.inside) this.put(u, d.cabin, M); else { this.cockpit.more.gear = a.gear; this.cockpit.draw(M, a, { mul, move, about }); gl.uniform1f(gfx.use('plane', S.planeV, S.planeF).fade, 1); }
+      if (shadow || !this.inside) { this.put(u, d.cabin, M); this.put(u, d.crew, M); if (shadow) this.put(u, d.glass, M); } else { this.cockpit.more.gear = a.gear; this.cockpit.draw(M, a, { mul, move, about }); gl.uniform1f(gfx.use('plane', S.planeV, S.planeF).fade, 1); }
       for (const p of d.parts) { if (p.front && this.inside && !shadow) continue; if (p.ch === 'gear') { if (a.gear > .03) this.put(u, p.s, mul(M, move(0, (1 - a.gear) * (p.up || .9), 0))); continue; } if (p.ch === 'left' && a.hurt.left >= 1 || p.ch === 'right' && a.hurt.right >= 1) continue; const t = turn[p.ch]; this.put(u, p.s, t === undefined ? M : mul(M, mul(mul(move(...p.at), about(p.axis, t)), move(...p.at.map(v => -v))))); }
       const s = clamp(1.6 - a.engine * 6 - (a.spec.rotor ? 0 : a.speed / 60), 0, 1), dead = a.hurt.engine2 >= 1; for (const p of d.props) { const own = mul(M, move(...p.at)), flat = p.lie === 'y' ? mul(own, about([1, 0, 0], -Math.PI / 2)) : p.lie === 'x' ? mul(own, about([0, 1, 0], Math.PI / 2)) : own; p.m = mul(flat, about([0, 0, 1], (dead && p.at[0] > 1 ? .4 : a.spin * p.rate) + p.at[0])); if ((s > 0 || shadow || dead && p.at[0] > 1) && !(this.inside && !shadow && p.lie === 'y' && s < .2)) this.put(u, p.blades, p.m); }
     }
@@ -30,6 +30,7 @@ export class Actors {
   /** See-through parts: the propeller, smoke and the lights on the wings. */
   over() {
     const { gfx } = this, gl = gfx.gl, a = this.plane; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (a && !a.hidden && !this.inside) { const u = gfx.use('glass', S.planeV, S.glassF); this.put(u, this.model(a.kind).glass, this.M); }
     if (a && !a.hidden && a.engine > .05) { const u = gfx.use('plane', S.planeV, S.planeF); gl.uniform1f(u.fade, .16); for (const p of this.model(a.kind).props) if (p.m && !(a.hurt.engine2 >= 1 && p.at[0] > 1)) { this.put(u, p.disc, p.m); this.put(u, p.blades, p.m); } }
     if (a && !a.hidden && !this.inside && a.engine > .6 && this.model(a.kind).flames.length) { this.flame ||= this.mesh(cone()); gl.blendFunc(gl.ONE, gl.ONE); const u = gfx.use('flame', S.planeV, FLAME_F), k = a.burning ? 1 : clamp((a.engine - .6) * .5); gl.uniform1f(u.hot, k); gl.uniform1f(u.wave, gfx.time); for (const [x, y, z, r] of this.model(a.kind).flames) this.put(u, this.flame, mul(this.M, new Float32Array([r, 0, 0, 0, 0, r, 0, 0, 0, 0, (a.burning ? 4.6 : 1.2) * (1 + .1 * Math.sin(gfx.time * 60)), 0, x, y, z, 1]))); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     if (this.puffs.length) {

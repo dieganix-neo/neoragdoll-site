@@ -1,13 +1,14 @@
 // The drawing machine: programs, light by the hour, shadows, and turning light into a picture.
-import * as S from '/flight/shaders.js?v=20261229162844';
-import { noise as smooth } from '/flight/land.js?v=20261229162844';
+import * as S from '/flight/shaders.js?v=20261229163222';
+import { noise as smooth } from '/flight/land.js?v=20261229163222';
+import { marks, leaves } from '/flight/pictures.js?v=20261229163222';
 export const rad = Math.PI / 180, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 // ---------------------------------------------------------------- how good it looks
 export const LEVELS = {
-  low: { sharpness: 1, smooth: 0, shadows: 0, trees: .3, far: 2200, clouds: .45, detail: 0, grass: 0, bloom: 0, shafts: 0, hills: 512 },
+  low: { sharpness: 1, smooth: 0, shadows: 0, trees: .2, far: 2200, clouds: .45, detail: 0, grass: 0, bloom: 0, shafts: 0, hills: 512 },
   medium: { sharpness: 1.25, smooth: 2, shadows: 1, trees: .6, far: 3600, clouds: .75, detail: 1, grass: 0, bloom: 1, shafts: 0, hills: 512 },
   high: { sharpness: 1.6, smooth: 4, shadows: 2, trees: 1, far: 5200, clouds: 1, detail: 2, grass: .5, bloom: 1, shafts: 1, hills: 1024 },
   ultra: { sharpness: 2, smooth: 4, shadows: 3, trees: 1.6, far: 7500, clouds: 1.35, detail: 3, grass: 1, bloom: 1, shafts: 1, hills: 1024 },
@@ -43,7 +44,7 @@ function noiseTile(n) {
   return { out, at: (u, v) => { u = (u - Math.floor(u)) * n - .5; v = (v - Math.floor(v)) * n - .5; const i = Math.floor(u), j = Math.floor(v), g = (p, q) => a[((q + n) % n) * n + (p + n) % n]; return mix(mix(g(i, j), g(i + 1, j), u - i), mix(g(i, j + 1), g(i + 1, j + 1), u - i), v - j); } };
 }
 
-const UNITS = { shadeA: 0, shadeB: 1, noise: 2, sunmap: 3, heights: 4, normals: 5, uses: 6, digits: 7, from: 8, bloom: 9, sides: 10 };
+const UNITS = { shadeA: 0, shadeB: 1, noise: 2, sunmap: 3, heights: 4, normals: 5, uses: 6, digits: 7, from: 8, bloom: 9, sides: 10, marks: 11, leaves: 12 };
 export class Gfx {
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }) || canvas.getContext('webgl2'); if (!gl) throw new Error('no-webgl');
@@ -106,7 +107,7 @@ export class Gfx {
   /** cam: { p, right, up, ahead, fov }. scene.draw(kind, view) draws, kind 'view', 'near' or 'far' (shadows). focus: where shadows matter most. */
   render(cam, scene, focus) {
     const gl = this.gl, L = this.light, { W, H } = this; if (gl.isContextLost() || !W) return;
-    this.bind('noise', this.noiseTex); this.bind('sunmap', scene.sunmap || this.one);
+    this.bind('noise', this.noiseTex); this.bind('marks', this.marks ||= marks(this)); this.bind('leaves', this.leaves ||= leaves(this)); this.bind('sunmap', scene.sunmap || this.one);
     const { p: e, right: R, up: U, ahead: F } = cam, f = 1 / Math.tan(cam.fov / 2), aspect = W / H, near = cam.near || .5, far = 90000, d = a => -dot(a, e), tall = aspect < 1 ? f : f * 1; this.lens = [aspect / tall, 1 / tall];
     const view = this.view = mul([tall / aspect, 0, 0, 0, 0, tall, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], [R[0], U[0], -F[0], 0, R[1], U[1], -F[1], 0, R[2], U[2], -F[2], 0, d(R), d(U), -d(F), 1]);
     this.turn = new Float32Array([...R, ...U, -F[0], -F[1], -F[2]]); this.eye = e; const turn = this.turn;
