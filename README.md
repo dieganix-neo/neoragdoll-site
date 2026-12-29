@@ -76,6 +76,7 @@ Tests: `node --test games/games.test.mjs`.
 - `gfx.js` holds light by the hour, shadows, glow and the quality levels; `shaders.js` everything the graphics card runs. `quality.js` times a few real frames at the start to pick a level, then gives way when frames come late.
 - `scene.js` draws ground, things, lamps and clouds; `islands.js` and `london.js` fill it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
 - A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
+- Weather is in `weather.js` (numbers per weather, wind, rising air, storms, grey light) and `sky.js` (rain, snow, lightning). It only counts in free flight.
 - `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
 - `london.js` changes the text of `city/app/shaders.js` to relight it. After changing those shaders, check East London here too.
