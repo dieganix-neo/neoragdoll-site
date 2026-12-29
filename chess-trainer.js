@@ -1,11 +1,11 @@
 // Trainer: play Stockfish at the Elo you choose, with a coach that says after
 // every move whether it was good or bad, why, and what was better.
 
-import { Chess } from '/vendor/chessjs.js?v=20261229154127';
-import { Engine } from '/chess-engine.js?v=20261229154127';
-import { classifyMove, loadOpenings, openingOf } from '/chess-analysis.js?v=20261229154127';
-import { explain, heads, acceptance } from '/chess-explain.js?v=20261229154127';
-import { MIN_ELO, MAX_ELO, ENGINE_MIN, blurFor, pickBlurred, levelName } from '/chess-bot.js?v=20261229154127';
+import { Chess } from '/vendor/chessjs.js?v=20261229155010';
+import { Engine } from '/chess-engine.js?v=20261229155010';
+import { classifyMove, loadOpenings, openingOf } from '/chess-analysis.js?v=20261229155010';
+import { explain, heads, acceptance } from '/chess-explain.js?v=20261229155010';
+import { MIN_ELO, MAX_ELO, ENGINE_MIN, blurFor, pickBlurred, levelName } from '/chess-bot.js?v=20261229155010';
 
 export const STOCKFISH_FACE = '/chess/stockfish.svg';
 const START = new Chess().fen();
