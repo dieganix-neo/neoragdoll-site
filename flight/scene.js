@@ -1,9 +1,9 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js fills it in.
-import * as S from '/flight/shaders.js?v=20261229031624';
-import { THINGS } from '/flight/models.js?v=20261229031624';
-import { NEAR } from '/flight/scenery.js?v=20261229031624';
-import { clamp, mix, dot } from '/flight/gfx.js?v=20261229031624';
-import { seeded } from '/flight/land.js?v=20261229031624';
+import * as S from '/flight/shaders.js?v=20261229033228';
+import { THINGS } from '/flight/models.js?v=20261229033228';
+import { NEAR } from '/flight/scenery.js?v=20261229033228';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261229033228';
+import { seeded } from '/flight/land.js?v=20261229033228';
 
 // By the detail level: how far small things reach, and to where trees are drawn in full
 const REACH = [0, 700, 1500, 2000], FULL = [0, 0, 150, 240], TREES = { pine: 'pineFine', oak: 'oakFine' };
@@ -144,6 +144,8 @@ export class Scene {
     if (!this.cloudSet.n) return; const u = gfx.use('cloud', S.cloudV, S.cloudF); gl.uniformMatrix3fv(u.turn, false, turn); gl.uniform1f(u.close, 1); gl.bindVertexArray(this.cloudSet.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.cloudSet.n);
   }
 
+  /** Flat tops near a point that a plane can stand on. */
+  roofs(p) { const out = [], i = Math.floor(p[0] / SQUARE), j = Math.floor(p[2] / SQUARE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if ((a && (a < 0 ? p[0] - i * SQUARE : (i + 1) * SQUARE - p[0]) > 130) || (b && (b < 0 ? p[2] - j * SQUARE : (j + 1) * SQUARE - p[2]) > 130)) continue; for (const s of this.square(i + a, j + b).solids) if ((s[8] === 'building' || s[8] === 'house' || s[8] === 'bridge' || s[8] === 'farmhouse') && Math.abs(p[0] - s[0]) < s[9] + 45 && Math.abs(p[2] - s[2]) < s[9] + 45 && p[1] > s[1] + s[6] - 8 && p[1] < s[1] + s[6] + 60) out.push(s); } return out; }
   /** Why a point is inside something, or null. */
   hit(p) {
     const i = Math.floor(p[0] / SQUARE), j = Math.floor(p[2] / SQUARE);

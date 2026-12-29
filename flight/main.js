@@ -1,22 +1,22 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229031624';
-import { Quality } from '/flight/quality.js?v=20261229031624';
-import { Actors } from '/flight/actors.js?v=20261229031624';
-import { islands } from '/flight/islands.js?v=20261229031624';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229031624';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229031624';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229031624';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229031624';
-import { Tower, spoken } from '/flight/tower.js?v=20261229031624';
-import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229031624';
-import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229031624';
-import { Mission } from '/flight/jobs.js?v=20261229031624';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229031624';
-import { CABINS } from '/flight/cockpit.js?v=20261229031624';
-import { Hud } from '/flight/hud.js?v=20261229031624';
-import { Sound } from '/flight/sound.js?v=20261229031624';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229031624';
-import { pad as hand, scene as controller } from '/gamepad.js?v=20261229031624';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229033228';
+import { Quality } from '/flight/quality.js?v=20261229033228';
+import { Actors } from '/flight/actors.js?v=20261229033228';
+import { islands } from '/flight/islands.js?v=20261229033228';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229033228';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229033228';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229033228';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229033228';
+import { Tower, spoken } from '/flight/tower.js?v=20261229033228';
+import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229033228';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229033228';
+import { Mission } from '/flight/jobs.js?v=20261229033228';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229033228';
+import { CABINS } from '/flight/cockpit.js?v=20261229033228';
+import { Hud } from '/flight/hud.js?v=20261229033228';
+import { Sound } from '/flight/sound.js?v=20261229033228';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229033228';
+import { pad as hand, scene as controller } from '/gamepad.js?v=20261229033228';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -46,7 +46,7 @@ async function visit() {
   scene.hillKey = ''; scene.gathered = ''; scene.fresh = true; hud.sheetOf = null;
 }
 const world = {
-  height: (x, z) => { const g = scene.height(x, z); return g > 1 ? g : deck(x, z) ?? g; }, deck: (x, z) => deck(x, z) !== null, water: (x, z) => scene.water(x, z), rough: (x, z) => scene.rough(x, z), hit: p => scene.hit(p) || island(p),
+  height: (x, z) => { const g = scene.height(x, z); return g > 1 ? g : deck(x, z) ?? g; }, deck: (x, z) => deck(x, z) !== null, water: (x, z) => scene.water(x, z), rough: (x, z) => scene.rough(x, z), hit: p => scene.hit(p) || island(p), roofs: p => scene.roofs(p),
   wind(p) {
     const agl = p[1] - scene.height(p[0], p[2]); if (job && job.side !== undefined) { const q = .75 + .25 * Math.sin(time * .7 + p[0] * .004) + .15 * Math.sin(time * 1.9 + p[2] * .01), low = clamp(agl / 30, .35, 1), h = job.strip.heading; return [Math.cos(h) * job.side * q * low, 0, Math.sin(h) * job.side * q * low]; }
     const w = sky(); if (!open()) return [0, 0, 0]; const v = windAt(w, p, time, agl); if (time !== liftAt) { liftAt = time; lifted = lift(p, { height: world.height, water: world.water, wind: [w.wind * .8, w.wind * .6], day: gfx.light.el > 5 && w.dull < .4 ? clamp(gfx.light.el / 25) : 0, top: gfx.base }); } v[1] = lifted; return v;
@@ -151,7 +151,7 @@ function tick(dt) {
   for (const p of scene.places) if (open() && !S.found[p.name] && Math.hypot(a.p[0] - p.x, a.p[2] - p.z) < p.r * .7) { S.found[p.name] = 1; save(); toast(`${p.name}. Places found: ${scene.places.filter(q => S.found[q.name]).length} of ${scene.places.length}`, 4); sound.gate(4); }
   if (open()) { const f = scene.field, W = f.n * f.cell, m = 6000; if (a.p[0] < f.ox - m || a.p[2] < f.oz - m || a.p[0] > f.ox + W + m || a.p[2] > f.oz + W + m) { toast('That is the edge of the map. Turning you back.', 4); const h = Math.atan2(f.ox + W / 2 - a.p[0], -(f.oz + W / 2 - a.p[2])); a.q = turned(h); a.v = rotate(a.q, [0, 0, -a.speed]); a.w = [0, 0, 0]; } }
 }
-const NEWS = { winch: 'The winch lets go. Now look for rising air', low: 'Fuel is low. Find an airfield', dry: 'No fuel left. Glide to somewhere flat', hot: 'The engine is too hot. Use less power', fire: 'The engine has failed. Glide to somewhere flat', engine: 'An engine has failed', left: 'You tore the left wing. It pulls that way', right: 'You tore the right wing. It pulls that way', strain: 'Too much g. The wings are bending', speed: 'Too fast. The wings are shaking apart', flaps: 'The flaps are stuck', gear: 'The wheels are damaged. The brakes are weak now', leak: 'The fuel tank is leaking', bolt: 'Lightning hit the plane. The engine is damaged' };
+const NEWS = { winch: 'The winch lets go. Now look for rising air', low: 'Fuel is low. Find an airfield', dry: 'No fuel left. Glide to somewhere flat', hot: 'The engine is too hot. Use less power', fire: 'The engine has failed. Glide to somewhere flat', engine: 'An engine has failed', left: 'You tore the left wing. It pulls that way', right: 'You tore the right wing. It pulls that way', strain: 'Too much g. The wings are bending', speed: 'Too fast. The wings are shaking apart', flaps: 'The flaps are stuck', bump: 'That was a bump, but you are fine', gear: 'The wheels are damaged. The brakes are weak now', leak: 'The fuel tank is leaking', bolt: 'Lightning hit the plane. The engine is damaged' };
 let parked = 0, surpriseAt = 1e9, listShown = null;
 /** Fuel, damage, surprises, and the mechanics at every airfield. */
 function care(dt, up) {
@@ -340,15 +340,15 @@ function settings(at = 0) {
     <p>Most frames a second</p>${pick('fps', [[30, '30'], [60, '60'], [0, 'No limit']])}<p>Show frame rate</p>${pick('count', [[true, 'On'], [false, 'Off']], 'two')}
     <h3>Sky</h3>${range('hour', 'Time of day', 0, 23.95, .05, S.live ? hourNow() : S.hour, S.live ? 'Real time' : clock(S.hour))}<div class="picks">${HOURS.map(([t, h]) => `<button data-hour="${h}" aria-pressed="${!S.live && Math.abs(S.hour - h) < .03}">${t}</button>`).join('')}<button data-hour="live" aria-pressed="${S.live}">Real time</button></div>
     <h3>Weather</h3>${pick('weather', Object.entries(WEATHER).map(([k, w]) => [k, w.name]))}<p class="dim">${WEATHER[S.weather].about}</p>
-    <h3>Flying</h3>${pick('easy', [[true, 'Easy'], [false, 'Real']], 'two')}<p class="dim">${S.easy ? 'Let go of the stick and the plane flies level by itself.' : 'Nothing helps you: it can stall, spin, roll and loop.'}</p><p>Fuel and damage</p>${pick('care', [[true, 'On'], [false, 'Off']], 'two')}<p>Surprise failures</p>${pick('surprise', [[true, 'On'], [false, 'Off']], 'two')}<p>Radio</p>${pick('radio', [['voice', 'Voice'], ['text', 'Text'], ['off', 'Off']])}<p>Checklists</p>${pick('lists', [[true, 'On'], [false, 'Off']], 'two')}<p>Stick towards you</p>${pick('flip', [[false, 'Nose up'], [true, 'Nose down']], 'two')}
+    <h3>Flying</h3>${pick('easy', [[true, 'Easy'], [false, 'Real']], 'two')}<p class="dim">${S.easy ? 'Let go of the stick and the plane flies level by itself. It turns tightly, and you can land anywhere.' : 'Nothing helps you: it can stall, spin, roll and loop.'}</p><p>Fuel and damage</p>${pick('care', [[true, 'On'], [false, 'Off']], 'two')}<p>Surprise failures</p>${pick('surprise', [[true, 'On'], [false, 'Off']], 'two')}<p>Radio</p>${pick('radio', [['voice', 'Voice'], ['text', 'Text'], ['off', 'Off']])}<p>Checklists</p>${pick('lists', [[true, 'On'], [false, 'Off']], 'two')}<p>Stick towards you</p>${pick('flip', [[false, 'Nose up'], [true, 'Nose down']], 'two')}
     ${range('volume', 'Sound', 0, 1, .05, S.volume, Math.round(S.volume * 100) + '%')}`, (state === 'home' ? '' : 'mid ') + 'wide'); $('sheet').querySelector('.card').scrollTop = at;
 }
 const HOURS = [['Sunrise', 5.8], ['Day', 11], ['Golden', 18.9], ['Sunset', 20.2], ['Night', 23]];
 const refresh = () => $('sheet').querySelector('h2')?.textContent === 'Weather' ? skies() : settings($('sheet').querySelector('.card').scrollTop);
 function setTune(k, v) { if (S.quality !== 'custom') { const l = gfx.level; S.tune = {}; for (const q of ['sharpness', 'smooth', 'shadows', 'trees', 'far', 'clouds', 'detail', 'grass', 'bloom', 'shafts']) S.tune[q] = l[q]; S.tune.sharpness = +gfx.scale.toFixed(2); S.base = quality.name; S.quality = 'custom'; } S.tune[k] = v; quality.apply(); still = false; save(); }
 function help() {
-  sheet(`<div class="head"><h2>How to fly</h2><button data-do="back">Done</button></div>${touch ? `<h3>Touch</h3><table class="keys"><tr><td>Take off</td><td>Slide the power to the top. At about ${Math.round(PLANES[S.plane].vref * .62 * KNOT)} knots, pull the stick towards you.</td></tr><tr><td>Turn</td><td>Push the stick left or right. Let go to fly level.</td></tr><tr><td>Land</td><td>Flaps down, power low, aim for the start of the runway. Pull gently just above it, then brake.</td></tr><tr><td>Look</td><td>Drag anywhere on the view.</td></tr></table>` : ''}
-    <h3>Keyboard</h3><table class="keys"><tr><td>W S, up down</td><td>Nose down and up</td></tr><tr><td>A D, left right</td><td>Roll</td></tr><tr><td>Q E</td><td>Rudder</td></tr><tr><td>Shift</td><td>More power</td></tr><tr><td>Space</td><td>Less power, then brakes</td></tr><tr><td>F, G, B</td><td>Flaps, wheels, brakes</td></tr><tr><td>O, I</td><td>Autopilot, wing heat</td></tr><tr><td>X, C</td><td>Flares, photo or water</td></tr><tr><td>V, T, M</td><td>View, smoke, map</td></tr><tr><td>R, P</td><td>Restart, pause</td></tr><tr><td>Y</td><td>Give, take or ask for the controls (flying together)</td></tr></table><p class="dim">The lights by the runway: two white and two red means you are coming down just right. More red means too low.</p>`, (state === 'home' ? '' : 'mid ') + 'wide');
+  sheet(`<div class="head"><h2>How to fly</h2><button data-do="back">Done</button></div>${touch ? `<h3>Touch</h3><table class="keys"><tr><td>Take off</td><td>Slide the power to the top. At about ${Math.round(PLANES[S.plane].vref * .62 * KNOT)} knots, pull the stick towards you.</td></tr><tr><td>Turn</td><td>Push the stick left or right: all the way for a tight turn. Turn Brake on to turn tighter still. Let go to fly level.</td></tr><tr><td>Land</td><td>Flaps down, power low, aim for the start of the runway. Pull gently just above it, then brake. In Easy you can land anywhere: fields, beaches, roads, flat roofs and even water.</td></tr><tr><td>Look</td><td>Drag anywhere on the view.</td></tr></table>` : ''}
+    <h3>Keyboard</h3><table class="keys"><tr><td>W S, up down</td><td>Nose down and up</td></tr><tr><td>A D, left right</td><td>Turn. Hold B as well to turn tighter</td></tr><tr><td>Q E</td><td>Rudder</td></tr><tr><td>Shift</td><td>More power</td></tr><tr><td>Space</td><td>Less power, then brakes</td></tr><tr><td>F, G, B</td><td>Flaps, wheels, brakes</td></tr><tr><td>O, I</td><td>Autopilot, wing heat</td></tr><tr><td>X, C</td><td>Flares, photo or water</td></tr><tr><td>V, T, M</td><td>View, smoke, map</td></tr><tr><td>R, P</td><td>Restart, pause</td></tr><tr><td>Y</td><td>Give, take or ask for the controls (flying together)</td></tr></table><p class="dim">The lights by the runway: two white and two red means you are coming down just right. More red means too low.</p>`, (state === 'home' ? '' : 'mid ') + 'wide');
 }
 async function board_(board, scores, words_) {
   sheet(`<div class="head"><h2>${BOARDS[board].label}</h2><button data-do="back">Done</button></div>${words_ ? `<p class="gold">${words_}</p>` : ''}<div id="rows" class="dim">Loading...</div>`, state === 'home' ? '' : 'mid'); try { scores ||= (await api(null, '?board=' + board)).scores; } catch (e) { if ($('rows')) $('rows').textContent = e.message; return; }

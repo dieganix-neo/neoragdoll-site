@@ -1,6 +1,6 @@
 // Shapes seen from near: full trees, bushes, rocks, roofs, gardens and streets. dress.js decides where they stand.
 // Materials are those of models.js, and 10 roof tiles, 11 bark and rock.
-import { Shape, THINGS, PLANE_SHAPES } from '/flight/models.js?v=20261229031624';
+import { Shape, THINGS, PLANE_SHAPES } from '/flight/models.js?v=20261229033228';
 import '/flight/fleet.js';
 const TAU = Math.PI * 2, dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** A rough ball. */
