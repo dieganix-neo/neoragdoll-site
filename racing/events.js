@@ -1,6 +1,6 @@
 // The events: a new track every day, drifting for points and drag races. No three.js and no page in here.
-import { SPECIAL, sound } from '/racing/track.js?v=20261229025406';
-import { DT } from '/racing/car.js?v=20261229025406';
+import { SPECIAL, sound } from '/racing/track.js?v=20261229030557';
+import { DT } from '/racing/car.js?v=20261229030557';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dice = seed => () => { seed = seed + 0x6D2B79F5 | 0; let v = Math.imul(seed ^ seed >>> 15, 1 | seed); v = v + Math.imul(v ^ v >>> 7, 61 | v) ^ v; return ((v ^ v >>> 14) >>> 0) / 4294967296; };
 

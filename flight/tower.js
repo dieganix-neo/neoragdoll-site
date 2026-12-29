@@ -1,5 +1,5 @@
 // The voice on the radio. It watches a flight and says what a control tower would. No page here, so the tests can check it.
-import { along } from '/flight/ports.js?v=20261229025406';
+import { along } from '/flight/ports.js?v=20261229030557';
 const D = Math.PI / 180, two = n => String(n).padStart(2, '0'), three = n => String((Math.round(n) + 359) % 360 + 1).padStart(3, '0');
 /** The end of a strip to come in from: 1 or -1. Into the wind, unless a hill is in the way. */
 export function landingEnd(s, wind, height) {

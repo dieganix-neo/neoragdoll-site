@@ -82,11 +82,12 @@ Tests: `node --test gamepad.test.mjs`.
 
 ## Flight Simulator
 
-`/tools/flight-simulator` is the page in `flight/`, drawn with WebGL 2 and no library. Two places: the Ragdoll Islands (invented, made from numbers each time) and east London (the tiles of `/tools/city`, lit by the simulator's own sky).
+`/tools/flight-simulator` is the page in `flight/`, drawn with WebGL 2 and no library. It flies over the Ragdoll Islands: invented, and made from numbers each time.
 
 - `physics.js` flies the planes, `missions.js` has the ring courses and landings, `land.js` the shape of the islands. These three import nothing, so tests can use them. `land-worker.js` works the islands out in pieces.
 - `gfx.js` holds light by the hour, shadows, glow and the quality levels; `shaders.js` everything the graphics card runs. `quality.js` times a few real frames at the start to pick a level, then gives way when frames come late.
-- `scene.js` draws ground, things, lamps and clouds; `islands.js` and `london.js` fill it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
+- `scene.js` draws ground, things, lamps and clouds; `islands.js` fills it. `models.js` has every shape, `actors.js` draws planes, rings and smoke. `hud.js`, `sound.js` and `main.js` do the instruments, sounds, controls and menus.
+- Detail follows the level (`detail` 0 to 3 and `grass` in `LEVELS`, `DETAIL` in the shaders). `scenery.js` has the shapes seen from near and how far each reaches (`NEAR`), `dress.js` puts them round the big things of `islands.js`: roofs, balconies, gardens, cars, hedges, rocks. A square is dressed only when the plane is near. Grass is not stored: `grassV` works out every blade on the graphics card. `farm()` in `dress.js` and `FARM` in `shaders.js` are the same sum, so change both.
 - A new plane: numbers in `PLANES` (`physics.js`), its shape in `fleet.js`, its cabin in `CABINS` (`cockpit.js`) and the runway it needs in `NEED` (`main.js`). The tests fly every plane by themselves.
 - Weather is in `weather.js` (numbers per weather, wind, rising air, storms, grey light) and `sky.js` (rain, snow, lightning). It only counts in free flight.
 - `jobs.js` has the career's job board and prices, and `Mission`, the rules of every mission; `work.js` draws their menus. A new special mission: an entry in `SPECIAL`, its places in `special()` and its rules in `Mission.update`. The career is saved in the browser only (`neo-flight`, `career`).
@@ -95,9 +96,8 @@ Tests: `node --test gamepad.test.mjs`.
 - `ports.js` has the docks, the carrier, its wires and catapult; `tower.js` decides what the radio says. A new runway: `STRIPS` in `land.js` (six at most, or raise the arrays in `shaders.js`).
 - `a.care` turns on fuel, heat and damage (`wear` in `physics.js`). It is off in rings and landings, so the leaderboards stay fair. What broke goes into `a.news`, and `NEWS` in `main.js` has the words.
 - `cockpit.js` is the inside of every plane: `CABINS` says how each looks, the levers can be pulled, and the panel is a canvas drawn in millimetres and shown in 3D.
-- `london.js` changes the text of `city/app/shaders.js` to relight it. After changing those shaders, check East London here too.
-- Leaderboards are the games' ones: `flight-islands`, `flight-london`, `flight-landing` in `games/rules.js`. Settings and bests are in `localStorage['neo-flight']`.
-- `?place=london` and `?mode=rings` or `landing` open the menu on that choice. `window.neoFlight.force = { x, y }` holds the stick, for a test pilot.
+- Leaderboards are the games' ones: `flight-islands`, `flight-landing` in `games/rules.js`. Settings and bests are in `localStorage['neo-flight']`.
+- `?mode=rings` or `landing` opens the menu on that choice. `window.neoFlight.force = { x, y }` holds the stick, for a test pilot.
 
 Tests: `node --test flight/flight.test.mjs`.
 

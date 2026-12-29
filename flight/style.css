@@ -46,8 +46,6 @@ button:disabled{opacity:.45;cursor:default}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 #flash.on{animation:flash .5s}@keyframes flash{0%{opacity:.85}}
 #act{background:#ff3346d0!important}#act[aria-pressed=true]{background:#2b7fd6!important}
-#credit{position:fixed;left:0;right:0;bottom:0;width:max-content;max-width:100vw;margin:auto;padding:0 8px;font-size:8px;line-height:14px;text-align:center;color:#e6eaff;background:#0a1026a0;z-index:1}
-#credit a{color:inherit}
 
 /* Menus */
 #sheet{position:fixed;inset:0;display:none;pointer-events:none;padding:var(--t) var(--r) var(--b) var(--l);z-index:2}

@@ -23,7 +23,6 @@ export const BOARDS = {
   'deep-miner': { label: 'Deep Miner', most: 150, min: 1 },
   // The flight simulator (/flight/)
   'flight-islands': { label: 'Down the river', low: true, min: 1200 },
-  'flight-london': { label: 'Mile End to York Road', low: true, min: 600 },
   'flight-landing': { label: 'Landings', most: 40, top: 3000, min: 1 },
   // NEO Racing (/racing/): lap times in milliseconds. ghost: the fastest lap is kept, to race against.
   'race-pine': { label: 'Pine Lake', low: true, ms: true, ghost: true, min: 31000 },

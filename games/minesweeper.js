@@ -1,5 +1,5 @@
-import { LEVELS, STEP, field, opens, around } from '/games/logic.js?v=20261229025406';
-import { box, gem, text, stamp, picture, rows, plate, clamp, CYAN, GREEN, RED, PURPLE, ORANGE, GOLD, PINK, INK } from '/games/kit.js?v=20261229025406';
+import { LEVELS, STEP, field, opens, around } from '/games/logic.js?v=20261229030557';
+import { box, gem, text, stamp, picture, rows, plate, clamp, CYAN, GREEN, RED, PURPLE, ORANGE, GOLD, PINK, INK } from '/games/kit.js?v=20261229030557';
 
 const S = 12, NUMBER = [, CYAN, GREEN, '#ff6a5c', PURPLE, ORANGE, '#2fd0b5', PINK, INK];
 const FLAG = rows(`........ ..wrr... ..wrrrr. ..wrrrr. ..wrr... ..w..... ..w..... .www....`);
