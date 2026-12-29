@@ -30,7 +30,6 @@
     cps: `...yy....... y..yy..y.... .y.....y.... ...ww....... ...ww....... yy.wwww..... yy.wwwwww... ...wwwwwww.. .wwwwwwwww.. .wwwwwwwww.. ..wwwwwww... ...sssss....`,
     krillion: `............ .......r..r. ........rr.. ....rrrrr... ..rrprprrr.. .rprprrrwkr. .rprrr.rrrr. .rrr...r.r.. rrr...r.r... r.rr........ ...r........ ............`,
     server: `............ .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. .skkkkkkkks. .skgkkwwwks. .skkkkkkkks. .ssssssssss. ..kk....kk.. ............`,
-    racing: `............ ............ ...rrrrrr... ..rcccccwr.. ..rccccwcr.. .rrrrrrrrrr. rrrrrrrrrrrr ryyrrrrrryyr rrrrkkkkrrrr errrrrrrrrre kkk......kkk kkk......kkk`,
     codes: `............ ....cccc.... ..cccccccc.. .cccccccccc. .ccccccccwc. .cccccccwwc. .cwwcccwwcc. .ccwwcwwccc. ..ccwwwccc.. ...ccwccc... ....cccc.... .....cc.....`,
     clicker: `..y..y..y... ...y.y.y.... ............ .yy.w....... ....ww...... ...ywww..... ..y.wwww.... ....wwwww... ....wwwwww.. ....wwww.... ....w.ww.... .......ww...`,
     timer: `....cccc.... .....cc...c. ...cccccc.cc ..cckkkkccc. .cckkkwkkcc. .ckkkkwkkkc. .ckkkkwkkkc. .ckkkkwwwkc. .cckkkkkkcc. ..cckkkkcc.. ...cccccc... ............`,
@@ -255,19 +254,6 @@
         done += line.length;
       });
       text(c, String(30 - Math.floor(t) % 30), Math.round(w / 2 - c.measureText(lines[0]).width / 2), 16, '#e2b714');
-    },
-    racing(c, t, w, h) {
-      // The road bends towards you at dusk, and a red car leans into it
-      const top = Math.round(h * .42), sky = ['#1a1c4a', '#3a2560', '#6b2f6b', '#a8416a', '#e8705a', '#ffab5c'], go = t * 3.2, bend = Math.sin(t * .55) * 34;
-      sky.forEach((k, i) => box(c, 0, Math.floor(i * top / 6), w, Math.ceil(top / 6) + 1, k));
-      const sx = Math.round(w * .66 - bend * .5); box(c, sx - 7, top - 12, 14, 12, '#fff0b0'); box(c, sx - 9, top - 8, 18, 8, '#fff0b0'); box(c, sx - 9, top - 5, 18, 1, '#ffab5c'); box(c, sx - 9, top - 2, 18, 1, '#ffab5c');
-      for (let x = 0; x < w; x += 2) { const y = Math.round(5 + 4 * Math.sin((x + bend) * .07) + 3 * Math.sin((x + bend) * .19)); box(c, x, top - y, 2, y, '#3b2050'); }
-      for (let y = top; y < h; y++) {
-        const f = (y - top + 1) / (h - top), z = 1 / f, mid = w / 2 + bend * (1 - f) ** 2 * 1.6, half = 4 + f * w * .36, k = Math.floor(z * 2.4 + go) % 2 !== 0;
-        box(c, 0, y, w, 1, k ? '#23894a' : '#1d763f'); box(c, mid - half * 1.14, y, half * 2.28, 1, k ? '#ff3346' : '#f4f6ff'); box(c, mid - half, y, half * 2, 1, k ? '#3a3f52' : '#353a4c'); if (k) box(c, mid - Math.max(.5, f * 1.6), y, Math.max(1, f * 3.2), 1, '#f4f6ff');
-      }
-      const x = Math.round(w / 2 - 13 - bend * .28), y = h - 21 + Math.floor(t * 9) % 2;
-      picture(c, ['..........eeeeee..........'.replace(/e/g, 'k'), '........kkkkkkkkkk........', 'k......kccccccccwk......k.', 'rrrrrrrrrrrrrrrrrrrrrrrrrr', 'k.....rrrrrrrrrrrrrr....k.', '...rrrrrrrrrrrrrrrrrrrr...', '..rrrrrrrrrrrrrrrrrrrrrr..', '..ryyyrrrrrrrrrrrrrryyyr..', '..reeekkkkkkkkkkkkkkeeer..', '..eeeekkkkkssskkkkkkeeee..', '..kkkkeeeeeeeeeeeeeekkkk..', '..kkkk..............kkkk..'], x, y);
     },
     krillion(c, t, w, h) {
       // An answer sinks past the lines, over and over, and the sea scrolls up behind it
@@ -623,12 +609,6 @@
     'flight-open': { art: 'flight', note: 'Ragdoll Islands', live() {
       const s = read('neo-flight');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best flight', glow: 'gold' };
-    } },
-    'racing-open': { art: 'racing', note: 'Three tracks, five rivals', live() {
-      const s = read('neo-racing'), ms = Math.min(...Object.values(s?.best || {}));
-      if (!Number.isFinite(ms)) return;
-      if (Date.now() - (s.bestAt || 0) < DAY) return { text: 'New best lap', glow: 'gold' };
-      return { text: `Best lap ${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(2).padStart(5, '0')}` };
     } },
     'tower-open': { art: 'game-caped-cat', note: 'Climb, fight, find capes' },
     'flappy-open': { art: 'game-flappy-cat', note: 'Tap to fly, mind the posts' },

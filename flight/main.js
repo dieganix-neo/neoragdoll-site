@@ -1,22 +1,22 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229170009';
-import { Quality } from '/flight/quality.js?v=20261229170009';
-import { Actors } from '/flight/actors.js?v=20261229170009';
-import { islands } from '/flight/islands.js?v=20261229170009';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229170009';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229170009';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229170009';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229170009';
-import { Tower, spoken } from '/flight/tower.js?v=20261229170009';
-import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229170009';
-import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229170009';
-import { Mission } from '/flight/jobs.js?v=20261229170009';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229170009';
-import { CABINS } from '/flight/cockpit.js?v=20261229170009';
-import { Hud } from '/flight/hud.js?v=20261229170009';
-import { Sound } from '/flight/sound.js?v=20261229170009';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229170009';
-import { pad as hand, scene as controller } from '/gamepad.js?v=20261229170009';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229225005';
+import { Quality } from '/flight/quality.js?v=20261229225005';
+import { Actors } from '/flight/actors.js?v=20261229225005';
+import { islands } from '/flight/islands.js?v=20261229225005';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229225005';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229225005';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229225005';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229225005';
+import { Tower, spoken } from '/flight/tower.js?v=20261229225005';
+import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229225005';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229225005';
+import { Mission } from '/flight/jobs.js?v=20261229225005';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229225005';
+import { CABINS } from '/flight/cockpit.js?v=20261229225005';
+import { Hud } from '/flight/hud.js?v=20261229225005';
+import { Sound } from '/flight/sound.js?v=20261229225005';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229225005';
+import { pad as hand, scene as controller } from '/gamepad.js?v=20261229225005';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -300,7 +300,7 @@ function menu() {
 const MODES = [['free', 'Free flight'], ['career', 'Career'], ['missions', 'Missions'], ['lessons', 'Lessons'], ['rings', 'Rings'], ['landing', 'Landings']];
 // ---------------------------------------------------------------- flying together
 const flightInfo = () => ({ place: 'islands', weather: S.weather, hour: +hourNowOr().toFixed(2), plane: S.plane, on: true }), hourNowOr = () => S.live ? hourNow() : S.hour;
-const pilotName = () => (S.name || read('neo-games').name || read('neo-racing').name || 'Pilot').slice(0, 16), link = () => `${location.hostname === 'localhost' ? location.origin : 'https://neoragdoll.co.uk'}/fly/${crew.room.code}`;
+const pilotName = () => (S.name || read('neo-games').name || 'Pilot').slice(0, 16), link = () => `${location.hostname === 'localhost' ? location.origin : 'https://neoragdoll.co.uk'}/fly/${crew.room.code}`;
 function crewed() { return new Crew(pilotName, {
   news: (t, big) => { toast(t, big ? 6 : 3); if (big) sound.gate(3); }, change: swapped => { controls(); if (swapped && crew?.flying) { if (crew.mine) { a.auto = null; braking = !!a.brake; stick[0] = stick[1] = 0; toast('You have the controls', 3); sound.gate(4); } else toast(`${crew.name(crew.pilot)} has the controls`, 3); drawn = ''; draws(); } if ($('crewbox')) friends(); },
   press: (w, who) => { const f = { flaps, gears, auto, flares, heats, smokes, brakes }; if (state === 'fly' && Object.hasOwn(f, w)) { f[w](); if (w !== 'smokes' && w !== 'flares') toast(`${who}: ${{ flaps: 'flaps', gears: 'wheels', auto: 'autopilot', heats: 'wing heat', brakes: 'brakes' }[w]}`, 1.8); } },

@@ -1,6 +1,5 @@
 // The leaderboards of the games, kept like the speed tests' (speed.js).
 //   games:score:<board>:<name>:<score>:<time>   one score; a worse one never replaces a better one (_lib/scores.js)
-//   games:ghost:<board>          { name, score, ghost } of the fastest lap, for the boards of NEO Racing
 //   games:rate:<visitor>         how many scores a visitor saved this hour (a hash, gone after an hour)
 // The server signs when a game starts, and refuses scores nobody could reach in the time since. Someone
 // determined can still fake a believable score: the game runs in their browser.
@@ -11,7 +10,6 @@ import { json, sign, cleanName, rude } from './typetest.js';
 const SHOWN = 50, PER_HOUR = 20, OLDEST = 30 * 864e5;   // a game of 2048 can wait for weeks
 const prefix = board => `games:score:${board}:`;
 const order = board => (a, b) => better(board, a.score, b.score) ? -1 : better(board, b.score, a.score) ? 1 : a.at - b.at;
-const ghostKey = board => `games:ghost:${board}`;
 const known = board => typeof board === 'string' && !!boardOf(board);
 
 const shown = all => all.slice(0, SHOWN);
@@ -21,14 +19,10 @@ const cacheKey = (request, board) => new Request(new URL(`/api/games?board=${boa
 const remember = (request, board, scores) => caches.default.put(cacheKey(request, board),
   new Response(JSON.stringify({ scores }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=30' } }));
 
-// A ghost is base64: six bytes for every tenth of a second of the lap (racing/car.js)
-const goodGhost = (board, score, ghost) => boardOf(board).ghost && typeof ghost === 'string' && /^[A-Za-z0-9+/]+=*$/.test(ghost) && Math.abs(ghost.length * .75 / 6 - score / 100) < 4;
-
 export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.VIDEOS) return json({ error: 'Storage is not set up.' }, 500);
   const query = new URL(request.url).searchParams, board = query.get('board');
   if (!known(board)) return json({ error: 'No such leaderboard.' }, 400);
-  if (query.get('ghost') && boardOf(board).ghost) return json(await env.VIDEOS.get(ghostKey(board), 'json') || {});
   const cached = await caches.default.match(cacheKey(request, board));
   if (cached) return json(await cached.json());
   const scores = shown(await read(env.VIDEOS, prefix(board), order(board)));
@@ -40,7 +34,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.VIDEOS) return json({ error: 'Storage is not set up.' }, 500);
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'Bad request' }, 403);
   let body;
-  try { const raw = await request.text(); if (raw.length < 12000) body = JSON.parse(raw); } catch {}
+  try { const raw = await request.text(); if (raw.length < 2000) body = JSON.parse(raw); } catch {}
   if (!body || typeof body !== 'object' || !known(body.board)) return json({ error: 'Bad request' }, 400);
   const { board, score } = body;
 
@@ -68,10 +62,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
   // One line per name on each board: the best one stays.
   const { all, rank, better: improved, best, beaten } = await keep(env.VIDEOS, prefix(board), order(board), { name, score, at: Date.now() }, score);
-  if (improved && rank === 1 && goodGhost(board, score, body.ghost)) {
-    const old = await env.VIDEOS.get(ghostKey(board), 'json');
-    if (!old || better(board, score, old.score)) await env.VIDEOS.put(ghostKey(board), JSON.stringify({ name, score, ghost: body.ghost }));
-  }
   waitUntil(Promise.all(beaten.map(k => env.VIDEOS.delete(k))));
   const scores = shown(all);
   waitUntil(remember(request, board, scores));
