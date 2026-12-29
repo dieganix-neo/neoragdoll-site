@@ -24,9 +24,13 @@ export const SPECIAL = {
 };
 export const defOf = id => TRACKS[id] || SPECIAL[id];
 const mod = (i, n) => ((i % n) + n) % n;
-const smooth = (a, times, reach = 1) => { const n = a.length; for (let t = 0; t < times; t++) { const b = a.slice(); for (let i = 0; i < n; i++) a[i] = (b[mod(i - reach, n)] + 2 * b[i] + b[(i + reach) % n]) / 4; } };
+const smooth = (a, times) => {   // each point leans towards its neighbours, over and over
+  const n = a.length; let b = Float64Array.from(a), c = new Float64Array(n);
+  for (let t = 0; t < times; t++) { c[0] = (b[n - 1] + 2 * b[0] + b[1]) / 4; for (let i = 1; i < n - 1; i++) c[i] = (b[i - 1] + 2 * b[i] + b[i + 1]) / 4; c[n - 1] = (b[n - 2] + 2 * b[n - 1] + b[0]) / 4; [b, c] = [c, b]; }
+  for (let i = 0; i < n; i++) a[i] = b[i];
+};
 
-export function buildTrack(id, quick) {   // quick: only the shape, without the fast line
+export function buildTrack(id, quick) {   // quick: only the shape, without the fast line; 'bridge' also finds where it crosses itself
   const def = defOf(id), P = def.points, n0 = P.length, fine = [];
   for (let i = 0; i < n0; i++) for (let k = 0; k < 40; k++) {   // Catmull-Rom through the points
     const t = k / 40, [a, b, c, d] = [-1, 0, 1, 2].map(o => P[mod(i + o, n0)]);
@@ -51,7 +55,7 @@ export function buildTrack(id, quick) {   // quick: only the shape, without the 
   }
   const bend = [...t.h].map((h, i) => turn(t.h[mod(i - 1, n)], t.h[(i + 1) % n]) / (2 * t.gap));
   smooth(bend, 12); t.bend.set(bend);   // left is plus
-  if (!quick) raceLine(t);
+  if (quick === 'bridge') bridges(t); if (quick) return t; raceLine(t);
   if (t.dirt) {   // a jump in the middle of every straight, steeper on the far side
     for (let i = 70, from = 70; i < n - 60; i++) if (Math.abs(t.bend[i]) > 1 / 120 || i === n - 61) { if (i - from > 25) { const top = Math.round((from + i) / 2); for (let k = -13; k <= 9; k++) t.y[top + k] += t.dirt * (1 + Math.cos(k / (k < 0 ? 13 : 9) * Math.PI)) / 2; (t.jumps ||= []).push(top); } from = i; }
     for (let i = 0; i < n; i++) t.slope[i] = (t.y[(i + 1) % n] - t.y[mod(i - 1, n)]) / (2 * t.gap);
@@ -62,13 +66,17 @@ export function buildTrack(id, quick) {   // quick: only the shape, without the 
   // Where water stands when it rains: a map of n by WET across, 0 to 1. More towards the edges, none on the line's straightest bits
   t.water = new Float32Array(n * WET); const bump = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   for (let p = 0; p < n / 16; p++) { const at = Math.floor(bump(p, 1) * n), lat = (bump(p, 2) < .5 ? -1 : 1) * (.15 + .85 * bump(p, 3)) * t.wide, long = 2 + bump(p, 4) * 5, wide = 1.1 + bump(p, 5) * 1.9; for (let i = -9; i <= 9; i++) for (let k = 0; k < WET; k++) { const l = (k + .5) / WET * 2 * t.wide - t.wide, d = Math.hypot(i / long, (l - lat) / wide), o = mod(at + i, n) * WET + k; t.water[o] = Math.max(t.water[o], Math.max(0, 1.25 - d)); } }
-  // Where the road passes over itself. The higher one is the bridge; the ground belongs to the lower one.
+  bridges(t);
+  return t;
+}
+// Where the road passes over itself. The higher one is the bridge; the ground belongs to the lower one.
+function bridges(t) {
+  const { n } = t;
   t.bridge = new Uint8Array(n); t.under = [];
   for (let i = 0; i < n; i += 2) for (let j = i + 60; j < n; j += 2) if (n - j + i > 60 && Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < 5 && Math.abs(t.y[i] - t.y[j]) > 5) {
     const [up, low] = t.y[i] > t.y[j] ? [i, j] : [j, i]; if (!t.under.length) t.under.push({ up, low });
     for (let k = -22; k <= 22; k++) t.bridge[mod(up + k, n)] = 1;
   }
-  return t;
 }
 // Can this loop be driven? No pinched bends, and no two bits of road too close
 export function sound(points) {

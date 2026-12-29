@@ -50,7 +50,7 @@ function tryPoints(line, hills) {
 }
 // The last word on whether it can be driven, also for tracks that came with a link
 export function check(points, wide = 7) {
-  SPECIAL.trial = { wide, room: 6.5, points }; let t; try { t = buildTrack('trial', true); } finally { delete SPECIAL.trial; }
+  SPECIAL.trial = { wide, room: 6.5, points }; let t; try { t = buildTrack('trial', 'bridge'); } finally { delete SPECIAL.trial; }
   if (t.length < 800 || t.length > 5600) return 'It is too long or too short.'; let far = 0;
   for (let i = 0; i < t.n; i++) { if (!(Math.abs(t.bend[i]) < 1 / 18)) return 'One bend is too tight.'; if (!(Math.abs(t.slope[i]) < .24)) return 'It climbs too steeply.'; far = Math.max(far, Math.abs(t.x[i]), Math.abs(t.z[i])); }
   for (let i = -30; i < 50; i++) if (Math.abs(t.bend[mod(i, t.n)]) > 1 / 85) return 'It needs a longer straight for the start.';
