@@ -1,19 +1,21 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229023327';
-import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229023327';
-import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229023327';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229023327';
-import { makeSky } from '/racing/sky.js?v=20261229023327';
-import { makeModel } from '/racing/model.js?v=20261229023327';
-import { makeFx } from '/racing/fx.js?v=20261229023327';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229023327';
-import { sound } from '/racing/sound.js?v=20261229023327';
-import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229023327';
-import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229023327';
-import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229023327';
-import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229023327';
-import { makeOnline } from '/racing/online.js?v=20261229023327';
+import * as T from '/vendor/three-racing.js?v=20261229024554';
+import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229024554';
+import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229024554';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229024554';
+import { makeSky } from '/racing/sky.js?v=20261229024554';
+import { makeModel } from '/racing/model.js?v=20261229024554';
+import { makeFx } from '/racing/fx.js?v=20261229024554';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229024554';
+import { sound } from '/racing/sound.js?v=20261229024554';
+import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229024554';
+import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229024554';
+import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229024554';
+import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229024554';
+import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229024554';
+import { cleanShare } from '/racing/share.js?v=20261229024554';
+import { makeOnline } from '/racing/online.js?v=20261229024554';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -90,7 +92,7 @@ function clearCars() { for (const m of models) m.dispose(); shadows.forEach(s =>
 function addCar(at, lat, paint, look) { const c = makeCar(t, at, lat), m = makeModel(paint, { shine: set.shine, look }), s = fx.shadow(); c.electric = look?.car === 'i3'; c.was = { x: c.x, y: c.y, z: c.z, h: c.h }; m.root.add(s); scene.add(m.root); cars.push(c); models.push(m); shadows.push(s); return c; }
 
 // ---------- a race ----------
-let state = 'load', mode = 'race', time = 0, count = 0, laps = 3, lapStart = 0, lapTimes = [], lapNo = 0, finish = [], record = [], ticks = 0, lapTicks = 0, token = null, chase = null, given = 0, wrong = 0, fresh = null, over = 0, clean = true, race = null, cup = null, ev = null, slip = null, strip = null, paid = 0;   // cup: a race of the career. race: an online one, { at, info, racers }
+let state = 'load', mode = 'race', time = 0, count = 0, laps = 3, lapStart = 0, lapTimes = [], lapNo = 0, finish = [], record = [], ticks = 0, lapTicks = 0, token = null, chase = null, given = 0, wrong = 0, fresh = null, over = 0, clean = true, race = null, cup = null, ev = null, slip = null, strip = null, tape = null, paid = 0;   // cup: a race of the career. race: an online one, { at, info, racers }
 const board = () => mode === 'drift' ? 'drift-' + t.id : /^d\d/.test(t.id) ? 'daily-' + t.id.slice(1) : 'race-' + t.id;
 async function api(data, query = '') {
   let r; try { r = await fetch('/api/games' + query, data && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); } catch { throw Error('Can’t reach the leaderboard. Check your internet.'); }
@@ -116,16 +118,17 @@ async function begin(kind = saved.mode, online = null, event = null) {
   } else {
     me = addCar(-48, 0, myPaint(), mine()); me.k = myPaint(); me.name = 'You'; me.boost = .35; drivers.push(makeDriver(.92, 0, 0));
     api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
-    const own1 = saved.ghost[t.id] && studyGhost(saved.ghost[t.id], saved.best[t.id]); if (saved.chase === "mine") ghostData = own1;
-    if (saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
-    ghostModel = makeModel('#fff', { ghost: true }); ghostModel.root.visible = false; scene.add(ghostModel.root);
+    const duel = ev?.duel, own1 = saved.ghost[t.id] && studyGhost(saved.ghost[t.id], saved.best[t.id]); if (duel) ghostData = studyGhost(duel.ghost, duel.score); else if (saved.chase === "mine") ghostData = own1;
+    if (!duel && saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
+    ghostModel = makeModel('#fff', { ghost: true, look: duel ? { car: duel.car } : mine() }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   }
   if (mode === 'race' && (!race || rules.own)) me.spec = specOf(saved.garage);   // time trials and equal rooms: the standard car for everyone
   t.now = { wet: 0, wear: rules.wear ? 1 : 0, pits: mode === 'race' && (rules.wear || rules.weather === 'change'), laps }; state = 'count'; weather();
-  if (mode === 'trial' && ev) ev.goals = lapGoals(target(t, rules.weather === 'rain' ? .92 : 1));
+  if (mode === 'trial' && ev?.kind === 'daily') ev.goals = lapGoals(target(t, rules.weather === 'rain' ? .92 : 1));
   for (const c of cars) c.tyre = c.next = c === me && !race && !cup && !ev && saved.rules.tyre !== 'auto' ? saved.rules.tyre : mode === 'trial' && !ev ? 'medium' : fits(cond.wet, rules.wear ? laps : 1);
   $('#tyre').hidden = !t.now.pits; for (const k of ['warned', 'soaked']) me[k] = 0;
   root.classList.toggle('pedal', !!saved.pedal); $('#hud').hidden = false; $('#order').hidden = $('#place').hidden = mode !== 'race'; $('#lap').hidden = !!strip; $('#revs').hidden = !strip; placeCam(true); state = 'count'; count = race ? (race.at - rooms.net.now()) / 1000 : 3.6; given = 4; last = 0; pilot.pause(); view.focus?.(); hud(true);
+  tape = makeTape(cars);
   if (mode === 'drag') note(touching ? 'Hold Go so the needle sits in the green, then tap Shift each time it turns green' : 'Hold Up so the needle sits in the green, then press Space each time it turns green');
   else if (mode === 'drift') note(touching ? 'Steer into a bend and hold Slide. Long slides score more, the barrier costs you the run' : 'Steer into a bend and hold Space. Long slides score more, the barrier costs you the run');
   else if (!saved.taught) { saved.taught = 1; save(); note(touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
@@ -137,12 +140,13 @@ function crossed(c) {   // over the line: a lap done
     lapTimes.push(ms);
     if (mode === 'trial') {
       const old = saved.best[t.id], best = ms >= defOf(t.id).fastest && (!old || ms < old);
-      if (best && record.length > 30) { const g = packGhost(record); saved.best[t.id] = Math.round(ms); saved.ghost[t.id] = g; saved.bestAt = Date.now(); save(); fresh = { score: Math.round(ms), ghost: g }; if (saved.chase === 'mine' || !ghostData) ghostData = studyGhost(g, ms); big(clock(ms), old ? 'New best lap' : 'Your first time'); sound.tune([660, 880, 1175]); } else { big(clock(ms), `Best ${clock(saved.best[t.id] || ms)}`); sound.beep(520, .15); }
+      if (best && record.length > 30) { const g = packGhost(record); saved.best[t.id] = Math.round(ms); saved.ghost[t.id] = g; saved.bestAt = Date.now(); save(); fresh = { score: Math.round(ms), ghost: g }; if (!ev?.duel && (saved.chase === 'mine' || !ghostData)) ghostData = studyGhost(g, ms); if (ev?.duel && ms < ev.duel.score) ev.beat = Math.min(ev.beat || 1e9, ms); big(clock(ms), old ? 'New best lap' : 'Your first time'); sound.tune([660, 880, 1175]); } else { big(clock(ms), `Best ${clock(saved.best[t.id] || ms)}`); sound.beep(520, .15); }
     } else if (lapNo < laps) { sound.beep(660, .15); if (lapNo === laps - 1) big('Last lap'); }
   }
   lapNo++; lapStart = time; record = []; lapTicks = 0; void c;
 }
 function tick() {
+  if (state !== 'count' && ticks % RATE === 0) tape.add(cars);
   for (const c of cars) Object.assign(c.was, { x: c.x, y: c.y, z: c.z, h: c.h });
   if (state === 'count') { if (strip) { steer(); held.shift = 0; rev(strip.mine, hands.gas); } return; }
   if (strip) return dragTick();
@@ -240,6 +244,7 @@ function frame(now) {
   const raw = last ? now - last : 16.7, dt = Math.min(.1, raw / 1000); last = now; lastDraw = now;
   const ask = pilot.frame(raw, saved.level === 'auto', cap || (pilot.fps > 75 ? 60 : 0)); if (ask && saved.level === 'auto') tune(ask);
   const live = state === 'race' || state === 'count' || !!race && state === 'done';   // others race on behind your result
+  if (state === 'replay') { play(dt); draw(now, dt * (film.on ? film.pace : 0), true); return; }
   if (live) {
     if (race) { const ms = rooms.net.now() - race.at; if (state === 'count') count = -ms / 1000 + dt; else time = ms - (acc + dt) * 1000; }
     if (state === 'count') { count -= dt; const n = Math.ceil(count); if (n < given && n <= 3) { given = n; if (n > 0) { big(String(n)); sound.beep(440, .18); } else { big('Go!'); sound.beep(880, .4); state = 'race'; if (mode === 'trial') { const v = rolling(); me.vx = Math.sin(me.h) * v; me.vz = Math.cos(me.h) * v; } } } }
@@ -259,25 +264,25 @@ function draw(now, dt, live) {
   cars.forEach((c, i) => {
     const w = c.was, o = models[i]; let dh = c.h - w.h; if (dh > Math.PI) dh -= 6.28318; if (dh < -Math.PI) dh += 6.28318;
     const s = Object.assign(c.see ||= {}, c, { x: mix(w.x, c.x, f), y: mix(w.y, c.y, f), z: mix(w.z, c.z, f), h: w.h + dh * f, see: null, was: null }); s.tilt = c.air ? (c.tilt || 0) * .98 : sample(t, t.slope, c.at) * Math.cos(c.h - t.h[c.i]); c.tilt = s.tilt;
-    o.show(s, live || state === 'menu' ? dt : 0, s.tilt, night, time); o.root.visible = !c.gone && !(c === me && saved.cam === 2 && state !== 'menu');
+    o.show(s, live || state === 'menu' ? dt : 0, s.tilt, night, time); o.root.visible = !c.gone && !(c === me && saved.cam === 2 && state !== 'menu' && state !== 'replay');
     const L = world.lampAt(c.at, c.lat) * night; o.paint.emissive.set(c.k || myPaint()).multiplyScalar(L * .16);
     shadows[i].material.opacity = clamp(.8 - (c.y - s.y) * .3, 0, .8) * (set.shadows ? .55 : 1);
     if (live && !c.gone) {
       const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h); fx.mark(i, s, c.rough > .5 || c.air ? 0 : c.skid > .15 ? .25 + c.skid * .45 : 0);
-      if (state === 'race' && Math.random() < dt * 60 * .7) { const x = s.x - fx0 * 1.5 + fz0 * (Math.random() - .5) * 1.7, z = s.z - fz0 * 1.5 - fx0 * (Math.random() - .5) * 1.7; if (c.skid > .3) fx.puff(x, s.y + .15, z, .55, [.85, .87, .9], .2 * c.skid + .06, 1.1, c.vx * .25, c.vz * .25); if (c.rough > .4 && c.speed > 9) fx.puff(x, s.y + .15, z, .5, t.land === 'pine' ? t.dirt ? [.45, .35, .25] : [.42, .38, .24] : t.land === 'canyon' ? [.72, .45, .28] : [.95, .97, 1], .3, .9, c.vx * .2, c.vz * .2); }
+      if ((state === 'race' || state === 'replay') && Math.random() < dt * 60 * .7) { const x = s.x - fx0 * 1.5 + fz0 * (Math.random() - .5) * 1.7, z = s.z - fz0 * 1.5 - fx0 * (Math.random() - .5) * 1.7; if (c.skid > .3) fx.puff(x, s.y + .15, z, .55, [.85, .87, .9], .2 * c.skid + .06, 1.1, c.vx * .25, c.vz * .25); if (c.rough > .4 && c.speed > 9) fx.puff(x, s.y + .15, z, .5, t.land === 'pine' ? t.dirt ? [.45, .35, .25] : [.42, .38, .24] : t.land === 'canyon' ? [.72, .45, .28] : [.95, .97, 1], .3, .9, c.vx * .2, c.vz * .2); }
       if (cond.wet > .15 && c.speed > 12 && !snowy(t.id) && Math.abs(c.far - me.far) * t.gap < 200 && Math.random() < dt * 60 * (.35 + c.wetness)) { const x = s.x - fx0 * 2 + fz0 * (Math.random() - .5) * 1.9, z = s.z - fz0 * 2 - fx0 * (Math.random() - .5) * 1.9; fx.puff(x, s.y + .3, z, .6 + c.wetness * .5, [.72, .77, .82], (.07 + c.wetness * .16) * Math.min(1, c.speed / 40) * cond.wet, .7, c.vx * .45, c.vz * .45); }
       if (c.hit > .25 && !c.rang) { c.rang = 1; const n = Math.sign(c.lat); fx.sparks(s.x + t.sx[c.i] * n, s.y, s.z + t.sz[c.i] * n, c.vx, c.vz, 4 + c.hit * 14 | 0); if (c === me) sound.bang(c.hit); } else if (c.hit < .1) c.rang = 0;
     }
-    const near = !c.gone && Math.abs(c.far - me.far) * t.gap < 420; if (near && c !== me || c === me && saved.cam !== 2) {
+    const near = !c.gone && Math.abs(c.far - me.far) * t.gap < 420; if (near && c !== me || c === me && (saved.cam !== 2 || state === 'replay')) {
       const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h), spot = (a, b, h, size, r, g, bl, al) => lights.push({ x: s.x + fx0 * a + fz0 * b, y: s.y + h + s.tilt * a, z: s.z + fz0 * a - fx0 * b, size, r, g, b: bl, a: al * (set.glow ? .45 : 1) }), br = c.brake > .1 ? 1 : 0, facing = (camera.position.x - s.x) * fx0 + (camera.position.z - s.z) * fz0;
       if (facing > 0 ? night > .3 : night > .3 || br) for (const b of [.72, -.72]) facing > 0 ? spot(2.2, b, .56, 2.2, 1.6, 1.5, 1.3, night * .5) : spot(-2.32, b, .77, br ? 1.5 : 1, 2.4, .12, .14, .22 + br * .42);
       if (c.boosting) spot(-2.7, 0, .4, 1.9, .5, 1.3, 2.4, .55);
     }
   });
-  const c = me?.see || me;
+  const c = state === 'replay' ? cars[film.who].see : me?.see || me;
   if (c) {
-    if (state === 'menu') showroom(now, c); else moveCam(c, dt);
-    if (ghostModel) { const g = ghostData, on = g && lapNo > 0 && state !== 'menu'; ghostModel.root.visible = !!on; if (on) { const p = g.g.at((time0() / 1000 / DT) / EVERY, drawn), i = Math.round(sampleAt(p.x, p.z)); drawn.y = t.y[mod(i, t.n)]; drawn.speed = 40; if (drawn.done || Math.hypot(p.x - c.x, p.z - c.z) < 1.5) ghostModel.root.visible = false; ghostModel.show(drawn, dt, t.slope[mod(i, t.n)], night, time); } }
+    if (state === 'menu') showroom(now, c); else if (state === 'replay') filmCam(dt); else moveCam(c, dt);
+    if (ghostModel) { const g = ghostData, on = g && lapNo > 0 && state !== 'menu' && state !== 'replay'; ghostModel.root.visible = !!on; if (on) { const p = g.g.at((time0() / 1000 / DT) / EVERY, drawn), i = Math.round(sampleAt(p.x, p.z)); drawn.y = t.y[mod(i, t.n)]; drawn.speed = 40; if (drawn.done || Math.hypot(p.x - c.x, p.z - c.z) < 1.5) ghostModel.root.visible = false; ghostModel.show(drawn, dt, t.slope[mod(i, t.n)], night, time); } }
     const s = sky.sun, r = [40, 46, 62, 74][set.shadows], ahead = state === 'menu' ? 0 : r * .62, texel = r * 2 / s.shadow.mapSize.x; P.set(c.x + Math.sin(c.h) * ahead, c.y, c.z + Math.cos(c.h) * ahead);
     // moved in whole shadow pixels, so edges don't shimmer
     s.target.position.copy(P); s.position.copy(P).addScaledVector(sky.dir, 200); s.updateMatrixWorld(); s.target.updateMatrixWorld(); s.shadow.camera.position.copy(s.position); s.shadow.camera.lookAt(P); s.shadow.camera.updateMatrixWorld(); { const q = P.clone().applyMatrix4(new T.Matrix4().copy(s.shadow.camera.matrixWorld).setPosition(0, 0, 0).invert()), d = new T.Vector3(Math.round(q.x / texel) * texel - q.x, Math.round(q.y / texel) * texel - q.y, 0).applyMatrix4(new T.Matrix4().copy(s.shadow.camera.matrixWorld).setPosition(0, 0, 0)); s.position.add(d); s.target.position.add(d); }
@@ -291,7 +296,7 @@ function draw(now, dt, live) {
   fx.rain(snowy(t.id) ? 0 : cond.rain, [.35, .55, .8, 1][set.scenery], camera.position, ...(live && state !== 'count' && me ? [me.vx, me.vz] : [0, 0]), time, mix(1, .3, night)); sound.rain(live && !snowy(t.id) ? cond.rain : 0);
   fx.update(live || state === 'menu' ? dt : 0, camera.position, lights, t.land === 'aurora' && (set.scenery > 0 || cond.rain > .1), mix(.95, .3, night), snowy(t.id) ? cond.rain : 0);
   gfx.render(scene, camera, state === 'race' && me ? clamp((me.speed - 48) / 30, 0, 1) + (me.boosting ? .7 : 0) : 0);
-  if (me) sound.drive(me, saved.sound && live && state !== 'done'); if (live) hud();
+  if (me) sound.drive(state === 'replay' ? { ...cars[film.who], speed: cars[film.who].speed * film.pace } : me, saved.sound && live && state !== 'done'); if (live && state !== 'replay') hud();
   if (saved.fps) { const x = $('#fps'), s = `${pilot.fps} fps, ${set === null ? '' : NAMES[Math.max(0, index())]}, ${view.width} x ${view.height}`; x.hidden = false; if (x.textContent !== s) x.textContent = s; } else $('#fps').hidden = true;
 }
 // Names over the other cars, smaller the further they are
@@ -300,6 +305,51 @@ function nameTags() {
 }
 const time0 = () => time - lapStart + (state === 'race' ? acc * 1000 : 0), ghostSpot = { at: 0, i: 0 }; let ghostNear = -1;
 function sampleAt(x, z) { locate(t, x, z, ghostNear, ghostSpot, 30); ghostNear = ghostSpot.at; if ((t.x[ghostSpot.i] - x) ** 2 + (t.z[ghostSpot.i] - z) ** 2 > 900) ghostNear = -1; return ghostSpot.at; }
+
+// ---------- the replay ----------
+const film = { at: 0, on: true, pace: 1, who: 0, view: 'film', crew: null, kept: null };
+function replay() {
+  film.kept = { time, cars: cars.map(c => ({ ...c })) }; Object.assign(film, { at: 0, on: true, pace: 1, who: cars.indexOf(me), view: 'film', crew: makeCrew(t, world.heightAt) }); state = 'replay'; fx.clear(); root.classList.add('film'); $('#hud').hidden = true; $('#big').classList.remove('pop');
+  const bar = $('#film'), range = el('input'), b = (text, f, label) => { const x = button(text, 'quiet', () => f(x), label); return x; }, names = { film: 'Film', chase: 'Chase', car: 'Bonnet' };
+  range.type = 'range'; range.min = 0; range.max = tape.secs; range.step = .05; range.value = 0; range.setAttribute('aria-label', 'Where in the race'); range.addEventListener('input', () => { film.at = Number(range.value); film.crew.cut(); fx.clear(); cam.snap = true; film.moved = true; }); film.range = range;
+  const go = b('Pause', () => { if (film.at >= tape.secs) film.at = 0; film.on = !film.on; go.textContent = film.on ? 'Pause' : 'Play'; }); film.go = go;
+  const who = b(cars[film.who].name, x => { do film.who = (film.who + 1) % cars.length; while (cars[film.who].gone); x.textContent = cars[film.who].name; film.crew.cut(); cam.snap = true; }, 'Follow another car');
+  bar.replaceChildren(range, go, b('Speed 1x', x => { film.pace = { 1: .5, .5: .25, .25: 2, 2: 1 }[film.pace]; x.textContent = `Speed ${film.pace}x`; }), b('Film', x => { film.view = { film: 'chase', chase: 'car', car: 'film' }[film.view]; x.textContent = names[film.view]; film.crew.cut(); cam.snap = true; }, 'Change the camera'), ...(cars.length > 1 ? [who] : []), b('Done', endReplay)); bar.hidden = false; menu(); leave = endReplay; last = 0; pilot.pause();
+}
+function endReplay() { $('#film').hidden = true; root.classList.remove('film'); film.kept.cars.forEach((c, i) => Object.assign(cars[i], c)); time = film.kept.time; fx.clear(); $('#hud').hidden = false; cam.snap = true; results(); }
+function play(dt) {
+  if (film.on) film.at += dt * film.pace; if (film.at >= tape.secs && film.on) { film.at = tape.secs; film.on = false; film.go.textContent = 'Again'; }
+  cars.forEach((c, i) => { const w = tape.pose(t, i, film.at, c); w.was.x = c.x; w.was.y = c.y; w.was.z = c.z; w.was.h = c.h; }); if (film.on) film.range.value = film.at; acc = 0;
+  if (Math.abs(time - film.at * 1000) > 250) { time = film.at * 1000; weather(); }
+}
+function filmCam(dt) {
+  const c = cars[film.who].see; if (film.view !== 'film') { const was = saved.cam; saved.cam = film.view === 'car' ? 2 : 0; models[film.who].root.visible = film.view !== 'car'; moveCam(c, dt); saved.cam = was; return; }
+  const e = film.crew.film(c, film.at, dt); camera.position.set(e.x, e.y, e.z); camera.lookAt(e.tx, e.ty, e.tz); const f = innerHeight > innerWidth ? Math.min(80, e.fov * 1.4) : e.fov; if (Math.abs(camera.fov - f) > .02) { camera.fov = f; camera.updateProjectionMatrix(); }
+}
+
+// ---------- links to share ----------
+const linkTo = code => `${location.hostname === 'localhost' ? location.origin : 'https://neoragdoll.co.uk'}/race/${code}`;
+async function sendLink(thing, words, b) {   // keeps it on the server, then opens the share sheet or copies the link
+  b.disabled = true; const old = b.textContent; b.textContent = 'Making a link...'; let url;
+  try { const r = await fetch('/api/race', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...thing, name: saved.name || '' }) }), out = await r.json().catch(() => ({})); if (!r.ok) throw Error(out.error || 'Sharing isn’t working right now.'); url = linkTo(out.code); } catch (e) { note(e instanceof TypeError ? 'Can’t reach the server. Check your internet.' : e.message); b.disabled = false; b.textContent = old; return; }
+  b.disabled = false; b.textContent = 'Share the link'; const row = el('p', 'mid hint link', url.replace('https://', '')); if (!b.nextSibling?.classList?.contains('link')) b.after(row); else b.nextSibling.textContent = row.textContent;
+  const copy = async () => { try { await navigator.clipboard.writeText(url); note('Link copied'); } catch { note('Hold the link below the button to copy it'); } };
+  const fresh1 = b.cloneNode(true); b.replaceWith(fresh1); fresh1.addEventListener('click', async () => { if (touching && navigator.share) { try { await navigator.share({ title: 'NEO Racing', text: words, url }); } catch (e) { if (e.name !== 'AbortError') copy(); } } else copy(); }); copy(); return url;
+}
+const challenge = () => { const g = saved.ghost[t.id], ms = saved.best[t.id]; if (!g || !ms) return null; const b = button('Challenge a friend', 'quiet', () => sendLink({ kind: 'ghost', track: t.id, score: ms, ghost: g, car: mine().car, paint: myPaint() }, `Beat my ${clock(ms)} on ${defOf(t.id).name} in NEO Racing`, b)); return b; };
+async function opened(code) {   // somebody's link
+  let d; try { const r = await fetch('/api/race?code=' + encodeURIComponent(code)); d = await r.json(); if (!r.ok) throw Error(d.error); const good = cleanShare(d); if (!good) throw Error('That link isn’t right.'); d = { ...good, name: String(d.name || 'A friend').slice(0, 16), code }; } catch (e) { note(e instanceof TypeError ? 'Can’t reach the server. Check your internet.' : e.message); return; }
+  if (d.kind === 'ghost') duelBox(d);
+}
+async function duelBox(d) {
+  if (/^d\d/.test(d.track)) daily(d.track.slice(1)); const D = defOf(d.track); if (!D) return note('That track isn’t here any more.'); if (where() !== d.track) { course = d.track; return home(() => duelBox(d)); }
+  const pic = el('canvas', 'pic'); outline(pic, d.track, 200, 150, 5, '#ffffff', '#0000');
+  menu('home', head(`${d.name} challenges you`, homeBox), pic, el('p', 'mid', D.name), el('p', 'sum', clock(d.score)), el('p', 'mid hint', 'Race against the ghost of this lap. Lap after lap, until you beat it.'), button('Race the ghost', 'go', () => begin('trial', null, { kind: 'duel', track: d.track, laps: 0, rules: D.rules || PLAIN, seed: D.seed, duel: d }))); leave = homeBox;
+}
+function duelResults() {
+  const d = ev.duel, best = lapTimes.length ? Math.min(...lapTimes) : 0, won = best && best < d.score, gap = Math.abs(best - d.score) / 1000, row = el('div', 'row'), back = won && challenge(); if (back) back.textContent = 'Send yours back'; row.append(button('Main menu', 'quiet', () => home()));
+  menu('dim', head(won ? `You beat ${d.name}!` : `${d.name} is still ahead`), el('p', 'sum', best ? clock(best) : 'No lap yet'), el('p', 'mid hint', best ? `${gap.toFixed(3)}s ${won ? 'quicker than' : 'behind'} ${d.name}’s ${clock(d.score)}` : `${d.name}’s lap is ${clock(d.score)}`), won ? earned(150) : null, back || null, button('Drive again', 'go', () => begin('trial', null, ev)), row);
+}
 
 // ---------- what the screen says ----------
 const said = {}; const say = (sel, v) => { if (said[sel] !== v) { said[sel] = v; $(sel).textContent = v; } };
@@ -372,7 +422,7 @@ function eventResults() {
   }
   if (ev.kind === 'daily') {
     const best = lapTimes.length ? Math.min(...lapTimes) : 0, n = best ? medal(best, ev.goals) : 0, pay = award(t.id, n, 0);
-    menu('dim', head(n ? `${MEDALS[n]} medal` : 'Daily track'), el('p', 'sum', best ? clock(best) : 'No lap yet'), goals(ev.goals, clock), pay, fresh ? saveForm() : saved.best[t.id] ? el('p', 'mid hint', `Your best is ${clock(saved.best[t.id])}`) : null, button('Drive again', 'go', again), row); return;
+    menu('dim', head(n ? `${MEDALS[n]} medal` : 'Daily track'), el('p', 'sum', best ? clock(best) : 'No lap yet'), goals(ev.goals, clock), pay, fresh ? saveForm() : saved.best[t.id] ? el('p', 'mid hint', `Your best is ${clock(saved.best[t.id])}`) : null, challenge(), button('Drive again', 'go', again), row); return;
   }
   row.lastChild.remove();
   if (ev.kind === 'drag') {
@@ -445,8 +495,12 @@ function onlineResults() {
   const at = ranks().indexOf(me) + 1; table1 = el('table'); menu('dim', head(!me.done ? 'Time’s up' : at === 1 ? 'You win!' : `You came ${NTH[at - 1]}`), table1, lapTimes.length ? el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`) : null, earned(me.done ? 100 + 60 * ranks().slice(at).filter(c => !c.left).length : 0), button('Back to the room', 'go', () => home(rooms.lobby))); onlineRows();
 }
 function results() {
+  shownResults(); const box = $('.box'), n = box.querySelector('.go'); if (tape && tape.secs > 4 && (!race || race.final)) { const b = button('Watch the replay', 'quiet', replay); if (n) n.after(b); else box.append(b); }
+}
+function shownResults() {
   state = 'done'; over = 0; if (race) return onlineResults(); over = 0; sound.drive({}, false); const row = el('div', 'row'); row.append(button('Main menu', 'quiet', home));
   if (cup) return cupResults();
+  if (ev?.duel) return duelResults();
   if (ev) return eventResults();
   if (mode === 'race') {
     row.prepend(button('Leaderboard', 'quiet', () => scores(results, board()))); const all = ranks(), at = all.indexOf(me) + 1, table = el('table'); let last0 = 0; all.forEach((c, i) => { const tr = table.insertRow(); if (c === me) tr.className = 'me'; const ms = c.done || Math.max(last0 + 300, time + (laps * t.n - c.far) * t.gap / 42 * 1000); last0 = ms; for (const v of [i + 1, c.name, clock(ms)]) tr.append(el('td', '', String(v))); });
@@ -454,7 +508,7 @@ function results() {
   }
   const best = lapTimes.length ? Math.min(...lapTimes) : 0, table = el('table'); lapTimes.slice(-8).forEach((ms, i) => { const tr = table.insertRow(); if (ms === best) tr.className = 'me'; for (const v of [Math.max(0, lapTimes.length - 8) + i + 1, 'Lap', clock(ms)]) tr.append(el('td', '', String(v))); });
   row.prepend(button('Leaderboard', 'quiet', () => scores(results, board()))); const rows = el('div', 'rows'); rows.append(table);
-  menu('dim', head(TRACKS[t.id].name), el('p', 'sum', clock(best)), fresh ? saveForm() : el('p', 'mid hint', `Your best is ${clock(saved.best[t.id] || best)}`), rows, button('Drive again', 'go', () => begin('trial')), row);
+  menu('dim', head(TRACKS[t.id].name), el('p', 'sum', clock(best)), fresh ? saveForm() : el('p', 'mid hint', `Your best is ${clock(saved.best[t.id] || best)}`), rows, challenge(), button('Drive again', 'go', () => begin('trial')), row);
 }
 function saveForm() {
   const box = el('div', 'fine'), form = el('form', 'save'), name = el('input'), go = el('button', 'quiet', mode === 'drift' ? 'Save score' : 'Save time'), say = el('p', 'mid hint', 'A new best. Put it on the leaderboard?'), mine = fresh, pass = token, on = board(); go.type = 'submit'; name.maxLength = 16; name.placeholder = 'Your name'; name.autocomplete = 'nickname'; name.spellcheck = false; name.setAttribute('aria-label', 'Your name for the leaderboard'); name.value = saved.name || read('neo-games').name || read('neo-speed').name || ''; say.setAttribute('role', 'status'); form.append(name, go); box.append(say, form);
@@ -493,11 +547,11 @@ const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note,
 view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'load'; $('#load').classList.remove('off'); $('#load span').textContent = 'The graphics stopped. Reload the page to carry on.'; });
 sound.set(saved.sound); applyGfx();
 // For the tests: look inside, drive by itself, pick a moment
-window.neoRacing = { rooms, get cond() { return cond; }, get rules() { return rules; }, set clock(v) { time = v; weather(); }, get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, get slip() { return slip; }, get strip() { return strip; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
+window.neoRacing = { rooms, get cond() { return cond; }, get rules() { return rules; }, set clock(v) { time = v; weather(); }, get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, replay, film, get tape() { return tape; }, get slip() { return slip; }, get strip() { return strip; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
 document.fonts.load('16px "NEO Pixel 8"').catch(() => {}).then(() => home()).then(() => {
   requestAnimationFrame(frame);
   // An invite link, or a page that was reloaded while in a room
-  const link = new URLSearchParams(location.search), code = (link.get('room') || '').toUpperCase(); if (code) { link.delete('room'); history.replaceState(null, '', location.pathname + (String(link) && '?' + link)); }
-  if (code || rooms.net.seat) rooms.start(code);
+  const link = new URLSearchParams(location.search), code = (link.get('room') || '').toUpperCase(), gift = link.get('share'); if (code || gift) { link.delete('room'); link.delete('share'); history.replaceState(null, '', location.pathname + (String(link) && '?' + link)); }
+  if (gift) opened(gift); else if (code || rooms.net.seat) rooms.start(code);
   rooms.check().then(up => { if (!up && code) { rooms.stop(); note('Online rooms can’t be reached right now.'); } });
 }).catch(e => { console.error(e); $('#load span').textContent = 'Something went wrong while building the track. Try reloading.'; });
