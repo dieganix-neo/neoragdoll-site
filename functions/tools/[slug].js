@@ -49,7 +49,7 @@ export async function onRequestGet({ request, params, env }) {
   if (params.slug !== slug) return Response.redirect(new URL('/tools/' + slug + url.search, url), 301);
   const page = await env.ASSETS.fetch(new URL('/tools', url));
   const [name, description] = tool;
-  const title = `${name} · NEO Tools`;
+  const title = `${name} · All Apps · NEO`;
   const canonical = `https://neoragdoll.co.uk/tools/${slug}`;
   const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value); } });
   return new HTMLRewriter()

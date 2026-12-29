@@ -1,14 +1,14 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229011218';
-import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229011218';
-import { DT, makeCar, step, bump, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229011218';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229011218';
-import { makeSky } from '/racing/sky.js?v=20261229011218';
-import { makeModel } from '/racing/model.js?v=20261229011218';
-import { makeFx } from '/racing/fx.js?v=20261229011218';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229011218';
-import { sound } from '/racing/sound.js?v=20261229011218';
+import * as T from '/vendor/three-racing.js?v=20261229011448';
+import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229011448';
+import { DT, makeCar, step, bump, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229011448';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229011448';
+import { makeSky } from '/racing/sky.js?v=20261229011448';
+import { makeModel } from '/racing/model.js?v=20261229011448';
+import { makeFx } from '/racing/fx.js?v=20261229011448';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229011448';
+import { sound } from '/racing/sound.js?v=20261229011448';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -269,7 +269,7 @@ async function home() {
   state = 'load'; menu(); $('#hud').hidden = true; $('#big').classList.remove('pop'); sound.drive({}, false); await loadTrack(); clearCars(); fx.clear(); me = addCar(4, 0, PAINTS[saved.paint]); state = 'menu'; last = 0; pilot.pause(); homeBox();
 }
 function homeBox() {
-  const top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to Tools'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
+  const top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to All Apps'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
   const tracks = el('div', 'tracks'); for (const [id, d] of Object.entries(TRACKS)) { const b = button('', '', async () => { if (saved.track === id) return; saved.track = id; save(); await home(); }, `${d.name}. ${d.about}`), c = el('canvas'); outline(c, id, 104, 88, 4, '#ffffff', '#0000'); b.setAttribute('aria-pressed', id === saved.track); b.append(c, el('b', '', d.name), el('span', '', saved.best[id] ? clock(saved.best[id]) : 'No time yet')); tracks.append(b); }
   const paints = el('div', 'paints'); PAINTS.forEach((k, i) => { const b = button('', '', () => { saved.paint = i; save(); for (const x of paints.children) x.setAttribute('aria-pressed', x === b); models[0]?.paint.color.set(k); }, ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'][i]); b.style.setProperty('--k', k); b.setAttribute('aria-pressed', i === saved.paint); paints.append(b); });
   const more = el('div', 'fine'), fill = () => more.replaceChildren(...(saved.mode === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5']], saved.laps, v => { saved.laps = v; save(); }))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')]));
