@@ -84,6 +84,11 @@ vec3 sea(vec3 p, float h, float lit) {
   q = mix(q, skyAt(r) * .9, f);
   float rough = mix(.006, .0012, near), g = max(dot(r, sunDir), 0.); q += sunCol * lit * (pow(g, mix(260., 900., near)) * 9. + pow(g, 40.) * .22) * (.15 + f);
   float shore = smoothstep(-1.5, -.05, h), wave = texture(noise, p.xz / 47. + vec2(0, time * .012)).b; q = mix(q, vec3(.85) * (sunCol * lit * .3 + amb), smoothstep(.62, .75, shore * .55 + wave * .6 * step(.02, shore)) * .8);
+#if DETAIL > 0
+  // Waves that roll in at the beach, and white tops further out
+  if (h > -5.) { float w2 = texture(noise, p.xz / 90.).b, roll = sin(h * 3.1 - time * .9 + w2 * 9.), lace = texture(noise, p.xz / 5.3 + time * .01).b; q = mix(q, vec3(.9) * (sunCol * lit * .3 + amb), smoothstep(.8, .98, roll) * smoothstep(-5., -1., h) * smoothstep(.36, .56, lace) * .85 * exp(-d / 5200.)); }
+  else { float far_ = exp(-d / 2600.), k = texture(noise, p.xz / 19. - time * vec2(.018, .01)).b * .6 + texture(noise, p.zx / 143. + time * .004).b * .5; q = mix(q, vec3(.9) * (sunCol * lit * .3 + amb), smoothstep(.71, .84, k) * far_ * .5); }
+#endif
   return q;
 }
 void main() {
@@ -131,7 +136,7 @@ void main() {
 #endif
   q = mix(q, beach, sand);
   {
-    float rock = smoothstep(.17, .30, steep + (a.b - .5) * .09 + (b.b - .5) * .08); vec3 stone = mix(vec3(.17, .155, .14), vec3(.30, .28, .25), b.b) * (.62 + .30 * smoothstep(.3, .7, a.b) + .22 * smoothstep(.45, .55, fract(h / 46. + b.b * 1.3)) + .5 * (c.b - .5));
+    float rock = smoothstep(.17, .30, steep + (a.b - .5) * .09 + (b.b - .5) * .08); vec3 stone = mix(vec3(.17, .155, .14), vec3(.30, .28, .25), b.b) * (.62 + .30 * smoothstep(.3, .7, a.b) + .22 * smoothstep(.45, .55, fract((h + dot(pos.xz, vec2(.11, .07))) / 46. + b.b * 1.3 + c.b * 2.4)) + .5 * (c.b - .5));
 #if DETAIL > 0
     { vec4 s1 = mix(texture(noise, pos.xz / 7.), mix(texture(noise, pos.xy / vec2(7., 4.6)), texture(noise, pos.zy / vec2(7., 4.6)), smoothstep(-.12, .12, abs(n.x) - abs(n.z))), smoothstep(.12, .3, steep)); float layer = fract(h / 9.5 + b.b * 2.2 + s1.b * .35), crack = smoothstep(.055, .0, abs(s1.b - .5)) * fair + smoothstep(.03, 0., abs(a.b - .5)) * mid * .7;
       stone *= (.86 + .2 * smoothstep(.0, .2, layer) * smoothstep(1., .75, layer)) * (1. + (s1.b - .5) * .8 * mix(.35, 1., fair)); stone = mix(stone, stone * vec3(1.22, .98, .74), smoothstep(.52, .7, c.b + (a.b - .5) * .3) * .6); stone *= 1. - crack * .55; stone = mix(stone, vec3(.085, .105, .034), smoothstep(.55, .68, b.b + (s1.b - .5) * .5) * smoothstep(620., 300., h) * smoothstep(.62, .3, steep) * .7);
@@ -211,13 +216,89 @@ void main() {
   colour = vec4(top, 0, 0, 1);
 }`;
 
+// ---------------------------------------------------------------- the paint of the planes, by the number in PAINT (fleet.js). p and n are the plane's own: x right, y up, -z ahead
+const LIVERY = `
+uniform sampler2D marks;
+float rbox(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+/** The name of a plane on both sides: at z, y, in a box of this size. */
+float named(int id, vec3 p, vec2 at, vec2 size) { vec2 u = vec2((at.x - p.z) * sign(p.x), at.y - p.y) / size + .5; if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return 0.; return texture(marks, vec2(u.x, (u.y + float(id)) / 16.)).r; }
+vec4 gem(vec2 u) { return abs(u.x - .5) > .5 || abs(u.y - .5) > .5 ? vec4(0) : texture(marks, vec2(u.x * .25, .625 + u.y * .25)); }
+float seam(float x, float w) { return smoothstep(.006 + w * 1.2, .002 + w * .2, abs(x)) * min(1., .009 / w); }
+vec3 livery(int id, bool wing, vec3 p, vec3 n, inout float gloss, inout vec3 glow, inout vec3 N) {
+  const vec3 WHITE = vec3(.76, .78, .81), RED = vec3(.68, .008, .014), INK = vec3(.010, .015, .045), GOLD = vec3(.83, .43, .012), PANE = vec3(.012, .022, .032);
+  float w = max(length(vec2(fwidth(p.y), fwidth(p.z))), .0008), ax = abs(p.x), wx = max(fwidth(p.x), .0008) + w, big = id > 6 ? 1. : 0.; bool stand = abs(n.x) > .75; vec3 c = WHITE; vec4 t = texture(noise, (wing && !stand ? p.xz : p.zy) / (id > 6 ? 9. : 3.7) + float(id) * .13);
+  #define ON(d) (1. - smoothstep(-w, w, d))
+  #define ONX(d) (1. - smoothstep(-wx, wx, d))
+  #define HOLE(d) if (d < 0.) discard; trim = min(trim, d);
+  float trim = 9.;                                       // how far to the nearest window
+  if (wing) {
+    bool fin = stand && ax < 1.6 || id == 4 && stand;
+    if (id == 0) { if (fin) { c = mix(RED, WHITE, ON(abs(p.y - .62 - (p.z - 3.6) * .42) - .05)); c = mix(c, INK, ON(p.y - .5 - (p.z - 3.6) * .42 + .0)); } else if (ax > 2.) { c = mix(WHITE, RED, ONX(4.55 + p.z * .35 - ax)); c = mix(c, INK, ONX(abs(ax - 4.42 - p.z * .35) - .04)); } else if (p.z > 3.) c = mix(WHITE, RED, ONX(1.28 - ax)); }
+    else if (id == 1) { if (fin) { vec2 k = floor(vec2(p.z, p.y) / .165); c = mix(WHITE, INK, mod(k.x + k.y, 2.)); c = mix(c, RED, ON(.62 - p.y)); } else if (p.z > 2.3) c = mix(RED, WHITE, step(.5, fract(ax / .5))); else if (n.y > 0.) { float a = atan(p.z + 1.5, ax + .1) * 7.; float e = fwidth(a) + .001; c = mix(RED, WHITE, smoothstep(-e, e, sin(a * 3.1416 / 1.05) * .5)); c = mix(c, INK, ONX(3.55 - ax)); } else { vec2 k = floor(p.xz / .42); c = mix(WHITE, INK, mod(k.x + k.y, 2.)); } }
+    else if (id == 2) { if (fin) { c = mix(GOLD, WHITE, ON(abs(p.y - 1.28 - (p.z - 4.4) * .3) - .07)); c = mix(c, INK, ON(p.y - 1.13 - (p.z - 4.4) * .3)); } else if (p.z < 3.) { c = mix(GOLD, WHITE, ONX(ax - 6.2)); c = mix(c, INK, ONX(abs(ax - 6.12) - .06)); } else c = mix(GOLD, WHITE, ONX(ax - 1.9)); }
+    else if (id == 3) { if (fin) c = mix(WHITE, RED, ON(.55 - p.y)); else c = mix(RED, WHITE, ONX(ax - (p.z > 3. ? 1.05 : 7.5))); }
+    else if (id == 4) { c = mix(vec3(.012, .11, .50), WHITE, stand && ax < 1. ? ON(abs(p.y - 1.25 - (p.z - 6.6) * .5) - .1) : 0.); if (!stand) c = WHITE; }
+    else if (id == 5) { if (fin) { c = mix(RED, WHITE, ON(abs(p.y - 1.15 - (p.z - 3.8) * .32) - .07)); vec4 g = gem(vec2((p.z - 4.62) * -sign(p.x) + .27, 1.86 - p.y + .08) / .5); c = mix(c, WHITE * (.45 + .55 * g.g), g.r); } else if (p.z < 3.7) { float k = ax * .62 - p.z; c = mix(WHITE, RED, 1. - ONX(ax - 3.35 + p.z * .28)); c = mix(c, INK, ONX(abs(ax - 3.24 + p.z * .28) - .05)); } else c = mix(WHITE, RED, ONX(1.45 - ax)); }
+    else if (id == 6) { vec4 s = texture(noise, p.xz / 13. + .37); c = mix(vec3(.27, .30, .345), vec3(.40, .435, .48), smoothstep(.47, .53, s.b)); if (stand) { c = mix(c, RED, ON(abs(p.y - 2.12) - .07)); vec4 g = gem(vec2((p.z - 5.35) * -sign(p.x) + .3, 1.75 - p.y) / .6); c = mix(c, RED * (.4 + .8 * g.g), g.r); } else if (n.y > 0. && p.z < 4.) { vec4 g = gem(vec2(p.x - 3.1 * sign(p.x) + .45, p.z - 2.15 + .45) / .9); c = mix(c, RED * (.4 + .8 * g.g), g.r); } c = mix(c, c * .62, smoothstep(.12, .0, p.z - (.15 + ax * .74) + 1.2) * step(1.2, ax) * step(p.z, 4.)); gloss = .3; }
+    else if (id == 7) { c = vec3(.52, .55, .60); if (stand && ax < 1.) { float k = p.y - 1.9 - (p.z - 13.) * .12; c = mix(WHITE, RED, ON(2.3 + sin((p.z - 11.) * .34) * .9 - p.y)); vec4 g = gem(vec2((p.z - 16.15) * -sign(p.x) + 1.15, 6.2 - p.y) / 2.3); c = mix(c, WHITE * (.35 + .65 * g.g), g.r); } else if (stand || ax > 16.4) c = mix(RED, WHITE, 0.); else if (p.z < 10.) { c = mix(c, vec3(.60, .63, .67), smoothstep(.0, .1, sin(ax * 2.1) * .5)); c = mix(c, vec3(.64, .66, .70), smoothstep(.22, .18, abs(p.z + 4.2 - ax * .62 - .0)) * step(2., ax)); } }
+    else if (id == 8) { vec4 s = texture(noise, p.xz / 21. + .2); c = mix(vec3(.115, .15, .092), vec3(.19, .205, .125), smoothstep(.47, .52, s.b)); c = mix(c, vec3(.10, .085, .06), smoothstep(.6, .64, texture(noise, p.zx / 27.).b)); if (n.y < -.3) c = vec3(.27, .31, .29); if (stand && ax < 1.) { vec4 g = gem(vec2((p.z - 12.7) * -sign(p.x) + .8, 6.6 - p.y) / 1.6); c = mix(c, vec3(.5) * (.4 + .6 * g.g), g.r); } gloss = .22; }
+  } else {
+    // Bodies
+    if (id == 0) {
+      float y = p.y - .34 * smoothstep(1., 4.7, p.z) + .05 * smoothstep(-1., -2.4, p.z); c = mix(WHITE, RED, ON(y + .1)); c = mix(c, INK, ON(abs(y + .06) - .022)); c = mix(c, RED, ON(abs(y - .03) - .014));
+      HOLE(max(.5 - p.y + smoothstep(-.7, -1.12, p.z) * .0, rbox(vec2(p.z + .76, p.y - .72 - (p.z + .76) * .62), vec2(.30, .235), .06)))
+      if (ax > .3) { HOLE(rbox(vec2(p.z + .02, p.y - .69), vec2(.31, .215), .07)) HOLE(rbox(vec2(p.z - .7, p.y - .67), vec2(.30 , .19), .1)) }
+      c = mix(c, INK, named(0, p, vec2(2.75, .22 + .0), vec2(1.3, .24)) * step(.05, ax)); c *= 1. - .5 * seam(rbox(vec2(p.z - .0, p.y - .15), vec2(.42, .74), .1), w) * step(.3, ax);
+    } else if (id == 1) {
+      c = mix(WHITE, RED, ON(p.y - .1 - (p.z + 1.) * .09)); c = mix(c, RED, ON(p.z + 1.72)); c = mix(c, INK, ON(abs(p.y - .13 - (p.z + 1.) * .09) - .025) * step(-1.7, p.z)); vec2 k = floor(vec2(p.z, p.y) / .13); c = mix(c, mix(WHITE, INK, mod(k.x + k.y, 2.)), ON(abs(p.z + 1.6) - .13)); c = mix(c, INK, ON(p.y + .33)); c = mix(c, WHITE, named(1, p, vec2(2.05, -.02), vec2(1.1, .2))); if (p.y > .2 && length(vec2((p.z - .55) / 1.25, p.x / .33)) < 1.) discard;
+    } else if (id == 2) {
+      float y = p.y - .55 * smoothstep(1.4, 6., p.z); c = mix(WHITE, GOLD, ON(y + .1)); c = mix(c, INK, ON(abs(y - .0) - .09)); c = mix(c, GOLD, ON(abs(y - .15) - .018)); c = mix(c, INK, ON(abs(p.z + 3.55) - .06));
+      HOLE(max(.78 - p.y, rbox(vec2(p.z + 1.99, p.y - 1.02 - (p.z + 1.99) * .8), vec2(.3, .29), .06))) if (ax > .35) { HOLE(rbox(vec2(p.z + 1.12, p.y - .88), vec2(.36, .24), .08)) HOLE(rbox(vec2(p.z + .18, p.y - .88), vec2(.36, .24), .08)) HOLE(rbox(vec2(p.z - .78, p.y - .88), vec2(.36, .24), .12)) }
+      c = mix(c, INK, named(2, p, vec2(3.4, .72), vec2(1.7, .3))); c *= 1. - .5 * seam(rbox(vec2(p.z + 1.1, p.y - .22), vec2(.46, .9), .1), w) * step(.35, ax);
+    } else if (id == 3) { c = mix(WHITE, RED, ON(p.y + .2 - .06 * p.z * step(0., p.z))); c = mix(c, INK, ON(abs(p.y + .185 - .06 * p.z * step(0., p.z)) - .008)); c = mix(c, RED, named(3, p, vec2(1.9, .1), vec2(1.1, .16))); if (p.y > .0 && length(vec2((p.z + 1.4) / 1.22, p.x / .27)) < 1.) discard; gloss = .75; }
+    else if (id == 4) {
+      vec3 BLUE = vec3(.012, .11, .50); float s = p.y + .15 - (p.z + .6) * .34; c = mix(BLUE, WHITE, ON(abs(s) - .13)); c = mix(c, INK, ON(p.y + .62)); c = mix(c, WHITE, ON(abs(s - .24) - .025));
+      if (p.y < 1.02) { float post = min(abs(ax - .0), 9.); HOLE(max(max(.045 - ax, -.3 - p.y + ax * .1), p.z + 1.27)) HOLE(max(max(.16 - ax, p.y + .46), rbox(vec2(p.z + 2.3, p.y + .68), vec2(.36, .2), .08))) if (ax > .5) { HOLE(rbox(vec2(p.z + .62, p.y - .3), vec2(.5, .42), .14)) HOLE(rbox(vec2(p.z - .42, p.y - .34), vec2(.34, .34), .12)) } }
+      c = mix(c, WHITE, named(4, p, vec2(4.4, .66), vec2(1.5, .24))); c *= 1. - .5 * seam(rbox(vec2(p.z + .62, p.y + .1), vec2(.6, .88), .16), w) * step(.5, ax); c = mix(c, vec3(.02), smoothstep(.5, 0., distance(vec2(p.z, p.y), vec2(2.5, 1.25))) * .5);
+    } else if (id == 5) {
+      float s = p.y + .06 - (p.z + 1.5) * .045; c = mix(WHITE, RED, ON(s)); c = mix(c, INK, ON(s + .28)); c = mix(c, WHITE, ON(abs(s + .27) - .016)); c = mix(c, INK, ON(max(p.z + 3.8, .3 - p.y - (p.z + 4.) * .1)) * step(-5.3, p.z)); c = mix(c, RED, ON(p.z + 5.35)); c = mix(c, WHITE, ON(abs(p.z + 5.28) - .05));
+      c = mix(c, INK, named(5, p, vec2(-4.35, .02), vec2(.8, .22))); if (p.y > .3 && p.z < -.35 && length(vec2((p.z + 1.7) / 1.95, p.x / .4)) < 1.) discard; c = mix(c, vec3(.1), smoothstep(4.2, 5.4, p.z) * .6); if (p.z > 4.6) gloss = .3;
+    } else if (id == 6) {
+      vec4 s = texture(noise, p.xz / 13. + .37); c = mix(vec3(.27, .30, .345), vec3(.40, .435, .48), smoothstep(.47, .53, s.b)); c = mix(c, vec3(.46, .49, .53), smoothstep(-.3, -.5, p.y)); c = mix(c, vec3(.085, .095, .115), ON(p.z + 6.55)); c = mix(c, vec3(.06), ON(max(max(p.z + 4.6, .36 - p.y - (p.z + 4.6) * -.06), -p.z - 6.5))); c = mix(c, RED, ON(abs(p.z + 6.4) - .05)); c = mix(c, vec3(.05), named(6, p, vec2(-5.3, .06), vec2(1.2, .3)));
+      { vec4 g = gem(vec2((p.z + 1.7) * -sign(p.x) + .3, .12 - p.y + .1) / .6 + vec2(0., .2)); c = mix(c, RED * (.4 + .8 * g.g), g.r * step(1.1, ax)); } if (p.y > .3 && p.z < -2.05 && length(vec2((p.z + 3.55) / 1.72, p.x / .44)) < 1.) discard; c = mix(c, vec3(.16, .15, .15), smoothstep(5.2, 6.4, p.z) * .75); gloss = .3;
+    } else if (id == 7) {
+      float y = p.y - 1.5 * smoothstep(9., 17., p.z); c = mix(WHITE, RED, ON(y + .78 + .3 * smoothstep(-13., -18., p.z) * 0.)); c = mix(c, INK, ON(y + 1.12)); c = mix(c, vec3(.78, .55, .2), ON(abs(y + .74) - .035)); c = mix(c, RED, ON(12.2 - p.z + (p.y - 1.) * 1.6)); c = mix(c, WHITE, ON(abs(12.0 - p.z + (p.y - 1.) * 1.6) - .16));
+      if (ax < 4.) {
+        c = mix(c, RED, named(7, p, vec2(-7.2, 1.27), vec2(7.6, .56)) * step(.3, ax));
+        float bay = .56, k = (p.z + 11.7) / bay, i = floor(k), door = min(min(abs(p.z + 12.7), abs(p.z - 11.5)), abs(p.z + 1.)); float row = step(0., k) * step(k, 40.) * step(.62, door); vec2 u = vec2((fract(k) - .5) * bay, p.y - .58); float r = rbox(u, vec2(.125, .19), .09) , here = row * step(1.2, ax); c = mix(c, vec3(.55, .57, .6), here * ON(r - .03)); float g = here * ON(r); float shut = step(.72, hash(vec2(i, sign(p.x)))); vec3 in_ = mix(PANE, vec3(.5, .49, .46), shut * step(-.02, u.y)); c = mix(c, in_, g); gloss = mix(gloss, .95, g * (1. - shut)); glow += vec3(1., .72, .42) * g * night * .9 * (1. - shut * .8);
+        float d7 = min(rbox(vec2(p.z + 12.7, p.y - .3), vec2(.43, .98), .16), rbox(vec2(p.z - 11.5, p.y - .45), vec2(.4, .9), .16)), e7 = rbox(vec2(p.z + 1., p.y - .55), vec2(.3, .5), .1); c *= 1. - .55 * seam(min(d7, e7), w) * step(1., ax); c = mix(c, PANE, ON(rbox(vec2(p.z + 12.7, p.y - .75), vec2(.1, .14), .06)) * step(1., ax)); gloss = mix(gloss, .3, step(p.y, -1.9));
+        // The windscreen: six panes round the nose
+        float th = atan(ax, -(p.z + 14.6)), up = p.y - .86 - .0; float ws = max(max(p.y - 1.42 + ax * .12, .74 - p.y + ax * .02), p.z + 14.35 - (1.42 - p.y) * -.25), bar = min(min(abs(ax - .0) - .035, abs(th - .62) * 1.8 - .03), abs(th - 1.12) * 1.8 - .03); c = mix(c, INK, ON(ws - .1)); float pane_= ON(ws) * smoothstep(-w, w, bar); c = mix(c, PANE, pane_); gloss = mix(gloss, .95, pane_); c = mix(c, vec3(.5), ON(abs(p.z + 16.75) - .012) * .5);
+      } else { c = mix(WHITE, RED, ON(abs(p.z + 1.55) - .14)); vec4 g = gem(vec2((p.z + 2.55) * -sign(p.x) + .35, -1.62 - p.y) / .7); c = mix(c, RED * (.4 + .8 * g.g), g.r * step(.6, abs(n.x))); }
+    } else {
+      vec4 s = texture(noise, p.zy / vec2(19., 13.) + .2 + sign(p.x) * .31); c = mix(vec3(.115, .15, .092), vec3(.19, .205, .125), smoothstep(.47, .52, s.b)); c = mix(c, vec3(.10, .085, .06), smoothstep(.6, .64, texture(noise, p.yz / 23. + p.x * .02).b)); c = mix(c, vec3(.27, .31, .29), smoothstep(-.95, -1.15, p.y + (s.b - .5) * .9)); gloss = .22;
+      if (ax < 3.) {
+        c = mix(c, vec3(.045), ON(p.z + 12.85)); c = mix(c, vec3(.5, .5, .45), named(8, p, vec2(6.2, 1.4), vec2(3.6, .7)) * step(1., ax)); float d8 = min(rbox(vec2(p.z + 8.6, p.y + .55), vec2(.42, 1.0), .12), rbox(vec2(p.z - 4.6, p.y + .5), vec2(.5, 1.1), .12)); c *= 1. - .6 * seam(d8, w) * step(1., ax); float k = (p.z + 6.6) / 2.3, r = length(vec2((fract(k) - .5) * 2.3, p.y - .75)) - .21, g = step(0., k) * step(k, 5.) * step(1.2, ax); c = mix(c, vec3(.05), g * ON(r - .05)); g *= ON(r); c = mix(c, PANE, g); gloss = mix(gloss, .95, g); glow += vec3(1., .72, .42) * g * night * .8; { vec4 q = gem(vec2((p.z - .4) * -sign(p.x) + .6, 2.05 - p.y) / 1.2); c = mix(c, vec3(.42, .43, .38) * (.4 + .6 * q.g), q.r * step(1., ax)); }
+        float th = atan(ax, -(p.z + 9.6)), ws = max(max(p.y - 1.98, 1.02 - p.y), p.z + 9.75), low_ = max(max(p.y - .82, .3 - p.y), max(p.z + 11.2, .35 - ax)), bar = min(min(ax - .035, abs(th - .42) * 1.6 - .035), min(abs(th - .85) * 1.7 - .035, abs(th - 1.2) * 1.8 - .035)); c = mix(c, vec3(.04), ON(min(ws, low_) - .07)); float pane_= max(ON(ws) * smoothstep(-w, w, bar), ON(low_) * smoothstep(-w, w, abs(p.z + 11.8) - .035)); c = mix(c, PANE, pane_); gloss = mix(gloss, .95, pane_);
+      } else c = mix(c, vec3(.045), smoothstep(-1.2, .8, p.z) * .55 * step(p.y, 2.6));
+    }
+    if (trim < .03) c = mix(vec3(.03), c, smoothstep(.022 - w, .022 + w, trim));
+  }
+#if DETAIL > 0
+  // Sheets of metal: seams, rivets along them, and a little dirt that runs back
+  { float s = 1. + big * 1.1, a = wing && !stand ? p.x : p.z, b = wing && !stand ? p.z - ax * (id > 4 && id < 8 ? .6 : .03) : wing ? p.y : p.y, sa = .74 * s, sb = (wing ? .46 : .37) * s, da = (fract(a / sa + .5) - .5) * sa, db = (fract(b / sb + .3) - .5) * sb, W = max(w, wx * .5); if (id == 3) { da = 9.; db = 9.; }
+    float line = max(seam(da, W), seam(db, W) * .8); float near = smoothstep(.012 * s, .003 * s, W), rv = 0.; if (near > .01) { vec2 q = vec2(abs(da) - .035 * s, (fract(b / (.055 * s)) - .5) * .055 * s), q2 = vec2(abs(db) - .035 * s, (fract(a / (.055 * s)) - .5) * .055 * s); rv = max(smoothstep(.010 * s, .005 * s, length(q)), smoothstep(.010 * s, .005 * s, length(q2))) * near; }
+    if (gloss < .9) { c *= 1. - .38 * line; c *= 1. - .22 * rv; c *= .93 + .14 * t.b; c *= 1. - .16 * smoothstep(.5, .8, texture(noise, vec2(a / 9., b / 1.1)).b); c *= .96 + .08 * hash(floor(vec2(a / sa + .5, b / sb + .3))); } N = normalize(N + vec3(t.r - .5, 0., t.g - .5) * .05); }
+#endif
+  return c;
+}`;
 // ---------------------------------------------------------------- buildings, trees, boats and the planes
-const SURFACE = `
+const surface = plane => (plane ? LIVERY : '') + `
 vec2 facing = vec2(1, 0); // the way a thing is turned: cosine, sine
 vec3 surface(vec3 p, vec3 loc, vec3 N, vec3 ln, vec3 tint, int kind, float seed, vec3 size) {
   vec3 v = normalize(p - eye); if (dot(v, N) > 0.) N = -N; float d = distance(eye, p), lit = max(dot(N, sunDir), 0.); if (kind == 2) lit = lit * .75 + .22;
   lit *= sunlight(p, N); vec3 c = tint, glow = vec3(0); float gloss = 0.;
-  if (kind == 1) {                                       // walls with windows: floors of 3.4 metres
+${plane ? '  if (kind < 3) {}\n' : `  if (kind == 1) {                                       // walls with windows: floors of 3.4 metres
     vec3 wall = c; vec3 a = abs(ln); float side = step(a.y, .5), run = a.x > a.z ? loc.z : loc.x, wide = a.x > a.z ? size.z : size.x; vec2 bay = vec2(wide / max(1., floor(wide / 3.6)), 3.4), u = vec2(run + wide * .5, loc.y) / bay, id = floor(u), f = fract(u), w = fwidth(u);
     float style = fract(seed * 7.13), blur = smoothstep(.25, .8, max(w.x, w.y)); vec2 lo = style < .4 ? vec2(.0, .28) : style < .7 ? vec2(.2, .22) : vec2(.08, .12), hi = 1. - lo * vec2(1., .55);
     vec2 s = smoothstep(lo - w, lo + w, f) * smoothstep(hi + w, hi - w, f); float glass = mix(s.x * s.y, (hi.x - lo.x) * (hi.y - lo.y), blur) * side * step(loc.y, size.y - 1.2) * step(1., loc.y + style);
@@ -267,13 +348,14 @@ vec3 surface(vec3 p, vec3 loc, vec3 N, vec3 ln, vec3 tint, int kind, float seed,
 #else
     vec3 q = floor(loc * 2.2); c *= .72 + .56 * hash(q.xz + q.y * 7.);
 #endif
-  }
+  }`}
   else if (kind == 3) glow = tint * night * 2.6;
   else if (kind == 4) { gloss = .62; c *= .74; }                       // paint
   else if (kind == 5) { gloss = .95; }                   // glass
+${plane ? `  else if (kind >= 20) { gloss = .62; c = livery(kind >= 40 ? kind - 40 : kind - 20, kind >= 40, loc, ln, gloss, glow, N); kind = gloss > .9 ? 5 : 4; }` : ''}
   else if (kind == 6) gloss = .4;                        // metal, tyres
   else if (kind == 7) glow = tint * 2.4;
-  else if (kind == 10) {                                 // roof tiles: rows up the slope, shifted by half a tile
+${plane ? '' : `  else if (kind == 10) {                                 // roof tiles: rows up the slope, shifted by half a tile
     vec3 a = abs(ln); vec2 u = vec2(a.x > a.z ? loc.z : loc.x, loc.y * 1.35) / vec2(.42, .36), w = fwidth(u); float far_ = clamp(1.3 - max(w.x, w.y) * 1.4, 0., 1.); u.x += .5 * mod(floor(u.y), 2.); vec2 f = fract(u); c *= mix(1., (.72 + .5 * hash(floor(u) + seed)) * (.6 + .4 * smoothstep(0., .3, f.y)) * (.8 + .2 * smoothstep(0., .12, min(f.x, 1. - f.x))), far_);
 #if DETAIL > 0
     float moss = texture(noise, loc.xz / 6. + seed).b; c = mix(c, vec3(.07, .08, .03), smoothstep(.62, .74, moss) * .6); c *= .85 + .3 * moss;
@@ -287,7 +369,7 @@ vec3 surface(vec3 p, vec3 loc, vec3 N, vec3 ln, vec3 tint, int kind, float seed,
       wall *= .8 + .2 * smoothstep(0., 1.2, y); float edge = min(e.x * 2.6, e.y * 2.8), out_ = step(-.09, edge) * step(.8, y), pane = step(.0, edge) * step(.8, y), bar = step(min(abs(g.x) * 2.6, abs(g.y) * 2.8), .03); vec3 rich = mix(wall, vec3(.8, .79, .75), out_ * (1. - pane)); float shut = step(.2, abs(g.x)) * step(abs(g.x), .3) * step(abs(g.y), .235) * step(.8, y) * step(.35, fract(seed * 9.1)); rich = mix(rich, (.5 + .5 * cos(6.28 * (fract(seed * 11.) + vec3(0, .33, .67)))) * .2 * (.7 + .3 * step(.5, fract(y * 8.))), shut);
       rich = mix(rich, mix(vec3(.05, .06, .07) + vec3(.2, .18, .16) * step(.13, abs(g.x)) * step(.4, r), vec3(.8, .79, .75), bar), pane); c = mix(c, rich, fine); gloss = mix(gloss, pane * (1. - bar) * .7, fine); glow = mix(glow, vec3(1., .6, .26) * pane * (1. - bar) * step(.45, r) * night * 1.4, fine); }
 #endif
-  }
+  }`}
   vec3 q = c * (sunCol * lit + around(N));
   if (gloss > 0.) { vec3 r = reflect(v, N); float f = kind == 5 ? .12 + .8 * pow(1. - abs(dot(v, N)), 4.) : gloss * (.07 + .8 * pow(1. - abs(dot(v, N)), 5.)); vec3 sky = r.y > 0. ? skyAt(r) : mix(skyAt(vec3(r.x, .01, r.z)), amb * vec3(.35, .4, .25), min(-r.y * 6., 1.)); q = mix(q, sky, f); q += sunCol * min(lit, 1.) * pow(max(dot(r, sunDir), 0.), kind == 6 ? 40. : 380.) * gloss * (kind == 6 ? .5 : 5.); }
   return q + glow;
@@ -298,21 +380,37 @@ uniform vec2 band;                                       // drawn only between t
 out vec3 pos, loc, nor, ln, tint; flat out vec2 turned; flat out int kind; flat out float seed; flat out vec3 size;
 void main() {
   size = size4.xyz; seed = size4.w; kind = int(n.w * 127. + .5); vec3 q = v * size; ln = n.xyz; vec3 m = n.xyz / max(size, .001);
-  if (kind == 2) { float s = sin(time * 1.3 + at.x * .05 + at.z * .07) * .012 * q.y; q.x += s; q.z += s * .6; }
+  if (kind == 2 || kind == 12) { float s = sin(time * 1.3 + at.x * .05 + at.z * .07) * .012 * q.y; q.x += s; q.z += s * .6; }
   if (kind == 9) { float a = time * 1.6 + seed * 6.; q.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.xy; m.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * m.xy; kind = 4; }
   { float d = distance(eye.xz, at.xz); if (d < band.x || d > band.y) { gl_Position = vec4(2, 2, 2, 1); return; } if (band.y < 9e5 && band.x == 0.) q *= band.y < 260. ? 1. : smoothstep(1., .9, d / band.y); }
-  loc = q; float S = sin(at.w), C = cos(at.w); turned = vec2(C, S); pos = at.xyz + vec3(q.x * C + q.z * S, q.y, -q.x * S + q.z * C); nor = normalize(vec3(m.x * C + m.z * S, m.y, -m.x * S + m.z * C)); tint = c.a > .5 ? c.rgb * c.rgb * dye.rgb : c.rgb * c.rgb; if (kind == 9) kind = 4;
+  loc = q; float S = sin(at.w), C = cos(at.w); turned = vec2(C, S); pos = at.xyz + vec3(q.x * C + q.z * S, q.y, -q.x * S + q.z * C); nor = normalize(vec3(m.x * C + m.z * S, m.y, -m.x * S + m.z * C)); tint = c.a > .5 ? c.rgb * c.rgb * dye.rgb : c.rgb * c.rgb; if (kind == 9) kind = 4; if (kind == 12) { loc = c.rgb; tint = dye.rgb; }
   gl_Position = view * vec4(pos, 1);
 }`;
-export const thingF = HEAD + FRAME + LIGHT + HASH + SURFACE + `
+const LEAF = `uniform sampler2D leaves; vec4 leafAt(vec3 l) { float n = floor(l.z * 255. / 32. + .5); return texture(leaves, (clamp(l.xy, .01, .99) + vec2(mod(n, 4.), floor(n / 4.))) / vec2(4., 2.)); }
+`;
+export const thingF = HEAD + FRAME + LIGHT + HASH + surface(false) + LEAF + `
 in vec3 pos, loc, nor, ln, tint; flat in vec2 turned; flat in int kind; flat in float seed; flat in vec3 size; out vec4 colour;
-void main() { facing = turned; colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, seed, size), pos), 1); }`;
+void main() {
+  if (kind == 12) {                                      // a card of leaves: soft light as on a round crown, and the sun shining through
+    vec2 px = fwidth(loc.xy) * 256.; vec4 t = leafAt(loc); float lod = max(0., log2(max(px.x, px.y))), a = t.a * (1. + lod * .28), edge = max(fwidth(a), .08); a = (a - .5) / edge + .5; if (a < .1) discard;
+    vec3 v = normalize(pos - eye), N = normalize(nor); float dark = length(ln), s = dot(N, sunDir), through = pow(max(dot(v, sunDir), 0.), 4.), lit = max(s * .72 + .28, 0.) * mix(.55, 1., dark) + .55 * through * dark; lit *= sunlight(pos, N); vec3 c = t.rgb * t.rgb * tint * (.8 + .3 * seed); c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .74) * vec3(.78, .68, .66);
+    vec3 q = c * (sunCol * lit * mix(vec3(1.), vec3(1.15, 1.1, .6), through) + around(N) * (.35 + .8 * dark)); colour = vec4(air(q, pos), min(a, 1.)); return;
+  }
+  facing = turned; colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, seed, size), pos), 1);
+}`;
+export const thingBlackF = HEAD + LEAF + `in vec3 loc; flat in int kind; void main() { if (kind == 12 && leafAt(loc).a < .45) discard; }`;
 export const planeV = HEAD + FRAME + `
-layout(location=0) in vec3 v; layout(location=1) in vec4 n; layout(location=2) in vec4 c; uniform mat4 model; out vec3 pos, loc, nor, tint; flat out int kind;
-void main() { loc = v; kind = int(n.w * 127. + .5); pos = (model * vec4(v, 1)).xyz; nor = mat3(model) * n.xyz; tint = c.rgb * c.rgb; gl_Position = view * vec4(pos, 1); }`;
-export const planeF = HEAD + FRAME + LIGHT + HASH + SURFACE + `
-in vec3 pos, loc, nor, tint; flat in int kind; uniform float fade; out vec4 colour;
-void main() { colour = vec4(air(surface(pos, loc, normalize(nor), vec3(0), tint, kind, 0., vec3(1)), pos), 1) * fade; }`;
+layout(location=0) in vec3 v; layout(location=1) in vec4 n; layout(location=2) in vec4 c; uniform mat4 model; out vec3 pos, loc, nor, ln, tint; flat out int kind;
+void main() { loc = v; ln = n.xyz; kind = int(n.w * 127. + .5); pos = (model * vec4(v, 1)).xyz; nor = mat3(model) * n.xyz; tint = c.rgb * c.rgb; gl_Position = view * vec4(pos, 1); }`;
+export const planeF = HEAD + FRAME + LIGHT + HASH + surface(true) + `
+in vec3 pos, loc, nor, ln, tint; flat in int kind; uniform float fade; out vec4 colour;
+void main() { colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, 0., vec3(1)), pos), 1) * fade; }`;
+/** Canopies and windows: what they mirror, and a little of their own tone. */
+export const glassF = HEAD + FRAME + LIGHT + `
+in vec3 pos, loc, nor, ln, tint; flat in int kind; out vec4 colour;
+void main() { vec3 v = normalize(pos - eye), N = normalize(nor); if (dot(v, N) > 0.) N = -N; vec3 r = reflect(v, N); float f = .05 + .85 * pow(1. - abs(dot(v, N)), 3.5), l = sunlight(pos, N); vec3 sky = r.y > 0. ? skyAt(r) : mix(skyAt(vec3(r.x, .01, r.z)), amb * vec3(.35, .4, .25), min(-r.y * 6., 1.)); colour = vec4(air(sky, pos) * f + vec3(.02, .035, .04) * amb + sunCol * l * (pow(max(dot(r, sunDir), 0.), 500.) * 5. + pow(max(dot(r, sunDir), 0.), 30.) * .05), min(f + .16, 1.)); }`;
+/** Planes that stand about on airfields: the shape of a thing with the paint of a plane. */
+export const parkedF = planeF.replace('uniform float fade;', '').replace(' * fade', '');
 export const blackF = HEAD + `void main() {}`;
 
 // ---------------------------------------------------------------- grass: tufts of six blades on a net round the eye. Nothing is stored; each blade works out its own place
@@ -361,9 +459,9 @@ in vec2 uv; in vec4 lit; flat in vec3 sunOn; flat in vec2 seed; in vec3 pos; out
 void main() {
   float r = length(uv); if (r > 1.) discard; vec4 a = texture(noise, uv * .19 + seed), b = texture(noise, uv * .55 + seed.yx + time * .001);
   float dens = 1. - r + (a.b - .5) * 1.05 + (b.b - .5) * .45, k = smoothstep(.12, .62, dens) * lit.z; if (k < .004) discard;
-  vec3 n = normalize(vec3(uv + (a.rg - .5) * 1.1 + (b.rg - .5) * .7, sqrt(max(1. - r * r, 0.)) + .25)); float s = dot(n, sunOn) * .5 + .5, up = clamp(lit.x + uv.y * .22, 0., 1.);
+  vec3 n = normalize(vec3(uv * .8 + (a.rg - .5) * .8 + (b.rg - .5) * .6, sqrt(max(1. - r * r, 0.)) + .6)); float s = dot(n, sunOn) * .5 + .5, up = clamp(lit.x + uv.y * .22, 0., 1.);
   vec3 v = normalize(pos - eye); float back = pow(max(dot(v, disc.xyz), 0.), 10.);
-  vec3 c = sunCol * (s * s * .55 + .12) * mix(.3, 1.05, up) * lit.y + amb * mix(.75, 1.25, up); c += sunCol * back * (1. - smoothstep(.1, .8, dens)) * .8;
+  vec3 c = sunCol * (s * s * .72 + .16) * mix(.62, 1.08, up) * lit.y + amb * mix(.85, 1.25, up); c += sunCol * back * (1. - smoothstep(.1, .8, dens)) * .8;
   c = c * .82 * (1. + dye); colour = vec4(air(c, pos) * k, k);
 }`;
 export const skyV = `#version 300 es
@@ -404,4 +502,4 @@ void main() {
 }`;
 
 /** The large ones, made ready before they are needed (Gfx.warm). */
-export const PROGRAMS = [['land', landV, landF], ['thing', thingV, thingF], ['thingShadow', thingV, blackF], ['plane', planeV, planeF], ['planeShadow', planeV, blackF], ['hills', skyV, hillsF], ['grass', grassV, grassF], ['cloud', cloudV, cloudF], ['sky', skyV, skyF], ['lamp', lampV, lampF], ['down', skyV, downF], ['up', skyV, upF], ['finish', skyV, finishF]];
+export const PROGRAMS = [['land', landV, landF], ['thing', thingV, thingF], ['thingShadow', thingV, thingBlackF], ['plane', planeV, planeF], ['parked', thingV, parkedF], ['glass', planeV, glassF], ['planeShadow', planeV, blackF], ['hills', skyV, hillsF], ['grass', grassV, grassF], ['cloud', cloudV, cloudF], ['sky', skyV, skyF], ['lamp', lampV, lampF], ['down', skyV, downF], ['up', skyV, upF], ['finish', skyV, finishF]];

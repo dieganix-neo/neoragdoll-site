@@ -1,23 +1,23 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229162844';
-import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229162844';
-import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229162844';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229162844';
-import { makeSky } from '/racing/sky.js?v=20261229162844';
-import { makeModel } from '/racing/model.js?v=20261229162844';
-import { makeFx } from '/racing/fx.js?v=20261229162844';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229162844';
-import { sound } from '/racing/sound.js?v=20261229162844';
-import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229162844';
-import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229162844';
-import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229162844';
-import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229162844';
-import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229162844';
-import { cleanShare } from '/racing/share.js?v=20261229162844';
-import { tidyLine, makePoints, check, define } from '/racing/editor.js?v=20261229162844';
-import { makeOnline } from '/racing/online.js?v=20261229162844';
-import { pad, say as named, scene as controller } from '/gamepad.js?v=20261229162844';
+import * as T from '/vendor/three-racing.js?v=20261229163222';
+import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229163222';
+import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229163222';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229163222';
+import { makeSky } from '/racing/sky.js?v=20261229163222';
+import { makeModel } from '/racing/model.js?v=20261229163222';
+import { makeFx } from '/racing/fx.js?v=20261229163222';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229163222';
+import { sound } from '/racing/sound.js?v=20261229163222';
+import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229163222';
+import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229163222';
+import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229163222';
+import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229163222';
+import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229163222';
+import { cleanShare } from '/racing/share.js?v=20261229163222';
+import { tidyLine, makePoints, check, define } from '/racing/editor.js?v=20261229163222';
+import { makeOnline } from '/racing/online.js?v=20261229163222';
+import { pad, say as named, scene as controller } from '/gamepad.js?v=20261229163222';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };

@@ -1,10 +1,10 @@
 // Puts the Ragdoll Islands together: the ground from land.js, then the city, towns, woods, boats and landmarks.
-import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229162844';
-import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229162844';
-import { dress } from '/flight/dress.js?v=20261229162844';
-import { PLANES } from '/flight/physics.js?v=20261229162844';
-import { Scene } from '/flight/scene.js?v=20261229162844';
-import { mix } from '/flight/gfx.js?v=20261229162844';
+import { N, CELL, ORIGIN, STRIPS, CITY, TOWNS, PLACES, RIVER, rows, pave, fieldOf, noise } from '/flight/land.js?v=20261229163222';
+import { DOCKS, CARRIER, spot } from '/flight/ports.js?v=20261229163222';
+import { dress } from '/flight/dress.js?v=20261229163222';
+import { PLANES } from '/flight/physics.js?v=20261229163222';
+import { Scene } from '/flight/scene.js?v=20261229163222';
+import { mix } from '/flight/gfx.js?v=20261229163222';
 
 export async function islands(gfx, progress) {
   const h = new Float32Array(N * N), use = new Uint8Array(N * N * 4), piece = 64, jobs = []; for (let i = 0; i < N; i += piece) jobs.push([i, Math.min(i + piece, N)]);
@@ -12,7 +12,7 @@ export async function islands(gfx, progress) {
   await new Promise(done => {
     let left = total; const next = w => { const j = jobs.shift(); if (j) w.postMessage(j); else w.terminate(); }, one = () => { progress(1 - --left / total); if (!left) done(); };
     const slow = () => { const j = jobs.shift(); if (!j) return; put(rows(...j)); one(); setTimeout(slow); };
-    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229162844', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
+    for (let i = 0, n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new Worker('/flight/land-worker.js?v=20261229163222', { type: 'module' }); let job = null; w.onmessage = ({ data }) => { put(data); one(); next(w); }; w.onerror = () => { slow(); }; job = jobs.shift(); if (job) w.postMessage(job); }
   });
   const field = fieldOf({ h, use, n: N, cell: CELL, ox: ORIGIN, oz: ORIGIN, outside: -60 }), bridges = pave(field);
   return new Scene(gfx, field, { name: 'Ragdoll Islands', strips: [...STRIPS, ...DOCKS, CARRIER], places: PLACES, fill: fill(field, bridges), dress: dress(field, gfx.tile), water: (x, z) => field.raw(x, z) < 0, rough: (x, z) => !paved(x, z) });
@@ -82,7 +82,7 @@ function fill(field, bridges) {
     }
     // Woods, farmhouses, boats
     const wet = [raw(X + 200, Z + 200), raw(X + 800, Z + 200), raw(X + 200, Z + 800), raw(X + 800, Z + 800), raw(X + 512, Z + 512)]; if (Math.max(...wet) > -8) {
-      for (let i = 0; i < 2600; i++) { const x = X + r() * size, z = Z + r() * size, w = useAt(x, z, 1), k = r(), q = r(), t = r(); if (k * 255 > w || w < 25) continue; const y = height(x, z); if (y < 4) continue; const s = .75 + q * .75, pine = y > 150 + t * 260 || noise(x / 600, z / 600) > .32; if (field.useAt(x, z, 0) < 60) continue; if (pine && steep(field, x, z) > 1.1) continue; add(pine ? 'pine' : 'oak', x, y - .3, z, q * 90, s, s * (.9 + t * .3), s, leaf(r, pine)); }
+      for (let i = 0; i < 5200; i++) { const x = X + r() * size, z = Z + r() * size, w = useAt(x, z, 1), k = r(), q = r(), t = r(); if (k * 255 > w || w < 25) continue; const y = height(x, z); if (y < 4) continue; const s = .75 + q * .75, pine = y > 150 + t * 260 || noise(x / 600, z / 600) > .32; if (field.useAt(x, z, 0) < 60) continue; if (pine && steep(field, x, z) > 1.1) continue; add(pine ? 'pine' : 'oak', x, y - .3, z, q * 90, s, s * (.9 + t * .3), s, leaf(r, pine)); }
       for (let i = 0; i < 5; i++) { const x = X + r() * size, z = Z + r() * size, a = r() * 3; if (useAt(x, z, 3) > 200 && useAt(x, z, 0) > 250) { const y = height(x, z); add('house', x, y - .5, z, a, 15, 10, 11, HOUSE[r() * 5 | 0], 'box', 'farmhouse'); add('hangar', x + 26 * Math.cos(a), y - .5, z - 26 * Math.sin(a), a, 14, 8, 26, [.75, .3, .24], 'box', 'barn'); for (let k = 0; k < 7; k++) { const b = r() * 6, tx = x + Math.cos(b) * 34, tz = z + Math.sin(b) * 34; add('oak', tx, height(tx, tz), tz, b, 1, 1, 1, leaf(r)); } } }
       for (let i = 0; i < 90; i++) { const x = X + r() * size, z = Z + r() * size, t = r(); if (useAt(x, z, 3) > 120 && useAt(x, z, 0) > 200) add('oak', x, height(x, z), z, t * 9, .8 + t * .5, .8 + t * .5, .8 + t * .5, leaf(r)); }
     }

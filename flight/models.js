@@ -1,6 +1,6 @@
 // Shapes made of numbers: the planes, and the things that stand on the islands.
 // A corner is x, y, z, then normal and material (4 signed bytes), then colour and whether it takes the thing's own colour (4 bytes).
-// Materials: 0 plain, 1 wall with windows, 2 leaves, 3 glows at night, 4 paint, 5 glass, 6 metal, 7 always glows, 8 house, 9 turning blades, 10 roof tiles, 11 rock and bark
+// Materials (12 is a card of leaves, 20 to 48 the paint of the planes, see fleet.js): 0 plain, 1 wall with windows, 2 leaves, 3 glows at night, 4 paint, 5 glass, 6 metal, 7 always glows, 8 house, 9 turning blades, 10 roof tiles, 11 rock and bark
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); };
 export class Shape {
   constructor() { this.f = []; this.n = []; this.c = []; }
@@ -25,64 +25,14 @@ export class Shape {
     const T = f => thick * 5 * (.2969 * Math.sqrt(f) - .126 * f - .3516 * f * f + .2843 * f ** 3 - .1015 * f ** 4) + .003, ring = ([x, y, z, d], stand) => { const pts = []; for (let i = 0; i <= n; i++) pts.push([from + (to - from) * i / n, 1]); for (let i = n; i >= 0; i--) pts.push([from + (to - from) * i / n, -1]); return pts.map(([f, s]) => stand ? [x + s * T(f) * d, y, z + f * d] : [x, y + s * T(f) * d + (s > 0 ? .02 * Math.sin(Math.PI * f) * d : 0), z + f * d]); };
     const stand = Math.abs(root[0] - tip[0]) < .001, a = ring(root, stand), b = ring(tip, stand), flip = stand ? root[1] > tip[1] : root[0] > tip[0]; return this.skin(flip ? [b, a] : [a, b], col, mat);
   }
-  pack() { const n = this.f.length / 3, out = new ArrayBuffer(n * 20), F = new Float32Array(out), B = new Int8Array(out), U = new Uint8Array(out); for (let i = 0; i < n; i++) { F.set(this.f.slice(i * 3, i * 3 + 3), i * 5); B.set(this.n.slice(i * 4, i * 4 + 4), i * 20 + 12); U.set(this.c.slice(i * 4, i * 4 + 4), i * 20 + 16); } return { data: out, count: n }; }
+  pack() { const n = this.f.length / 3, out = new ArrayBuffer(n * 20), F = new Float32Array(out), B = new Int8Array(out), U = new Uint8Array(out), { f, n: N, c } = this; for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) F[i * 5 + k] = f[i * 3 + k]; for (let k = 0; k < 4; k++) { B[i * 20 + 12 + k] = N[i * 4 + k]; U[i * 20 + 16 + k] = c[i * 4 + k]; } } return { data: out, count: n }; }
 }
 
 // ---------------------------------------------------------------- the planes. Each is a list of parts; a part may turn about a hinge.
 export const oval = ([z, w, lo, hi, box = 2.2], seg) => Array.from({ length: seg }, (_, i) => { const a = (i + .5) / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = 2 / box, m = (lo + hi) / 2, h = (hi - lo) / 2; return [Math.sign(c) * Math.abs(c) ** p * w, m + Math.sign(s) * Math.abs(s) ** p * h, z]; });
-const both = f => [f(1), f(-1)];
-const WHITE = '#dfe2e8', RED = '#e01822', INK = '#1a2036', DARK = '#15171c', STEEL = '#aeb4bf';
-export function wheel(s, [x, y, z], r, leg, fair) { s.tube('x', [x, y + r, z], r, r, r * .55, DARK, 6, 16); s.tube('x', [x, y + r, z], r * .5, r * .5, r * .62, STEEL, 6, 10); if (leg) s.stick([x, y + r, z], leg, .045, STEEL); if (fair) s.skin([oval([z - r * 1.7, .02, y + r * .9, y + r * 1.1], 10), oval([z - r * .8, r * .5, y + r * .55, y + r * 2.1], 10), oval([z + r * .5, r * .5, y + r * .6, y + r * 2.1], 10), oval([z + r * 2.4, .02, y + r * 1.2, y + r * 1.4], 10)].map(g => g.map(p => [p[0] + x, p[1], p[2]])), fair, 4); }
-export function blades(n, r, col = INK) { const s = new Shape(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), P = (d, w, z) => [c * d - q * w, q * d + c * w, z]; const st = [[.12, .07, .06], [.45, .11, .035], [.8, .09, .015], [1, .03, .005]]; for (let k = 0; k < 3; k++) { const [a0, w0, z0] = st[k], [a1, w1, z1] = st[k + 1], C = k === 2 ? RED : col; s.quad(P(a0 * r, -w0 * r, z0), P(a1 * r, -w1 * r, z1), P(a1 * r, w1 * r, -z1), P(a0 * r, w0 * r, -z0), C, 6); } } return s; }
 export const disc = r => { const s = new Shape(); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28319, b = (i + 1) / 40 * 6.28319; s.tri([0, 0, 0], [Math.cos(a) * r, Math.sin(a) * r, 0], [Math.cos(b) * r, Math.sin(b) * r, 0], '#b8bcc6', 0); } return s; };
 
-function sparrow() {
-  const body = new Shape(), nose = new Shape(), S = 28, st = [[-2.42, .3, -.32, .2, 2.4], [-2.3, .44, -.5, .32, 2.6], [-1.7, .52, -.6, .4, 2.8], [-1.15, .55, -.64, .46, 3], [-.98, .56, -.65, .55, 3], [-.42, .57, -.66, .98, 3.2], [-.32, .57, -.66, 1.02, 3.2], [.28, .57, -.64, 1.04, 3.2], [.36, .57, -.64, 1.04, 3.2], [1.02, .55, -.58, 1.02, 3], [1.12, .54, -.56, 1, 3], [1.75, .42, -.42, .76, 2.6], [3, .26, -.16, .5, 2.4], [4.75, .07, .1, .3, 2.2]];
-  const R = st.map(q => oval(q, S)); const paint = (i, j) => { const y = (R[i][j][1] + R[i + 1][j][1]) / 2, z = (st[i][0] + st[i + 1][0]) / 2; if (y > .42 && y < .94 && [4, 6, 8, 10].includes(i)) return ['#10202c', 5]; if (y > .4 && i === 4) return ['#10202c', 5]; if (y > -.16 && y < .1) return [RED, 4]; if (y > -.26 && y <= -.16) return [INK, 4]; return [WHITE, 4]; };
-  nose.skin(R.slice(0, 5), (i, j) => i === 3 && R[4][j][1] > .5 ? null : paint(i, j), 4, 'front'); body.skin(R.slice(4), (i, j) => paint(i + 4, j), 4, 'back');
-  const wings = new Shape(), W = [0, .99, -.62, 1.55], tip = x => [x * 5.4, 1.12, -.52, 1.2], at = (k, sx) => { const t = tip(sx); return [t[0] * k, W[1] + (t[1] - W[1]) * k, W[2] + (t[2] - W[2]) * k, W[3] + (t[3] - W[3]) * k]; };
-  const parts = []; for (const x of [1, -1]) {
-    wings.wing(at(0, x), at(.86, x), 0, .74, .13, WHITE); wings.wing(at(.86, x), at(1, x), 0, 1, .125, RED); wings.wing(at(0, x), at(.12, x), .74, 1, .13, WHITE); wings.stick([x * .5, -.5, .05], [x * 2.75, 1.0, .02], .045, WHITE, 4); wings.stick([x * .5, -.48, .5], [x * 2.7, 1.0, .5], .03, WHITE, 4);
-    for (const [a, b, ch] of [[.12, .5, 'flap'], [.5, .86, x > 0 ? 'right' : 'left']]) { const s = new Shape(), p = at((a + b) / 2, x); s.wing(at(a, x), at(b, x), .745, 1, .13, ch === 'flap' ? WHITE : RED); parts.push({ s, ch, at: [p[0], p[1], p[2] + p[3] * .745], axis: [1, 0, 0] }); }
-    body.stick([x * .45, -.55, .5], [x * 1.3, -1.12, .55], .05, WHITE, 4); wheel(body, [x * 1.3, -1.32, .55], .2, null, WHITE); wings.wing([0, .34, 3.95, .95], [x * 1.65, .36, 4.1, .72], 0, .58, .09, WHITE);
-    const e = new Shape(); e.wing([x * .12, .34, 3.96, .94], [x * 1.65, .36, 4.1, .72], .585, 1, .09, RED); parts.push({ s: e, ch: 'elevator', at: [0, .35, 4.53], axis: [1, 0, 0] });
-  }
-  wings.wing([0, .28, 3.55, 1.25], [0, 1.62, 4.3, .72], 0, .62, .09, RED); const r = new Shape(); r.wing([0, .28, 3.55, 1.25], [0, 1.62, 4.3, .72], .625, 1, .09, WHITE); parts.push({ s: r, ch: 'rudder', at: [0, .9, 4.6], axis: [0, 1, .15] });
-  wheel(nose, [0, -1.32, -1.75], .18, [0, -.5, -1.7], WHITE); nose.ball([0, -.05, -2.42], .2, RED, 4, 14, 1);
-  return { cabin: body, parts: [{ s: nose }, { s: wings }, ...parts], prop: { s: blades(2, .98), disc: disc(.98), at: [0, -.05, -2.52] }, lights: [[-5.4, 1.15, 0, 1, .05, .03], [5.4, 1.15, 0, .05, 1, .15], [0, 1.7, 4.8, 1, 1, 1]] };
-}
-function swift() {
-  const body = new Shape(), nose = new Shape(), S = 26, st = [[-2.3, .34, -.34, .34, 2.1], [-2.12, .46, -.48, .44, 2.2], [-1.5, .5, -.54, .5, 2.3], [-.5, .47, -.55, .5, 2.4], [-.3, .46, -.55, .5, 2.4], [1.3, .4, -.48, .46, 2.3], [2.4, .25, -.28, .36, 2.2], [3.8, .06, 0, .22, 2]], R = st.map(q => oval(q, S));
-  const paint = (i, j) => { const y = (R[i][j][1] + R[i + 1][j][1]) / 2; return [y < -.12 - i * .02 ? INK : i < 2 || y < .12 ? RED : WHITE, 4]; };
-  nose.skin(R.slice(0, 5), paint, 4, 'front'); body.skin(R.slice(4), (i, j) => paint(i + 4, j), 4, 'back');
-  const top = [[-.62, .1, .4, .5], [-.3, .33, .36, .8], [.25, .37, .34, 1.02], [.85, .33, .34, .98], [1.7, .12, .36, .58], [2.1, .04, .34, .42]]; body.skin(top.map(([z, w, a, b]) => oval([z, w, a - .1, b, 2], 18)), '#0e1c28', 5);
-  const wings = new Shape(), parts = []; for (const x of [1, -1]) {
-    const at = k => [x * (.2 + 3.7 * k), -.24 + .05 * k, -.78 + .28 * k, 1.62 - .62 * k]; wings.wing(at(0), at(.28), 0, 1, .14, WHITE); wings.wing(at(.28), at(.62), 0, .7, .14, WHITE); wings.wing(at(.62), at(.94), 0, .7, .13, RED); wings.wing(at(.94), at(1), 0, 1, .12, INK);
-    const a = new Shape(), p = at(.6); a.wing(at(.28), at(.94), .705, 1, .135, RED); parts.push({ s: a, ch: x > 0 ? 'right' : 'left', at: [p[0], p[1], p[2] + p[3] * .705], axis: [1, 0, 0] });
-    body.stick([x * .3, -.45, .4], [x * 1.05, -.95, .5], .045, STEEL); wheel(body, [x * 1.05, -1.12, .5], .17, null, RED); wings.wing([0, .14, 3, .92], [x * 1.4, .15, 3.16, .6], 0, .5, .09, WHITE);
-    const e = new Shape(); e.wing([x * .1, .14, 3, .92], [x * 1.4, .15, 3.16, .6], .505, 1, .09, RED); parts.push({ s: e, ch: 'elevator', at: [0, .15, 3.46], axis: [1, 0, 0] });
-  }
-  wings.wing([0, .16, 2.75, 1.05], [0, 1.32, 3.25, .62], 0, .5, .09, INK); const r = new Shape(); r.wing([0, .0, 2.85, 1.05], [0, 1.36, 3.25, .66], .505, 1, .09, RED); parts.push({ s: r, ch: 'rudder', at: [0, .6, 3.4], axis: [0, 1, .1] });
-  wheel(nose, [0, -1.12, -1.55], .15, [0, -.45, -1.45], RED); nose.ball([0, 0, -2.28], .3, WHITE, 4, 16, 1);
-  return { cabin: body, parts: [{ s: nose }, { s: wings }, ...parts], prop: { s: blades(3, 1.0), disc: disc(1.0), at: [0, 0, -2.48] }, lights: [[-3.9, -.18, .1, 1, .05, .03], [3.9, -.18, .1, .05, 1, .15], [0, 1.4, 3.8, 1, 1, 1]] };
-}
-function kestrel() {
-  const body = new Shape(), nose = new Shape(), gear = new Shape(), S = 28, st = [[-6.1, .02, -.13, -.09, 2], [-5.6, .16, -.3, .06, 2], [-4.8, .32, -.45, .24, 2.1], [-3.9, .45, -.56, .42, 2.3], [-3.5, .49, -.6, .47, 2.4], [-2.4, .58, -.66, .52, 2.5], [-1.2, .7, -.7, .58, 2.8], [.6, .78, -.7, .62, 3], [2.4, .72, -.6, .6, 2.8], [4.2, .5, -.36, .5, 2.3], [5.3, .38, -.24, .44, 2]], R = st.map(q => oval(q, S));
-  const paint = (i, j) => { const y = (R[i][j][1] + R[i + 1][j][1]) / 2; return [y < -.2 ? INK : i > 0 && i < 4 && y > .3 ? DARK : y < .02 ? RED : WHITE, 4]; };
-  nose.skin(R.slice(0, 5), paint, 4, 'front'); body.skin(R.slice(4), (i, j) => paint(i + 4, j), 4, 'back');
-  body.skin([[-3.75, .1, .3, .44], [-3.3, .34, .3, .82], [-2.5, .43, .3, 1.16], [-1.5, .43, .3, 1.24], [-.5, .34, .3, 1.02], [.8, .12, .4, .68]].map(([z, w, a, b]) => oval([z, w, a - .1, b, 2], 20)), (i, j) => ['#0c1822', 5], 5);
-  for (const x of [1, -1]) { const I = [[-1.9, .22, -.42, .3, 3], [-1.7, .26, -.46, .34, 3], [0, .26, -.5, .36, 3], [2.6, .08, -.3, .3, 2.4]].map(q => oval(q, 16).map(p => [p[0] + x * (.72 + (q[0] > 2 ? -.1 : 0)), p[1], p[2]])); body.skin(I, WHITE, 4, false); const c = I[0].map(p => [p[0], p[1], p[2] + .12]); for (let j = 1; j < 15; j++) body.tri(c[0], c[j], c[j + 1], '#07080a', 0); }
-  body.tube('z', [0, .1, 5.45], .36, .3, .5, '#4a4d55', 6, 20); body.tube('z', [0, .1, 5.62], .25, .25, .18, '#160d08', 0, 16);
-  const wings = new Shape(), parts = []; for (const x of [1, -1]) {
-    const at = k => [x * (.6 + 4 * k), -.24 - .08 * k, -.95 + 2.15 * k, 2.95 - 1.85 * k]; wings.wing(at(0), at(.12), 0, 1, .085, WHITE); wings.wing(at(.12), at(.55), 0, .75, .08, WHITE); wings.wing(at(.55), at(.92), 0, .75, .075, WHITE); wings.wing(at(.92), at(1), 0, 1, .07, RED);
-    for (const [a, b, ch] of [[.12, .55, 'flap'], [.55, .92, x > 0 ? 'right' : 'left']]) { const s = new Shape(), p = at((a + b) / 2); s.wing(at(a), at(b), .755, 1, .08, ch === 'flap' ? WHITE : RED); parts.push({ s, ch, at: [p[0], p[1], p[2] + p[3] * .755], axis: [1, 0, -x * .12] }); }
-    const e = new Shape(); e.wing([x * .3, .22, 3.9, 1.4], [x * 2, .2, 4.9, .72], 0, 1, .07, WHITE); parts.push({ s: e, ch: 'tail', at: [0, .22, 4.7], axis: [1, 0, 0] }); gear.stick([x * 1.2, -.4, .8], [x * 1.35, -1.25, .9], .06, STEEL); wheel(gear, [x * 1.35, -1.5, .9], .26);
-  }
-  wings.wing([0, .5, 2.9, 2.2], [0, 2.25, 4.7, 1.0], 0, .72, .07, RED); const r = new Shape(); r.wing([0, .62, 3.02, 2.12], [0, 2.1, 4.55, 1.08], .725, 1, .07, WHITE); parts.push({ s: r, ch: 'rudder', at: [0, 1.4, 5.1], axis: [0, 1, .5] });
-  gear.stick([0, -.5, -3.5], [0, -1.3, -3.6], .055, STEEL); wheel(gear, [0, -1.5, -3.6], .22);
-  return { cabin: body, parts: [{ s: nose }, { s: wings }, { s: gear, ch: 'gear' }, ...parts], flame: [0, .1, 5.7], lights: [[-4.6, -.3, 1.6, 1, .05, .03], [4.6, -.3, 1.6, .05, 1, .15], [0, 2.3, 5.5, 1, 1, 1]] };
-}
-export const PLANE_SHAPES = { sparrow, swift, kestrel };
+export const PLANE_SHAPES = {};                             // fleet.js fills this in
 
 /** A gate to fly through: a ring that lies in the x, y plane. */
 export function ring() { const s = new Shape(), rings = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; rings.push(Array.from({ length: 8 }, (_, j) => { const b = j / 8 * Math.PI * 2, r = 1 + Math.cos(b) * .045; return [Math.cos(a) * r, Math.sin(a) * r, Math.sin(b) * .045]; })); } return s.skin(rings, '#ffffff', 7, false); }
@@ -121,5 +71,5 @@ export const THINGS = {
   pylon() { const s = new Shape(); for (const x of [-13, 13]) s.box(x - 2.4, -20, -3, x + 2.4, 128, 3, '#ff3346', 4); for (const y of [38, 84, 122]) s.box(-13, y, -2, 13, y + 6, 2, '#ff3346', 4); return s; },
   cable() { return new Shape().box(-.5, -.5, -.5, .5, .5, .5, '#e9ebf0', 4); },
   dome() { const s = new Shape(); s.tube('y', [0, .1, 0], .5, .5, .2, '#ffffff', 1, 28, 1); s.ball([0, .16, 0], .49, '#c9e4ee', 5, 24, .55); return s; },
-  spire() { const s = new Shape(); s.box(-.5, 0, -.5, .5, .72, .5, '#ffffff', 1, 1); s.box(-.38, .72, -.38, .38, .84, .38, '#ffffff', 1, 1); const p = [[.38, .84, .38], [.38, .84, -.38], [-.38, .84, -.38], [-.38, .84, .38]]; for (let i = 0; i < 4; i++) s.tri(p[i], p[(i + 1) % 4], [0, 1.12, 0], '#ff3346', 4); return s; },
+  spire() { const s = new Shape(); s.box(-.5, 0, -.5, .5, .72, .5, '#ffffff', 1, 1); s.box(-.38, .72, -.38, .38, .84, .38, '#ffffff', 1, 1); const p = [[.38, .84, .38], [.38, .84, -.38], [-.38, .84, -.38], [-.38, .84, .38]]; for (let i = 0; i < 4; i++) s.tri(p[i], p[(i + 1) % 4], [0, 1.06, 0], '#6f9c90', 6); return s; },
 };

@@ -1,6 +1,6 @@
 // Draws a track from a finger's line: evens it out, opens tight bends, keeps the road away from itself, builds a
 // bridge where it crosses itself, and finds a straight for the start. No three.js and no page in here.
-import { SPECIAL, buildTrack, mod } from '/racing/track.js?v=20261229162844';
+import { SPECIAL, buildTrack, mod } from '/racing/track.js?v=20261229163222';
 const GAP = 10, NEAR = 42, TIGHT = 27, START = 18, LINE = 7;   // metres between points, to the next bit of road, of the tightest bend; points of the straight, and where on it the line is
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 

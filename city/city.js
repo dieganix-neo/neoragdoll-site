@@ -1,5 +1,5 @@
 // Fly around a part of the city built from 1 metre blocks. How the file is made: city-src/README.md.
-import { NAMES, ID, THIN, pictures } from '/city/blocks.js?v=20261229162844';
+import { NAMES, ID, THIN, pictures } from '/city/blocks.js?v=20261229163222';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -355,7 +355,7 @@ function frame(t) {
 }
 function load() {
   say('Loading the map');
-  const worker = new Worker('/city/mesh-worker.js?v=20261229162844', { type: 'module' });
+  const worker = new Worker('/city/mesh-worker.js?v=20261229163222', { type: 'module' });
   const fail = text => { say('The city did not load: ' + text + '. Try reloading the page.'); worker.terminate(); };
   worker.onerror = e => fail(e.message || 'the builder stopped');
   worker.onmessage = ({ data }) => {
