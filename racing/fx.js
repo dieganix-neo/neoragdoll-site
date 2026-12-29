@@ -1,5 +1,5 @@
 // What moves in the air and marks the road: tyre marks, smoke, dust, sparks, snow and the glow round lights.
-import * as T from '/vendor/three-racing.js';
+import * as T from '/vendor/three-racing.js?v=20261229010340';
 
 const dot = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffffff90'); g.addColorStop(.6, '#ffffff20'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
 const points = (n, blending, map) => {

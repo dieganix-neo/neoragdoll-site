@@ -33,7 +33,7 @@ test('the barrier holds at full speed, and sliding fills the boost', () => {
   assert.ok(most <= t.edge); assert.ok(c.boost > .35);
 });
 test('steering help keeps a hands-off car off the barrier for longer, and never beats the wheel', () => {
-  const t = tracks[0], run = on => { const c = makeCar(t, 30, 0); let n = 0; for (let i = 0; i < 120 * 12; i++) { step(t, c, { steer: on ? help(t, c, 0) : 0, gas: .35, brake: 0 }); n += Math.abs(c.lat) > t.edge - 1.2; } return n; };
+  const t = tracks[0], run = on => { const c = makeCar(t, 30, 0); let n = 0; for (let i = 0; i < 120 * 20; i++) { step(t, c, { steer: on ? help(t, c, 0) : 0, gas: .35, brake: 0 }); n += Math.abs(c.lat) > t.edge - 1.2; } return n; };
   assert.ok(run(true) < run(false)); assert.equal(Math.sign(help(t, Object.assign(makeCar(t, 30, 0), { speed: 40 }), 1)), 1);
 });
 test('cars that meet are pushed apart, and momentum is shared', () => {

@@ -1,5 +1,5 @@
 // The light: where the sun and moon are at any hour, the sky they make, and the reflections every surface takes from it.
-import { Mesh, SphereGeometry, ShaderMaterial, BackSide, Color, Vector3, Scene, DirectionalLight, FogExp2, PMREMGenerator } from '/vendor/three-racing.js';
+import { Mesh, SphereGeometry, ShaderMaterial, BackSide, Color, Vector3, Scene, DirectionalLight, FogExp2, PMREMGenerator } from '/vendor/three-racing.js?v=20261229010340';
 
 // hour: [above, horizon, light, how bright the light is, how bright the shade is, exposure, stars]
 const HOURS = [

@@ -1,6 +1,6 @@
 // How the cars drive, bump and think. Also free of three.js. Everything moves in steps of 1/120 s, so a lap
 // takes the same time on every screen. Rivals drive the same car as you, through the same step().
-import { locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js';
+import { locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js?v=20261229010340';
 
 export const DT = 1 / 120, LONG = 4.4, WIDE = 1.95;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -35,7 +35,7 @@ export function step(t, c, input) {
     if (f > TOP) f -= (f - TOP) * .5 * DT;
     if (input.brake > 0) f = f > .6 ? Math.max(0, f - input.brake * BRAKE * (1 - off * .35) * DT) : Math.max(-11, f - input.brake * 9 * DT);
     f -= f * (input.gas > 0 ? .012 : .16) * DT + off * f * (v > 16 ? .5 : .1) * DT;
-    const slope = sample(t, t.slope, c.at) * Math.cos(turn(sampleH(t, c.i), c.h)); f -= 6 * slope * DT;
+    const slope = sample(t, t.slope, c.at) * Math.cos(turn(t.h[c.i], c.h)); f -= 6 * slope * DT;
     if (!input.gas && !input.brake && Math.abs(f) < .15) f = 0;
   } else { c.spin *= 1 - DT * .6; c.boosting = false; }
   c.skid = c.air ? 0 : clamp((Math.abs(s) - 3.2) / 6, 0, 1) || (input.brake > .7 && f > 14 && !off ? .25 : 0);
@@ -61,7 +61,6 @@ export function step(t, c, input) {
   if (y <= ground + .02) { c.vy = clamp((ground - c.y) / DT, -30, 30); c.y = ground; c.air = false; } else { c.y = y; c.air = y - ground > .25; }
   c.slow = Math.hypot(c.vx, c.vz) < 3 ? c.slow + DT : 0;
 }
-const sampleH = (t, i) => t.h[i];
 
 // Two cars that touch push each other apart. Each is two circles, front and back.
 export function bump(a, b) {
@@ -101,10 +100,9 @@ export const makeDriver = (skill, shy, wait = .0004) => ({ skill, shy, wait, in:
 // Steering help: with no hand on the wheel the car follows the road, and it never fights you.
 export function help(t, c, steer) {
   if (c.speed < 8) return steer;
-  const off = turn(c.h, sample2(t, c.at + 4 + c.speed * .12)); if (Math.abs(off) > 1) return steer;
-  return clamp(steer + clamp(off * 1.6, -.5, .5) * (1 - Math.abs(steer) * .7), -1, 1);
+  const a = place(t, c.at + 5 + c.speed * .16, c.lat * .6), off = turn(c.h, Math.atan2(a.x - c.x, a.z - c.z)); if (Math.abs(off) > 1.1) return steer;
+  return clamp(steer + clamp(off * 3, -.75, .75) * (1 - Math.abs(steer) * .75), -1, 1);
 }
-const sample2 = (t, at) => t.h[mod(Math.round(at), t.n)];
 export function putBack(t, c) { const lat = clamp(c.lat, -t.wide + 2, t.wide - 2), p = place(t, c.at, lat); Object.assign(c, { x: p.x, y: p.y, z: p.z, h: p.h, lat, vx: 0, vz: 0, vy: 0, spin: 0, steer: 0, slide: false, slow: 0, air: false }); }
 
 // ---------- ghosts: where a car was, ten times a second, as text ----------

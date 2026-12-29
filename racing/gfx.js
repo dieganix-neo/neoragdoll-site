@@ -1,6 +1,6 @@
 // The picture: how good it is, and keeping it smooth. A device starts on the level its graphics chip suggests.
 // While you play, the picture's sharpness follows the frame rate; if that isn't enough the level itself changes.
-import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js';
+import { WebGLRenderer, WebGLRenderTarget, HalfFloatType, LinearFilter, ShaderMaterial, Mesh, PlaneGeometry, OrthographicCamera, Vector2, NoBlending, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap } from '/vendor/three-racing.js?v=20261229010340';
 
 // sharp: most pixels per point. shadows: 0 off to 3. glow: lights bloom. scenery: 0 to 3. shine: car paint and water. smooth: samples per pixel
 export const LEVELS = {
@@ -70,8 +70,8 @@ export function makePilot(gfx) {
   let sum = 0, n = 0, good = 0, bad = 0, wait = 0, ceiling = 3;
   return { fps: 60, fail(level) { ceiling = Math.min(ceiling, level); }, get ceiling() { return ceiling; }, pause() { sum = n = 0; wait = 40; },
     frame(ms, on, cap) {
-      if (ms > 250) { sum = n = 0; return; }   // the tab was away
-      if (wait > 0) { wait--; return; }
+      if (ms > 2500) { sum = n = 0; return; }   // the tab was away
+      if (wait > 0) { wait -= Math.max(1, ms / 17); return; }
       sum += ms; n++; if (sum < 900) return;
       const each = sum / n; this.fps = Math.round(1000 / each); sum = n = 0; if (!on) return;
       const goal = 1000 / (cap || 60);

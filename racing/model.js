@@ -1,6 +1,6 @@
 // The car, made from cross-sections like a boat's hull: every slice from tail to nose says how wide and high it is there.
-import * as T from '/vendor/three-racing.js';
-import { Pot, dress } from '/racing/world.js';
+import * as T from '/vendor/three-racing.js?v=20261229010340';
+import { Pot, dress } from '/racing/world.js?v=20261229010340';
 
 const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a + (b - a) * f;
 const curve = pts => z => { let i = 0; while (i < pts.length - 2 && z > pts[i + 1][0]) i++; const [a, y1] = pts[i], [b, y2] = pts[i + 1]; return mix(y1, y2, ease(a, b, z)); };
@@ -42,13 +42,13 @@ function build() {
   const cabin = creased(hull(glass)[0], .5), top = creased(...((h) => [h[0], .5, h[1].map(() => 1)])(hull(lid, ONES)));
   // Black parts
   const d = new Pot(), k = '#0d0f14', g = '#23272f';
-  d.box(0, .13, 0, 1.62, .1, 3.2, 0, k); d.box(0, .15, 2.08, 1.5, .05, .5, 0, k); for (const s of [1, -1]) { d.box(s * .93, .15, .02, .1, .1, 1.7, 0, k); d.box(s * .8, .16, 2.1, .06, .2, .42, 0, k); d.rod([s * .9, .92, .62], [s * 1.02, .97, .6], .022, k); d.box(s * .58, .98, -1.98, .05, .34, .2, 0, g); d.box(s * .92, 1.24, -2.06, .035, .24, .46, 0, k); d.box(s * .52, .5, 2.02, .34, .14, .2, 0, k); d.box(s * .47, .16, -2.1, .035, .24, .4, 0, k); d.box(s * .94, .55, -.62, .06, .2, .42, 0, k); }
+  d.box(0, .13, 0, 1.62, .1, 3.2, 0, k); d.box(0, .15, 2.08, 1.5, .05, .5, 0, k); for (const s of [1, -1]) { d.box(s * .93, .15, .02, .1, .1, 1.7, 0, k); d.box(s * .8, .16, 2.1, .06, .2, .42, 0, k); d.rod([s * .9, .92, .62], [s * 1.02, .97, .6], .022, k); d.box(s * .58, .98, -1.98, .05, .34, .2, 0, g); d.box(s * .92, 1.24, -2.06, .035, .24, .46, 0, k); d.box(s * .47, .16, -2.1, .035, .24, .4, 0, k); d.box(s * .94, .55, -.62, .06, .2, .42, 0, k); }
   d.box(0, .3, -2.15, 1.5, .24, .1, 0, k); d.box(0, .28, 2.1, .7, .13, .12, 0, k); for (const s of [.16, -.16]) d.rod([s, .4, -2.12], [s, .4, -2.29], .062, '#5a606c', 12, .066);
   d.box(0, .56, -2.225, .46, .13, .03, 0, '#f2c200'); for (const y of [.42, .5, .62, .7]) for (const s of [1, -1]) d.box(s * .53, y, -2.21, .5, .02, .02, 0, g);
   for (let i = 0; i < 4; i++) d.box(0, .985 + i * .024 - .05, -1.34 - i * .11, .7 - i * .05, .03, .05, 0, k);
   const wing = new Pot(); wing.box(0, 1.33, -2.06, 1.84, .035, .4, 0, '#ffffff'); wing.box(0, 1.355, -2.24, 1.84, .05, .04, 0, '#ffffff'); for (const s of [1, -1]) wing.box(s * 1.05, .95, .6, .2, .12, .1, 0, '#ffffff');
   // Lights
-  const head = new Pot(), tail = new Pot(); for (const s of [1, -1]) { head.quad(...[[.5, .565, 2.1], [.78, .6, 1.86], [.8, .56, 1.88], [.52, .52, 2.14]].map(([x, y, z]) => [x * s, y + .012, z + .03]).map((p, i, a) => a[s > 0 ? i : 3 - i]), '#ffffff'); tail.box(s * .8, .74, -2.21, .1, .1, .06, 0, '#ffffff'); }
+  const head = new Pot(), tail = new Pot(); for (const s of [1, -1]) { { const at = (x, z) => [x * s, deck(z) + crown(z) * ease(.5, .8, x / half(z)) + .022, z], q = [at(.4, 2.1), at(.72, 1.98), at(.74, 1.84), at(.42, 2.0)]; head.quad(...(s > 0 ? q : q.reverse()), '#ffffff'); } tail.box(s * .8, .74, -2.21, .1, .1, .06, 0, '#ffffff'); }
   tail.box(0, .775, -2.215, 1.62, .034, .05, 0, '#ffffff');
   const flame = new T.ConeGeometry(.085, .9, 10, 1, true).rotateX(-Math.PI / 2).translate(0, .4, -2.72);
   // Wheels: a tyre turned on a lathe, five double spokes and a brake disc
