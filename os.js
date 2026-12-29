@@ -15,7 +15,10 @@
   const save = () => { try { localStorage.setItem('neo-os', JSON.stringify(saved)); } catch {} };
   // The desktop's shortcuts, once changed: { classic: [app ids], dock: [app ids] }
   if (!saved.desk || typeof saved.desk !== 'object') saved.desk = {};
-  root.dataset.look = saved.look === 'dock' ? 'dock' : 'classic';
+  // Dock became the calm main screen, and the look everyone starts with: whoever was here before is moved to it
+  // once, and Settings brings Classic back.
+  if (!saved.calm) { saved.calm = true; delete saved.look; }
+  root.dataset.look = saved.look === 'classic' ? 'classic' : 'dock';
   const dock = () => root.dataset.look === 'dock';
 
   // ---------- the apps ----------
@@ -69,7 +72,10 @@
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
-  const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
+  // Always on the taskbar or the Dock
+  const pins = { classic: ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by), dock: ['tools', 'chess', 'caped-cat', 'typing-test', 'settings'].map(by) };
+  // The eight in the Dock's menu. Everything else is a search or the All Apps page away: keep it at eight.
+  const main = ['chess', 'caped-cat', 'typing-test', 'notes', 'world-map', 'krillion', 'racing', 'passwords'].map(by);
   const usual = { classic: ['tools', 'chess', 'caped-cat', 'typing-test', 'settings'], dock: [] };
   // Tools came later: a desktop somebody had already arranged gets it once, and it stays gone if they take it off
   if (Array.isArray(saved.desk.classic) && !saved.hadTools && !saved.desk.classic.includes('tools')) saved.desk.classic.unshift('tools');
@@ -88,7 +94,6 @@
   os.innerHTML = `<nav class="icons" aria-label="Desktop"></nav>
     <div class="ghost"></div>
     <div class="menu glass" id="start" role="dialog" aria-label="Start menu" hidden>${pane}<div class="menu-in"></div></div>
-    <button class="chip look glass only-dock" data-find aria-label="Search apps">${flat}<img class="px" src="${lens}" width="24" height="24" alt=""></button>
     <div class="chip time glass only-dock">${flat}<span class="now"></span></div>
     <div class="bar glass" role="toolbar" aria-label="Taskbar">${flat}<div class="bar-in"><button class="gem" aria-label="Start" aria-expanded="false" aria-controls="start">${gem}</button><div class="tasks"></div><div class="clock"><span class="now"></span><br><span class="day"></span></div></div></div>`;
   const $ = s => os.querySelector(s), menu = $('.menu'), bar = $('.bar'), tasks = $('.tasks'), ghost = $('.ghost'), start = $('.gem');
@@ -201,7 +206,7 @@
     if (win) win.el.style.zIndex = ++top;
     for (const w of wins.values()) w.el.classList.toggle('on', w === active);
     // Nobody can see the sky behind a window that fills the screen, so it rests (stars.js)
-    root.classList.toggle('sky-rest', [...wins.values()].some(w => !w.el.hidden && !w.leaving && (w.snap === 'max' || small.matches) && !dock()));
+    root.classList.toggle('sky-rest', [...wins.values()].some(w => !w.el.hidden && !w.leaving && (w.snap === 'max' || small.matches)));
     // A game in another window waits, and the keys go to the one in front
     for (const w of wins.values()) if (w !== active && w.app.folder) w.body.querySelector('iframe').contentWindow?.dispatchEvent(new Event('neo-rest'));
     setTimeout(keys);
@@ -344,7 +349,7 @@
 
   // ---------- the taskbar ----------
   function showTasks() {
-    const list = [...pinned, ...[...wins.values()].map(w => w.app).filter(a => !pinned.includes(a))];
+    const pinned = pins[root.dataset.look], list = [...pinned, ...[...wins.values()].map(w => w.app).filter(a => !pinned.includes(a))];
     if (tasks.dataset.has !== list.map(a => a.id).join()) {
       tasks.dataset.has = list.map(a => a.id).join();
       tasks.innerHTML = list.map(a => `<button class="task" data-task="${a.id}" aria-label="${a.name}" title="${a.name}" style="--c:${a.c}">${pic(a, 24)}</button>`).join('');
@@ -391,17 +396,16 @@
   const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>All Apps<br><span class="dim">All on one page</span></span></a>`;
   function build() {   // the parts that stay while you type
     const inn = menu.firstElementChild.parentElement.querySelector('.menu-in');
-    inn.innerHTML = dock() ? `<div class="launch">${quick()}<div class="scroll"></div></div>`
+    inn.innerHTML = dock() ? `<div class="launch"><div class="scroll"></div><a class="every" href="/tools" data-app="tools">${pic(by('tools'), 24)}<span>All Apps</span></a></div>`
       : `<div class="rail">${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button data-full aria-label="Full screen" title="Full screen"><img class="px" src="${art.icon('full')}" width="24" height="24" alt=""></button>` : ''}<button data-app="shortcuts" aria-label="Add shortcuts" title="Add shortcuts"><img class="px" src="${art.icon('plus')}" width="24" height="24" alt=""></button><button data-app="settings" aria-label="Settings" title="Settings"><img class="px" src="${art.icon('gear')}" width="24" height="24" alt=""></button></div><div class="list scroll">${quick()}<div class="here"></div></div><div class="tiles scroll">${Object.entries(groups).map(([name, ids]) => `<h2>${name}</h2><div class="grid3">${ids.map(by).map(a => `<button class="tile" data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas><span>${a.name}</span></button>`).join('')}</div>`).join('')}</div>`;
     if (dock()) inn.querySelector('.launch').prepend(find);
     else if (small.matches) inn.querySelector('.list').prepend(find);
     else start.after(find);
   }
   function fill() {
-    const q = input.value.trim(), found = q ? matches(q) : [];
+    const q = input.value.trim(), found = (q ? matches(q) : []).filter(a => !dock() || a.id !== 'games');   // no folders in the Dock's menu, just the games
     if (dock()) {
-      menu.querySelector('.scroll').innerHTML = (q ? found.length ? `<div class="hits2">${found.slice(0, 6).map((a, i) => `<button class="hit ${i ? '' : 'first'}" data-app="${a.id}" style="--c:${a.c}">${art.has(a.icon) ? `<canvas data-art="${a.icon}"></canvas>` : pic(a, 48)}<span><b>${marked(a.name, q)}</b><br><span class="dim">${note(a)}</span></span></button>`).join('')}</div>` : `<p class="none">No app called “${esc(q)}”.</p>` : '')
-        + `<h2>A to Z</h2><div class="cells">${apps.map(a => `<button class="cell" data-app="${a.id}">${pic(a, 48)}<span>${a.name}</span></button>`).join('')}</div>`;
+      menu.querySelector('.scroll').innerHTML = (q ? found.length ? `<div class="hits2">${found.map((a, i) => `<button class="hit ${i ? '' : 'first'}" data-app="${a.id}" style="--c:${a.c}">${art.has(a.icon) ? `<canvas data-art="${a.icon}"></canvas>` : pic(a, 48)}<span><b>${marked(a.name, q)}</b><br><span class="dim">${note(a)}</span></span></button>`).join('')}</div>` : `<p class="none">No app called “${esc(q)}”.</p>` : `<div class="cells">${main.map(a => `<button class="cell" data-app="${a.id}">${pic(a, small.matches ? 48 : 72)}<span>${a.name}</span></button>`).join('')}</div>`);
     } else {
       let letter = '';
       menu.querySelector('.here').innerHTML = q
@@ -420,11 +424,10 @@
     if (!still.matches) painting = requestAnimationFrame(paint);
   }
   start.addEventListener('click', () => menuOpen() ? closeMenu() : openMenu());
-  $('[data-find]').addEventListener('click', () => openMenu(true));
   input.addEventListener('focus', () => openMenu());
   input.addEventListener('input', fill);
   input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { const a = matches(input.value.trim() || '~')[0]; if (a) { e.preventDefault(); open(a.id); } }
+    if (e.key === 'Enter') { const a = input.value.trim() && menu.querySelector('.hit'); if (a) { e.preventDefault(); open(a.dataset.app); } }
     if (e.key === 'ArrowDown') { e.preventDefault(); menu.querySelector('.hit,.row,.cell')?.focus(); }
   });
   menu.addEventListener('keydown', e => {
@@ -449,7 +452,7 @@
     const sketch = d => `<svg viewBox="0 0 200 120" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0b1538" d="M0 0h200v120H0z"/><path fill="#fff" d="M30 14h1v1h-1zM80 30h1v1h-1zM150 12h1v1h-1zM176 44h1v1h-1zM20 60h1v1h-1z"/><path fill="#1c2642" d="M60 22h84v60H60z"/><path fill="#8fd14f" d="M60 22h84v2H60z"/>${d
       ? '<path fill="#1c2642" d="M50 98h100v16H50z"/><path fill="#ff3346" d="M54 101h10v10H54z"/><path fill="#c9d2ea" d="M72 102h8v8h-8zM86 102h8v8h-8zM100 102h8v8h-8zM114 102h8v8h-8zM128 102h8v8h-8z"/><path fill="#ff3346" d="M64 28h4v4h-4z"/><path fill="#ffd84d" d="M71 28h4v4h-4z"/><path fill="#4fd46b" d="M78 28h4v4h-4z"/>'
       : '<path fill="#1c2642" d="M0 108h200v12H0z"/><path fill="#ff3346" d="M2 110h8v8H2z"/><path fill="#3a4666" d="M14 110h40v8H14z"/><path fill="#c9d2ea" d="M60 111h6v6h-6zM72 111h6v6h-6zM84 111h6v6h-6zM96 111h6v6h-6zM8 10h8v8H8zM8 28h8v8H8zM8 46h8v8H8zM8 64h8v8H8z"/><path fill="#ff3346" d="M136 27h5v4h-5z"/>'}</svg>`;
-    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>Desktop</h2><p>Put any app on your desktop, or take it off. You can also hold or right-click an app.</p><button class="usual" data-app="shortcuts">Add shortcuts</button><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every app is also on <a href="/tools">one page</a>.</p></div>`));
+    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['dock', 'Dock', 'Just the sky, a Dock and a small menu.'], ['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>Desktop</h2><p>Put any app on your desktop, or take it off. You can also hold or right-click an app.</p><button class="usual" data-app="shortcuts">Add shortcuts</button><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every app is also on <a href="/tools">one page</a>.</p></div>`));
     win.body.addEventListener('click', e => { const id = e.target.closest('[data-look-is]')?.dataset.lookIs; if (id) setLook(id); });
   }
   // A folder shows its apps as moving tiles; each opens in a window of its own
@@ -463,7 +466,7 @@
   function setLook(look) {
     saved.look = root.dataset.look = look; save();
     for (const b of os.querySelectorAll('[data-look-is]')) b.setAttribute('aria-checked', b.dataset.lookIs === look);
-    build(); arrange(); showIcons();
+    build(); arrange(); showIcons(); showTasks();
   }
   function download(win) {
     const a = win.app;

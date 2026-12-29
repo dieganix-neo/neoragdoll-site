@@ -630,6 +630,8 @@
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: 'New best lap', glow: 'gold' };
       return { text: `Best lap ${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(2).padStart(5, '0')}` };
     } },
+    'tower-open': { art: 'game-caped-cat', note: 'Climb, fight, find capes' },
+    'flappy-open': { art: 'game-flappy-cat', note: 'Tap to fly, mind the posts' },
     'games-open': { art: 'games', note: 'Seven pixel games', live() {
       const s = read('neo-games');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best score', glow: 'gold' };
