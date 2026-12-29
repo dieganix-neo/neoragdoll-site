@@ -62,7 +62,7 @@ void main() {
 }`;
 export const landF = HEAD + FRAME + LIGHT + HASH + `
 in vec3 pos; out vec4 colour;
-uniform sampler2D heights, normals, uses, digits, sides; uniform float cell; uniform vec4 stripA[4], stripB[4]; uniform int strips, place;
+uniform sampler2D heights, normals, uses, digits, sides; uniform float cell; uniform vec4 stripA[6], stripB[6]; uniform int strips, place;
 const float D = 6.2831853;
 vec3 sea(vec3 p, float h, float lit) {
   vec3 v = p - eye; float d = length(v); v /= d; float near = exp(-d / 900.), mid = exp(-d / 5000.);
@@ -119,7 +119,7 @@ void main() {
   float road = use.r * 51.; if (road < 15.) road = abs(texture(sides, at).r * 255. - 127.5) / 2.5;
   if (road < 12. && place == 0) { float w = smoothstep(5.8, 5.2, road); vec3 tar = vec3(.07, .072, .076) * (.85 + .3 * a.b); tar = mix(tar, vec3(.62), smoothstep(.22, .1, road) * exp(-d / 300.) * .8); tar = mix(tar, vec3(.62), smoothstep(.14, .06, abs(road - 4.7)) * exp(-d / 260.) * .8); q = mix(mix(q, vec3(.2, .17, .11), smoothstep(8., 6.4, road) * .7), tar, w); bump *= 1. - w; }
   // Runways
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 6; i++) {
     if (i >= strips) break; vec2 o = pos.xz - stripA[i].xy, f = stripA[i].zw; float l = dot(o, f), x = dot(o, vec2(-f.y, f.x)), L = stripB[i].x, W = stripB[i].y, al = abs(l), ax = abs(x); if (al > L + 200. || ax > W + 190.) continue;
     float aa = max(fwidth(x), .02), edge = L - al; bump *= .25;
     float mow = step(.5, fract(l / 24.)) * .12 + .92; if (ax < W + 60. && al < L + 100.) q = vec3(.072, .115, .032) * mow * (.8 + .4 * a.b);
@@ -219,6 +219,7 @@ void main() {                                            // more: height in the 
   sunOn = vec3(dot(turn[0], sunDir), dot(turn[1], sunDir), dot(turn[2], sunDir)); lit = vec4(more.x, more.w, smoothstep(40. * close, 420. * close, d) * smoothstep(21000., 16000., d) * more.z, d);
 }`;
 export const cloudF = HEAD + FRAME + SKY + `
+uniform vec3 dye;                                          // 0 for a cloud; orange smoke has a colour
 in vec2 uv; in vec4 lit; flat in vec3 sunOn; flat in vec2 seed; in vec3 pos; out vec4 colour;
 void main() {
   float r = length(uv); if (r > 1.) discard; vec4 a = texture(noise, uv * .19 + seed), b = texture(noise, uv * .55 + seed.yx + time * .001);
@@ -226,7 +227,7 @@ void main() {
   vec3 n = normalize(vec3(uv + (a.rg - .5) * 1.1 + (b.rg - .5) * .7, sqrt(max(1. - r * r, 0.)) + .25)); float s = dot(n, sunOn) * .5 + .5, up = clamp(lit.x + uv.y * .22, 0., 1.);
   vec3 v = normalize(pos - eye); float back = pow(max(dot(v, disc.xyz), 0.), 10.);
   vec3 c = sunCol * (s * s * .55 + .12) * mix(.3, 1.05, up) * lit.y + amb * mix(.75, 1.25, up); c += sunCol * back * (1. - smoothstep(.1, .8, dens)) * .8;
-  c = c * .82; colour = vec4(air(c, pos) * k, k);
+  c = c * .82 * (1. + dye); colour = vec4(air(c, pos) * k, k);
 }`;
 export const skyV = `#version 300 es
 out vec2 p; void main() { p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 1, 1); }`;

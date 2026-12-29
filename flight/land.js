@@ -21,11 +21,12 @@ export const STRIPS = [
   { id: 'button', name: 'Button Field', x: 9700, z: 5600, heading: 140 * D, length: 1150, width: 28, y: 22 },
   { id: 'paw', name: 'Paw Beach', x: -10000, z: 7300, heading: 92 * D, length: 1050, width: 26, y: 7 },
   { id: 'whisker', name: 'Whisker Ridge', x: -4700, z: -4300, heading: 28 * D, length: 950, width: 26, y: 360 },
+  { id: 'pebble', name: 'Pebble International', x: -11200, z: -2300, heading: 112 * D, length: 2100, width: 46, y: 8 },
 ];
 export const CITY = { x: 3000, z: -300, r: 1750 }, TOWNS = [[-4200, 4900, 420], [5200, 3300, 380], [-5600, 800, 360], [900, 5600, 330], [8600, 4300, 340], [10900, 6700, 300], [-9000, 5700, 280], [7600, -5600, 260]];
 export const PLACES = [
   ['NEO City', 3000, -300, 1300], ['Mount Mitten', 9300, -8600, 2300], ['Whisker Ridge', -2600, -7300, 2400], ['The Paw', -10000, 6200, 2300], ['Button Island', 9700, 5300, 2200],
-  ['Lighthouse Rock', -7200, 11600, 700], ['Windmill Bank', 1800, 9300, 1300], ['Longspan Bridge', 5400, 5700, 700],
+  ['Lighthouse Rock', -7200, 11600, 700], ['Windmill Bank', 1800, 9300, 1300], ['Longspan Bridge', 5400, 5700, 700], ['Pebble Island', -11200, -2300, 1500],
 ].map(([name, x, z, r]) => ({ name, x, z, r }));
 // Blobs of land: middle, size, low ground, mountains
 const LANDS = [
@@ -39,7 +40,7 @@ const toLine = (x, z, line) => { let best = 1e12, at = 0; for (let i = 0; i < li
 
 /** How high the ground is before it is stored, metres above the sea. */
 export function ground(x, z) {
-  let near = Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 1.25 + 1700; for (const [a, b, r] of LANDS) if (!near) near = Math.hypot(x - a, z - b) < r * 1.25 + Math.min(1, r / 3000) * 1700; if (!near) return -60;
+  let near = Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 1.25 + 1700 || Math.hypot(x + 11200, z + 2300) < 2400; for (const [a, b, r] of LANDS) if (!near) near = Math.hypot(x - a, z - b) < r * 1.25 + Math.min(1, r / 3000) * 1700; if (!near) return -60;
   const bx = layers(x / 4200, z / 4200, 6, .55) * 1700, bz = layers(x / 4200 + 40, z / 4200 - 9, 6, .55) * 1700;
   let h = -60;
   for (const [a, b, r, low, high] of LANDS) {

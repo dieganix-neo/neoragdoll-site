@@ -1,8 +1,8 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js and london.js fill it in.
-import * as S from '/flight/shaders.js?v=20261229021028';
-import { THINGS } from '/flight/models.js?v=20261229021028';
-import { clamp, mix, dot } from '/flight/gfx.js?v=20261229021028';
-import { seeded } from '/flight/land.js?v=20261229021028';
+import * as S from '/flight/shaders.js?v=20261229021404';
+import { THINGS } from '/flight/models.js?v=20261229021404';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261229021404';
+import { seeded } from '/flight/land.js?v=20261229021404';
 
 const SQUARE = 1024, G = 64;                             // things are kept in squares of this many metres; a net of G by G covers one
 export class Scene {
@@ -24,7 +24,7 @@ export class Scene {
   }
   ground(view) {
     const { gfx } = this, gl = gfx.gl, f = this.field, u = gfx.use('land', S.landV, S.landF), e = gfx.eye; gfx.bind('heights', this.heights); gfx.bind('normals', this.normals); gfx.bind('uses', this.uses); gfx.bind('digits', this.digits); gfx.bind('sides', this.sides);
-    gl.uniform1f(u.cell, f.cell); gl.uniform1i(u.place, this.place); const s = this.strips, A = new Float32Array(16), B = new Float32Array(16);
+    gl.uniform1f(u.cell, f.cell); gl.uniform1i(u.place, this.place); const s = this.strips.filter(q => !q.water && !q.deck), A = new Float32Array(24), B = new Float32Array(24);
     s.forEach((q, i) => { A.set([q.x, q.z, Math.sin(q.heading), -Math.cos(q.heading)], i * 4); const a = Math.round(q.heading / Math.PI * 18) || 36; B.set([q.length / 2, q.width / 2, a, (a + 17) % 36 + 1], i * 4); }); gl.uniform4fv(u.stripA, A); gl.uniform4fv(u.stripB, B); gl.uniform1i(u.strips, s.length);
     const wide = G * f.cell, m = (f.n / G) | 0, list = [];
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = f.ox + i * wide, z = f.oz + j * wide, d = Math.hypot(Math.max(x - e[0], 0, e[0] - x - wide), Math.max(z - e[2], 0, e[2] - z - wide)), [lo, hi] = this.range(i, j, m); if (!seen(view, x, lo - 10, z, x + wide, hi + 5, z + wide)) continue; list.push([d, x, z, hi <= 0]); }
