@@ -1,14 +1,15 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=20261229013251';
-import { PLANE_SHAPES, ring } from '/flight/models.js?v=20261229013251';
-import { corners } from '/flight/scene.js?v=20261229013251';
-import { mul, clamp } from '/flight/gfx.js?v=20261229013251';
+import * as S from '/flight/shaders.js?v=20261229014215';
+import { PLANE_SHAPES, ring } from '/flight/models.js?v=20261229014215';
+import { corners } from '/flight/scene.js?v=20261229014215';
+import { Cockpit } from '/flight/cockpit.js?v=20261229014215';
+import { mul, clamp } from '/flight/gfx.js?v=20261229014215';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };
 export const pose = (p, [x, y, z, w]) => new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, ...p, 1]);
 export class Actors {
-  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.gear = 1; this.ringMesh = this.mesh(ring()); }
+  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.gear = 1; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); }
   mesh(shape) { const gl = this.gfx.gl, q = shape.pack(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); this.gfx.buffer(q.data); corners(gl); gl.bindVertexArray(null); return { vao, n: q.count }; }
   model(kind) { if (this.made[kind]) return this.made[kind]; const d = PLANE_SHAPES[kind](); return this.made[kind] = { cabin: this.mesh(d.cabin), parts: d.parts.map(p => ({ ...p, s: this.mesh(p.s) })), prop: d.prop && { blades: this.mesh(d.prop.s), disc: this.mesh(d.prop.disc), at: d.prop.at }, lights: d.lights }; }
   put(u, q, m) { const gl = this.gfx.gl; gl.uniformMatrix4fv(u.model, false, m); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); }
@@ -16,7 +17,7 @@ export class Actors {
     const a = this.plane, { gfx } = this, gl = gfx.gl, shadow = kind !== 'view', u = gfx.use(shadow ? 'planeShadow' : 'plane', S.planeV, shadow ? S.blackF : S.planeF); if (!shadow) gl.uniform1f(u.fade, 1);
     if (a && !a.hidden) {
       const d = this.model(a.kind), M = this.M = pose(a.p, a.q), [ail, ele, rud] = a.surfaces, turn = { left: ail * .35, right: -ail * .35, elevator: -ele * .4, tail: -ele * .2, flap: a.flap * .6, rudder: rud * .4 };
-      if (shadow || !this.inside) this.put(u, d.cabin, M);
+      if (shadow || !this.inside) this.put(u, d.cabin, M); else { this.cockpit.more.gear = this.gear; this.cockpit.draw(M, a, { mul, move, about }); gl.uniform1f(gfx.use('plane', S.planeV, S.planeF).fade, 1); }
       for (const p of d.parts) { if (p.ch === 'gear') { if (this.gear > .03) this.put(u, p.s, mul(M, move(0, (1 - this.gear) * .9, 0))); continue; } const t = turn[p.ch]; this.put(u, p.s, t === undefined ? M : mul(M, mul(mul(move(...p.at), about(p.axis, t)), move(...p.at.map(v => -v))))); }
       if (d.prop) { const s = clamp(1.6 - a.engine * 6 - a.speed / 60, 0, 1); this.spin = mul(M, mul(move(...d.prop.at), about([0, 0, 1], a.spin))); if (s > 0 || shadow) this.put(u, d.prop.blades, this.spin); }
     }

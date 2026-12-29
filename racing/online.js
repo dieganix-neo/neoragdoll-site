@@ -1,7 +1,7 @@
 // Racing other people: the list of rooms, the room itself, and what the cars tell each other.
 // Every player drives their own car and says where it is a dozen times a second. main.js draws the others.
-import { TRACKS } from '/racing/track.js?v=20261229013251';
-import { makeNet, awake } from '/racing/net.js?v=20261229013251';
+import { TRACKS } from '/racing/track.js?v=20261229014215';
+import { makeNet, awake } from '/racing/net.js?v=20261229014215';
 
 const EVERY = 80, LATE = 60;   // ms between two messages about the car; seconds to finish after the winner
 const near = info => ({ track: Object.hasOwn(TRACKS, info?.track) ? info.track : 'pine', laps: [1, 3, 5].includes(info?.laps) ? info.laps : 3 });

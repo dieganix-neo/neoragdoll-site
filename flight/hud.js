@@ -1,6 +1,6 @@
 // The instruments, the map and the arrows, drawn on one canvas over the view.
-import { angles, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229013251';
-import { ROADS } from '/flight/land.js?v=20261229013251';
+import { angles, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229014215';
+import { ROADS } from '/flight/land.js?v=20261229014215';
 const FONT = n => `${n}px "NEO Pixel 8", monospace`, W = '#f4f6ff', DIM = '#aab3cf', RED = '#ff3346', GOLD = '#ffd84d', D = Math.PI / 180, TAU = Math.PI * 2;
 const pad = (n, k) => String(n).padStart(k, '0');
 export class Hud {
@@ -48,22 +48,26 @@ export class Hud {
   draw(s) {                                              // s: { a, scene, view, cam, target, touch, map, landing, box }
     const { a, scene } = s, c = this.x, { w, h, k } = this; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); if (!a) return;
     const n = angles(a.q), kn = a.speed * KNOT, ft = a.p[1] * FOOT, vs = a.v[1] * FOOT * 60, small = w < 700 || h < 480, spec = a.spec, vmax = spec.power ? (a.kind === 'swift' ? 240 : 160) : 480, stall = Math.sqrt(2 * spec.mass * 9.81 / (1.225 * spec.area * 1.55)) * KNOT, bands = [[stall * .86, stall * 1.55, '#ffffffc0'], [stall, vmax * .75, '#4fd46b'], [vmax * .75, vmax * .92, GOLD], [vmax * .92, vmax, RED]];
-    const tall = s.touch && w < 620, above = Math.min(176, h * .44) + 24;                     // a phone held upright: dials go above the controls
-    if (s.view === 'cockpit') {
-      const H = tall ? above + 112 : Math.min(h * .33, 230), y0 = h - H, g = c.createLinearGradient(0, y0 - 22, 0, h); g.addColorStop(0, '#0a0c12'); g.addColorStop(.16, '#1a1e2a'); g.addColorStop(1, '#0b0e17'); c.beginPath(); c.moveTo(0, h); c.lineTo(0, y0 + 26); c.quadraticCurveTo(w * .22, y0 - 20, w / 2, y0 - 22); c.quadraticCurveTo(w * .78, y0 - 20, w, y0 + 26); c.lineTo(w, h); c.closePath(); c.fillStyle = g; c.fill(); c.lineWidth = 3; c.strokeStyle = '#2b3147'; c.stroke();
-      const room = tall ? w : s.touch ? w - 420 : Math.min(w, 960), many = room > 560 ? 5 : 3, r = tall ? 42 : Math.min(H * .43, room / many / 2 - 6), y = tall ? y0 + 54 : y0 + H * .53, x = i => w / 2 + (s.touch && !tall ? -22 : 0) + (i - (many - 1) / 2) * (r * 2 + 12);
-      const list = [i => this.gauge(x(i), y, r, { max: vmax, step: vmax / 16, value: kn, label: 'KNOTS', bands, digits: Math.round(kn) }), i => this.horizon(x(i), y, r, a), i => this.clock(x(i), y, r, ft), i => this.compass(x(i), y, r, n.heading), i => this.gauge(x(i), y, r, { from: -250, to: 70, max: 4000, step: 500, by: 1000, zero: 2000, value: Math.max(-2000, Math.min(2000, vs)) + 2000, label: 'CLIMB' })]; list.slice(0, many).forEach((f, i) => f(i));
-    } else {
+    const tall = s.touch && w < 620, above = Math.min(176, h * .44) + 24, inside = s.view === 'cockpit';                     // a phone held upright: dials go above the controls
+    if (!inside) {
       const r = small ? 38 : 56, y = h - r - (tall ? above : small ? 10 : 18), gap = r * 2 + 10, X = w / 2 + (s.touch && w < 1000 && !tall ? -10 : 0); this.gauge(X - gap, y, r, { max: vmax, step: vmax / 16, value: kn, label: 'KNOTS', bands, digits: Math.round(kn) }); this.horizon(X, y, r, a); this.clock(X + gap, y, r, ft);
       if (!small) this.text(`${vs > 0 ? '+' : ''}${Math.round(vs / 50) * 50} ft/min`, X + gap, y - r - 12, 16, DIM, 'center');
-    }
-    if (!tall) this.tape(w / 2, small ? 8 : 14, small ? 180 : 320, n.heading);
+    } else if (s.glass) this.glass(a, s.cam, n, kn, ft);
+    if (!tall && !inside) this.tape(w / 2, small ? 8 : 14, small ? 180 : 320, n.heading);
     if (s.map) this.map(scene, a, s.box.x, s.box.y, s.box.w, s.box.h, scene.place ? 3600 : 6500, s.target ? { gates: s.target.gates, next: s.target.next } : {});
     if (s.target) this.arrow(s.target.p, s.cam, s.target.word, a);
     const warn = a.stalled ? 'STALL: push the nose down' : s.pullUp ? 'PULL UP' : ''; if (warn && (s.time * 2.5 | 0) % 2 === 0) this.text(warn, w / 2, h * .3, 24, RED, 'center');
   }
   clock(x, y, r, ft) { const c = this.x; this.dial(x, y, r); for (let i = 0; i < 10 && r > 46; i++) { const a = i / 10 * TAU, s = Math.sin(a), q = -Math.cos(a); c.fillStyle = W; c.font = FONT(8); c.textAlign = 'center'; c.fillText(i, x + s * (r - 13), y + q * (r - 13) + 3); } c.font = FONT(8); c.textAlign = 'center'; c.fillStyle = DIM; c.fillText('FEET', x, y - r * .32); c.font = FONT(16); c.fillStyle = W; c.fillText(Math.round(ft / 10) * 10, x, y + r * .56); this.needle(x, y, ft / 10000 * TAU, r * .5, DIM, 5); this.needle(x, y, ft / 1000 * TAU, r - 22); c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fillStyle = RED; c.fill(); }
   compass(x, y, r, heading) { const c = this.x; this.dial(x, y, r); c.save(); c.translate(x, y); c.rotate(-heading); for (let d = 0; d < 360; d += 30) { c.save(); c.rotate(d * D); c.fillStyle = W; c.fillRect(-1, -r + 4, 2, 7); c.font = FONT(d % 90 ? 8 : 16); c.textAlign = 'center'; c.fillStyle = d % 90 ? DIM : W; c.fillText({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] || d / 10, 0, -r + 28); c.restore(); } c.restore(); this.needle(x, y, 0, r * .4, RED, 5); }
+  /** The jet's green picture on the glass ahead: speed, height, where the nose points and where you are really going. */
+  glass(a, cam, n, kn, ft) {
+    const c = this.x, { w, h } = this, f = h / 2 / Math.tan(cam.fov / 2), G = '#5dff8a', spot = d => { const dot = q => d[0] * q[0] + d[1] * q[1] + d[2] * q[2], z = dot(cam.ahead); return z < .3 ? null : [w / 2 + dot(cam.right) / z * f, h / 2 - dot(cam.up) / z * f]; }, nose = spot(rotate(a.q, [0, 0, -1])); if (!nose) return; const [X, Y] = nose, R = Math.min(w, h) * .27;
+    c.save(); c.beginPath(); c.rect(X - R * 1.25, Y - R * .95, R * 2.5, R * 1.6); c.clip(); c.lineWidth = 2; const line = (list, col = G) => { for (const [o, k] of [['#03140980', 4], [col, 2]]) { c.strokeStyle = o; c.lineWidth = k; c.beginPath(); for (const [a, b, x, y] of list) { c.moveTo(a, b); c.lineTo(x, y); } c.stroke(); } };
+    c.save(); c.translate(X, Y); c.rotate(-n.bank); for (let p = -90; p <= 90; p += 10) { const y = (n.pitch - p * D) * f; if (Math.abs(y) > R * .9) continue; const s = p ? R * .34 : R * .8, g = R * .12; if (p < 0) line([0, 1, 2].flatMap(i => [[g + i * s / 4, y, g + (i + .6) * s / 4, y], [-g - i * s / 4, y, -g - (i + .6) * s / 4, y]])); else line([[g, y, g + s * .7, y], [-g, y, -g - s * .7, y]]); if (p) { this.text(Math.abs(p), g + s * .7 + 14, y + 3, 8, G, 'center'); } } c.restore();
+    line([[X - 12, Y, X - 4, Y], [X + 4, Y, X + 12, Y], [X, Y - 10, X, Y - 4]]); if (a.speed > 12) { const q = spot(a.v.map(v => v / Math.hypot(...a.v))); if (q) { c.beginPath(); c.arc(q[0], q[1], 7, 0, TAU); c.stroke(); line([[q[0] - 16, q[1], q[0] - 7, q[1]], [q[0] + 7, q[1], q[0] + 16, q[1]], [q[0], q[1] - 13, q[0], q[1] - 7]]); } } c.restore();
+    this.text(Math.round(kn), X - R * 1.02, Y + 6, 16, G, 'center'); this.text(Math.round(ft / 10) * 10, X + R * 1.02, Y + 6, 16, G, 'center'); this.text(`${a.load.toFixed(1)} G`, X - R * 1.02, Y + 34, 8, G, 'center'); this.text(String(Math.round(n.heading / D) % 360).padStart(3, '0'), X, Y - R * .98, 16, G, 'center');
+  }
   arrow(p, cam, word, a) {
     const c = this.x, { w, h } = this, d = [p[0] - cam.p[0], p[1] - cam.p[1], p[2] - cam.p[2]], dot = q => d[0] * q[0] + d[1] * q[1] + d[2] * q[2], f = h / 2 / Math.tan(cam.fov / 2), z = dot(cam.ahead), x = dot(cam.right), y = dot(cam.up), away = Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]); let X = w / 2 + x / Math.abs(z) * f, Y = h / 2 - y / Math.abs(z) * f; const out = z < 0 || X < 50 || X > w - 50 || Y < 70 || Y > h - 180, far = `${word ? word + ' ' : ''}${away > 950 ? (away / 1000).toFixed(1) + ' km' : Math.round(away / 10) * 10 + ' m'}`;
     if (!out) { const s = 14; c.strokeStyle = GOLD; c.lineWidth = 2; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(X + i * s, Y + j * (s - 7)); c.lineTo(X + i * s, Y + j * s); c.lineTo(X + i * (s - 7), Y + j * s); c.stroke(); } this.text(far, X, Y - 24, 16, GOLD, 'center'); return; }
