@@ -1,13 +1,13 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261229011218';
-import { forget } from '/games/kit.js?v=20261229011218';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261229013251';
+import { forget } from '/games/kit.js?v=20261229013251';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261229011218'), snake: () => import('/games/snake.js?v=20261229011218'), 2048: () => import('/games/2048.js?v=20261229011218'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261229011218'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261229011218'), 'deep-miner': () => import('/games/deep-miner.js?v=20261229011218'),
-  'caped-cat': () => import('/games/caped-cat.js?v=20261229011218'),
+  blocks: () => import('/games/blocks.js?v=20261229013251'), snake: () => import('/games/snake.js?v=20261229013251'), 2048: () => import('/games/2048.js?v=20261229013251'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261229013251'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261229013251'), 'deep-miner': () => import('/games/deep-miner.js?v=20261229013251'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20261229013251'),
 };
 const app = document.getElementById('app'), own = document.documentElement.dataset.game, id = own || location.pathname.split('/')[3] || '';   // a game with an address of its own says its name on the page
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -20,7 +20,7 @@ if (LOAD[id]) play(); else list();
 
 // ---------- all games ----------
 function list() {
-  document.getElementById('back').href = '/tools'; document.getElementById('back').setAttribute('aria-label', 'Back to Tools');
+  document.getElementById('back').href = '/tools'; document.getElementById('back').setAttribute('aria-label', 'Back to All Apps');
   const grid = el('div', 'grid'), arts = [], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const slug of Object.keys(LOAD).sort((a, b) => (a === '2048') - (b === '2048'))) {   // number keys always come first in an object
     const g = GAMES[slug];

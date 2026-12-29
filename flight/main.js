@@ -1,14 +1,14 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229011218';
-import { Quality } from '/flight/quality.js?v=20261229011218';
-import { Actors } from '/flight/actors.js?v=20261229011218';
-import { islands } from '/flight/islands.js?v=20261229011218';
-import { london } from '/flight/london.js?v=20261229011218';
-import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229011218';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229011218';
-import { Hud } from '/flight/hud.js?v=20261229011218';
-import { Sound } from '/flight/sound.js?v=20261229011218';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229011218';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229013251';
+import { Quality } from '/flight/quality.js?v=20261229013251';
+import { Actors } from '/flight/actors.js?v=20261229013251';
+import { islands } from '/flight/islands.js?v=20261229013251';
+import { london } from '/flight/london.js?v=20261229013251';
+import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229013251';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229013251';
+import { Hud } from '/flight/hud.js?v=20261229013251';
+import { Sound } from '/flight/sound.js?v=20261229013251';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229013251';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -170,7 +170,7 @@ async function home() {
 }
 function menu() {
   const rings = COURSES[S.place], best = b => S.best[b] !== undefined ? ` Your best: ${shown(b, S.best[b])}.` : ''; S.modeText = undefined;
-  sheet(`<div class="head"><a class="back home" href="/tools" aria-label="Back to Tools">◀</a><h1>Flight Simulator</h1></div>
+  sheet(`<div class="head"><a class="back home" href="/tools" aria-label="Back to All Apps">◀</a><h1>Flight Simulator</h1></div>
     ${pick('place', [['islands', 'Ragdoll Islands'], ['london', 'East London']], 'two')}
     ${pick('mode', S.place === 'islands' ? [['free', 'Free flight'], ['rings', 'Rings'], ['landing', 'Landings']] : [['free', 'Free flight'], ['rings', 'Rings']], S.place === 'islands' ? '' : 'two')}
     ${S.mode === 'free' ? `${pick('plane', Object.entries(PLANES).map(([k, p]) => [k, p.name]))}<p class="dim">${PLANES[S.plane].about}</p><h3>Start from</h3>${pick('from', [...scene.strips.map(s => [s.id, s.name]), ['air', 'In the air']], 'two')}` : S.mode === 'rings' ? `<h3>${rings.name}</h3><p class="dim">${rings.about} You fly the Swift.${best(rings.board)}</p>` : `<h3>Three landings, each harder</h3><p class="dim">Touch down softly, on the line and near the start of the runway. You fly the Sparrow.${best('flight-landing')}</p>`}

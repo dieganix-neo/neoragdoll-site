@@ -65,7 +65,7 @@
     game('flappy-cat', 'Flappy Cat', 'pink', 760, 720, 'bird ragdoll arcade', 'Tap to fly, mind the posts'),
     game('deep-miner', 'Deep Miner', 'gold', 600, 840, 'minecraft creeper diamonds lava', 'Dig down, outrun the lava'),
     { id: 'shortcuts', name: 'Add shortcuts', icon: 'plus', c: C.cyan, w: 760, h: 640, words: 'desktop icons shortcut remove pin edit', own: shortcuts, does: 'Choose what is on your desktop' },
-    { id: 'tools', name: 'Tools', icon: 'tiles', c: C.red, words: 'all tools list page everything', go: '/tools', does: 'All on one page' },
+    { id: 'tools', name: 'All Apps', icon: 'tiles', c: C.red, words: 'all tools list page everything', go: '/tools', does: 'All on one page' },
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
@@ -388,7 +388,7 @@
   }
   const row = (a, q) => `<button class="row" data-app="${a.id}" style="--c:${a.c}">${pic(a, 24)}<span>${marked(a.name, q)}</span></button>`;
   const inside = () => dock() || small.matches;   // is the search box in the menu, or in the taskbar?
-  const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>Tools<br><span class="dim">All on one page</span></span></a>`;
+  const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>All Apps<br><span class="dim">All on one page</span></span></a>`;
   function build() {   // the parts that stay while you type
     const inn = menu.firstElementChild.parentElement.querySelector('.menu-in');
     inn.innerHTML = dock() ? `<div class="launch">${quick()}<div class="scroll"></div></div>`
@@ -401,12 +401,12 @@
     const q = input.value.trim(), found = q ? matches(q) : [];
     if (dock()) {
       menu.querySelector('.scroll').innerHTML = (q ? found.length ? `<div class="hits2">${found.slice(0, 6).map((a, i) => `<button class="hit ${i ? '' : 'first'}" data-app="${a.id}" style="--c:${a.c}">${art.has(a.icon) ? `<canvas data-art="${a.icon}"></canvas>` : pic(a, 48)}<span><b>${marked(a.name, q)}</b><br><span class="dim">${note(a)}</span></span></button>`).join('')}</div>` : `<p class="none">No app called “${esc(q)}”.</p>` : '')
-        + `<h2>All apps</h2><div class="cells">${apps.map(a => `<button class="cell" data-app="${a.id}">${pic(a, 48)}<span>${a.name}</span></button>`).join('')}</div>`;
+        + `<h2>A to Z</h2><div class="cells">${apps.map(a => `<button class="cell" data-app="${a.id}">${pic(a, 48)}<span>${a.name}</span></button>`).join('')}</div>`;
     } else {
       let letter = '';
       menu.querySelector('.here').innerHTML = q
         ? found.length ? `<h2>Best match</h2><button class="hit first" data-app="${found[0].id}" style="--c:${found[0].c}">${pic(found[0], 48)}<span>${marked(found[0].name, q)}<br><span class="dim">${note(found[0])}</span></span></button>${found.length > 1 ? '<h2 style="margin-top:16px">Also found</h2>' : ''}${found.slice(1).map(a => row(a, q)).join('')}` : `<p class="none">No app called “${esc(q)}”.</p>`
-        : `<h2>All apps</h2>${apps.map(a => { const l = /\d/.test(a.name[0]) ? '0 - 9' : a.name[0]; const head = l === letter ? '' : `<h3>${l}</h3>`; letter = l; return head + row(a); }).join('')}`;
+        : `<h2>A to Z</h2>${apps.map(a => { const l = /\d/.test(a.name[0]) ? '0 - 9' : a.name[0]; const head = l === letter ? '' : `<h3>${l}</h3>`; letter = l; return head + row(a); }).join('')}`;
     }
     menu.querySelectorAll('.here,.scroll').forEach(s => { s.scrollTop = 0; });
     shows = [...menu.querySelectorAll('canvas')];
@@ -449,7 +449,7 @@
     const sketch = d => `<svg viewBox="0 0 200 120" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0b1538" d="M0 0h200v120H0z"/><path fill="#fff" d="M30 14h1v1h-1zM80 30h1v1h-1zM150 12h1v1h-1zM176 44h1v1h-1zM20 60h1v1h-1z"/><path fill="#1c2642" d="M60 22h84v60H60z"/><path fill="#8fd14f" d="M60 22h84v2H60z"/>${d
       ? '<path fill="#1c2642" d="M50 98h100v16H50z"/><path fill="#ff3346" d="M54 101h10v10H54z"/><path fill="#c9d2ea" d="M72 102h8v8h-8zM86 102h8v8h-8zM100 102h8v8h-8zM114 102h8v8h-8zM128 102h8v8h-8z"/><path fill="#ff3346" d="M64 28h4v4h-4z"/><path fill="#ffd84d" d="M71 28h4v4h-4z"/><path fill="#4fd46b" d="M78 28h4v4h-4z"/>'
       : '<path fill="#1c2642" d="M0 108h200v12H0z"/><path fill="#ff3346" d="M2 110h8v8H2z"/><path fill="#3a4666" d="M14 110h40v8H14z"/><path fill="#c9d2ea" d="M60 111h6v6h-6zM72 111h6v6h-6zM84 111h6v6h-6zM96 111h6v6h-6zM8 10h8v8H8zM8 28h8v8H8zM8 46h8v8H8zM8 64h8v8H8z"/><path fill="#ff3346" d="M136 27h5v4h-5z"/>'}</svg>`;
-    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>Desktop</h2><p>Put any app on your desktop, or take it off. You can also hold or right-click an app.</p><button class="usual" data-app="shortcuts">Add shortcuts</button><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every tool is also on <a href="/tools">one page</a>.</p></div>`));
+    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>Desktop</h2><p>Put any app on your desktop, or take it off. You can also hold or right-click an app.</p><button class="usual" data-app="shortcuts">Add shortcuts</button><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every app is also on <a href="/tools">one page</a>.</p></div>`));
     win.body.addEventListener('click', e => { const id = e.target.closest('[data-look-is]')?.dataset.lookIs; if (id) setLook(id); });
   }
   // A folder shows its apps as moving tiles; each opens in a window of its own
