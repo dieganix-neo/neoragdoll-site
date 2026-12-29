@@ -1,22 +1,23 @@
 // The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
-import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229024554';
-import { Quality } from '/flight/quality.js?v=20261229024554';
-import { Actors } from '/flight/actors.js?v=20261229024554';
-import { islands } from '/flight/islands.js?v=20261229024554';
-import { london } from '/flight/london.js?v=20261229024554';
-import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229024554';
-import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229024554';
-import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229024554';
-import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229024554';
-import { Tower, spoken } from '/flight/tower.js?v=20261229024554';
-import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229024554';
-import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229024554';
-import { Mission } from '/flight/jobs.js?v=20261229024554';
-import { Work, bill, money, stars } from '/flight/work.js?v=20261229024554';
-import { CABINS } from '/flight/cockpit.js?v=20261229024554';
-import { Hud } from '/flight/hud.js?v=20261229024554';
-import { Sound } from '/flight/sound.js?v=20261229024554';
-import { BOARDS, shown, better } from '/games/rules.js?v=20261229024554';
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229030100';
+import { Quality } from '/flight/quality.js?v=20261229030100';
+import { Actors } from '/flight/actors.js?v=20261229030100';
+import { islands } from '/flight/islands.js?v=20261229030100';
+import { london } from '/flight/london.js?v=20261229030100';
+import { PLANES, plane, fly, fail, autopilot, whole, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229030100';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229030100';
+import { WEATHER, storms, inStorm, lift, windAt, dull, thermal, CELL } from '/flight/weather.js?v=20261229030100';
+import { CARRIER, NEED, fits, deck, island, deckhand, along } from '/flight/ports.js?v=20261229030100';
+import { Tower, spoken } from '/flight/tower.js?v=20261229030100';
+import { Crew, awake, follow, unpack } from '/flight/crew.js?v=20261229030100';
+import { LESSONS, Lesson } from '/flight/lessons.js?v=20261229030100';
+import { Mission } from '/flight/jobs.js?v=20261229030100';
+import { Work, bill, money, stars } from '/flight/work.js?v=20261229030100';
+import { CABINS } from '/flight/cockpit.js?v=20261229030100';
+import { Hud } from '/flight/hud.js?v=20261229030100';
+import { Sound } from '/flight/sound.js?v=20261229030100';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229030100';
+import { pad as hand, scene as controller } from '/gamepad.js?v=20261229030100';
 
 const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, weather: 'fair', fps: 0, count: false, easy: true, care: true, surprise: false, lists: true, radio: 'voice', flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
@@ -92,7 +93,7 @@ let told = -1;
 function coach() { const m = job?.lesson && state === 'fly' ? job.m : null, i = m && !m.done ? m.step : -1; if (i === told) return; told = i; const c = $('coach'); c.hidden = i < 0; for (const k of ['power', 'stick', 'flaps', 'brake', 'gear']) $(k).classList.toggle('lit', i >= 0 && m.now.show === k); if (i < 0) return; c.textContent = m.now.say; if (S.radio === 'voice' && S.volume > 0) try { const u = new SpeechSynthesisUtterance(m.now.say); u.lang = 'en-GB'; u.volume = S.volume; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
 /** The mission's own rules, once a frame. */
 function mission(dt, before, up) {
-  const m = job.m, see = { up, water: scene.water(a.p[0], a.p[2]) && !deck(a.p[0], a.p[2]), act: acting || !!on('KeyC'), cam: { p: cam.p, ahead: cam.ahead } }; const tank = m.tank;
+  const m = job.m, see = { up, water: scene.water(a.p[0], a.p[2]) && !deck(a.p[0], a.p[2]), act: acting || !!on('KeyC') || hand.has('a'), cam: { p: cam.p, ahead: cam.ahead } }; const tank = m.tank;
   for (const e of m.update(dt, a, see, before)) { if (e.say) toast(e.say, 4); if (e.sound === 'gate') sound.gate(e.n || 2); else if (e.sound === 'done') sound.done(); else if (e.sound === 'tap') sound.tap(); if (e.pic) { snap = e.pic; sound.burst(6000, .07, .8); setTimeout(() => sound.burst(5000, .06, .6), 90); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); } }
   if (m.gates) actors.next = m.step; if (m.fires) { for (const f of m.fires) if (f.hot > 0 && Math.hypot(f.x - a.p[0], f.z - a.p[2]) < 9000) actors.fire(f, dt); if (m.tank < tank) for (let i = 0; i < 3; i++) actors.smoke([a.p[0] + (Math.random() - .5) * 3, a.p[1] - 1.5, a.p[2] + (Math.random() - .5) * 3], { v: [a.v[0] * .72, -8 - Math.random() * 6, a.v[2] * .72], size: 1.6, grow: 4, life: 2.6, solid: .75 }); if (m.tank > tank) for (let i = 0; i < 2; i++) actors.smoke([a.p[0] + (Math.random() - .5) * 3, .5, a.p[2] + (Math.random() - .5) * 3], { v: [0, 3, 0], size: 1, grow: 3, life: 1.2, solid: .6 }); }
   if (m.lost && !m.aboard && Math.random() < dt * 7) actors.smoke([m.lost.x + 4, m.lost.y + 1, m.lost.z + 4], { v: [2.5, 5.5, 2], size: 1.8, grow: 6, life: 9, solid: .85, orange: true }); if (m.aboard) actors.props = [];
@@ -183,13 +184,14 @@ function done(board, score, head) {
 }
 
 // ---------------------------------------------------------------- controls
-let keysSeen = false; const on = (...k) => k.some(q => keys.has(q)) ? 1 : 0;
+let keysSeen = false, hx = 0, hy = 0; const on = (...k) => k.some(q => keys.has(q)) ? 1 : 0;
 function input(dt) {
   if (window.neoFlight.force) { const q = window.neoFlight.force; a.stick = [q.x, q.y]; a.brake = a.ground && a.throttle < .05 ? 1 : 0; return; }   // the test pilot (flight/README part of the repo's README)
   const rate = dt * 3.2, to = (v, w, r) => v + clamp(w - v, -r, r), kx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), ky = (on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')) * (S.flip ? -1 : 1);
-  if (a.auto) { const x = drag.stick !== null ? stick[0] : kx, y = drag.stick !== null ? stick[1] * (S.flip ? -1 : 1) : ky, t = on('ShiftLeft', 'ShiftRight') - on('Space'); a.auto.heading = (a.auto.heading + x * dt * .5 + 2 * Math.PI) % (2 * Math.PI); a.auto.height = clamp(a.auto.height + y * dt * 40, 40, 6000); a.auto.speed = clamp(a.auto.speed + t * dt * 12, a.spec.vref * .75, a.spec.never * .85); autopilot(a, a.auto, dt); draws(); if (a.ground) auto(); return; }
-  a.stick[0] = drag.stick !== null ? stick[0] : to(a.stick[0], kx, kx ? rate : rate * 1.6); a.stick[1] = drag.stick !== null ? stick[1] * (S.flip ? -1 : 1) : to(a.stick[1], ky, ky ? rate : rate * 1.6); a.rudder = to(a.rudder, on('KeyE') - on('KeyQ'), rate);
-  const t = on('ShiftLeft', 'ShiftRight') - on('Space'); if (t) { a.throttle = clamp(a.throttle + t * dt * .7); draws(); } a.brake = braking || on('KeyB') || (on('Space') && a.throttle < .02) ? 1 : 0;
+  if (hand.on) { const c = v => Math.sign(v) * Math.abs(v) ** 1.5; hx = c(hand.x); hy = c(hand.y) * (S.flip ? -1 : 1); if (hand.rx || hand.ry) { look.yaw += hand.rx * dt * 2.4 * (S.view === 'cockpit' ? -1 : 1); look.pitch = clamp(look.pitch + hand.ry * dt * 1.6, -1.2, 1.2); look.at = performance.now(); } } else hx = hy = 0;
+  if (a.auto) { const x = drag.stick !== null ? stick[0] : hx || kx, y = drag.stick !== null ? stick[1] * (S.flip ? -1 : 1) : hy || ky, t = on('ShiftLeft', 'ShiftRight') - on('Space') + hand.rt - hand.lt; a.auto.heading = (a.auto.heading + x * dt * .5 + 2 * Math.PI) % (2 * Math.PI); a.auto.height = clamp(a.auto.height + y * dt * 40, 40, 6000); a.auto.speed = clamp(a.auto.speed + t * dt * 12, a.spec.vref * .75, a.spec.never * .85); autopilot(a, a.auto, dt); draws(); if (a.ground) auto(); return; }
+  a.stick[0] = drag.stick !== null ? stick[0] : hand.on && !kx ? to(a.stick[0], hx, dt * 9) : to(a.stick[0], kx, kx ? rate : rate * 1.6); a.stick[1] = drag.stick !== null ? stick[1] * (S.flip ? -1 : 1) : hand.on && !ky ? to(a.stick[1], hy, dt * 9) : to(a.stick[1], ky, ky ? rate : rate * 1.6); a.rudder = to(a.rudder, on('KeyE') - on('KeyQ') + (hand.has('rb') ? 1 : 0) - (hand.has('lb') ? 1 : 0), rate);
+  const t = on('ShiftLeft', 'ShiftRight') - on('Space') + hand.rt - hand.lt; if (t) { a.throttle = clamp(a.throttle + t * dt * .7); draws(); } a.brake = braking || on('KeyB') || hand.has('b') || ((on('Space') || hand.lt > .3) && a.throttle < .02) ? 1 : 0; if (hand.on) shaking();
 }
 let drawn = ''; function draws() { if (!a) return; const k = [Math.round(a.throttle * 100), a.flaps, braking, a.gearUp, !!a.auto, a.kind, a.warm].join(); if (k === drawn) return; drawn = k; const p = Math.round(a.throttle * 100), b = $('power'); b.children[0].style.height = p + '%'; b.children[1].textContent = p + '%'; b.setAttribute('aria-valuenow', p); $('flaps').textContent = a.flaps ? `Flaps ${a.flaps === 1 ? 2 : 1}` : 'Flaps'; $('flaps').setAttribute('aria-pressed', a.flaps > 0); $('brake').setAttribute('aria-pressed', braking); $('gear').setAttribute('aria-pressed', !a.gearUp); $('auto').setAttribute('aria-pressed', !!a.auto); $('heat').setAttribute('aria-pressed', a.warm); }
 const flaps = () => { if (away('flaps')) return; a.flaps = a.flaps === 0 ? .5 : a.flaps === .5 ? 1 : 0; sound.tap(); draws(); toast(['Flaps up', 'Flaps half down', 'Flaps fully down'][a.flaps * 2], 1.5); };
@@ -222,6 +224,14 @@ addEventListener('keydown', e => {
   if (state === 'pause' && (e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); resume(); return; }
   if (state !== 'fly' || !USED.test(e.code)) return; e.preventDefault(); if (!keysSeen) { keysSeen = true; if (coarseKeys) { $('touch').hidden = true; } } if (e.repeat) return; sound.wake(); keys.add(e.code);
   ({ KeyF: flaps, KeyG: gears, KeyO: auto, KeyI: heats, KeyX: flares, KeyV: nextView, KeyY: () => crew?.room && crew.swap(), KeyT: smokes, KeyM: () => { S.map = !S.map; save(); controls(); }, KeyR: () => !guestHere() && again(), KeyP: pause, Escape: pause })[e.code]?.();
+});
+// A controller (gamepad.js reads it and walks through the menus). input() above has the sticks and the triggers.
+let shookAt = 0; function shaking() { const now = performance.now(); if (now - shookAt < 90) return; const big = Math.min(1, shake), low = a.stalled ? .5 : a.wheels && a.speed > 8 ? Math.min(.22, a.speed / 250) : shook * .5; if (big < .1 && low < .05) return; shookAt = now; hand.rumble(big > .1 ? big : low * .5, Math.max(big * .7, low), 120); }
+controller({
+  root: () => $('sheet').classList.contains('on') ? $('sheet') : null, use: () => sound.wake(), pause: () => pause(),
+  back() { const s = $('sheet'), b = s.querySelector('[data-do=back],[data-do=resume]'); if (b) b.click(); }, menu() { if (state === 'pause') resume(); },
+  play(n) { if (state === 'fly') ({ menu: pause, x: flaps, y: nextView, up: auto, down: gears, left: heats, right: flares, ls: smokes, rs: () => crew?.room ? crew.swap() : chart() })[n]?.(); },
+  controls: () => [['stick', 'Fly: pull back to climb'], ['look', 'Look around'], ['rt', 'More power'], ['lt', 'Less power, then brakes'], [['lb', 'rb'], 'Rudder'], ['a', job?.m?.word || 'Photo, water or drop'], ['b', 'Brakes'], ['x', 'Flaps'], ['y', 'View'], ['up', 'Autopilot'], ['down', 'Wheels'], ['left', 'Wing heat'], ['right', 'Flares'], ['ls', 'Smoke'], ['rs', crew?.room ? 'Swap controls' : 'Map'], ['menu', 'Pause']],
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'fly') pause(); });

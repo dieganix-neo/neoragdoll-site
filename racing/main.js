@@ -1,22 +1,23 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229024554';
-import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229024554';
-import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229024554';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229024554';
-import { makeSky } from '/racing/sky.js?v=20261229024554';
-import { makeModel } from '/racing/model.js?v=20261229024554';
-import { makeFx } from '/racing/fx.js?v=20261229024554';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229024554';
-import { sound } from '/racing/sound.js?v=20261229024554';
-import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229024554';
-import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229024554';
-import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229024554';
-import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229024554';
-import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229024554';
-import { cleanShare } from '/racing/share.js?v=20261229024554';
-import { tidyLine, makePoints, check, define } from '/racing/editor.js?v=20261229024554';
-import { makeOnline } from '/racing/online.js?v=20261229024554';
+import * as T from '/vendor/three-racing.js?v=20261229030100';
+import { TRACKS, defOf, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229030100';
+import { DT, makeCar, step, bump, follow, TYRES, fits, needsPit, inPits, PIT, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229030100';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229030100';
+import { makeSky } from '/racing/sky.js?v=20261229030100';
+import { makeModel } from '/racing/model.js?v=20261229030100';
+import { makeFx } from '/racing/fx.js?v=20261229030100';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229030100';
+import { sound } from '/racing/sound.js?v=20261229030100';
+import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229030100';
+import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229030100';
+import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229030100';
+import { MEDALS, PAYS, medal, target, lapGoals, today, daily, DRIFT, makeDrift, drift, MILE, GREEN, RIGHT, STRIP, makeDrag, rev, launch, pull, rival } from '/racing/events.js?v=20261229030100';
+import { RATE, makeTape, makeCrew } from '/racing/replay.js?v=20261229030100';
+import { cleanShare } from '/racing/share.js?v=20261229030100';
+import { tidyLine, makePoints, check, define } from '/racing/editor.js?v=20261229030100';
+import { makeOnline } from '/racing/online.js?v=20261229030100';
+import { pad, say as named, scene as controller } from '/gamepad.js?v=20261229030100';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -130,9 +131,9 @@ async function begin(kind = saved.mode, online = null, event = null) {
   $('#tyre').hidden = !t.now.pits; for (const k of ['warned', 'soaked']) me[k] = 0;
   root.classList.toggle('pedal', !!saved.pedal); $('#hud').hidden = false; $('#order').hidden = $('#place').hidden = mode !== 'race'; $('#lap').hidden = !!strip; $('#revs').hidden = !strip; placeCam(true); state = 'count'; count = race ? (race.at - rooms.net.now()) / 1000 : 3.6; given = 4; last = 0; pilot.pause(); view.focus?.(); hud(true);
   tape = makeTape(cars);
-  if (mode === 'drag') note(touching ? 'Hold Go so the needle sits in the green, then tap Shift each time it turns green' : 'Hold Up so the needle sits in the green, then press Space each time it turns green');
-  else if (mode === 'drift') note(touching ? 'Steer into a bend and hold Slide. Long slides score more, the barrier costs you the run' : 'Steer into a bend and hold Space. Long slides score more, the barrier costs you the run');
-  else if (!saved.taught) { saved.taught = 1; save(); note(touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
+  if (mode === 'drag') note(pad.on ? `Hold ${named('rt')} so the needle sits in the green, then press ${named('a')} each time it turns green` : touching ? 'Hold Go so the needle sits in the green, then tap Shift each time it turns green' : 'Hold Up so the needle sits in the green, then press Space each time it turns green');
+  else if (mode === 'drift') note(pad.on ? `Steer into a bend and hold ${named('a')}. Long slides score more, the barrier costs you the run` : touching ? 'Steer into a bend and hold Slide. Long slides score more, the barrier costs you the run' : 'Steer into a bend and hold Space. Long slides score more, the barrier costs you the run');
+  else if (!saved.taught) { saved.taught = 1; save(); note(pad.on ? `${named('rt')} to go, ${named('lt')} to brake. Hold ${named('a')} in a bend to slide and fill your boost, ${named('b')} to use it.` : touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
 }
 const rolling = () => Math.min(42, sample(t, t.pace, mod(me.at, t.n)));   // a time trial starts on the move
 function crossed(c) {   // over the line: a lap done
@@ -189,7 +190,7 @@ root.classList.toggle('touching', touching);
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'slide', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost' };
 function steer() {
   let s = (held.left ? 1 : 0) - (held.right ? 1 : 0) + wheel, gas = held.gas ? 1 : 0, brake = held.brake ? 1 : 0, slide = !!held.slide, boost = !!held.boost;
-  for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.buttons.length > 7) { const x = p.axes[0] || 0, dz = Math.abs(x) < .1 ? 0 : (Math.abs(x) - .1) / .9 * Math.sign(x); s -= dz + (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0); gas = Math.max(gas, p.buttons[7].value); brake = Math.max(brake, p.buttons[6].value); slide ||= p.buttons[0].pressed || p.buttons[5].pressed; boost ||= p.buttons[1].pressed || p.buttons[2].pressed; }
+  if (pad.on) { s -= Math.sign(pad.x) * Math.abs(pad.x) ** 1.4 + (pad.has('right') ? 1 : 0) - (pad.has('left') ? 1 : 0); gas = Math.max(gas, pad.rt); brake = Math.max(brake, pad.lt); slide ||= pad.has('a') || pad.has('rb'); boost ||= pad.has('b') || pad.has('x'); shake(); }
   if (touching && !saved.pedal && !brake) gas = 1;
   if (strip && touching) gas = held.gas ? 1 : 0; hands.steer = clamp(s, -1, 1); if (saved.help ?? touching) hands.steer = help(t, me, hands.steer); hands.gas = gas; hands.brake = brake; hands.slide = slide; hands.boost = boost;
 }
@@ -203,6 +204,15 @@ addEventListener('keydown', e => {
   if (e.repeat) return; if (e.code === 'KeyR' && !strip && state === 'race' && !me.done) putBack(t, me); if (e.code === 'KeyC') nextCam(); if (e.code === 'KeyT') nextTyre();
 });
 addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
+// A controller (gamepad.js reads it and walks through the menus). steer() above has the wheel and the pedals.
+let shook = 0; function shake() { const now = performance.now(), c = me; if (now - shook < 90 || !c || state !== 'race') return; const bang = Math.min(1, c.hit * 1.4 || 0), hum = c.boosting ? .35 : c.rough > .2 && c.speed > 6 ? .3 : c.skid > .4 ? .18 : 0; if (bang < .15 && !hum) return; shook = now; pad.rumble(bang > .15 ? bang : hum * .6, Math.max(bang * .6, hum), bang > .15 ? 180 : 110); }
+const reel = () => { const f = $('#film'); return f && !f.hidden && f.getClientRects().length ? f : null; };   // the buttons under a replay
+controller({
+  root: () => $('#over').classList.contains('on') ? $('#over') : reel(), back() { if (reel() && !$('#over').classList.contains('on')) [...reel().querySelectorAll('button')].find(b => /done|close/i.test(b.getAttribute('aria-label') || b.textContent))?.click(); else if (leave) leave(); else if (state === 'pause') carryOn(); }, pause: () => pause(),
+  use() { sound.wake(); if (touching) { touching = false; root.classList.remove('touching'); } },
+  play(n) { if (n === 'menu') { if (state === 'race' || state === 'count') pause(); } else if (n === 'a' && strip) held.shift = 1; else if (n === 'y') nextCam(); else if (n === 'lb') nextTyre(); else if (n === 'up' && !strip && state === 'race' && !me.done) putBack(t, me); },
+  controls: () => strip ? [['rt', 'Go'], ['a', 'Next gear'], ['menu', 'Pause']] : [['stick', 'Steer'], ['rt', 'Go'], ['lt', 'Brake, reverse'], [['a', 'rb'], 'Slide'], [['b', 'x'], 'Boost'], ['y', 'Camera'], ['lb', 'Next tyres'], ['up', 'Back on the road'], ['menu', 'Pause']],
+});
 { // The steering bar: how far the thumb is from where it landed. It follows the thumb if that runs past the end.
   const bar = $('#wheel'), knob = $('#wheel i'); let id = null, from = 0; const show = () => { knob.style.transform = `translateX(${-wheel * 84}px)`; };
   bar.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); sound.wake(); id = e.pointerId; from = e.clientX; try { bar.setPointerCapture(id); } catch {} });

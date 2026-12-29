@@ -125,3 +125,6 @@ h1,h2,p{margin:0;font-weight:400}
 @media(max-width:560px){.stats{gap:4px 14px}.stats b{font-size:16px;line-height:20px}.game{padding:8px;gap:8px}.icon{width:40px}.key{height:56px}.pad{gap:4px}}
 @media(max-height:480px){.key{height:48px}.glass{padding:12px 20px;gap:8px}}
 @media(prefers-reduced-motion:reduce){.blink,.glass{animation:none}}
+
+/* With a controller there is nothing to press on the screen */
+.pad-on .pad.thumbs,.pad-on .pad .key,.pad-on .pad .toggle{display:none}

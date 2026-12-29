@@ -78,7 +78,7 @@ async function typingPage(url, request, env) {
 // krillion.neoragdoll.co.uk serves only the rarest-answer game (files in /krillion/) and its API.
 async function divingSite(url, request, env, next) {
   if (url.pathname === '/' || url.pathname === '/index.html') return divingPage(url, request, env);
-  if (url.pathname === '/api/krillion') return next();
+  if (url.pathname === '/api/krillion' || url.pathname === '/gamepad.js') return next();
   if (/^\/krillion\/[a-z]+\.(js|css)$/.test(url.pathname)) return next();
   if (url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
@@ -95,7 +95,7 @@ async function divingPage(url, request, env) {
 
 // cat.neoragdoll.co.uk serves only Tower of the Caped Cat, which is also /tools/games/caped-cat, and its leaderboard.
 async function catSite(url, request, env, next) {
-  if (url.pathname === '/api/games' || url.pathname === '/tools-cards.js') return next();
+  if (url.pathname === '/api/games' || url.pathname === '/tools-cards.js' || url.pathname === '/gamepad.js') return next();
   if (/^\/games\/[a-z0-9-]+\.(js|css)$/.test(url.pathname)) return next();
   if (url.pathname === '/favicon.ico' || url.pathname === '/og.jpg' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });

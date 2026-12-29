@@ -1,6 +1,6 @@
 // The flying school: each lesson is a list of steps, and a step waits until the pilot has done it. No page here, so the tests can fly them.
-import { along } from '/flight/ports.js?v=20261229024554';
-import { aim } from '/flight/tower.js?v=20261229024554';
+import { along } from '/flight/ports.js?v=20261229030100';
+import { aim } from '/flight/tower.js?v=20261229030100';
 const D = Math.PI / 180, KNOT = 1.9438, FOOT = 3.2808, turn = (a, b) => (a - b + 540) % 360 - 180;
 // A step: { say, show: the control to light up, ok(i): done?, hold: seconds it must stay true, aim: 'strip' }. i: { kn, ft, up, heading, bank, vs, a, strip, stopped }
 const DOWN = [

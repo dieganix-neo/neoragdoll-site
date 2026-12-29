@@ -1,9 +1,9 @@
 // The camp between two climbs: what the cat owns, the shop, and the cards you pick after each floor.
 // Progress is kept on this device. The game also lives at cat.neoragdoll.co.uk, and a page can't read what
 // another address keeps, so the small part (coins and what was bought) is copied in a cookie both can see.
-import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261229024554';
-import { CAPES } from '/games/tower-cape.js?v=20261229024554';
-import { ARMOUR, paint, weapon, turned } from '/games/tower-art.js?v=20261229024554';
+import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261229030100';
+import { CAPES } from '/games/tower-cape.js?v=20261229030100';
+import { ARMOUR, paint, weapon, turned } from '/games/tower-art.js?v=20261229030100';
 
 const KEY = 'neo-caped-cat', FRESH = () => ({ at: 0, coins: 0, stats: {}, levels: { sword: 1, bow: 1 }, main: 'sword', side: 'bow', cape: 'red', capes: ['red'], armour: 'none', armours: ['none'], best: 0, runs: 0, kills: 0 });
 let saved;
@@ -90,6 +90,7 @@ function open(host, snd, s, cat) {
   const fresh = button(old ? 'New climb' : 'Enter the tower', old ? '' : 'fill', () => { snd.play('stairs'); s.run = null; cat.start(); });
   if (old) go.append(button(`Carry on: floor ${old.floor}`, 'fill', () => { snd.play('stairs'); cat.start(old); })); go.append(fresh);
   const keys = host.touch ? null : el('p', 'keys', 'A D move, Space jump, J hit, K shoot, Shift dash. Hold S in the air and hit to dive.');
+  if (keys) keys.classList.add('no-pad');
   host.menu('camp', title, purse, tabs, list, go, keys); fill(); host.enter(go.firstChild);
 }
 
