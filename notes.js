@@ -1,7 +1,7 @@
 // Notes: a list of notes, a page to write one, and places in Minecraft worth remembering.
 // Everything is kept on this device (localStorage), and saved as you type. With a sync code the same notes
 // are on every device that has the code: they are locked here first, so functions/api/notes.js can't read them.
-import { findCoords, readCoords, otherSide, placeKey, say, DIMENSIONS, titleOf, search, snippet, pinsOf, pinId, tidyPin, merge, clean, newCode, tidyCode, keysFor, lock, unlock } from '/notes-core.js?v=20261229163222';
+import { findCoords, readCoords, otherSide, placeKey, say, DIMENSIONS, titleOf, search, snippet, pinsOf, pinId, tidyPin, merge, clean, newCode, tidyCode, keysFor, lock, unlock } from '/notes-core.js?v=20261229164841';
 
 const dialog = document.getElementById('notes-dialog'), app = document.getElementById('notes-root');
 const still = matchMedia('(prefers-reduced-motion: reduce)');

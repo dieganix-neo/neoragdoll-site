@@ -1,7 +1,7 @@
 // The car, made from cross-sections like a boat's hull: every slice from tail to nose says how wide and high it is there.
-import * as T from '/vendor/three-racing.js?v=20261229163222';
-import { Pot, dress } from '/racing/world.js?v=20261229163222';
-import { creased as smoothed } from '/racing/plants.js?v=20261229163222';
+import * as T from '/vendor/three-racing.js?v=20261229164841';
+import { Pot, dress } from '/racing/world.js?v=20261229164841';
+import { creased as smoothed } from '/racing/plants.js?v=20261229164841';
 
 const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a + (b - a) * f;
 const curve = pts => z => { let i = 0; while (i < pts.length - 2 && z > pts[i + 1][0]) i++; const [a, y1] = pts[i], [b, y2] = pts[i + 1]; return mix(y1, y2, ease(a, b, z)); };

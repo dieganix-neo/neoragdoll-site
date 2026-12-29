@@ -127,3 +127,6 @@ test('after the graphics stop, the level goes down and stays down until you choo
   globalThis.devicePixelRatio ??= 1; const { Quality } = await import('./quality.js'), saved = { quality: 'auto', auto: 'high' }, q = new Quality({}, saved); assert.equal(q.name, 'high'); q.stopped(); assert.equal(q.name, 'medium'); q.auto = 'ultra'; q.apply(); assert.equal(q.name, 'medium');
   q.stopped(); q.stopped(); assert.equal(q.name, 'low'); const own = { quality: 'custom', base: 'ultra', tune: { trees: 2 } }, p = new Quality({}, own); p.stopped(); assert.equal(p.name, 'high'); assert.equal(own.quality, 'auto');
 });
+test('large shaders cut holes only at the very end, or Direct3D fails and Chrome loses 3D', async () => {
+  const S = await import('./shaders.js'); for (const [name, , f] of S.PROGRAMS) if (f.length > 9000) { const at = f.search(/\bdiscard\b/); if (at >= 0) assert.match(f.slice(at), /^discard;\s*\}\s*$/, name); }
+});

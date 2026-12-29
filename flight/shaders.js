@@ -229,7 +229,7 @@ vec3 livery(int id, bool wing, vec3 p, vec3 n, inout float gloss, inout vec3 glo
   float w = max(length(vec2(fwidth(p.y), fwidth(p.z))), .0008), ax = abs(p.x), wx = max(fwidth(p.x), .0008) + w, big = id > 6 ? 1. : 0.; bool stand = abs(n.x) > .75; vec3 c = WHITE; vec4 t = texture(noise, (wing && !stand ? p.xz : p.zy) / (id > 6 ? 9. : 3.7) + float(id) * .13);
   #define ON(d) (1. - smoothstep(-w, w, d))
   #define ONX(d) (1. - smoothstep(-wx, wx, d))
-  #define HOLE(d) if (d < 0.) discard; trim = min(trim, d);
+  #define HOLE(d) if (d < 0.) gone = true; trim = min(trim, d);
   float trim = 9.;                                       // how far to the nearest window
   if (wing) {
     bool fin = stand && ax < 1.6 || id == 4 && stand;
@@ -250,22 +250,22 @@ vec3 livery(int id, bool wing, vec3 p, vec3 n, inout float gloss, inout vec3 glo
       if (ax > .3) { HOLE(rbox(vec2(p.z + .02, p.y - .69), vec2(.31, .215), .07)) HOLE(rbox(vec2(p.z - .7, p.y - .67), vec2(.30 , .19), .1)) }
       c = mix(c, INK, named(0, p, vec2(2.75, .22 + .0), vec2(1.3, .24)) * step(.05, ax)); c *= 1. - .5 * seam(rbox(vec2(p.z - .0, p.y - .15), vec2(.42, .74), .1), w) * step(.3, ax);
     } else if (id == 1) {
-      c = mix(WHITE, RED, ON(p.y - .1 - (p.z + 1.) * .09)); c = mix(c, RED, ON(p.z + 1.72)); c = mix(c, INK, ON(abs(p.y - .13 - (p.z + 1.) * .09) - .025) * step(-1.7, p.z)); vec2 k = floor(vec2(p.z, p.y) / .13); c = mix(c, mix(WHITE, INK, mod(k.x + k.y, 2.)), ON(abs(p.z + 1.6) - .13)); c = mix(c, INK, ON(p.y + .33)); c = mix(c, WHITE, named(1, p, vec2(2.05, -.02), vec2(1.1, .2))); if (p.y > .2 && length(vec2((p.z - .55) / 1.25, p.x / .33)) < 1.) discard;
+      c = mix(WHITE, RED, ON(p.y - .1 - (p.z + 1.) * .09)); c = mix(c, RED, ON(p.z + 1.72)); c = mix(c, INK, ON(abs(p.y - .13 - (p.z + 1.) * .09) - .025) * step(-1.7, p.z)); vec2 k = floor(vec2(p.z, p.y) / .13); c = mix(c, mix(WHITE, INK, mod(k.x + k.y, 2.)), ON(abs(p.z + 1.6) - .13)); c = mix(c, INK, ON(p.y + .33)); c = mix(c, WHITE, named(1, p, vec2(2.05, -.02), vec2(1.1, .2))); if (p.y > .2 && length(vec2((p.z - .55) / 1.25, p.x / .33)) < 1.) gone = true;
     } else if (id == 2) {
       float y = p.y - .55 * smoothstep(1.4, 6., p.z); c = mix(WHITE, GOLD, ON(y + .1)); c = mix(c, INK, ON(abs(y - .0) - .09)); c = mix(c, GOLD, ON(abs(y - .15) - .018)); c = mix(c, INK, ON(abs(p.z + 3.55) - .06));
       HOLE(max(.78 - p.y, rbox(vec2(p.z + 1.99, p.y - 1.02 - (p.z + 1.99) * .8), vec2(.3, .29), .06))) if (ax > .35) { HOLE(rbox(vec2(p.z + 1.12, p.y - .88), vec2(.36, .24), .08)) HOLE(rbox(vec2(p.z + .18, p.y - .88), vec2(.36, .24), .08)) HOLE(rbox(vec2(p.z - .78, p.y - .88), vec2(.36, .24), .12)) }
       c = mix(c, INK, named(2, p, vec2(3.4, .72), vec2(1.7, .3))); c *= 1. - .5 * seam(rbox(vec2(p.z + 1.1, p.y - .22), vec2(.46, .9), .1), w) * step(.35, ax);
-    } else if (id == 3) { c = mix(WHITE, RED, ON(p.y + .2 - .06 * p.z * step(0., p.z))); c = mix(c, INK, ON(abs(p.y + .185 - .06 * p.z * step(0., p.z)) - .008)); c = mix(c, RED, named(3, p, vec2(1.9, .1), vec2(1.1, .16))); if (p.y > .0 && length(vec2((p.z + 1.4) / 1.22, p.x / .27)) < 1.) discard; gloss = .75; }
+    } else if (id == 3) { c = mix(WHITE, RED, ON(p.y + .2 - .06 * p.z * step(0., p.z))); c = mix(c, INK, ON(abs(p.y + .185 - .06 * p.z * step(0., p.z)) - .008)); c = mix(c, RED, named(3, p, vec2(1.9, .1), vec2(1.1, .16))); if (p.y > .0 && length(vec2((p.z + 1.4) / 1.22, p.x / .27)) < 1.) gone = true; gloss = .75; }
     else if (id == 4) {
       vec3 BLUE = vec3(.012, .11, .50); float s = p.y + .15 - (p.z + .6) * .34; c = mix(BLUE, WHITE, ON(abs(s) - .13)); c = mix(c, INK, ON(p.y + .62)); c = mix(c, WHITE, ON(abs(s - .24) - .025));
       if (p.y < 1.02) { float post = min(abs(ax - .0), 9.); HOLE(max(max(.045 - ax, -.3 - p.y + ax * .1), p.z + 1.27)) HOLE(max(max(.16 - ax, p.y + .46), rbox(vec2(p.z + 2.3, p.y + .68), vec2(.36, .2), .08))) if (ax > .5) { HOLE(rbox(vec2(p.z + .62, p.y - .3), vec2(.5, .42), .14)) HOLE(rbox(vec2(p.z - .42, p.y - .34), vec2(.34, .34), .12)) } }
       c = mix(c, WHITE, named(4, p, vec2(4.4, .66), vec2(1.5, .24))); c *= 1. - .5 * seam(rbox(vec2(p.z + .62, p.y + .1), vec2(.6, .88), .16), w) * step(.5, ax); c = mix(c, vec3(.02), smoothstep(.5, 0., distance(vec2(p.z, p.y), vec2(2.5, 1.25))) * .5);
     } else if (id == 5) {
       float s = p.y + .06 - (p.z + 1.5) * .045; c = mix(WHITE, RED, ON(s)); c = mix(c, INK, ON(s + .28)); c = mix(c, WHITE, ON(abs(s + .27) - .016)); c = mix(c, INK, ON(max(p.z + 3.8, .3 - p.y - (p.z + 4.) * .1)) * step(-5.3, p.z)); c = mix(c, RED, ON(p.z + 5.35)); c = mix(c, WHITE, ON(abs(p.z + 5.28) - .05));
-      c = mix(c, INK, named(5, p, vec2(-4.35, .02), vec2(.8, .22))); if (p.y > .3 && p.z < -.35 && length(vec2((p.z + 1.7) / 1.95, p.x / .4)) < 1.) discard; c = mix(c, vec3(.1), smoothstep(4.2, 5.4, p.z) * .6); if (p.z > 4.6) gloss = .3;
+      c = mix(c, INK, named(5, p, vec2(-4.35, .02), vec2(.8, .22))); if (p.y > .3 && p.z < -.35 && length(vec2((p.z + 1.7) / 1.95, p.x / .4)) < 1.) gone = true; c = mix(c, vec3(.1), smoothstep(4.2, 5.4, p.z) * .6); if (p.z > 4.6) gloss = .3;
     } else if (id == 6) {
       vec4 s = texture(noise, p.xz / 13. + .37); c = mix(vec3(.27, .30, .345), vec3(.40, .435, .48), smoothstep(.47, .53, s.b)); c = mix(c, vec3(.46, .49, .53), smoothstep(-.3, -.5, p.y)); c = mix(c, vec3(.085, .095, .115), ON(p.z + 6.55)); c = mix(c, vec3(.06), ON(max(max(p.z + 4.6, .36 - p.y - (p.z + 4.6) * -.06), -p.z - 6.5))); c = mix(c, RED, ON(abs(p.z + 6.4) - .05)); c = mix(c, vec3(.05), named(6, p, vec2(-5.3, .06), vec2(1.2, .3)));
-      { vec4 g = gem(vec2((p.z + 1.7) * -sign(p.x) + .3, .12 - p.y + .1) / .6 + vec2(0., .2)); c = mix(c, RED * (.4 + .8 * g.g), g.r * step(1.1, ax)); } if (p.y > .3 && p.z < -2.05 && length(vec2((p.z + 3.55) / 1.72, p.x / .44)) < 1.) discard; c = mix(c, vec3(.16, .15, .15), smoothstep(5.2, 6.4, p.z) * .75); gloss = .3;
+      { vec4 g = gem(vec2((p.z + 1.7) * -sign(p.x) + .3, .12 - p.y + .1) / .6 + vec2(0., .2)); c = mix(c, RED * (.4 + .8 * g.g), g.r * step(1.1, ax)); } if (p.y > .3 && p.z < -2.05 && length(vec2((p.z + 3.55) / 1.72, p.x / .44)) < 1.) gone = true; c = mix(c, vec3(.16, .15, .15), smoothstep(5.2, 6.4, p.z) * .75); gloss = .3;
     } else if (id == 7) {
       float y = p.y - 1.5 * smoothstep(9., 17., p.z); c = mix(WHITE, RED, ON(y + .78 + .3 * smoothstep(-13., -18., p.z) * 0.)); c = mix(c, INK, ON(y + 1.12)); c = mix(c, vec3(.78, .55, .2), ON(abs(y + .74) - .035)); c = mix(c, RED, ON(12.2 - p.z + (p.y - 1.) * 1.6)); c = mix(c, WHITE, ON(abs(12.0 - p.z + (p.y - 1.) * 1.6) - .16));
       if (ax < 4.) {
@@ -293,7 +293,8 @@ vec3 livery(int id, bool wing, vec3 p, vec3 n, inout float gloss, inout vec3 glo
   return c;
 }`;
 // ---------------------------------------------------------------- buildings, trees, boats and the planes
-const surface = plane => (plane ? LIVERY : '') + `
+// A hole is only noted here (gone) and cut at the very end of main(). Never put the word discard in the middle: Direct3D's compiler can fail on it in a program this size, and Chrome on Windows then loses all 3D.
+const surface = plane => 'bool gone = false;\n' + (plane ? LIVERY : '') + `
 vec2 facing = vec2(1, 0); // the way a thing is turned: cosine, sine
 vec3 surface(vec3 p, vec3 loc, vec3 N, vec3 ln, vec3 tint, int kind, float seed, vec3 size) {
   vec3 v = normalize(p - eye); if (dot(v, N) > 0.) N = -N; float d = distance(eye, p), lit = max(dot(N, sunDir), 0.); if (kind == 2) lit = lit * .75 + .22;
@@ -340,10 +341,10 @@ ${plane ? '  if (kind < 3) {}\n' : `  if (kind == 1) {                          
     // Leaves: the edge of each clump is cut ragged, the inside is dark, the sun shines through
     float leafy = 1.; if (d < 160.) {                    // single leaves, each with its own tone and tilt
       vec3 a = abs(ln); vec2 u = (a.y > .6 ? loc.xz : a.x > a.z ? loc.zy : loc.xy) * 3.6 + seed * 20., id = floor(u), at = vec2(0); float m1 = 9., m2 = 9.; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { vec2 o = id + vec2(i, j), k = o + .5 + (hash2(o) - .5) * .8 - u; float turn = hash(o) * 6.28; k = vec2(k.x * cos(turn) + k.y * sin(turn), (k.y * cos(turn) - k.x * sin(turn)) * 1.7); float r = dot(k, k); if (r < m1) { m2 = m1; m1 = r; at = o; } else m2 = min(m2, r); }
-      float near = smoothstep(160., 60., d), h = hash(at + 3.); leafy = mix(1., (.55 + .8 * h) * (.6 + .4 * smoothstep(.0, .35, m2 - m1)), near); lit *= mix(1., .55 + .9 * hash(at + 11.), near); if (abs(dot(v, N)) < .5 * h * near || (m1 > .42 && h > .45 && near > .5)) discard;
+      float near = smoothstep(160., 60., d), h = hash(at + 3.); leafy = mix(1., (.55 + .8 * h) * (.6 + .4 * smoothstep(.0, .35, m2 - m1)), near); lit *= mix(1., .55 + .9 * hash(at + 11.), near); if (abs(dot(v, N)) < .5 * h * near || (m1 > .42 && h > .45 && near > .5)) gone = true;
     }
     c *= leafy;
-    float t = texture(noise, (loc.xy + loc.zx * vec2(.73, .91)) / 3.1 + seed).b, t2 = texture(noise, (loc.zy - loc.yx * vec2(.6, .8)) / .9).b, thin = abs(dot(v, N)); if (d < 420. && thin < (t * .55 + t2 * .55 - .22) * .95) discard;
+    float t = texture(noise, (loc.xy + loc.zx * vec2(.73, .91)) / 3.1 + seed).b, t2 = texture(noise, (loc.zy - loc.yx * vec2(.6, .8)) / .9).b, thin = abs(dot(v, N)); if (d < 420. && thin < (t * .55 + t2 * .55 - .22) * .95) gone = true;
     c *= .42 + .75 * t2 + .5 * (t - .4); c *= .62 + .5 * smoothstep(-.6, .7, ln.y); lit += .3 * pow(max(dot(v, sunDir), 0.), 3.) * sunlight(p, N);
 #else
     vec3 q = floor(loc * 2.2); c *= .72 + .56 * hash(q.xz + q.y * 7.);
@@ -392,11 +393,12 @@ export const thingF = HEAD + FRAME + LIGHT + HASH + surface(false) + LEAF + `
 in vec3 pos, loc, nor, ln, tint; flat in vec2 turned; flat in int kind; flat in float seed; flat in vec3 size; out vec4 colour;
 void main() {
   if (kind == 12) {                                      // a card of leaves: soft light as on a round crown, and the sun shining through
-    vec2 px = fwidth(loc.xy) * 256.; vec4 t = leafAt(loc); float lod = max(0., log2(max(px.x, px.y))), a = t.a * (1. + lod * .28), edge = max(fwidth(a), .08); a = (a - .5) / edge + .5; if (a < .1) discard;
+    vec2 px = fwidth(loc.xy) * 256.; vec4 t = leafAt(loc); float lod = max(0., log2(max(px.x, px.y))), a = t.a * (1. + lod * .28), edge = max(fwidth(a), .08); a = (a - .5) / edge + .5;
     vec3 v = normalize(pos - eye), N = normalize(nor); float dark = length(ln), s = dot(N, sunDir), through = pow(max(dot(v, sunDir), 0.), 4.), lit = max(s * .72 + .28, 0.) * mix(.55, 1., dark) + .55 * through * dark; lit *= sunlight(pos, N); vec3 c = t.rgb * t.rgb * tint * (.8 + .3 * seed); c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .74) * vec3(.78, .68, .66);
-    vec3 q = c * (sunCol * lit * mix(vec3(1.), vec3(1.15, 1.1, .6), through) + around(N) * (.35 + .8 * dark)); colour = vec4(air(q, pos), min(a, 1.)); return;
-  }
-  facing = turned; colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, seed, size), pos), 1);
+    vec3 q = c * (sunCol * lit * mix(vec3(1.), vec3(1.15, 1.1, .6), through) + around(N) * (.35 + .8 * dark)); colour = vec4(air(q, pos), min(a, 1.)); gone = a < .1;
+  } else {
+  facing = turned; colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, seed, size), pos), 1); }
+  if (gone) discard;
 }`;
 export const thingBlackF = HEAD + LEAF + `in vec3 loc; flat in int kind; void main() { if (kind == 12 && leafAt(loc).a < .45) discard; }`;
 export const planeV = HEAD + FRAME + `
@@ -404,7 +406,7 @@ layout(location=0) in vec3 v; layout(location=1) in vec4 n; layout(location=2) i
 void main() { loc = v; ln = n.xyz; kind = int(n.w * 127. + .5); pos = (model * vec4(v, 1)).xyz; nor = mat3(model) * n.xyz; tint = c.rgb * c.rgb; gl_Position = view * vec4(pos, 1); }`;
 export const planeF = HEAD + FRAME + LIGHT + HASH + surface(true) + `
 in vec3 pos, loc, nor, ln, tint; flat in int kind; uniform float fade; out vec4 colour;
-void main() { colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, 0., vec3(1)), pos), 1) * fade; }`;
+void main() { colour = vec4(air(surface(pos, loc, normalize(nor), ln, tint, kind, 0., vec3(1)), pos), 1) * fade; if (gone) discard; }`;
 /** Canopies and windows: what they mirror, and a little of their own tone. */
 export const glassF = HEAD + FRAME + LIGHT + `
 in vec3 pos, loc, nor, ln, tint; flat in int kind; out vec4 colour;
