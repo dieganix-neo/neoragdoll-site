@@ -1,6 +1,6 @@
 // The instruments, the map and the arrows, drawn on one canvas over the view.
-import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229155505';
-import { ROADS } from '/flight/land.js?v=20261229155505';
+import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229162844';
+import { ROADS } from '/flight/land.js?v=20261229162844';
 const FONT = n => `${n}px "NEO Pixel 8", monospace`, W = '#f4f6ff', DIM = '#aab3cf', RED = '#ff3346', GOLD = '#ffd84d', D = Math.PI / 180, TAU = Math.PI * 2;
 const pad = (n, k) => String(n).padStart(k, '0');
 export class Hud {

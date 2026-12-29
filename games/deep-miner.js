@@ -1,5 +1,5 @@
-import { STEP, WIDE, GROUND, groundRow } from '/games/logic.js?v=20261229155505';
-import { box, stamp, picture, rows, text, clamp, lerp, hash, mix, GOLD, INK, RED } from '/games/kit.js?v=20261229155505';
+import { STEP, WIDE, GROUND, groundRow } from '/games/logic.js?v=20261229162844';
+import { box, stamp, picture, rows, text, clamp, lerp, hash, mix, GOLD, INK, RED } from '/games/kit.js?v=20261229162844';
 
 const S = 16, SHOW = 12, SWING = 125, FUSE = 1400, NEAR = 2.3;
 const SKIN = { r: '#ff3346', e: '#a81c38', y: '#ffd84d', o: '#d9a020', f: '#f2c29a', n: '#5c3c20', b: '#3d5aa8', d: '#2a3f7c', k: '#1b2136', w: '#ffffff', s: '#c9d2ea', g: '#5fc04a', h: '#3f8f35', i: '#2b6a28' };
