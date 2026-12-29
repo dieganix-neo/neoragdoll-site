@@ -14,7 +14,7 @@ Type **/sortinv** and what you carry is sorted too:
 - The hotbar is always the same: sword, pickaxe, axe, shovel, bow, blocks, torches, water bucket, food
 - Essentials on the left, valuables on the right, matching stacks joined
 - Misc stuff goes into chests within 10 blocks: first where the same item already is, then a chest named **Misc**, then one with that type of thing, then any with room. Your best tools, enchanted or named items, valuables, two stacks of blocks and two of food stay with you
-- Everything can be changed, for each player separately: **/sortinv settings**, the **Inventory sorter** button in the Escape menu, or press **G**
+- Everything can be changed, for each player separately: **/sortinv settings**, the **Inventory Sorter** button in the Escape menu, or press **G**
 
 **Install:** for a Fabric server on Minecraft 26.4. Put **neo-sortitems.jar** and [Fabric API](https://modrinth.com/mod/fabric-api) in the server's `mods` folder and restart it. Players don't need to install anything.
 

@@ -1,12 +1,134 @@
 {
   "type": "minecraft:multi_action",
-  "title": "Inventory sorter",
-  "body": { "type": "minecraft:plain_message", "contents": "Armour on, essentials left, valuables right, misc into nearby chests." },
-  "columns": 1,
+  "title": {
+    "text": "",
+    "extra": [
+      {
+        "type": "object",
+        "atlas": "minecraft:items",
+        "sprite": "minecraft:item/diamond",
+        "fallback": "",
+        "color": "white"
+      },
+      {
+        "text": " Inventory Sorter",
+        "color": "#FFC857"
+      }
+    ],
+    "bold": true
+  },
+  "external_title": {
+    "text": "",
+    "extra": [
+      {
+        "type": "object",
+        "atlas": "minecraft:items",
+        "sprite": "minecraft:item/diamond",
+        "fallback": "",
+        "color": "white"
+      },
+      {
+        "text": " Inventory Sorter",
+        "color": "#FFC857"
+      }
+    ]
+  },
+  "body": {
+    "type": "minecraft:plain_message",
+    "width": 302,
+    "contents": {
+      "text": "Armour On, Essentials Left, Valuables Right,\nMisc Into Nearby Chests",
+      "color": "#E3E8EF"
+    }
+  },
+  "columns": 2,
   "actions": [
-    { "label": "Sort my inventory", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortinv" } },
-    { "label": "Sort the chests near me", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortitems" } },
-    { "label": "Settings...", "width": 200, "action": { "type": "minecraft:run_command", "command": "sortinv settings" } }
+    {
+      "label": {
+        "text": "",
+        "extra": [
+          {
+            "type": "object",
+            "atlas": "minecraft:items",
+            "sprite": "minecraft:item/diamond_sword",
+            "fallback": "",
+            "color": "white"
+          },
+          {
+            "text": " Sort Inventory",
+            "color": "#7BE07B"
+          }
+        ]
+      },
+      "tooltip": {
+        "text": "Armour On, Hotbar Set, Everything In Its Place",
+        "color": "#E3E8EF"
+      },
+      "width": 150,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "sortinv"
+      }
+    },
+    {
+      "label": {
+        "text": "",
+        "extra": [
+          {
+            "type": "object",
+            "atlas": "minecraft:blocks",
+            "sprite": "minecraft:block/barrel_side",
+            "fallback": "",
+            "color": "white"
+          },
+          {
+            "text": " Sort Chests",
+            "color": "#7BE07B"
+          }
+        ]
+      },
+      "tooltip": {
+        "text": "Sorts The Chests And Barrels Near You By Theme",
+        "color": "#E3E8EF"
+      },
+      "width": 150,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "sortitems"
+      }
+    },
+    {
+      "label": {
+        "text": "",
+        "extra": [
+          {
+            "type": "object",
+            "atlas": "minecraft:items",
+            "sprite": "minecraft:item/writable_book",
+            "fallback": "",
+            "color": "white"
+          },
+          {
+            "text": " Settings",
+            "color": "#5CE1E6"
+          }
+        ]
+      },
+      "tooltip": {
+        "text": "Choose What Goes Where",
+        "color": "#E3E8EF"
+      },
+      "width": 150,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "sortinv settings"
+      }
+    }
   ],
-  "exit_action": { "label": { "translate": "gui.back" }, "width": 200 }
+  "exit_action": {
+    "label": {
+      "text": "Back"
+    },
+    "width": 150
+  }
 }

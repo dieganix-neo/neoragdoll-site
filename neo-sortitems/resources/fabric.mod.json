@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "neo_sortitems",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "name": "NEO SortItems",
   "description": "/sortinv puts your armour on and tidies your inventory. /sortitems sorts the chests and barrels near you.",
   "icon": "assets/neo_sortitems/icon.png",

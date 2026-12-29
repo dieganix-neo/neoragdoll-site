@@ -30,7 +30,7 @@ final class InventoryCommand {
 
     static void register() {
         LiteralArgumentBuilder<CommandSourceStack> pages = Commands.literal("settings").executes(context -> {
-            SettingsMenu.open(context.getSource().getPlayerOrException(), (String) null);
+            SettingsMenu.open(context.getSource().getPlayerOrException(), null, true);
             return 1;
         });
         for (Page page : Page.values()) {
@@ -39,6 +39,8 @@ final class InventoryCommand {
                 return 1;
             }));
         }
+        LiteralArgumentBuilder<CommandSourceStack> reset = Commands.literal("reset").executes(context -> reset(context.getSource(), null));
+        for (Page page : Page.values()) reset.then(Commands.literal(page.id()).executes(context -> reset(context.getSource(), page)));
         LiteralArgumentBuilder<CommandSourceStack> set = Commands.literal("set");
         for (Setting setting : InventorySettings.ALL.values()) {
             LiteralArgumentBuilder<CommandSourceStack> key = Commands.literal(setting.key());
@@ -58,12 +60,15 @@ final class InventoryCommand {
                 // The Save button in the menu.
                 .then(Commands.literal("save").then(Commands.argument("changes", StringArgument.greedyString())
                     .executes(context -> save(context.getSource(), StringArgument.getString(context, "changes")))))
-                .then(Commands.literal("reset").executes(context -> {
-                    ServerPlayer player = context.getSource().getPlayerOrException();
-                    String problem = InventorySettings.reset(player.getUUID());
-                    SettingsMenu.open(player, problem == null ? "Everything is back to the standard settings." : problem);
-                    return problem == null ? 1 : 0;
-                }))));
+                .then(reset)));
+    }
+
+    private static int reset(CommandSourceStack source, Page page) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        String problem = InventorySettings.reset(player.getUUID(), page);
+        String done = page == null ? "Everything Is Back To Standard" : page.title + ": Back To Standard";
+        SettingsMenu.open(player, problem == null ? done : problem, problem == null);
+        return problem == null ? 1 : 0;
     }
 
     /** The Save button: many settings at once, as "key=value key=value". */
@@ -71,7 +76,7 @@ final class InventoryCommand {
         ServerPlayer player = source.getPlayerOrException();
         String problem = InventorySettings.change(player.getUUID(), changes);
         if (problem != null) source.sendFailure(Component.literal(problem));
-        SettingsMenu.open(player, problem == null ? "Saved." : problem);
+        SettingsMenu.open(player, problem == null ? "Changes Saved" : problem, problem == null);
         return problem == null ? 1 : 0;
     }
 
