@@ -65,7 +65,7 @@
     game('flappy-cat', 'Flappy Cat', 'pink', 760, 720, 'bird ragdoll arcade', 'Tap to fly, mind the posts'),
     game('deep-miner', 'Deep Miner', 'gold', 600, 840, 'minecraft creeper diamonds lava', 'Dig down, outrun the lava'),
     { id: 'shortcuts', name: 'Add shortcuts', icon: 'plus', c: C.cyan, w: 760, h: 640, words: 'desktop icons shortcut remove pin edit', own: shortcuts, does: 'Choose what is on your desktop' },
-    { id: 'tools', name: 'All Apps', icon: 'tiles', c: C.red, words: 'all tools list page everything', go: '/tools', does: 'Everything on one page' },
+    { id: 'tools', name: 'All Apps', icon: 'tiles', c: C.red, words: 'all tools list page everything', go: '/tools', does: 'All on one page' },
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
@@ -388,7 +388,7 @@
   }
   const row = (a, q) => `<button class="row" data-app="${a.id}" style="--c:${a.c}">${pic(a, 24)}<span>${marked(a.name, q)}</span></button>`;
   const inside = () => dock() || small.matches;   // is the search box in the menu, or in the taskbar?
-  const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>All Apps<br><span class="dim">Everything on one page</span></span></a>`;
+  const quick = () => `<a class="quick" href="/tools" data-app="tools" style="--c:${C.red}">${pic(by('tools'), 24)}<span>All Apps<br><span class="dim">All on one page</span></span></a>`;
   function build() {   // the parts that stay while you type
     const inn = menu.firstElementChild.parentElement.querySelector('.menu-in');
     inn.innerHTML = dock() ? `<div class="launch">${quick()}<div class="scroll"></div></div>`
