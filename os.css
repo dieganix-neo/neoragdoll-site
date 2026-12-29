@@ -116,7 +116,7 @@
 [data-look=dock] .bar .clock{display:none}
 .chip{position:absolute;bottom:24px;height:64px;--k:16px;--tint:#0a1022e0;align-items:center;justify-content:center;z-index:99999}
 .chip>*{position:relative}
-.chip.time{right:24px;padding:0 24px;font-size:24px;line-height:32px}.chip.look{left:24px;width:64px;cursor:pointer}
+.chip.time{right:24px;padding:0 24px;font-size:24px;line-height:32px}
 
 /* The start menu */
 .menu{position:absolute;z-index:99998;touch-action:pan-y}
@@ -128,7 +128,7 @@
 .rail button,.rail a{width:56px;height:56px;display:grid;place-items:center}
 .rail :is(button,a):hover,.row:hover,.cell:hover{background:#ffffff18!important}
 .list{flex:none;width:296px;padding:16px 12px}
-.list h2,.tiles h2,.launch h2{font:inherit;color:var(--dim);margin:0 8px 8px}
+.list h2,.tiles h2{font:inherit;color:var(--dim);margin:0 8px 8px}
 .list h3{font:inherit;color:#ff5a68;margin:4px 8px 0;height:28px}
 #os .row{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;padding:0 8px;text-align:left}
 #os .hit{display:flex;align-items:center;gap:16px;width:100%;min-height:80px;padding:12px 16px;text-align:left;background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent);margin-bottom:8px}
@@ -143,20 +143,21 @@
 .tile canvas{position:absolute;left:1px;right:1px;top:1px;width:calc(100% - 2px);height:126px}
 .tile span{position:absolute;inset:auto 1px 1px;height:28px;line-height:28px;padding:0 8px;background:#23283a;white-space:nowrap;overflow:hidden}
 #os .tile:hover{box-shadow:inset 0 0 0 2px var(--c)}
-[data-look=dock] .menu{left:50%;margin-left:max(-460px,calc(-50vw + 12px));bottom:136px;width:min(920px,calc(100% - 24px));height:min(816px,calc(var(--tall,100dvh) - 160px));--k:28px;--tint:#0a1022}
-.launch{flex:1;padding:32px 32px 16px;display:flex;flex-direction:column;min-width:0}
+[data-look=dock] .menu{left:50%;margin-left:max(-380px,calc(-50vw + 12px));bottom:136px;width:min(760px,calc(100% - 24px));height:min(564px,calc(var(--tall,100dvh) - 160px));--k:28px;--tint:#0a1022}
+.launch{flex:1;padding:36px 36px 28px;display:flex;flex-direction:column;min-width:0}
 .launch .find{width:100%;height:64px;flex:none;background:#0006;box-shadow:inset 0 0 0 1px #ffffff50;font-size:24px}
 .launch .scroll{flex:1;min-height:0;margin-top:20px}
 .hits2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
 .hits2 .hit b{font-size:24px;line-height:32px;font-weight:400}
-.launch h2{margin:8px 0 12px}
-.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
-#os .cell{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:112px;padding:14px 4px 6px;text-align:center;line-height:20px}
+.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}
+#os .cell{display:flex;flex-direction:column;align-items:center;gap:14px;min-height:148px;padding:18px 4px;text-align:center;line-height:20px}
 #os .none{margin:16px 8px;color:var(--dim)}
 
 #os .quick{display:flex;align-items:center;gap:16px;flex:none;min-height:64px;padding:8px 16px;margin-bottom:16px;color:#fff;text-decoration:none;background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent)}
 #os .quick:hover{background:color-mix(in srgb,var(--c) 30%,transparent)}
-.launch .quick{margin:16px 0 0}
+#os .cell:hover{background:#ffffff14}
+#os .every{display:flex;align-items:center;justify-content:center;gap:16px;flex:none;height:64px;margin-top:20px;font-size:24px;line-height:32px;color:#fff;text-decoration:none;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff38}
+#os .every:hover{background:#ffffff24}
 #os .list .find{margin-bottom:12px;width:100%}
 
 /* Pages of its own: settings and the Windows apps */
@@ -200,8 +201,9 @@
   [data-look=dock] .gem,[data-look=dock] .task{width:56px;height:56px}[data-look=dock] .gem svg{width:40px;height:40px}[data-look=dock] .task .px{width:36px;height:36px}
   [data-look=dock] .tasks{height:56px;margin-left:4px;padding-left:4px}[data-look=dock] .task.open::after{left:20px;right:20px}
   [data-look=dock] .chip.only-dock{display:none!important}
-  [data-look=dock] .menu{bottom:96px;height:calc(var(--tall,100dvh) - 108px);--k:20px}
-  .launch{padding:20px 16px 12px}.hits2{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-look=dock] .menu{bottom:96px;height:min(488px,calc(var(--tall,100dvh) - 108px));--k:20px}
+  .launch{padding:20px 16px 12px}.hits2{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(4,auto)}#os .cell{min-height:112px;padding:12px 0;gap:8px}
   .clock{padding:0 12px}.grip,.win-btns [data-do=max]{display:none!important}.win-bar{padding-left:16px}
 }
+@media(max-width:389px){[data-look=dock] .gem,[data-look=dock] .task{width:52px}}
 @media(prefers-reduced-motion:reduce){#os *{transition:none!important}}
