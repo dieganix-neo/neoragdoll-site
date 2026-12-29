@@ -13,6 +13,8 @@
   const saved = (() => { try { return JSON.parse(localStorage.getItem('neo-os')) || {}; } catch { return {}; } })();
   saved.at ||= {};
   const save = () => { try { localStorage.setItem('neo-os', JSON.stringify(saved)); } catch {} };
+  // The desktop's shortcuts, once changed: { classic: [app ids], dock: [app ids] }
+  if (!saved.desk || typeof saved.desk !== 'object') saved.desk = {};
   root.dataset.look = saved.look === 'dock' ? 'dock' : 'classic';
   const dock = () => root.dataset.look === 'dock';
 
@@ -28,7 +30,6 @@
     tool('chess', 'Chess', 'chess', 'lime', 640, 880, 'puzzles review trainer coach stockfish'),
     tool('cool-letters', 'Cool Letters', 'letters', 'purple', 760, 720, 'fancy text font cursive'),
     tool('cps-test', 'CPS test', 'cps', 'cyan', 760, 720, 'clicks per second speed'),
-    tool('game-city', 'Spider-Neo', 'city', 'green', 1180, 820, 'game spider web swing gang missions eastmere city drive car driving 3d map streets open world shooting ragdoll police'),
     tool('file-compressor', 'File compressor', 'compress', 'orange', 760, 520, 'smaller shrink size zip'),
     tool('file-converter', 'File converter', 'convert', 'cyan', 760, 520, 'png jpg mp3 mp4 image audio video'),
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },
@@ -61,13 +62,16 @@
     game('minesweeper', 'Minesweeper', 'blue', 640, 800, 'mines bombs flags puzzle', 'Find every mine'),
     game('flappy-cat', 'Flappy Cat', 'pink', 760, 720, 'bird ragdoll arcade', 'Tap to fly, mind the posts'),
     game('deep-miner', 'Deep Miner', 'gold', 600, 840, 'minecraft creeper diamonds lava', 'Dig down, outrun the lava'),
+    { id: 'shortcuts', name: 'Add shortcuts', icon: 'plus', c: C.cyan, w: 760, h: 640, words: 'desktop icons shortcut remove pin edit', own: shortcuts, does: 'Choose what is on your desktop' },
     { id: 'settings', name: 'Settings', icon: 'gear', c: '#aab3cf', w: 600, h: 640, words: 'look theme classic dock taskbar', own: settings },
   ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const by = id => apps.find(a => a.id === id);
   const pinned = ['notes', 'chess', 'nether-calculator', 'seed-map', 'world-map', 'krillion', 'passwords'].map(by);
-  const onDesktop = ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'].map(by);
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['game-city', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
-  const note = a => a.link ? 'Opens in a new tab' : a.get ? neoApps.note(a.id) : a.folder ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
+  const usual = { classic: ['passwords', 'notes', 'world-map', 'chess', 'nether-calculator', 'games', 'krillion', 'neo-clips', 'server', 'settings'], dock: [] };
+  // What is on the desktop now, in order. An app that has left the site is skipped.
+  const onDesktop = () => { const own = saved.desk[root.dataset.look]; return (Array.isArray(own) ? own : usual[root.dataset.look]).filter(id => id !== 'shortcuts' && by(id)); };
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const note = a => a.link ? 'Opens in a new tab' : a.get ? neoApps.note(a.id) : a.does ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');
 
@@ -75,7 +79,7 @@
   const os = el('<div id="os"></div>');
   const gem = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ff6b78" d="M9 2h14l-4 8h-6z"/><path fill="#ff3346" d="M23 2l7 7-7 4-4-3z"/><path fill="#ff97a0" d="M9 2 2 9l7 4 4-3z"/><path fill="#d91d33" d="M30 9v14l-7-4v-6z"/><path fill="#ff4a5b" d="M2 9v14l7-4v-6z"/><path fill="#7e0d1d" d="M30 23l-7 7-4-8 4-3z"/><path fill="#c1172b" d="M2 23l7 7 4-8-4-3z"/><path fill="#980f22" d="M9 30h14l-4-8h-6z"/><path fill="#ff2038" d="M13 10h6l4 3v6l-4 3h-6l-4-3v-6z"/><path fill="#ffffffb0" d="M13 10h6l-10 9v-6z"/></svg>';
   const pane = '<i class="shade"></i><i class="bg"></i><i class="ring"></i>', flat = '<i class="bg"></i><i class="ring"></i>';
-  os.innerHTML = `<nav class="icons" aria-label="Desktop">${onDesktop.map(a => `<button data-app="${a.id}">${pic(a, 48)}${a.name}</button>`).join('')}</nav>
+  os.innerHTML = `<nav class="icons" aria-label="Desktop"></nav>
     <div class="ghost"></div>
     <div class="menu glass" id="start" role="dialog" aria-label="Start menu" hidden>${pane}<div class="menu-in"></div></div>
     <button class="chip look glass only-dock" data-find aria-label="Search apps">${flat}<img class="px" src="${lens}" width="24" height="24" alt=""></button>
@@ -90,6 +94,82 @@
     $('.day').textContent = d.toLocaleDateString('en-GB');
     setTimeout(tick, 60050 - d % 60000);
   }
+
+  // ---------- shortcuts on the desktop ----------
+  // Three ways to change them: the Add shortcuts window, a right-click or a long press on any app,
+  // and a right-click on the empty desktop. Each look keeps its own set.
+  const icons = $('.icons');
+  function showIcons(added) {
+    const list = onDesktop();
+    // Dock starts with an empty desktop, and stays empty until something is put there
+    icons.innerHTML = list.map(id => { const a = by(id); return `<button data-app="${id}">${pic(a, 48)}${a.name}</button>`; }).join('') + (list.length || !dock() ? `<button class="add" data-app="shortcuts">${pic(by('shortcuts'), 48)}Add shortcuts</button>` : '');
+    const fresh = added && icons.querySelector(`[data-app="${added}"]`);
+    if (fresh) { fresh.scrollIntoView({ block: 'nearest', inline: 'nearest' }); animate(fresh, [{ opacity: 0, scale: .6 }, FULL], 220); }
+    for (const b of os.querySelectorAll('[data-pick]')) b.setAttribute('aria-checked', list.includes(b.dataset.pick));
+  }
+  function setIcon(id, on) {
+    const list = onDesktop().filter(i => i !== id);
+    saved.desk[root.dataset.look] = on ? [...list, id] : list; save();
+    showIcons(on && id);
+  }
+  function shortcuts(win) {
+    win.body.append(el(`<div class="page scroll"><p>Tap an app to put it on your desktop. Tap it again to take it off.</p><div class="picks">${apps.filter(a => a.id !== 'shortcuts').map(a => `<button role="checkbox" data-pick="${a.id}" aria-checked="${onDesktop().includes(a.id)}" style="--c:${a.c}">${pic(a, 24)}<span>${a.name}</span><i class="tick"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M9 2h2v2H9zM7 4h2v2H7zM5 6h2v2H5zM3 8h2v2H3zM1 6h2v2H1z"/></svg></i></button>`).join('')}</div><button class="usual" data-usual>Back to how it came</button></div>`));
+    win.body.addEventListener('click', e => {
+      const b = e.target.closest('[data-pick]');
+      if (b) setIcon(b.dataset.pick, b.getAttribute('aria-checked') !== 'true');
+      if (e.target.closest('[data-usual]')) { delete saved.desk[root.dataset.look]; save(); showIcons(); }
+    });
+  }
+
+  // The small menu of an app: open it, or put it on or take it off the desktop
+  let pop = null, popFrom = null;
+  function closePop() { pop?.remove(); pop = null; }
+  function openPop(x, y, from) {
+    closePop();
+    popFrom = from;
+    const id = from?.dataset.app, on = onDesktop().includes(id);
+    pop = el(`<div class="pop glass" role="menu">${pane}<div class="pop-in">${id && id !== 'shortcuts' ? `<button role="menuitem" data-pop="open">Open</button><button role="menuitem" data-pop="${on ? 'off' : 'on'}">${on ? 'Remove from desktop' : 'Add to desktop'}</button>` : ''}<button role="menuitem" data-pop="all">Add shortcuts</button></div></div>`);
+    pop.addEventListener('click', e => {
+      const what = e.target.closest('[data-pop]')?.dataset.pop;
+      if (!what) return;
+      closePop();
+      if (what === 'open') open(id); else if (what === 'all') open('shortcuts'); else setIcon(id, what === 'on');
+    });
+    os.append(pop);
+    pop.style.left = Math.max(8, Math.min(x, os.clientWidth - pop.offsetWidth - 8)) + 'px';
+    pop.style.top = Math.max(8, Math.min(y, os.clientHeight - pop.offsetHeight - 8)) + 'px';
+    pop.querySelector('button').focus({ preventScroll: true });
+  }
+  addEventListener('contextmenu', e => {
+    if (e.target.closest('input,.page,.pop')) { if (e.target.closest('.pop')) e.preventDefault(); return; }
+    const from = e.target.closest('[data-app]');
+    if (!from && e.target.closest('.win,.bar,.menu,.chip')) return;
+    e.preventDefault();
+    const b = from?.getBoundingClientRect(), typed = !e.clientX && !e.clientY;   // the keyboard's menu key has no place of its own
+    openPop(typed && b ? b.left + 24 : e.clientX, typed && b ? b.top + 24 : e.clientY, from);
+  });
+  // An iPad never sends contextmenu, so a finger that stays put for half a second counts as one
+  let held = false, holding = 0;
+  addEventListener('pointerdown', e => {
+    held = false; clearTimeout(holding);
+    if (!e.target.closest('.pop')) closePop();
+    const from = e.target.closest('.icons [data-app],.menu [data-app]');
+    if (!from || e.pointerType === 'mouse' || !e.isPrimary) return;
+    const stop = () => { clearTimeout(holding); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, stop, true); removeEventListener('pointermove', far, true); };
+    const far = ev => { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 10) stop(); };
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, stop, true);
+    addEventListener('pointermove', far, true);
+    holding = setTimeout(() => { stop(); held = true; openPop(e.clientX, e.clientY, from); }, 500);
+  }, true);
+  addEventListener('click', e => { if (held) { held = false; if (!e.target.closest('.pop')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+  addEventListener('keydown', e => {
+    if (!pop) return;
+    if (e.key === 'Escape') { closePop(); popFrom?.focus(); e.stopPropagation(); return; }
+    if (e.key === 'Tab') { closePop(); return; }
+    const all = [...pop.querySelectorAll('button')], step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) { e.preventDefault(); all.at((all.indexOf(document.activeElement) + step) % all.length).focus(); }
+    e.stopPropagation();
+  }, true);
 
   // ---------- windows ----------
   const wins = new Map();   // app id -> window
@@ -282,6 +362,7 @@
     if (type) input.focus({ preventScroll: true });
   }
   function closeMenu() {
+    closePop();
     if (!menuOpen()) return;
     menu.hidden = true; start.setAttribute('aria-expanded', 'false'); input.value = ''; input.blur(); shows = [];
   }
@@ -303,7 +384,7 @@
   function build() {   // the parts that stay while you type
     const inn = menu.firstElementChild.parentElement.querySelector('.menu-in');
     inn.innerHTML = dock() ? '<div class="launch"><div class="scroll"></div></div>'
-      : `<div class="rail"><a href="/tools" aria-label="All tools on one page" title="All tools on one page"><img class="px" src="${art.icon('tiles')}" width="24" height="24" alt=""></a>${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button data-full aria-label="Full screen" title="Full screen"><img class="px" src="${art.icon('full')}" width="24" height="24" alt=""></button>` : ''}<button data-app="settings" aria-label="Settings" title="Settings"><img class="px" src="${art.icon('gear')}" width="24" height="24" alt=""></button></div><div class="list scroll"><div class="here"></div></div><div class="tiles scroll">${Object.entries(groups).map(([name, ids]) => `<h2>${name}</h2><div class="grid3">${ids.map(by).map(a => `<button class="tile" data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas><span>${a.name}</span></button>`).join('')}</div>`).join('')}</div>`;
+      : `<div class="rail"><a href="/tools" aria-label="All tools on one page" title="All tools on one page"><img class="px" src="${art.icon('tiles')}" width="24" height="24" alt=""></a>${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button data-full aria-label="Full screen" title="Full screen"><img class="px" src="${art.icon('full')}" width="24" height="24" alt=""></button>` : ''}<button data-app="shortcuts" aria-label="Add shortcuts" title="Add shortcuts"><img class="px" src="${art.icon('plus')}" width="24" height="24" alt=""></button><button data-app="settings" aria-label="Settings" title="Settings"><img class="px" src="${art.icon('gear')}" width="24" height="24" alt=""></button></div><div class="list scroll"><div class="here"></div></div><div class="tiles scroll">${Object.entries(groups).map(([name, ids]) => `<h2>${name}</h2><div class="grid3">${ids.map(by).map(a => `<button class="tile" data-app="${a.id}" style="--c:${a.c}"><canvas data-art="${a.icon}"></canvas><span>${a.name}</span></button>`).join('')}</div>`).join('')}</div>`;
     if (dock()) inn.querySelector('.launch').prepend(find);
     else if (small.matches) inn.querySelector('.list').prepend(find);
     else start.after(find);
@@ -344,7 +425,7 @@
     e.preventDefault(); if (to < 0) input.focus(); else all[to]?.focus();
   });
   os.addEventListener('click', e => { const b = e.target.closest('[data-app]'); if (b) open(b.dataset.app); if (e.target.closest('[data-full]')) { closeMenu(); fullScreen(); } });
-  addEventListener('pointerdown', e => { if (!e.target.closest('.menu,.bar,.chip,.win')) { closeMenu(); if (active) focus(null); } });
+  addEventListener('pointerdown', e => { if (!e.target.closest('.menu,.bar,.chip,.win,.pop')) { closeMenu(); if (active) focus(null); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (menuOpen()) { closeMenu(); start.focus(); } return; }
     // Like Windows: just start typing
@@ -360,7 +441,7 @@
     const sketch = d => `<svg viewBox="0 0 200 120" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0b1538" d="M0 0h200v120H0z"/><path fill="#fff" d="M30 14h1v1h-1zM80 30h1v1h-1zM150 12h1v1h-1zM176 44h1v1h-1zM20 60h1v1h-1z"/><path fill="#1c2642" d="M60 22h84v60H60z"/><path fill="#8fd14f" d="M60 22h84v2H60z"/>${d
       ? '<path fill="#1c2642" d="M50 98h100v16H50z"/><path fill="#ff3346" d="M54 101h10v10H54z"/><path fill="#c9d2ea" d="M72 102h8v8h-8zM86 102h8v8h-8zM100 102h8v8h-8zM114 102h8v8h-8zM128 102h8v8h-8z"/><path fill="#ff3346" d="M64 28h4v4h-4z"/><path fill="#ffd84d" d="M71 28h4v4h-4z"/><path fill="#4fd46b" d="M78 28h4v4h-4z"/>'
       : '<path fill="#1c2642" d="M0 108h200v12H0z"/><path fill="#ff3346" d="M2 110h8v8H2z"/><path fill="#3a4666" d="M14 110h40v8H14z"/><path fill="#c9d2ea" d="M60 111h6v6h-6zM72 111h6v6h-6zM84 111h6v6h-6zM96 111h6v6h-6zM8 10h8v8H8zM8 28h8v8H8zM8 46h8v8H8zM8 64h8v8H8z"/><path fill="#ff3346" d="M136 27h5v4h-5z"/>'}</svg>`;
-    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every tool is also on <a href="/tools">one page</a>.</p></div>`));
+    win.body.append(el(`<div class="page scroll"><h2>Look</h2><p>Change it whenever you like. Your open windows stay open.</p><div class="looks" role="radiogroup" aria-label="Look">${[['classic', 'Classic', 'A full-width taskbar with search, and icons on the desktop.'], ['dock', 'Dock', 'A floating dock, and an app launcher in the middle.']].map(([id, name, says]) => `<button role="radio" data-look-is="${id}" aria-checked="${root.dataset.look === id}">${sketch(id === 'dock')}<span>${name}</span><span class="dim">${says}</span></button>`).join('')}</div><h2>Desktop</h2><p>Put any app on your desktop, or take it off. You can also hold or right-click an app.</p><button class="usual" data-app="shortcuts">Add shortcuts</button><h2>About</h2><p>NEO OS runs in your browser. The sky behind it is the real one over you, with weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Every tool is also on <a href="/tools">one page</a>.</p></div>`));
     win.body.addEventListener('click', e => { const id = e.target.closest('[data-look-is]')?.dataset.lookIs; if (id) setLook(id); });
   }
   // A folder shows its apps as moving tiles; each opens in a window of its own
@@ -374,7 +455,7 @@
   function setLook(look) {
     saved.look = root.dataset.look = look; save();
     for (const b of os.querySelectorAll('[data-look-is]')) b.setAttribute('aria-checked', b.dataset.lookIs === look);
-    build(); arrange();
+    build(); arrange(); showIcons();
   }
   function download(win) {
     const a = win.app;
@@ -398,7 +479,7 @@
   addEventListener('resize', () => { if (wide !== small.matches) { wide = small.matches; closeMenu(); build(); } arrange(); lift(); });
 
   document.body.append(os);
-  build(); tick(); showTasks(); lift();
+  build(); tick(); showTasks(); showIcons(); lift();
   const ask = new URLSearchParams(location.search), first = ask.get('app');
   if (first && by(first) && !by(first).link) { ask.delete('app'); open(first, String(ask) && '?' + ask); }
   window.neoOS = { open };
