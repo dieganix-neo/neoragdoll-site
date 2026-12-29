@@ -1,6 +1,6 @@
 // The instruments, the map and the arrows, drawn on one canvas over the view.
-import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229015738';
-import { ROADS } from '/flight/land.js?v=20261229015738';
+import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261229020150';
+import { ROADS } from '/flight/land.js?v=20261229020150';
 const FONT = n => `${n}px "NEO Pixel 8", monospace`, W = '#f4f6ff', DIM = '#aab3cf', RED = '#ff3346', GOLD = '#ffd84d', D = Math.PI / 180, TAU = Math.PI * 2;
 const pad = (n, k) => String(n).padStart(k, '0');
 export class Hud {
@@ -38,6 +38,8 @@ export class Hud {
   map(scene, a, x, y, w, h, wide, extra = {}) {               // wide: metres across. Returns where a map point is on the screen.
     const c = this.x, f = scene.field, img = this.chart(scene), k = w / wide, P = extra.middle || a.p, spot = (p, q) => [x + w / 2 + (p - P[0]) * k, y + h / 2 + (q - P[2]) * k]; c.save(); c.beginPath(); const b = 12; c.moveTo(x + b, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - b); c.lineTo(x + w - b, y + h); c.lineTo(x, y + h); c.lineTo(x, y + b); c.closePath(); c.fillStyle = scene.place ? '#4a505c' : '#163e68'; c.fill(); c.save(); c.clip();
     const [ox, oy] = spot(f.ox, f.oz), s = k / this.K; c.imageSmoothingEnabled = s < 3; c.drawImage(img, ox, oy, 1024 * s, 1024 * s);
+    for (const q of extra.storms || []) { const [u, v] = spot(q.x, q.z); for (const [f, col] of [[1.1, '#ffd84d38'], [.8, '#ff8a3a50'], [.45, '#ff334670']]) { c.beginPath(); c.arc(u, v, q.r * f * k, 0, TAU); c.fillStyle = col; c.fill(); } }
+    for (const q of extra.thermals || []) { const [u, v] = spot(q.x, q.z); c.beginPath(); c.arc(u, v, Math.max(3, q.r * k), 0, TAU); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2; c.stroke(); }
     for (const [i, g] of (extra.gates || []).entries()) { const [u, v] = spot(g.p[0], g.p[2]), n = i - extra.next; if (n < 0) continue; c.fillStyle = n ? '#ff3346' : GOLD; c.fillRect(Math.round(u) - 3, Math.round(v) - 3, 6, 6); }
     if (extra.names) { for (const q of scene.places) { const [u, v] = spot(q.x, q.z); c.textAlign = 'center'; this.text(q.name, u, v, 16, W, 'center'); } for (const q of scene.strips) { const [u, v] = spot(q.x, q.z); this.text(q.name, u, v + 26, 16, GOLD, 'center'); } }
     if (a) { const [u, v] = spot(a.p[0], a.p[2]); c.translate(Math.min(Math.max(u, x + 8), x + w - 8), Math.min(Math.max(v, y + 8), y + h - 8)); c.rotate(angles(a.q).heading); c.beginPath(); c.moveTo(0, -10); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fillStyle = W; c.fill(); c.lineWidth = 2; c.strokeStyle = '#03071a'; c.stroke(); }
@@ -55,9 +57,9 @@ export class Hud {
       if (a.care) this.health(a, X + gap + r + (small ? 8 : 14), y - r, r * 2, small);
     } else if (s.glass) this.glass(a, s.cam, n, kn, ft);
     if (!tall && !inside) this.tape(w / 2, small ? 8 : 14, small ? 180 : 320, n.heading);
-    if (s.map) this.map(scene, a, s.box.x, s.box.y, s.box.w, s.box.h, scene.place ? 3600 : 6500, s.target ? { gates: s.target.gates, next: s.target.next } : {});
+    if (s.map) this.map(scene, a, s.box.x, s.box.y, s.box.w, s.box.h, scene.place ? 3600 : 6500, { ...s.extra, ...(s.target ? { gates: s.target.gates, next: s.target.next } : {}) });
     if (s.target) this.arrow(s.target.p, s.cam, s.target.word, a);
-    if (s.list) this.list(s.list, small); if (a.auto) this.text(`AUTO  ${String(Math.round(a.auto.heading / D + 360) % 360).padStart(3, '0')}  ${Math.round(a.auto.height * FOOT / 10) * 10} FT  ${Math.round(a.auto.speed * KNOT)} KN`, w / 2, small ? 70 : 74, 16, '#4fd46b', 'center');
+    if (s.wind && !tall) this.text(s.wind, w / 2, small ? 58 : 66, small ? 10 : 12, W, 'center'); if (s.list) this.list(s.list, small); if (a.auto) this.text(`AUTO  ${String(Math.round(a.auto.heading / D + 360) % 360).padStart(3, '0')}  ${Math.round(a.auto.height * FOOT / 10) * 10} FT  ${Math.round(a.auto.speed * KNOT)} KN`, w / 2, small ? 76 : 88, 16, '#4fd46b', 'center');
     const warn = a.stalled ? 'STALL: push the nose down' : s.pullUp ? 'PULL UP' : ''; if (warn && (s.time * 2.5 | 0) % 2 === 0) this.text(warn, w / 2, h * .3, 24, RED, 'center');
   }
   /** Fuel, engine heat, and a small plane that shows what is broken. */
