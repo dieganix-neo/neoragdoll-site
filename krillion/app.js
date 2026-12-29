@@ -1,6 +1,7 @@
-import { badge } from '/krillion/art.js?v=20261229024554';
-import { makeScene, SCALE } from '/krillion/scene.js?v=20261229024554';
-import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229024554';
+import { badge } from '/krillion/art.js?v=20261229025406';
+import { makeScene, SCALE } from '/krillion/scene.js?v=20261229025406';
+import { setSound, sounds, wake } from '/krillion/sound.js?v=20261229025406';
+import { scene as controller } from '/gamepad.js?v=20261229025406';
 
 const $ = id => document.getElementById(id), body = document.body;
 const SECONDS = 25, PROMPTS = 7;
@@ -266,6 +267,16 @@ $('share').addEventListener('click', async () => {
   const squares = dive.log.map(l => ['⚪', '🔵', '🟠', '🟣', '🟡'][l.tier] || '⚫').join('');
   const says = `Krillion: I sank ${metres(dive.depth)}\n${squares}\n${location.origin}${location.hostname.startsWith('krillion.') ? '' : '/krillion/'}`;
   try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text: says }); else { await navigator.clipboard.writeText(says); $('share').textContent = 'COPIED'; setTimeout(() => $('share').textContent = 'SHARE', 1500); } } catch {}
+});
+
+// ---------- a controller ----------
+// Typing is done on the keyboard gamepad.js puts on the screen, which stays open while the clock runs
+controller({
+  root: () => $('help').open ? $('help') : body.classList.contains('home') && !dive ? [$('home'), document.querySelector('nav')] : !$('reveal').hidden ? $('reveal') : !$('end').hidden ? [$('end'), document.querySelector('nav')] : null,
+  first: () => $('help').open ? $('close-help') : !$('reveal').hidden ? $('next') : body.classList.contains('home') ? $('begin') : $('again'),
+  back() { if ($('help').open) $('help').close(); },
+  typing: () => asking && $('answer'),
+  controls: () => [['arrows', 'Choose a letter'], ['a', 'Type it'], ['x', 'Delete'], ['y', 'Space'], ['menu', 'Dive']],
 });
 
 // ---------- the rest ----------
