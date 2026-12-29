@@ -42,13 +42,14 @@ function step(a, dt, world, easy) {
   // Lift grows with the angle of the wing until it stalls, then most of it goes
   const line = s.zero + s.lift * alpha + s.flapLift * a.flap, over = Math.max(0, Math.abs(alpha - .02) - s.stall), gone = 1 - Math.exp(-over * over * 220);
   let CL = line * (1 - gone) + gone * Math.sin(2 * alpha) * .75; const CD = s.drag + s.induced * CL * CL + s.flapDrag * a.flap + gone * 1.1 * Math.sin(alpha) ** 2 + .5 * beta * beta;
+  let drag = CD; if (a.ground && a.wheels > 1 && a.brake && a.throttle < .1) { CL *= .25; drag += s.power ? .03 : .22; }                 // spoilers: the weight goes on the wheels, so they can brake
   a.stalled = over > 0 && V > 8 && a.wheels < 2;
   const agl = a.p[1] - world.height(a.p[0], a.p[2]); if (agl < 12) CL *= 1 + .1 * (1 - agl / 12);            // the cushion of air near the ground
   const F = [0, 0, 0];
   if (V > .5) {
     const d = air.map(v => -v / V), side = Math.hypot(d[1], d[2]) || 1, up = [0, -d[2] / side * -1, d[1] / side * -1];       // up: square to the air, in the plane of symmetry
     if (up[1] < 0) { up[1] *= -1; up[2] *= -1; }
-    for (let i = 0; i < 3; i++) F[i] += d[i] * qS * CD + up[i] * qS * CL; F[0] -= qS * 1.1 * beta;
+    for (let i = 0; i < 3; i++) F[i] += d[i] * qS * drag + up[i] * qS * CL; F[0] -= qS * 1.1 * beta;
   }
   const push = s.power ? Math.min(s.thrust, s.power * .82 / Math.max(V, 1)) : s.thrust * (1 - .15 * Math.min(V / 200, 1)); F[2] -= push * a.engine * (rho / 1.225);
 

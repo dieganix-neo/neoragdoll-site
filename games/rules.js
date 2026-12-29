@@ -10,7 +10,7 @@ export const GAMES = {
   'deep-miner': { name: 'Deep Miner', about: 'Dig for diamonds, dodge creepers and stay ahead of the lava.' },
 };
 // low: the lowest score wins (a time, in tenths of a second). most: the points nobody can beat in one second.
-// before: a word in front of the score. min: the lowest score that can go on the board.
+// ms: that time is in thousandths. before: a word in front of the score. min: the lowest score that can go on the board.
 export const BOARDS = {
   blocks: { label: 'Blocks', most: 5000, min: 1 },
   snake: { label: 'Snake', most: 4, min: 1 },
@@ -25,12 +25,16 @@ export const BOARDS = {
   'flight-islands': { label: 'Down the river', low: true, min: 1200 },
   'flight-london': { label: 'Mile End to York Road', low: true, min: 600 },
   'flight-landing': { label: 'Landings', most: 40, top: 3000, min: 1 },
+  // NEO Racing (/racing/): lap times in milliseconds. ghost: the fastest lap is kept, to race against.
+  'race-pine': { label: 'Pine Lake', low: true, ms: true, ghost: true, min: 31000 },
+  'race-canyon': { label: 'Red Canyon', low: true, ms: true, ghost: true, min: 40000 },
+  'race-aurora': { label: 'Aurora Pass', low: true, ms: true, ghost: true, min: 47000 },
 };
 export const better = (board, a, b) => BOARDS[board].low ? a < b : a > b;
-export const shown = (board, score) => BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : (BOARDS[board].before || '') + score.toLocaleString('en-GB');
+export const shown = (board, score) => BOARDS[board].ms ? `${(score / 1000).toFixed(3)}s` : BOARDS[board].low ? `${(score / 10).toFixed(1)}s` : (BOARDS[board].before || '') + score.toLocaleString('en-GB');
 // Why a score can't go on a board, or nothing. ms: how long ago the server heard the game start.
 export function refuse(board, score, ms) {
   const b = BOARDS[board];
   if (!Number.isInteger(score) || score < b.min || score > (b.top || 1e7)) return 'That score can’t go on the leaderboard.';
-  if (b.low ? ms < score * 100 - 1500 : score > b.most * (ms / 1000 + 2)) return 'That was too quick to be a real game.';
+  if (b.low ? ms < score * (b.ms ? 1 : 100) - 1500 : score > b.most * (ms / 1000 + 2)) return 'That was too quick to be a real game.';
 }

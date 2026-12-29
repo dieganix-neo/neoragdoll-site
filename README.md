@@ -79,6 +79,20 @@ Tests: `node --test games/games.test.mjs`.
 
 Tests: `node --test flight/flight.test.mjs`.
 
+## NEO Racing
+
+`/tools/racing` is a 3D racing game; the files are in `racing/`. Everything in it is made from numbers: there are no model, picture or sound files.
+
+- `track.js` has the three tracks (points in metres), the racing line and how fast each bend can be taken. `car.js` is the driving, the rivals and the ghosts. Neither knows about the picture, so the tests run them in Node.
+- `world.js` builds the land, road and scenery, `sky.js` the light for any hour, `model.js` the car, `fx.js` smoke, sparks and tyre marks, `sound.js` the sounds, `main.js` the rest.
+- `gfx.js` picks one of four levels from the graphics chip, then follows the frame rate: first sharpness, then the level. Going up a level waits until you are not racing. Settings has every part of it by hand.
+- Add a track: an entry in `TRACKS` (`track.js`) and `LOOKS` (`world.js`), and a `race-<name>` board in `games/rules.js` with the shortest believable lap.
+- Leaderboards are the games' (`functions/api/games.js`), in milliseconds. The fastest lap's ghost is in `games:ghost:<board>`; delete that key too when you remove a first place.
+- `vendor/three-racing.js` is three.js 0.188 with only the parts the game uses (esbuild, tree-shaken; the list is its last line).
+- `neoRacing` in the console has `demo(true)` (drives by itself) and `warp(seconds)`.
+
+Tests: `node --test racing/racing.test.mjs`.
+
 ## The homepage sky
 
 The sky follows the real sun, moon and weather where the visitor is. Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), which is why it's credited on the page.

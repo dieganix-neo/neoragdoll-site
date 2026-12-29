@@ -67,7 +67,8 @@ test('scores: impossible ones are refused, times go the other way', () => {
   assert.ok(refuse('mines-easy', 200, 40000) === undefined && refuse('mines-easy', 200, 5000));
   assert.ok(better('mines-easy', 90, 100) && better('snake', 11, 10));
   assert.equal(shown('mines-easy', 123), '12.3s');
-  assert.equal(Object.keys(BOARDS).length, 9);
+  assert.equal(Object.keys(BOARDS).length, 15);
+  assert.equal(refuse('race-pine', 45000, 46000), undefined); assert.ok(refuse('race-pine', 45000, 20000) && refuse('race-pine', 20000, 60000)); assert.equal(shown('race-pine', 45123), '45.123s');
 });
 
 test('Caped Cat: every plank can be reached, spikes can be jumped, and the way to the stairs is open', () => {
