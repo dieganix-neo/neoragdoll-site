@@ -32,6 +32,7 @@
     tool('cps-test', 'CPS test', 'cps', 'cyan', 760, 720, 'clicks per second speed'),
     tool('file-compressor', 'File compressor', 'compress', 'orange', 760, 520, 'smaller shrink size zip'),
     tool('file-converter', 'File converter', 'convert', 'cyan', 760, 520, 'png jpg mp3 mp4 image audio video'),
+    { ...tool('flight-simulator', 'Flight Simulator', 'flight', 'blue', 1080, 760, 'plane fly pilot jet airport game london islands'), does: 'Fly over islands and east London' },
     { id: 'krillion', name: 'Krillion', icon: 'krillion', c: C.red, w: 900, h: 800, words: 'game rarest answer quiz', page: '/krillion/', site: 'https://krillion.neoragdoll.co.uk/' },
     tool('world-map', 'Live World Map', 'world', 'green', 960, 760, 'minecraft server chat 3d players mobs'),
     tool('nether-calculator', 'Nether calculator', 'nether', 'purple', 760, 552, 'minecraft portal coordinates'),
@@ -75,7 +76,7 @@
   saved.hadTools = true; save();
   // What is on the desktop now, in order. An app that has left the site is skipped.
   const onDesktop = () => { const own = saved.desk[root.dataset.look]; return (Array.isArray(own) ? own : usual[root.dataset.look]).filter(id => id !== 'shortcuts' && by(id)); };
-  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['racing', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
+  const groups = { Minecraft: ['nether-calculator', 'seed-map', 'world-map'], Play: ['racing', 'flight-simulator', 'chess', 'krillion', 'typing-test', 'games', 'caped-cat', 'blocks', 'deep-miner'], Everyday: ['notes', 'unit-converter', 'file-converter'] };
   const note = a => a.link ? 'Opens in a new tab' : a.get ? neoApps.note(a.id) : a.does ? a.does : a.id === 'games' ? 'Seven pixel games' : a.own ? 'Pick your look' : art.note(a.icon);
   const pic = (a, s) => a.icon === 'clips' ? `<svg class="px smooth" width="${s}" height="${s}" aria-hidden="true"><use href="#clips-logo"/></svg>` : `<img class="px" src="${art.icon(a.icon)}" width="${s}" height="${s}" alt="">`;
   const lens = art.icon('find');

@@ -23,6 +23,7 @@
     nether: `............ .kskkkksskk. .kkpppppwks. .skpwpppppk. .kkppppwpkk. .kspppppppk. .kkpwpppwkk. .skppppppks. .kkpppwppkk. .kspwppppsk. .kkskkkskkk. ............`,
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
+    flight: `............ .....ww..... .....ww..... ....bbww.... ....wwww.... ..rwwwwwwr.. rrwwwwwwwwrr rwwwwwwwwwwr .....ww..... .....ww..... ....rwwr.... ...rr..rr...`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
     notes: `............ ..yyyyyyyy.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnyyyy.. ..yyyyyooo.. ..yyyyyoo... ..yyyyyo.... ............`,
     reaction: `.......yyy.. ......yyy... .....yyy.... ....yyy..... ...yyy...... ..yyyyyyyy.. .yyyyyyyy... .....yyy.... ....yyy..... ...yyy...... ...yy....... ..yy........`,
@@ -212,6 +213,15 @@
       c.drawImage(once('ores', w, h, paint(false)), 0, 0);
       const p = t % 6, cut = Math.round(w * (p < 2.4 ? p / 2.4 : p < 4 ? 1 : 1 - (p - 4) / 2));
       if (cut < w) { c.drawImage(once('stone', w, h, paint(true)), cut, 0, w - cut, h, cut, 0, w - cut, h); box(c, cut, 0, 2, h, '#5fd8ff'); }
+    },
+    flight(c, t, w, h) {
+      // A small plane over the islands: sea, a snowy volcano, clouds, and a ring now and then.
+      box(c, 0, 0, w, h, '#3f8fdc'); box(c, 0, h * .34, w, h * .3, '#74b4ea'); const sea = Math.round(h * .66); box(c, 0, sea, w, h - sea, '#17588f');
+      const m = w + 120, X = Math.round(m - (t * 9) % (m + 60)) - 60; for (let i = 0; i < 24; i++) { box(c, X + i * 2, sea - 2 * (24 - i), 96 - i * 4, 2, 24 - i > 16 ? '#f4f6ff' : 24 - i > 9 ? '#7d7468' : '#2f7d43'); }
+      for (let i = 0; i < 4; i++) { const s = 14 + i * 5, x = Math.round((w + 60) - (t * s + i * 71) % (w + 100)), y = 8 + i * 9; box(c, x, y + 4, 30, 6, '#f4f6ff'); box(c, x + 6, y, 16, 4, '#f4f6ff'); box(c, x + 2, y + 10, 24, 2, '#c5d6ee'); }
+      for (let i = 0; i < 16; i++) { const x = Math.round((w + 20) - (t * (20 + i % 4 * 9) + i * 37) % (w + 40)); box(c, x, sea + 4 + (i * 7) % (h - sea - 4), 8, 2, '#3f86bd'); }
+      const y = Math.round(h * .5 + Math.sin(t * 1.3) * 7), x = Math.round(w * .38 + Math.sin(t * .6) * 8), ring = Math.round((w + 40) - (t * 46) % (w + 170)), draw = side => { for (const [a, b, q, r] of side ? [[2, -18, 4, 4], [6, -14, 2, 28], [2, 14, 4, 4]] : [[-2, -18, 4, 4], [-6, -14, 2, 28], [-2, 14, 4, 4]]) box(c, ring + a, y + b, q, r, '#ffd84d'); };
+      draw(false); box(c, x - 18, y - 2, 34, 7, '#f4f6ff'); box(c, x - 18, y + 3, 32, 2, '#ff3346'); box(c, x - 20, y - 11, 6, 10, '#ff3346'); box(c, x - 22, y - 2, 10, 2, '#c5cbe0'); box(c, x + 2, y - 7, 9, 5, '#1b3a5c'); box(c, x - 6, y - 9, 20, 2, '#ff3346'); box(c, x + 2, y + 5, 2, 5, '#8b93ad'); box(c, x + 1, y + 9, 4, 4, '#15171c'); box(c, x + 16, y - 1, 2, 4, '#ff3346'); box(c, x + 18, y - (Math.floor(t * 24) % 2 ? 9 : 5), 2, Math.floor(t * 24) % 2 ? 20 : 12, '#dfe5f5'); draw(true);
     },
     world(c, t, w, h) {
       const pic = once('world', w, h, r => {
@@ -609,6 +619,10 @@
       if (!s?.best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
+    } },
+    'flight-open': { art: 'flight', note: 'Islands and east London', live() {
+      const s = read('neo-flight');
+      if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best flight', glow: 'gold' };
     } },
     'racing-open': { art: 'racing', note: 'Three tracks, five rivals', live() {
       const s = read('neo-racing'), ms = Math.min(...Object.values(s?.best || {}));

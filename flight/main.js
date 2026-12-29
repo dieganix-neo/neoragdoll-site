@@ -1,0 +1,229 @@
+// The flight simulator: the loop, the cameras, the controls and the menus. How the pieces fit: README, "Flight Simulator".
+import { Gfx, LEVELS, ORDER, lightAt, clamp, mix, unit, cross, rad } from '/flight/gfx.js?v=20261229011218';
+import { Quality } from '/flight/quality.js?v=20261229011218';
+import { Actors } from '/flight/actors.js?v=20261229011218';
+import { islands } from '/flight/islands.js?v=20261229011218';
+import { london } from '/flight/london.js?v=20261229011218';
+import { PLANES, plane, fly, angles, rotate, turned, judge, KNOT, FOOT } from '/flight/physics.js?v=20261229011218';
+import { COURSES, LANDINGS, approach, through } from '/flight/missions.js?v=20261229011218';
+import { Hud } from '/flight/hud.js?v=20261229011218';
+import { Sound } from '/flight/sound.js?v=20261229011218';
+import { BOARDS, shown, better } from '/games/rules.js?v=20261229011218';
+
+const $ = id => document.getElementById(id), KEY = 'neo-flight', read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const S = { place: 'islands', mode: 'free', plane: 'sparrow', from: 'neo', hour: 10.5, live: false, clouds: 1, wind: 0, fps: 0, count: false, easy: true, flip: false, volume: .7, view: 'chase', map: true, best: {}, found: {}, ...read(KEY) };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const touch = matchMedia('(any-pointer: coarse)').matches, COVER = [1, .6, .5], WIND = [0, 3.5, 8], coarseKeys = !matchMedia('(any-pointer: fine)').matches;
+let gfx, quality, actors, scene, hud, a = null, state = 'load', job = null, time = 0, shake = 0, lastTouch = null, airborne = 0, smoking = false, bigMap = false, pullUp = false, watching = null, toastTimer;
+const scenes = {}, sound = new Sound(), cam = { p: [0, 50, 0], dir: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], ahead: [0, 0, -1], fov: 1 }, look = { yaw: 0, pitch: 0, held: null, at: 0, x: 0, y: 0 };
+const keys = new Set(), stick = [0, 0], drag = { stick: null, power: null }; let braking = false;
+sound.volume = S.volume;
+
+// ---------------------------------------------------------------- small helpers
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(text, secs = 3) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, secs * 1000); }
+async function api(data, query = '') { let r; try { r = await fetch('/api/games' + query, data && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); } catch { throw Error('Can’t reach the leaderboard. Check your internet.'); } const out = await r.json().catch(() => ({})); if (!r.ok) throw Error(out.error || 'The leaderboard isn’t working right now.'); return out; }
+const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+const clock = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------- places
+async function visit(name) {
+  if (scenes[name]) { scene = scenes[name]; } else {
+    sheet(`<h2>${name === 'london' ? 'Building East London' : 'Raising the islands'}</h2><p class="dim">${name === 'london' ? 'This is a 13 MB download the first time.' : 'This takes a few seconds.'}</p><div class="bar"><i></i></div>`, 'mid');
+    const bar = $('sheet').querySelector('.bar i'); const made = await (name === 'london' ? london : islands)(gfx, k => { bar.style.width = k * 100 + '%'; }); scene = scenes[name] = made; made.actors = k => actors.draw(k); made.actorsOver = () => actors.over();
+  }
+  S.place = name; gfx.haze = name === 'london' ? 1 / 16000 : 1 / 42000; gfx.base = name === 'london' ? 1100 : 1500; gfx.aurora = name === 'london' ? .5 : 1; $('credit').hidden = !scene.credit; scene.hillKey = ''; scene.gathered = ''; scene.fresh = true; hud.sheetOf = null;
+}
+const world = {
+  height: (x, z) => scene.height(x, z), water: (x, z) => scene.water(x, z), rough: (x, z) => scene.rough(x, z), hit: p => scene.hit(p),
+  wind(p) { const w = job?.side !== undefined ? 0 : WIND[S.wind], q = .75 + .25 * Math.sin(time * .7 + p[0] * .004) + .15 * Math.sin(time * 1.9 + p[2] * .01), low = clamp((p[1] - scene.height(p[0], p[2])) / 30, .35, 1); if (job?.side) { const h = job.strip.heading; return [Math.cos(h) * job.side * q * low, 0, Math.sin(h) * job.side * q * low]; } return [w * .8 * q * low, S.wind === 2 ? Math.sin(time * 1.3 + p[0] * .01) * .7 * low : 0, w * .6 * q * low]; },
+};
+
+// ---------------------------------------------------------------- starting a flight
+function ready(q) { a = q; actors.plane = a; actors.puffs = []; actors.gates = []; actors.next = 0; airborne = a.ground || a.speed < 5 ? 0 : 9; lastTouch = null; time = 0; keys.clear(); stick[0] = stick[1] = 0; braking = false; look.yaw = look.pitch = 0; smoking = false; $('smoke').setAttribute('aria-pressed', 'false'); watching = null; const f = rotate(a.q, [0, 0, -1]); cam.dir = f; cam.at = null; scene.gathered = ''; actors.gear = 1; draws(); }
+const standing = (kind, strip, end = -1) => { const h = strip.heading + (end > 0 ? Math.PI : 0), back = strip.length / 2 - 45; return plane(kind, [strip.x - Math.sin(h) * back, strip.y - PLANES[kind].wheels[1][1] - .08, strip.z + Math.cos(h) * back], h); };
+function start() {
+  sound.wake(); save(); const L = S.place;
+  if (S.mode === 'free') {
+    job = null; const s = scene.strips.find(q => q.id === S.from);
+    if (s) { ready(standing(S.plane, s)); toast(touch && !keysSeen ? 'Slide the power up, then pull the stick towards you' : 'Hold Shift for power, then S to lift off', 6); } else { const [x, z, h] = L === 'london' ? [600, 3000, 60] : [-300, 4200, 35]; ready(plane(S.plane, [x, 380, z], h * rad, PLANES[S.plane].vref * 1.1)); a.throttle = a.engine = .75; }
+  } else if (S.mode === 'rings') {
+    const c = COURSES[L]; job = { kind: 'rings', ...c, time: 0, token: null }; const [x, y, z, h] = c.start; ready(plane(c.plane, [x, y, z], h * rad, 72)); a.throttle = a.engine = 1; actors.gates = c.gates; ask(job); toast('Fly through every ring', 3);
+  } else { job = { kind: 'landing', n: 0, total: 0, parts: [], token: null }; ask(job); nextLanding(); }
+  state = 'fly'; sheet(''); controls();
+}
+function ask(j) { const board = j.kind === 'rings' ? j.board : 'flight-landing'; api({ action: 'start', board }).then(r => { j.token = r.token; }, () => {}); }
+function nextLanding() { const q = LANDINGS[job.n], s = scene.strips.find(t => t.id === q.strip), at = approach(s, q.from); job.strip = s; job.side = q.side; job.info = q; job.near = at.near; ready(plane('sparrow', at.p, at.heading, 38, -.03)); a.throttle = a.engine = .42; a.flaps = a.flap = .5; draws(); toast(`${q.name}. ${q.about}`, 5); state = 'fly'; sheet(''); controls(); }
+function again() { if (S.mode === 'landing' && job && !job.over) { job.parts.length = job.n; job.total = job.parts.reduce((s, p) => s + p, 0); nextLanding(); } else start(); }
+
+// ---------------------------------------------------------------- what happens on the way
+const WHY = { water: 'You landed in the water', hard: 'That landing was too hard', ground: 'You hit the ground', building: 'You hit a building', house: 'You hit a house', tree: 'You hit a tree', bridge: 'You hit the bridge', balloon: 'You hit a balloon' };
+function crash() {
+  state = 'down'; sound.crash(); shake = 1; const wet = a.crashed === 'water'; for (let i = 0; i < 26; i++) { const q = Math.random() * 6.28, r = Math.random() * 4; actors.smoke([a.p[0] + Math.cos(q) * r, a.p[1] + Math.random() * 3, a.p[2] + Math.sin(q) * r], { v: [Math.cos(q) * 2, wet ? 3 : 2 + Math.random() * 4, Math.sin(q) * 2], dark: !wet && i % 3 > 0, size: 3 + Math.random() * 3, grow: 2.5, life: 4 + Math.random() * 4 }); }
+  a.hidden = true; const landing = S.mode === 'landing'; if (landing) { job.parts[job.n] = 0; } controls();
+  setTimeout(() => { if (state !== 'down') return; const last = landing && job.n === LANDINGS.length - 1; sheet(`<h2>${WHY[a.crashed] || `You hit a ${a.crashed}`}</h2>${landing ? '<p class="dim">0 points for this one.</p>' : ''}<div class="row"><button class="go" data-do="${landing ? (last ? 'total' : 'next') : 'again'}">${landing ? (last ? 'See your score' : 'Next landing') : 'Try again'}</button>${landing ? '' : '<button data-do="home">Main menu</button>'}</div>`, 'mid'); }, 1100);
+}
+function tick(dt) {
+  const before = [...a.p], was = a.wheels; input(dt); fly(a, dt, world, S.easy); time += dt; const speed = Math.hypot(...a.v); a.spin += (a.engine * 26 + a.speed * .1 + 1.5) * dt * (a.engine > .01 || a.speed > 3 ? 1 : .0);
+  if (a.crashed) return crash();
+  if (a.wheels) { if (!was && airborne > 1.5 && a.touch) { sound.chirp(); lastTouch = { ...a.touch, air: airborne }; for (let i = 0; i < 6; i++) actors.smoke([a.p[0] + Math.random() * 2 - 1, a.p[1] - 1, a.p[2] + Math.random() * 2 - 1], { size: .7, grow: 3, life: 1.6, solid: .5 }); if (!job) toast(landed(lastTouch), 4); } if (a.ground) airborne = 0; } else airborne += dt;
+  const up = a.p[1] - world.height(a.p[0], a.p[2]); actors.gear += clamp((up > 45 && a.speed > 60 && a.flaps < .9 ? 0 : 1) - actors.gear, -dt * .5, dt * .5);
+  pullUp = up < 260 && !a.wheels && a.v[1] < -4 && up / -a.v[1] < (up < 60 ? 2.5 : 4.5) && !(S.mode === 'landing') && nearField() > 700;
+  if (smoking && a.speed > 15) { const f = rotate(a.q, [0, -.3, 3.5]); for (let i = 0; i < 2; i++) actors.smoke([0, 1, 2].map(k => a.p[k] + f[k] - a.v[k] * dt * i / 2)); }
+  if (job?.kind === 'rings') { job.time += dt; const g = actors.gates[actors.next]; if (g && through(g, before, a.p)) { sound.gate(actors.next); actors.next++; if (actors.next === actors.gates.length) return finish(); } }
+  if (job?.kind === 'landing' && lastTouch && speed < 1.5) return scored();
+  for (const p of scene.places) if (!job && !S.found[p.name] && Math.hypot(a.p[0] - p.x, a.p[2] - p.z) < p.r * .7) { S.found[p.name] = 1; save(); toast(`${p.name}. Places found: ${scene.places.filter(q => S.found[q.name]).length} of ${scene.places.length}`, 4); sound.gate(4); }
+  if (!job) { const f = scene.field, W = f.n * f.cell, m = 6000; if (a.p[0] < f.ox - m || a.p[2] < f.oz - m || a.p[0] > f.ox + W + m || a.p[2] > f.oz + W + m) { toast('That is the edge of the map. Turning you back.', 4); const h = Math.atan2(f.ox + W / 2 - a.p[0], -(f.oz + W / 2 - a.p[2])); a.q = turned(h); a.v = rotate(a.q, [0, 0, -a.speed]); a.w = [0, 0, 0]; } }
+}
+const nearField = () => Math.min(...scene.strips.map(s => Math.hypot(a.p[0] - s.x, a.p[2] - s.z) - s.length / 2));
+const landed = t => { const f = Math.round(t.sink * FOOT * 60); return `${f < 150 ? 'Butter! ' : f < 350 ? 'Good landing. ' : 'A bit firm. '}${f} feet a minute`; };
+function finish() { state = 'over'; sound.done(); const score = Math.round(job.time * 10); a.throttle = .6; done(job.board, score, `<p class="dim">${job.name}</p><p class="huge">${shown(job.board, score)}</p>`); }
+function scored() {
+  const r = judge(lastTouch, job.strip, a.p); state = 'over'; if (r.on) sound.done(); job.parts[job.n] = r.points; job.total = job.parts.reduce((s, p) => s + p, 0); const last = job.n === LANDINGS.length - 1, pc = v => Math.round(v * 100) + '%'; controls();
+  sheet(`<h2>${job.info.name}</h2><p class="huge">${r.points}</p>${r.on ? `<table><tr><td>Softness</td><td>${pc(r.soft)} (${r.feet} ft/min)</td></tr><tr><td>On the middle line</td><td>${pc(r.middle)}</td></tr><tr><td>Touchdown spot</td><td>${pc(r.spot)}</td></tr><tr><td>Wings level</td><td>${pc(r.level)}</td></tr></table>${r.stayed ? '' : '<p class="dim">You rolled off the runway, so that is 40% less.</p>'}` : '<p class="dim">You came down beside the runway.</p>'}<div class="row"><button class="go" data-do="${last ? 'total' : 'next'}">${last ? 'See your score' : 'Next landing'}</button></div>`, 'mid');
+}
+function done(board, score, head) {
+  const old = S.best[board], best = old === undefined || better(board, score, old); if (best) { S.best[board] = score; S.bestAt = Date.now(); } save(); controls(); if (job) job.over = true;
+  const name = S.name || read('neo-games').name || read('neo-speed').name || read('neo-typetest').name || '', low = score < BOARDS[board].min;
+  sheet(`<h2>${best ? 'New best!' : 'Finished'}</h2>${head}${best ? '' : `<p class="dim">Your best: ${shown(board, old)}</p>`}${low ? '' : `<form class="save"><input name="name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname" value="${esc(name)}"><button class="go">Save</button></form><p class="dim" id="note"></p>`}<div class="row"><button data-do="fresh">Fly again</button><button data-do="board" data-board="${board}">Leaderboard</button><button data-do="home">Main menu</button></div>`, 'mid');
+  const form = $('sheet').querySelector('form'), token = job; form?.addEventListener('submit', async e => { e.preventDefault(); const b = form.querySelector('button'), n = $('note'); S.name = form.name.value.trim(); save(); b.disabled = true; n.textContent = 'Saving...'; form.name.blur(); try { const r = await api({ action: 'save', board, token: token.token, name: S.name, score }); board_(board, r.scores, r.better ? `You are number ${r.rank}.` : `Your best is still ${shown(board, r.best)}.`); } catch (x) { n.textContent = x.message; b.disabled = false; } });
+}
+
+// ---------------------------------------------------------------- controls
+let keysSeen = false; const on = (...k) => k.some(q => keys.has(q)) ? 1 : 0;
+function input(dt) {
+  if (window.neoFlight.force) { const q = window.neoFlight.force; a.stick = [q.x, q.y]; a.brake = a.ground && a.throttle < .05 ? 1 : 0; return; }   // the test pilot (flight/README part of the repo's README)
+  const rate = dt * 3.2, to = (v, w, r) => v + clamp(w - v, -r, r), kx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), ky = (on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')) * (S.flip ? -1 : 1);
+  a.stick[0] = drag.stick !== null ? stick[0] : to(a.stick[0], kx, kx ? rate : rate * 1.6); a.stick[1] = drag.stick !== null ? stick[1] * (S.flip ? -1 : 1) : to(a.stick[1], ky, ky ? rate : rate * 1.6); a.rudder = to(a.rudder, on('KeyE') - on('KeyQ'), rate);
+  const t = on('ShiftLeft', 'ShiftRight') - on('Space'); if (t) { a.throttle = clamp(a.throttle + t * dt * .7); draws(); } a.brake = braking || on('KeyB') || (on('Space') && a.throttle < .02) ? 1 : 0;
+}
+let drawn = ''; function draws() { if (!a) return; const k = [Math.round(a.throttle * 100), a.flaps, braking].join(); if (k === drawn) return; drawn = k; const p = Math.round(a.throttle * 100), b = $('power'); b.children[0].style.height = p + '%'; b.children[1].textContent = p + '%'; b.setAttribute('aria-valuenow', p); $('flaps').textContent = a.flaps ? `Flaps ${a.flaps === 1 ? 2 : 1}` : 'Flaps'; $('flaps').setAttribute('aria-pressed', a.flaps > 0); $('brake').setAttribute('aria-pressed', braking); }
+const flaps = () => { a.flaps = a.flaps === 0 ? .5 : a.flaps === .5 ? 1 : 0; sound.tap(); draws(); toast(['Flaps up', 'Flaps half down', 'Flaps fully down'][a.flaps * 2], 1.5); };
+const views = ['chase', 'cockpit', 'tower'], nextView = () => { S.view = views[(views.indexOf(S.view) + 1) % 3]; watching = null; look.yaw = look.pitch = 0; save(); sound.tap(); toast({ chase: 'Behind the plane', cockpit: 'From the cockpit', tower: 'Watching it fly past' }[S.view], 1.5); };
+const smokes = () => { smoking = !smoking; $('smoke').setAttribute('aria-pressed', smoking); sound.tap(); };
+function controls() { const f = state === 'fly'; $('touch').hidden = !(f && touch); $('corner').hidden = !f; $('smoke').hidden = !a || a.kind === 'kestrel' && false; $('mapzone').hidden = !(f && S.map); if (!f) $('score').hidden = true; }
+const pad = $('stick'), knob = pad.firstElementChild, push = e => { const b = pad.getBoundingClientRect(), R = b.width / 2, x = (e.clientX - b.x - R) / (R * .72), y = (e.clientY - b.y - R) / (R * .72), l = Math.max(1, Math.hypot(x, y)), soft = v => Math.sign(v) * (Math.abs(v) < .06 ? 0 : (Math.abs(v) - .06) / .94) ** 1; stick[0] = soft(x / l); stick[1] = soft(y / l); knob.style.transform = `translate(${x / l * R * .55}px,${y / l * R * .55}px)`; };
+pad.addEventListener('pointerdown', e => { e.preventDefault(); drag.stick = e.pointerId; pad.setPointerCapture(e.pointerId); push(e); }); pad.addEventListener('pointermove', e => { if (e.pointerId === drag.stick) push(e); });
+for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, e => { if (e.pointerId === drag.stick) { drag.stick = null; stick[0] = stick[1] = 0; knob.style.transform = ''; } });
+const power = $('power'), lever = e => { const b = power.getBoundingClientRect(); let v = clamp(1 - (e.clientY - b.y - 12) / (b.height - 24)); if (v < .04) v = 0; if (v > .97) v = 1; if (a) { a.throttle = v; draws(); } };
+power.addEventListener('pointerdown', e => { e.preventDefault(); drag.power = e.pointerId; power.setPointerCapture(e.pointerId); lever(e); }); power.addEventListener('pointermove', e => { if (e.pointerId === drag.power) lever(e); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) power.addEventListener(k, e => { if (e.pointerId === drag.power) drag.power = null; });
+$('flaps').onclick = flaps; $('look').onclick = nextView; $('smoke').onclick = smokes; $('menu').onclick = () => pause(); $('mapzone').onclick = () => chart();
+$('brake').addEventListener('pointerdown', e => { e.preventDefault(); braking = !braking; sound.tap(); draws(); }); $('brake').addEventListener('keydown', e => { if (e.code === 'Enter') { braking = !braking; draws(); } });
+const view = $('view'); view.addEventListener('pointerdown', e => { if (look.held !== null) return; sound.wake(); look.held = e.pointerId; look.x = e.clientX; look.y = e.clientY; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (e.pointerId !== look.held) return; look.yaw += (e.clientX - look.x) * .005 * (S.view === 'cockpit' ? -1 : 1); look.pitch = clamp(look.pitch + (e.clientY - look.y) * .004, -1.2, 1.2); look.x = e.clientX; look.y = e.clientY; look.at = performance.now(); }); for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, e => { if (e.pointerId === look.held) look.held = null; });
+addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); }); document.addEventListener('gesturestart', e => e.preventDefault());
+const USED = /^(Key[WASDQEFVBMTRP]|Arrow|Shift|Space|Escape)/;
+addEventListener('keydown', e => {
+  if (e.target.closest?.('input') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (state === 'pause' && (e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); resume(); return; }
+  if (state !== 'fly' || !USED.test(e.code)) return; e.preventDefault(); if (!keysSeen) { keysSeen = true; if (coarseKeys) { $('touch').hidden = true; } } if (e.repeat) return; sound.wake(); keys.add(e.code);
+  ({ KeyF: flaps, KeyV: nextView, KeyT: smokes, KeyM: () => { S.map = !S.map; save(); controls(); }, KeyR: again, KeyP: pause, Escape: pause })[e.code]?.();
+});
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'fly') pause(); });
+
+// ---------------------------------------------------------------- cameras
+function aim(dt) {
+  const q = a.q, f = rotate(q, [0, 0, -1]), up = rotate(q, [0, 1, 0]); let p, dir, top; cam.near = .5; actors.inside = false;
+  if (look.held === null && performance.now() - look.at > 1200 && S.view !== 'orbit') { look.yaw *= Math.exp(-dt * 3); look.pitch *= Math.exp(-dt * 3); } look.yaw = ((look.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  if (state === 'home') { const s = PLANES[a.kind].cam, t = performance.now() / 1000 * .12 + 2.3 + look.yaw, y = .24 + look.pitch * .4; p = [a.p[0] + Math.cos(t) * s * .82, a.p[1] + s * clamp(y, .02, 1), a.p[2] + Math.sin(t) * s * .82]; p[1] = Math.max(p[1], scene.height(p[0], p[2]) + .7); const wide = gfx.W / gfx.H > 1.1; dir = unit([a.p[0] - p[0], a.p[1] + (wide ? .2 : -2.4) - p[1], a.p[2] - p[2]]); if (wide) { const r = unit(cross(dir, [0, 1, 0])); dir = unit(dir.map((v, i) => v - r[i] * .24)); } top = [0, 1, 0]; cam.fov = .95; }
+  else if (S.view === 'cockpit' && !a.hidden) { const r = rotate(q, [1, 0, 0]), y = clamp(-look.yaw, -2.4, 2.4), t = clamp(-look.pitch, -1, 1.2); p = rotate(q, a.spec.eye).map((v, i) => v + a.p[i]); const c = Math.cos(y), s = Math.sin(y), h = f.map((v, i) => v * c + r[i] * s); dir = unit(h.map((v, i) => v * Math.cos(t) + up[i] * Math.sin(t))); dir = unit(dir.map((v, i) => v - up[i] * .10)); top = up; cam.near = .12; actors.inside = true; cam.fov = 1.12; }
+  else if (S.view === 'tower' && !a.hidden) {
+    const far = watching && Math.hypot(a.p[0] - watching[0], a.p[1] - watching[1], a.p[2] - watching[2]); if (!watching || far > 520) { const v = Math.max(a.speed * 3.4, 45), r = unit([a.v[2], 0, -a.v[0]]), s = a.speed < 5 ? unit([f[2], 0, -f[0]]) : r; watching = [a.p[0] + a.v[0] / Math.max(a.speed, 1) * v + s[0] * 24, a.p[1] + a.v[1] * 3 + 3, a.p[2] + a.v[2] / Math.max(a.speed, 1) * v + s[2] * 24]; watching[1] = Math.max(watching[1], scene.height(watching[0], watching[2]) + 2.2); }
+    p = watching; const d = [a.p[0] - p[0], a.p[1] - p[1], a.p[2] - p[2]]; dir = unit(d); top = [0, 1, 0]; cam.fov = clamp(26 / Math.hypot(...d), .16, 1.05);
+  } else {
+    const k = 1 - Math.exp(-dt * 4.5), go = a.speed > 12 ? unit(a.v) : f, want = unit(f.map((v, i) => v * .6 + go[i] * .4)); cam.dir = unit(cam.dir.map((v, i) => v + (want[i] - v) * k)); const steep = clamp((Math.abs(cam.dir[1]) - .55) / .35), w = .2 + .8 * steep * steep; cam.top = unit((cam.top || [0, 1, 0]).map((v, i) => v + ([0, 1, 0][i] * (1 - w) + up[i] * w - v) * k));
+    let r = unit(cross(cam.dir, cam.top)), u = cross(r, cam.dir), c = Math.cos(look.yaw), s = Math.sin(look.yaw), t = clamp(look.pitch * .9, -.9, 1.2); dir = unit(cam.dir.map((v, i) => (v * c - r[i] * s) * Math.cos(t) - u[i] * Math.sin(t))); r = unit(cross(dir, cam.top)); u = cross(r, dir);
+    const far = a.spec.cam * (1 + clamp(a.speed / a.spec.vref - 1, 0, .8) * .12); p = a.p.map((v, i) => v - dir[i] * far + u[i] * far * .27); const g = scene.height(p[0], p[2]) + 1.4; if (p[1] < g) p[1] = g; dir = unit(a.p.map((v, i) => v + u[i] * far * .07 + dir[i] * far - p[i])); top = u; cam.fov = mix(.98, 1.1, clamp(a.speed / a.spec.vref - .8));
+  }
+  if (gfx.W < gfx.H) cam.fov = Math.min(cam.fov * 1.35, 1.6); if (shake > .01) { shake *= Math.exp(-dt * 3); p = p.map(v => v + (Math.random() - .5) * shake * .5); }
+  cam.p = p; cam.ahead = dir; cam.right = unit(cross(dir, top)); cam.up = cross(cam.right, dir);
+}
+
+// ---------------------------------------------------------------- the loop
+let last = 0, carry = 0, fpsText = '', fpsAt = 0, frames = 0, litAt = -1;
+function light() { const h = S.live ? hourNow() : S.hour; if (Math.abs(h - litAt) > .004) { litAt = h; gfx.light = lightAt(h); scene.fresh = true; } }
+function drawing(dt) {
+  gfx.size(innerWidth, innerHeight); gfx.cover = COVER[S.clouds]; gfx.time += dt; const w = WIND[S.wind] + 3; gfx.drift[0] += w * .8 * dt; gfx.drift[1] += w * .6 * dt; light(); aim(dt); actors.tick(dt); gfx.eye = cam.p; scene.hills(); scene.gather();
+  gfx.render(cam, scene, { p: a.p, size: S.view === 'cockpit' ? 70 : clamp(26 + (a.p[1] - scene.height(a.p[0], a.p[2])) * .25, 26, 80) });
+}
+function frame(t) {
+  requestAnimationFrame(frame); if (!scene || !a || gfx.gl.isContextLost()) return; const cap = S.fps ? 1000 / S.fps : 0; if (cap && t - last < cap - 3) return; const ms = t - last; last = t; const dt = Math.min(ms / 1000, .1);
+  if (state === 'load') return; if (state === 'fly') tick(dt); else if (state === 'over' && !a.crashed) { if (job?.kind === 'rings') { a.stick = [.25, .1]; fly(a, dt, world, true); a.crashed = null; a.spin += 20 * dt; } }
+  if (state === 'pause' && still) { hudding(dt); return; } drawing(state === 'pause' ? 0 : dt); if (state === 'pause') still = true; hudding(dt);
+  sound.tick({ plane: a, on: state === 'fly' || state === 'over' && job?.kind === 'rings', inside: actors.inside, warn: a.stalled });
+  if (state === 'fly' || state === 'home') quality.watch(ms, cap || 1000 / 60) && save(); frames++; if (t - fpsAt > 500) { fpsText = `${Math.round(frames * 1000 / (t - fpsAt))} fps, ${quality.name}, ${gfx.W} x ${gfx.H}`; frames = 0; fpsAt = t; const l = $('level'); if (l) l.textContent = levelText(); }
+}
+let still = false; const box = { x: 0, y: 0, w: 0, h: 0 };
+function hudding() {
+  const w = innerWidth, h = innerHeight, small = w < 700 || h < 480; hud.size(w, h); box.w = small ? 110 : 176; box.h = small ? 90 : 144; box.x = w - box.w - 16; box.y = 12; const z = $('mapzone').style; z.left = box.x + 'px'; z.top = box.y + 'px'; z.width = box.w + 'px'; z.height = box.h + 'px';
+  let target = null; if (state === 'fly' && job) { if (job.kind === 'rings') { const g = actors.gates[actors.next]; if (g) target = { p: g.p, gates: actors.gates, next: actors.next }; $('score').textContent = `Ring ${actors.next + 1} of ${actors.gates.length}   ${job.time.toFixed(1)}s`; } else { target = lastTouch ? null : { p: job.near, word: 'Runway' }; $('score').textContent = `Landing ${job.n + 1} of 3   ${job.total} points`; } $('score').hidden = false; }
+  hud.draw({ a: state === 'fly' || state === 'pause' ? a : null, scene, view: S.view, cam, target, touch: !$('touch').hidden, map: S.map, box, time: performance.now() / 1000, pullUp }); if (S.count && state !== 'load') { hud.x.textAlign = 'left'; hud.text(fpsText, 16, state === 'home' ? 16 : 84, 8, '#4fd46b'); }
+}
+
+// ---------------------------------------------------------------- menus
+function sheet(html, how = '') { const s = $('sheet'); s.className = html ? 'on ' + how : ''; s.innerHTML = html ? `<div class="card${how.includes('wide') ? ' wide' : ''}">${html}</div>` : ''; if (html) { still = false; s.querySelector('.card').scrollTop = 0; } }
+const pick = (key, list, cls = '') => `<div class="picks ${cls}" role="group">${list.map(([v, t]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${String(S[key]) === String(v)}">${t}</button>`).join('')}</div>`;
+async function home() {
+  state = 'load'; job = null; controls(); if (S.place === 'london' && S.mode === 'landing') S.mode = 'free'; try { await visit(S.place); } catch (e) { console.error(e); if (S.place === 'london') { S.place = 'islands'; await visit('islands'); toast('East London did not load. Check your internet.', 5); } else throw e; }
+  if (S.from !== 'air' && !scene.strips.some(s => s.id === S.from)) S.from = scene.strips[0].id; const kind = S.mode === 'rings' ? COURSES[S.place].plane : S.mode === 'landing' ? 'sparrow' : S.plane; ready(standing(kind, scene.strips[0])); a.p[1] += .08; look.yaw = 0; scene.eager = true; light(); drawing(0); if (!quality.measured) { quality.measure(() => drawing(0)); save(); drawing(0); } scene.eager = false; state = 'home'; menu();
+}
+function menu() {
+  const rings = COURSES[S.place], best = b => S.best[b] !== undefined ? ` Your best: ${shown(b, S.best[b])}.` : ''; S.modeText = undefined;
+  sheet(`<div class="head"><a class="back home" href="/tools" aria-label="Back to Tools">◀</a><h1>Flight Simulator</h1></div>
+    ${pick('place', [['islands', 'Ragdoll Islands'], ['london', 'East London']], 'two')}
+    ${pick('mode', S.place === 'islands' ? [['free', 'Free flight'], ['rings', 'Rings'], ['landing', 'Landings']] : [['free', 'Free flight'], ['rings', 'Rings']], S.place === 'islands' ? '' : 'two')}
+    ${S.mode === 'free' ? `${pick('plane', Object.entries(PLANES).map(([k, p]) => [k, p.name]))}<p class="dim">${PLANES[S.plane].about}</p><h3>Start from</h3>${pick('from', [...scene.strips.map(s => [s.id, s.name]), ['air', 'In the air']], 'two')}` : S.mode === 'rings' ? `<h3>${rings.name}</h3><p class="dim">${rings.about} You fly the Swift.${best(rings.board)}</p>` : `<h3>Three landings, each harder</h3><p class="dim">Touch down softly, on the line and near the start of the runway. You fly the Sparrow.${best('flight-landing')}</p>`}
+    <button class="go" data-do="start">Fly</button><div class="row"><button data-do="settings">Settings</button><button data-do="help">How to fly</button>${S.mode === 'free' ? '' : `<button data-do="board" data-board="${S.mode === 'rings' ? rings.board : 'flight-landing'}">Leaderboard</button>`}</div>`);
+}
+function pause() { if (state !== 'fly') return; state = 'pause'; still = false; controls(); sound.tick({ plane: a, on: false }); paused(); }
+function paused() { sheet(`<h2>Paused</h2><button class="go" data-do="resume">Keep flying</button><div class="row"><button data-do="fresh">${job ? 'Start over' : 'Restart'}</button><button data-do="chart">Map</button></div><div class="row"><button data-do="settings">Settings</button><button data-do="help">How to fly</button></div><button data-do="home">Main menu</button>`, 'mid'); }
+function resume() { bigMap = false; sheet(''); state = 'fly'; last = performance.now(); controls(); sound.wake(); }
+const levelText = () => `Now: ${quality.name === 'custom' ? 'your own' : quality.name}, ${gfx.W} by ${gfx.H}, ${Math.round(1000 / Math.max(quality.ms, 1))} frames a second`;
+const range = (id, label, min, max, step, value, text) => `<div class="set"><label for="${id}"><span>${label}</span><output>${text}</output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
+const words = { shadows: ['Off', 'Low', 'Good', 'Best'], clouds: ['Clear', 'Some', 'Many'] };
+function settings(at = 0) {
+  const L = gfx.level, own = S.quality; const tune = (k, list) => `<div class="picks" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${list.map(([v, t]) => `<button data-tune="${k}" data-value="${v}" aria-pressed="${Math.abs(L[k] - v) < .01}">${t}</button>`).join('')}</div>`;
+  sheet(`<div class="head"><h2>Settings</h2><button data-do="back">Done</button></div>
+    <h3>Graphics</h3>${pick('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['custom', 'Custom']])}<p class="dim">${own === 'auto' ? 'Auto fits the picture to how powerful your device is.' : own === 'custom' ? 'Your own mix.' : 'Fixed. Choose Auto to let it adjust.'} <span id="level">${levelText()}</span></p>
+    <h3>Fine tune</h3>${range('sharpness', 'Resolution', .6, 2.5, .05, L.sharpness, Math.round(L.sharpness / Math.min(devicePixelRatio || 1, 2.5) * 100) + '%')}
+    ${range('trees', 'Trees', .1, 2, .05, L.trees, Math.round(L.trees * 100) + '%')}${range('far', 'How far you see detail', 1500, 9000, 100, L.far, (L.far / 1000).toFixed(1) + ' km')}${range('puffs', 'Cloud detail', .3, 2, .05, L.clouds, Math.round(L.clouds * 100) + '%')}
+    <p>Shadows</p>${tune('shadows', words.shadows.map((t, i) => [i, t]))}<p>Smooth edges</p>${tune('smooth', [[0, 'Off'], [2, '2x'], [4, '4x']])}<p>Glow</p>${tune('bloom', [[0, 'Off'], [1, 'On']])}<p>Sun rays</p>${tune('shafts', [[0, 'Off'], [1, 'On']])}
+    <p>Most frames a second</p>${pick('fps', [[30, '30'], [60, '60'], [0, 'No limit']])}<p>Show frame rate</p>${pick('count', [[true, 'On'], [false, 'Off']], 'two')}
+    <h3>Sky</h3>${range('hour', 'Time of day', 0, 23.95, .05, S.live ? hourNow() : S.hour, S.live ? 'Real time' : clock(S.hour))}<div class="picks">${[['Sunrise', 5.8], ['Day', 11], ['Golden', 18.9], ['Sunset', 20.2], ['Night', 23]].map(([t, h]) => `<button data-hour="${h}" aria-pressed="${!S.live && Math.abs(S.hour - h) < .03}">${t}</button>`).join('')}<button data-hour="live" aria-pressed="${S.live}">Real time</button></div>
+    <p>Clouds</p>${pick('clouds', words.clouds.map((t, i) => [i, t]))}<p>Wind</p>${pick('wind', [[0, 'Calm'], [1, 'Breeze'], [2, 'Strong']])}
+    <h3>Flying</h3>${pick('easy', [[true, 'Easy'], [false, 'Real']], 'two')}<p class="dim">${S.easy ? 'Let go of the stick and the plane flies level by itself.' : 'Nothing helps you: it can stall, spin, roll and loop.'}</p><p>Stick towards you</p>${pick('flip', [[false, 'Nose up'], [true, 'Nose down']], 'two')}
+    ${range('volume', 'Sound', 0, 1, .05, S.volume, Math.round(S.volume * 100) + '%')}`, (state === 'home' ? '' : 'mid ') + 'wide'); $('sheet').querySelector('.card').scrollTop = at;
+}
+const refresh = () => settings($('sheet').querySelector('.card').scrollTop);
+function setTune(k, v) { if (S.quality !== 'custom') { const l = gfx.level; S.tune = {}; for (const q of ['sharpness', 'smooth', 'shadows', 'trees', 'far', 'clouds', 'bloom', 'shafts']) S.tune[q] = l[q]; S.tune.sharpness = +gfx.scale.toFixed(2); S.base = quality.name; S.quality = 'custom'; } S.tune[k] = v; quality.apply(); still = false; save(); }
+function help() {
+  sheet(`<div class="head"><h2>How to fly</h2><button data-do="back">Done</button></div>${touch ? `<h3>Touch</h3><table class="keys"><tr><td>Take off</td><td>Slide the power to the top. At about ${Math.round(PLANES[S.plane].vref * .62 * KNOT)} knots, pull the stick towards you.</td></tr><tr><td>Turn</td><td>Push the stick left or right. Let go to fly level.</td></tr><tr><td>Land</td><td>Flaps down, power low, aim for the start of the runway. Pull gently just above it, then brake.</td></tr><tr><td>Look</td><td>Drag anywhere on the view.</td></tr></table>` : ''}
+    <h3>Keyboard</h3><table class="keys"><tr><td>W S, up down</td><td>Nose down and up</td></tr><tr><td>A D, left right</td><td>Roll</td></tr><tr><td>Q E</td><td>Rudder</td></tr><tr><td>Shift</td><td>More power</td></tr><tr><td>Space</td><td>Less power, then brakes</td></tr><tr><td>F, B</td><td>Flaps, brakes</td></tr><tr><td>V, T, M</td><td>View, smoke, map</td></tr><tr><td>R, P</td><td>Restart, pause</td></tr></table><p class="dim">The lights by the runway: two white and two red means you are coming down just right. More red means too low.</p>`, (state === 'home' ? '' : 'mid ') + 'wide');
+}
+async function board_(board, scores, words_) {
+  sheet(`<div class="head"><h2>${BOARDS[board].label}</h2><button data-do="back">Done</button></div>${words_ ? `<p class="gold">${words_}</p>` : ''}<div id="rows" class="dim">Loading...</div>`, state === 'home' ? '' : 'mid'); try { scores ||= (await api(null, '?board=' + board)).scores; } catch (e) { if ($('rows')) $('rows').textContent = e.message; return; }
+  const r = $('rows'); if (!r) return; if (!scores.length) { r.textContent = 'Nobody yet. Be the first.'; return; } r.className = ''; r.innerHTML = `<table>${scores.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td>${esc(shown(board, s.score))}</td></tr>`).join('')}</table>`;
+}
+function chart() {                                       // the whole map; tap an airfield to fly from there
+  if (state === 'fly') { state = 'pause'; still = false; controls(); sound.tick({ plane: a, on: false }); }
+  sheet(`<div class="head"><h2>${scene.name}</h2><button data-do="resume">Keep flying</button></div><canvas id="chart"></canvas><p class="dim">${job ? 'The gold square is where to go next.' : 'Tap an airfield to start from its runway.'}</p>`, 'mid wide'); const c = $('chart'), w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio || 1, 2), old = [hud.x]; c.width = w * k; c.height = h * k; const x = c.getContext('2d'); x.scale(k, k); hud.x = x; const spot = hud.map(scene, a, 0, 0, w, h, scene.place ? 13000 : 33000, { names: true, middle: scene.place ? [2300, 0, 2900] : [-300, 0, 0], gates: actors.gates, next: actors.next }); hud.x = old[0];
+  c.onclick = e => { if (job) return; const b = c.getBoundingClientRect(); for (const s of scene.strips) { const [u, v] = spot(s.x, s.z); if (Math.hypot(e.clientX - b.x - u, e.clientY - b.y - v) < 40) { S.from = s.id; start(); return; } } };
+}
+let backTo = null; const leave = () => { if (state === 'home') menu(); else if (state === 'pause') paused(); else home(); };
+$('sheet').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (b.type === 'submit' && b.closest('form')) return; sound.wake(); sound.tap();
+  if (d.set) { let v = d.value; v = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; const k = d.set; if (k === 'quality') { if (v === 'custom') setTune('trees', gfx.level.trees); S.quality = v; quality.fit = 1; quality.fails = 0; quality.apply(); still = false; save(); return refresh(); } S[k] = v; save(); if (k === 'place') return home(); if (k === 'mode' || k === 'plane') { ready(standing(S.mode === 'rings' ? 'swift' : S.mode === 'landing' ? 'sparrow' : S.plane, scene.strips[0])); return menu(); } if (k === 'from') return menu(); still = false; return refresh(); }
+  if (d.tune) { setTune(d.tune, +d.value); return refresh(); } if (d.hour) { if (d.hour === 'live') S.live = !S.live; else { S.live = false; S.hour = +d.hour; } save(); still = false; return refresh(); }
+  ({ start, resume, fresh: () => { if (job) job.over = true; start(); }, again, home, settings: () => settings(), help, back: leave, board: () => board_(d.board), chart, next: () => { job.n++; nextLanding(); }, total: () => done('flight-landing', job.total, `<p class="dim">Three landings</p><p class="huge">${job.total} <span class="dim">of 3,000</span></p>`) })[d.do]?.();
+});
+$('sheet').addEventListener('input', e => { const t = e.target, v = +t.value, out = t.closest('.set')?.querySelector('output'); if (!out) return; if (t.id === 'hour') { S.live = false; S.hour = v; out.textContent = clock(v); for (const b of document.querySelectorAll('[data-hour]')) b.setAttribute('aria-pressed', 'false'); } else if (t.id === 'volume') { S.volume = sound.volume = v; out.textContent = Math.round(v * 100) + '%'; } else { setTune({ puffs: 'clouds' }[t.id] || t.id, v); out.textContent = t.id === 'far' ? (v / 1000).toFixed(1) + ' km' : t.id === 'sharpness' ? Math.round(v / Math.min(devicePixelRatio || 1, 2.5) * 100) + '%' : Math.round(v * 100) + '%'; for (const b of document.querySelectorAll('[data-set=quality]')) b.setAttribute('aria-pressed', b.dataset.value === 'custom'); } still = false; save(); });
+addEventListener('resize', () => { still = false; });
+
+// ---------------------------------------------------------------- begin
+const q = new URLSearchParams(location.search); if (q.get('place') === 'london' || q.get('place') === 'islands') S.place = q.get('place'); if (['free', 'rings', 'landing'].includes(q.get('mode'))) S.mode = q.get('mode');
+const sorry = e => { console.error(e); state = 'load'; sheet(`<h2>${e?.message === 'no-webgl' ? 'This browser can’t draw 3D' : 'Something went wrong'}</h2><p class="dim">${e?.message === 'no-webgl' ? 'The flight simulator needs WebGL 2. Try an up to date Chrome, Edge, Firefox or Safari.' : esc(String(e?.message || e).slice(0, 200))}</p><div class="row"><button onclick="location.reload()">Reload</button></div>`, 'mid'); };
+(async () => {
+  try { hud = new Hud($('hud')); gfx = new Gfx(view); quality = new Quality(gfx, S); actors = new Actors(gfx); document.fonts?.load('16px "NEO Pixel 8"'); view.addEventListener('webglcontextlost', e => { e.preventDefault(); sorry(new Error('The device stopped the 3D view.')); }); await home(); requestAnimationFrame(t => { last = t; frame(t); }); } catch (e) { sorry(e); }
+})();
+window.neoFlight = { S, force: null, go: () => nextLanding(), get a() { return a; }, get job() { return job; }, get state() { return state; }, get scene() { return scene; }, get actors() { return actors; }, gfx: () => gfx, quality: () => quality, start, tick, drawing, home, world, cam, LEVELS, ORDER, set stateTo(v) { state = v; } };
