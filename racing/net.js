@@ -4,9 +4,9 @@ const local = location.hostname === 'localhost', HOST = local ? 'localhost:8799'
 export const awake = () => fetch(`http${S}://${HOST}/`, { signal: AbortSignal.timeout?.(8000) }).then(r => r.ok, () => false);
 
 // hear(type, message): everything the server says, and 'off' when the line drops
-export function makeNet(who, hear) {
+export function makeNet(who, hear, game = 'racing') {
   let ws = null, want = false, wait = 500, retry = 0, beat = 0, heard = 0, trips = [];
-  const key = { get: () => { try { return sessionStorage.getItem('neo-racing-seat') || undefined; } catch {} }, set: v => { try { v ? sessionStorage.setItem('neo-racing-seat', v) : sessionStorage.removeItem('neo-racing-seat'); } catch {} } };
+  const key = { get: () => { try { return sessionStorage.getItem(`neo-${game}-seat`) || undefined; } catch {} }, set: v => { try { v ? sessionStorage.setItem(`neo-${game}-seat`, v) : sessionStorage.removeItem(`neo-${game}-seat`); } catch {} } };
   const net = {
     id: 0, on: false, gap: 0,
     now: () => performance.now() + net.gap,
@@ -20,7 +20,7 @@ export function makeNet(who, hear) {
   function lost() { const was = net.on; drop(); if (!want) return; if (was) hear('off', {}); clearTimeout(retry); retry = setTimeout(dial, wait); wait = Math.min(8000, wait * 2); }
   function dial() {
     clearTimeout(retry); drop(); try { ws = new WebSocket(`ws${S}://${HOST}/`); } catch { return lost(); } heard = performance.now(); trips = [];
-    ws.onclose = lost; ws.onopen = () => { ws.send(JSON.stringify({ t: 'hi', game: 'racing', key: key.get(), ...who() })); for (let i = 0; i < 5; i++) setTimeout(ping, i * 120); };
+    ws.onclose = lost; ws.onopen = () => { ws.send(JSON.stringify({ t: 'hi', game, key: key.get(), ...who() })); for (let i = 0; i < 5; i++) setTimeout(ping, i * 120); };
     beat = setInterval(() => { if (performance.now() - heard > 11000) lost(); else ping(); }, 4000);
     ws.onmessage = e => {
       const now = performance.now(); heard = now; let m; try { m = JSON.parse(e.data); } catch { return; }
