@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0d18">
+<title>NEO Racing · NEO Tools</title>
+<meta name="description" content="A 3D racing game in your browser. Three tracks, five rivals, time trials against a ghost, and a leaderboard. Works on a tablet, phone or computer.">
+<link rel="canonical" href="https://neoragdoll.co.uk/tools/racing">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="NEO Racing">
+<meta property="og:description" content="Three tracks, five rivals, a ghost to chase and a leaderboard. Right in your browser.">
+<meta property="og:url" content="https://neoragdoll.co.uk/tools/racing">
+<meta property="og:image" content="https://neoragdoll.co.uk/og.jpg">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/font/neo-pixel-8.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/font/neo-pixel.css">
+<link rel="stylesheet" href="/racing/style.css">
+<script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
+</head>
+<body>
+<canvas id="view" aria-label="The race"></canvas>
+<div id="hud" hidden>
+  <div id="left"><div id="place"><b></b><span></span></div><div id="lap"><span>Lap</span><b></b></div><ol id="order"></ol></div>
+  <div id="clock"><b></b><span></span></div>
+  <div id="right"><canvas id="map" aria-hidden="true"></canvas><nav><button class="sq" id="cam" aria-label="Change the camera"></button><button class="sq" id="stop" aria-label="Pause"></button></nav></div>
+  <div id="speed"><b>0</b><span>mph</span><div id="tank" aria-label="Boost"><i></i></div></div>
+  <div id="fps" hidden></div>
+  <div id="wheel" class="touch" aria-hidden="true"><i></i></div>
+  <div id="pedals" class="touch" aria-hidden="true"><div data-k="boost">Boost</div><div data-k="slide">Slide</div><div data-k="brake">Brake</div><div data-k="gas">Go</div></div>
+</div>
+<div id="big" aria-live="assertive"></div>
+<div id="note" role="status"></div>
+<main id="over"></main>
+<div id="load"><b>NEO Racing</b><span role="status">Building the track</span><div><i></i></div></div>
+<script type="module" src="/racing/main.js"></script>
+</body>
+</html>
