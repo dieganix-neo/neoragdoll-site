@@ -38,11 +38,25 @@ const ICON = { stop: svg('M2 1h3v10H2zM7 1h3v10H7z'), cam: svg('M4 2h4v1h1v1h2v6
 
 // ---------- the picture ----------
 const view = $('#view'); let gfx;
-try { gfx = makeGfx(view); } catch { $('#load span').textContent = 'This browser can’t draw 3D. Try a newer one, or turn on hardware acceleration.'; $('#load div').hidden = true; throw new Error('No WebGL'); }
+const HELP = 'If this stays, close the browser completely and open it again, or turn on graphics acceleration in its settings.', say3d = text => { $('#load').classList.remove('off'); $('#load span').textContent = text; }, again = () => { if (!$('#load button')) $('#load').append(button('Try again', 'go', () => location.reload())); };
+// After a crash, also in another game here, browsers hold back 3D for up to two minutes. So keep asking.
+for (let i = 0; !gfx; i++) {
+  try { gfx = makeGfx(view); } catch (e) { console.error(e); } if (gfx) break;
+  if (i === 1) { say3d('The browser is holding back 3D for a moment. This can take two minutes. ' + HELP); again(); } if (i > 45) { say3d('This browser won’t draw 3D right now. ' + HELP); $('#load div').hidden = true; throw new Error('No WebGL'); }
+  await new Promise(r => setTimeout(r, i ? 3000 : 500));
+}
+$('#load button')?.remove(); $('#load span').textContent = 'Building the track';
+// When the device stops the picture, or the page died while it was starting: one level lighter from now on
+function lighter() { const at = Math.max(0, Math.min(3, saved.level === 'auto' ? saved.auto ?? Math.min(2, gfx.best) : NAMES.indexOf(saved.level === 'custom' ? saved.from || 'medium' : saved.level)) - 1); saved.level = 'auto'; saved.auto = saved.most = at; const old = saved.stops; saved.stops = { n: old && Date.now() - old.at < 6e5 ? old.n + 1 : 1, at: Date.now() }; delete saved.starting; save(); return saved.stops.n; }
+if (saved.starting && Date.now() - saved.starting < 6e5) lighter(); saved.starting = Date.now(); save(); let lost = false; addEventListener('pagehide', () => { delete saved.starting; save(); });
+view.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (lost) return; lost = true; sound.drive({}, false); const n = lighter(); say3d(n > 4 ? 'Your device keeps stopping the 3D picture. ' + HELP : 'Your device stopped the 3D picture. It’s coming back with lighter graphics.'); again(); if (n > 4) return;
+  const go = () => location.reload(); view.addEventListener('webglcontextrestored', () => setTimeout(go, 300)); setTimeout(go, 3500);
+});
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .25, 5200), sky = makeSky(gfx.renderer, scene), fx = makeFx(scene), pilot = makePilot(gfx);
 const beam = new T.SpotLight('#fff1d6', 0, 110, .54, 1, .75); scene.add(beam, beam.target);
 sky.sun.shadow.bias = -.0004; sky.sun.shadow.normalBias = .05;
-let auto = typeof saved.auto === 'number' ? clamp(saved.auto, 0, 3) : gfx.best, set = null;
+let auto = typeof saved.auto === 'number' ? clamp(saved.auto, 0, 3) : Math.min(2, gfx.best), set = null;
 const index = () => saved.level === 'auto' ? auto : saved.level === 'custom' ? NAMES.indexOf(saved.from || 'medium') : NAMES.indexOf(saved.level);
 const wanted = () => ({ ...LEVELS[NAMES[Math.max(0, index())]], ...(saved.level === 'custom' ? saved.fine : {}) });
 function applyGfx() {
@@ -75,7 +89,7 @@ async function loadNow() {
   t = buildTrack(where()); bar(.3); await rest();
   world = buildWorld(t, set.scenery); world.view(set.view); scene.add(world.group); bar(.75); await rest();
   paintSigns(); light(); drawMap(); built = key; fx.clear(); bar(.9); await rest();
-  try { gfx.renderer.compile(scene, camera); } catch {}
+  await gfx.warm(scene, camera, v => bar(.75 + v * .25)); if (lost) return new Promise(() => {});
   bar(1); await rest(); pilot.pause(); $('#load').classList.add('off');
 }
 // Boards beside the road and over the line, written in the site's own font
@@ -250,7 +264,7 @@ function showroom(now, c) { const a = now * .00016 + 2.5, wide = innerWidth > in
 let last = 0, acc = 0, lastDraw = 0, drawn = { h: 0 }; const lights = [], P = new T.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
-  if (state === 'load' || !world || document.hidden) { last = 0; return; }
+  if (lost || state === 'load' || !world || document.hidden) { last = 0; return; }
   const cap = Number(saved.cap); if (cap && now - lastDraw < 1000 / cap - 3) return;
   const raw = last ? now - last : 16.7, dt = Math.min(.1, raw / 1000); last = now; lastDraw = now;
   const ask = pilot.frame(raw, saved.level === 'auto', cap || (pilot.fps > 75 ? 60 : 0)); if (ask && saved.level === 'auto') tune(ask);
@@ -588,7 +602,7 @@ function settings(back, tab = 'Graphics') {
   if (tab === 'Graphics') {
     const now = wanted(), one = (name, key, list) => line(name, seg(list, now[key], v => { if (saved.level !== 'custom') { saved.from = NAMES[Math.max(0, index())]; saved.fine = {}; saved.level = 'custom'; } saved.fine[key] = v; save(); gfx.setScale(1); applyGfx(); redo(); }));
     const what = { auto: `Matches your device and keeps it smooth. Now on ${NAMES[auto]}${gfx.scale < 1 ? `, ${Math.round(gfx.scale * 100)}% sharp` : ''}.`, custom: 'Your own mix. Auto puts it back.' }[saved.level] || 'Stays on this level, whatever the frame rate.';
-    body.append(line('Quality', seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High'], ['ultra', 'Ultra']], saved.level, v => { saved.level = v; save(); gfx.setScale(1); applyGfx(); pilot.pause(); redo(); })), el('p', 'hint', what), el('h3', '', 'Fine tune'),
+    body.append(line('Quality', seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High'], ['ultra', 'Ultra']], saved.level, v => { saved.level = v; if (v !== 'auto') delete saved.most; save(); gfx.setScale(1); applyGfx(); pilot.pause(); redo(); })), el('p', 'hint', what), el('h3', '', 'Fine tune'),
       one('Sharpness', 'sharp', [[.75, 'Soft'], [1, '1x'], [1.25, '1.25x'], [1.75, '1.75x'], [3, 'Full']]), one('Shadows', 'shadows', [[0, 'Off'], [1, 'Low'], [2, 'High'], [3, 'Ultra']]), one('Glow', 'glow', [[0, 'Off'], [1, 'On']]), one('Paint shine', 'shine', [[0, 'Simple'], [2, 'Glossy']]), one('Scenery', 'scenery', [[0, 'Few'], [1, 'Some'], [2, 'Many'], [3, 'Most']]), one('Distance', 'view', [[0, 'Near'], [1, 'Mid'], [2, 'Far'], [3, 'Furthest']]), one('Smooth edges', 'smooth', [[0, 'Off'], [1, 'On']]),
       S('Frame rate', 'cap', [[30, '30'], [60, '60'], [0, 'No limit']]), S('Show fps', 'fps', [[false, 'Off'], [true, 'On']]), state !== 'menu' && built !== where() + set.scenery ? el('p', 'hint', 'Scenery changes from the next race.') : '');
   } else if (tab === 'Light') {
@@ -603,12 +617,11 @@ function settings(back, tab = 'Graphics') {
 }
 
 const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note, PAINTS, home, begin, rulesBox, look: mine, show(r) { rules = tidy(r); weather(); }, paints: paintRow, shut: ICON.shut, get touching() { return touching; }, get race() { return race; }, get cars() { return cars; }, get me() { return me; }, get state() { return state; }, leave(f) { leave = f; }, refresh: onlineRows, finish() { if (me.done && over > 0) return; if (state === 'done') onlineRows(); else results(); } });
-view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'load'; $('#load').classList.remove('off'); $('#load span').textContent = 'The graphics stopped. Reload the page to carry on.'; });
 sound.set(saved.sound); applyGfx();
 // For the tests: look inside, drive by itself, pick a moment
 window.neoRacing = { rooms, get cond() { return cond; }, get rules() { return rules; }, set clock(v) { time = v; weather(); }, get state() { return state; }, get me() { return me; }, get cars() { return cars; }, get set() { return set; }, get laps() { return lapTimes; }, replay, film, get tape() { return tape; }, get slip() { return slip; }, get strip() { return strip; }, get track() { return t; }, get info() { return gfx.renderer.info.render; }, saved, begin, home, demo(v) { demo = v; }, warp(sec) { const n = Math.round(sec / DT); if (state === 'count') { state = 'race'; if (mode === 'trial') { me.vx = Math.sin(me.h) * rolling(); me.vz = Math.cos(me.h) * rolling(); } } for (let i = 0; i < n && state === 'race'; i++) tick(); }, results, pause, still(x, y, z, a, b, c) { camera.position.set(x, y, z); camera.lookAt(a, b, c); }, light, gfx, pilot, scene, camera, T };
 document.fonts.load('16px "NEO Pixel 8"').catch(() => {}).then(() => home()).then(() => {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); setTimeout(() => { if (!lost) { delete saved.starting; save(); } }, 5000);
   // An invite link, or a page that was reloaded while in a room
   const link = new URLSearchParams(location.search), code = (link.get('room') || '').toUpperCase(), gift = link.get('share'); if (code || gift) { link.delete('room'); link.delete('share'); history.replaceState(null, '', location.pathname + (String(link) && '?' + link)); }
   if (gift) opened(gift); else if (code || rooms.net.seat) rooms.start(code);

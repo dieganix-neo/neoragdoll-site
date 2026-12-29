@@ -106,6 +106,7 @@ Tests: `node --test flight/flight.test.mjs`.
 
 `/tools/racing` is a 3D racing game; the files are in `racing/`. Everything in it is made from numbers: there are no model, picture or sound files.
 
+- When the device stops the 3D view (`webglcontextlost` in `main.js`), the game takes one level less (`lighter`, `saved.most`) and loads again. If the browser refuses 3D for a while, it keeps asking. `gfx.warm` makes the graphics programs ready one by one, so a slow driver isn't stopped by the browser.
 - `track.js` has the three tracks (points in metres), the racing line and how fast each bend can be taken. `car.js` is the driving, the rivals and the ghosts. Neither knows about the picture, so the tests run them in Node.
 - `world.js` builds the land, road and scenery, `sky.js` the light for any hour, `model.js` the car, `fx.js` smoke, sparks and tyre marks, `sound.js` the sounds, `main.js` the rest.
 - `garage.js` has the cars you can own, their parts, tuning, prices and prize money; `career.js` the cups, points and what Vex says. A car's body is a list of curves in `SHAPES` in `model.js`: a new car needs an entry there and one in `CARS`. Time trials and rooms with equal cars use the standard car's numbers whatever body you drive.
