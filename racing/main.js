@@ -1,14 +1,14 @@
 // The game: menus, controls, races, time trials and the camera. track.js and car.js hold the rules,
 // world.js, sky.js, model.js and fx.js the picture, gfx.js how good that picture is on this device.
-import * as T from '/vendor/three-racing.js?v=20261229010340';
-import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229010340';
-import { DT, makeCar, step, bump, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229010340';
-import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229010340';
-import { makeSky } from '/racing/sky.js?v=20261229010340';
-import { makeModel } from '/racing/model.js?v=20261229010340';
-import { makeFx } from '/racing/fx.js?v=20261229010340';
-import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229010340';
-import { sound } from '/racing/sound.js?v=20261229010340';
+import * as T from '/vendor/three-racing.js?v=20261229010433';
+import { TRACKS, buildTrack, sample, mod, place, locate } from '/racing/track.js?v=20261229010433';
+import { DT, makeCar, step, bump, think, makeDriver, help, putBack, packGhost, readGhost, EVERY, clock } from '/racing/car.js?v=20261229010433';
+import { buildWorld, shared, LOOKS } from '/racing/world.js?v=20261229010433';
+import { makeSky } from '/racing/sky.js?v=20261229010433';
+import { makeModel } from '/racing/model.js?v=20261229010433';
+import { makeFx } from '/racing/fx.js?v=20261229010433';
+import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229010433';
+import { sound } from '/racing/sound.js?v=20261229010433';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -26,7 +26,7 @@ const ICON = { stop: svg('M2 1h3v10H2zM7 1h3v10H7z'), cam: svg('M4 2h4v1h1v1h2v6
 const view = $('#view'); let gfx;
 try { gfx = makeGfx(view); } catch { $('#load span').textContent = 'This browser can’t draw 3D. Try a newer one, or turn on hardware acceleration.'; $('#load div').hidden = true; throw new Error('No WebGL'); }
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .25, 5200), sky = makeSky(gfx.renderer, scene), fx = makeFx(scene), pilot = makePilot(gfx);
-const beam = new T.SpotLight('#fff1d6', 0, 110, .52, .8, .75); scene.add(beam, beam.target);
+const beam = new T.SpotLight('#fff1d6', 0, 110, .54, 1, .75); scene.add(beam, beam.target);
 sky.sun.shadow.bias = -.0004; sky.sun.shadow.normalBias = .05;
 let auto = typeof saved.auto === 'number' ? clamp(saved.auto, 0, 3) : gfx.best, set = null;
 const index = () => saved.level === 'auto' ? auto : saved.level === 'custom' ? NAMES.indexOf(saved.from || 'medium') : NAMES.indexOf(saved.level);
@@ -44,7 +44,7 @@ addEventListener('resize', () => set && fit());
 // ---------- the track and its hour ----------
 let t = null, world = null, built = null, hourNow = 12, minuteTimer = 0;
 const hourFor = () => saved.hour === 'track' ? TRACKS[saved.track].hour : saved.hour === 'live' ? new Date().getHours() + new Date().getMinutes() / 60 : Number(saved.hour);
-function light() { hourNow = hourFor(); sky.set(hourNow, world.look); shared.uSunDir.value.copy(sky.dir); shared.uSunGlow.value.copy(sky.U.sunCol.value).multiplyScalar(sky.U.day.value * .55); beam.intensity = sky.night > .35 ? 240 * sky.night : 0; }
+function light() { hourNow = hourFor(); sky.set(hourNow, world.look); shared.uSunDir.value.copy(sky.dir); shared.uSunGlow.value.copy(sky.U.sunCol.value).multiplyScalar(sky.U.day.value * .55); beam.intensity = sky.night > .35 ? 180 * sky.night : 0; }
 const rest = () => new Promise(r => setTimeout(r, 30));
 async function loadTrack() {
   const key = saved.track + set.scenery; if (built === key) { light(); return; }
