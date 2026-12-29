@@ -1,7 +1,7 @@
 // Work for a pilot: routes with passengers and cargo, photos, fires, rescues and races, and what they pay. No page here, so the tests can check it.
-import { DOCKS, CARRIER, fits, along } from '/flight/ports.js?v=20261229021819';
-import { aim } from '/flight/tower.js?v=20261229021819';
-import { through } from '/flight/missions.js?v=20261229021819';
+import { DOCKS, CARRIER, fits, along } from '/flight/ports.js?v=20261229021947';
+import { aim } from '/flight/tower.js?v=20261229021947';
+import { through } from '/flight/missions.js?v=20261229021947';
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 /** What each plane costs, what it earns for each kilometre next to the Sparrow, and what it carries. */
