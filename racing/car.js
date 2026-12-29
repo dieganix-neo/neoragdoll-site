@@ -1,6 +1,6 @@
 // How the cars drive, bump and think. Also free of three.js. Everything moves in steps of 1/120 s, so a lap
 // takes the same time on every screen. Rivals drive the same car as you, through the same step().
-import { waterAt, locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js?v=20261229015651';
+import { waterAt, locate, roadHeight, sample, turn, place, mod, GRIP, BRAKE, TOP } from '/racing/track.js?v=20261229015738';
 
 export const DT = 1 / 120, LONG = 4.4, WIDE = 1.95;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
