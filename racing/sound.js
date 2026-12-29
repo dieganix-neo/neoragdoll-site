@@ -18,8 +18,8 @@ export const sound = {
   drive(c, live) {
     if (!A) return; const t = A.currentTime, to = (p, v, s = .05) => p.setTargetAtTime(v, t, s); to(out.gain, on && live ? .5 : 0, .08); if (!live) return;
     const v = Math.abs(c.speed), tops = [15, 27, 39, 52, 90]; let g = eng.gear; if (v > tops[g] && g < 4) g++; else if (g && v < tops[g - 1] - 4) g--; eng.gear = g;
-    const lo = g ? tops[g - 1] * .55 : 0, r = .28 + .72 * Math.min(1, (v - lo) / (Math.min(tops[g], 76) - lo)), hz = 48 + r * 118 + (c.boosting ? 14 : 0);
-    for (const x of eng.osc) to(x.o.frequency, hz * x.m, .035); to(eng.low.frequency, 260 + r * 1100 + c.gas * 900, .05); to(eng.vol.gain, .1 + c.gas * .1);
+    const lo = g ? tops[g - 1] * .55 : 0, r = .28 + .72 * Math.min(1, (v - lo) / (Math.min(tops[g], 76) - lo)), hz = c.electric ? 90 + v * 7.5 : 48 + r * 118 + (c.boosting ? 14 : 0);   // no gears to hear in an electric car
+    for (const x of eng.osc) to(x.o.frequency, hz * x.m, .035); to(eng.low.frequency, 260 + r * 1100 + c.gas * 900, .05); to(eng.vol.gain, (.1 + c.gas * .1) * (c.electric ? .28 : 1));
     to(eng.wind.gain, (v / 70) ** 2 * .22); to(eng.air.frequency, 400 + v * 14); to(eng.skid.gain, c.skid * .16 * Math.min(1, v / 14)); to(eng.sq.frequency, 1100 + v * 9); to(eng.rough.gain, c.rough * Math.min(1, v / 25) * .7); to(eng.boost.gain, c.boosting ? .13 : 0, .08);
   },
   rain(v) { if (A) eng.rain.gain.setTargetAtTime(v * .055, A.currentTime, .4); },

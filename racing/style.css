@@ -90,6 +90,14 @@ html:not(.pedal) #pedals [data-k=gas]{display:none}
 .paints [aria-pressed=true]{box-shadow:inset 0 0 0 3px #0b1020,inset 0 0 0 40px #0000;outline:3px solid #fff;outline-offset:-3px}
 .go{min-height:56px;border:0;font-size:24px;color:#1a0d02;background:linear-gradient(135deg,#ffe0a8 18px,var(--c) 18px 62%,#ffa552 62%);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
 .two .go{flex:1;min-width:0}.net{color:#03131c;background:linear-gradient(135deg,#d8f6ff 18px,#5fd0ff 18px 62%,#8adfff 62%)}
+.pay{color:var(--gold)}
+.part{display:grid;grid-template-columns:112px 1fr 88px;gap:0 12px;align-items:center;padding:6px 0;border-bottom:1px solid #ffffff1c}.part span{grid-area:2/1/3/3;color:var(--dim)}.part .quiet{grid-area:1/3/3/4;padding:4px;color:var(--gold)}.part .dear{color:var(--dim)}
+.part.car b{grid-column:1/3}.part.car [aria-pressed=true]{color:#fff;background:#ff8a2b38;box-shadow:inset 0 0 0 2px var(--c)}
+.part i{height:12px;background:linear-gradient(90deg,var(--c) calc(var(--n)*25%),#ffffff20 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),#0000 0 25%);mask:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),#0000 0 25%)}
+.ends{display:flex;justify-content:space-between;color:var(--dim)}
+.mix{display:flex;gap:8px}.mix>:first-child{flex:1;min-width:0}.mix input{flex:none;width:52px;height:44px;padding:0;border:2px solid #ffffff60;background:none}
+.cups{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cups button{display:grid;gap:2px;padding:8px;border:0;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff28}.cups span{color:var(--gold)}.cups [aria-pressed=true]{background:#ff8a2b38;box-shadow:inset 0 0 0 2px var(--c)}
+.vex{display:flex;gap:12px;align-items:center;padding:10px 12px;background:#b7ff2a14;border-left:4px solid #b7ff2a}.vex svg{width:64px;height:64px;flex:none}.vex b{display:block;color:#b7ff2a}
 .go:hover{filter:brightness(1.1)}
 .quiet{min-height:48px;padding:8px 16px;border:0;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff30}
 .quiet:hover,.seg button:hover{background:#ffffff28}

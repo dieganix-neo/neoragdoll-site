@@ -7,6 +7,7 @@ const { buildTrack, TRACKS } = await import('./track.js');
 const { makeCar, step, think, makeDriver, bump, follow, help, packGhost, readGhost, clock, DT, EVERY, TYRES, fits } = await import('./car.js');
 const { sky, tidy } = await import('./weather.js');
 const { BOARDS, refuse } = await import('../games/rules.js');
+const G = await import('./garage.js'), C = await import('./career.js');
 const tracks = Object.keys(TRACKS).map(buildTrack);
 
 function drive(t, skill, laps) {
@@ -57,8 +58,8 @@ test('someone else’s car stays close to where it really is, with messages 80 m
   }
 });
 // A race of one: laps with these conditions, on these tyres
-function race(t, laps, now, tyre, skill = .95) {
-  Object.assign(t.now, { wet: 0, wear: 0, pits: false, laps }, now); const c = makeCar(t, -20, 0), d = makeDriver(skill, 0, 0); c.tyre = c.next = tyre; let time = 0, hits = 0, stops = 0, pit = 0;
+function race(t, laps, now, tyre, skill = .95, spec) {
+  Object.assign(t.now, { wet: 0, wear: 0, pits: false, laps }, now); const c = makeCar(t, -20, 0), d = makeDriver(skill, 0, 0); c.tyre = c.next = tyre; if (spec) c.spec = spec; let time = 0, hits = 0, stops = 0, pit = 0;
   while (c.far < laps * t.n && time < 900) { step(t, c, think(t, c, d, [])); time += DT; if (c.hit > .5) hits++; if (c.pit && !pit) stops++; pit = c.pit; }
   Object.assign(t.now, { wet: 0, wear: 0, pits: false, laps: 0 }); return { time, hits, stops, c };
 }
@@ -72,5 +73,16 @@ test('a puncture slows the car but it gets to the pits, by itself once it turns 
   const t = tracks[0]; Object.assign(t.now, { wear: 1, pits: true, laps: 5 }); const c = makeCar(t, t.n - 400, 0), d = makeDriver(.95, 0, 0); c.far = t.n - 400; c.flat = 2; let time = 0, most = 0; while (!c.served && time < 90) { step(t, c, think(t, c, d, [])); time += DT; most = Math.max(most, c.speed); } assert.ok(c.served && !c.flat && c.wear < .01, `${time}`); assert.ok(most < 60); Object.assign(t.now, { wear: 0, pits: false });
 });
 test('changing weather is the same for everyone with the same seed', () => {
-  const r = tidy({ weather: 'change', x: 1 }); assert.deepEqual(r, { weather: 'change', hour: 'track', wear: false }); assert.deepEqual(sky(r, 7, 60, 150), sky(r, 7, 60, 150)); assert.equal(sky(r, 7, 0, 150).rain, 0); assert.equal(sky(r, 7, 150, 150).wet, 1); assert.equal(sky(r, 8, 0, 150).wet, 1); assert.equal(sky(r, 8, 150, 150).rain, 0); assert.equal(fits(1, 3), 'wet'); assert.equal(Object.keys(TYRES).length, 4);
+  const r = tidy({ weather: 'change', x: 1 }); assert.deepEqual(r, { weather: 'change', hour: 'track', wear: false, own: false }); assert.deepEqual(sky(r, 7, 60, 150), sky(r, 7, 60, 150)); assert.equal(sky(r, 7, 0, 150).rain, 0); assert.equal(sky(r, 7, 150, 150).wet, 1); assert.equal(sky(r, 8, 0, 150).wet, 1); assert.equal(sky(r, 8, 150, 150).rain, 0); assert.equal(fits(1, 3), 'wet'); assert.equal(Object.keys(TYRES).length, 4);
+});
+test('upgrades cost coins and make the car quicker, and every setup still gets round', () => {
+  const g = structuredClone(G.NEW); assert.ok(G.buy(g, 'engine')); assert.equal(g.cash, 100); assert.ok(!G.buy(g, 'engine')); g.cash = 1e6; for (const k of Object.keys(G.PARTS)) while (G.buy(g, k)); assert.equal(G.average(g), 4); assert.equal(G.price(g, 'engine'), undefined);
+  assert.ok(G.own(g, 'chrome', 1500) && G.own(g, 'chrome', 1500)); assert.equal(g.owned.length, 1);
+  for (const t of tracks) { const plain = race(t, 2, {}, 'medium', 1), best = race(t, 2, {}, 'medium', 1, G.specOf(g)); assert.ok(best.time < plain.time - 2, `${t.id} ${plain.time} ${best.time}`); assert.equal(best.hits, 0); for (const v of [-2, 2]) { const r = race(t, 2, {}, 'medium', 1, G.specOf({ ...g, tune: { gears: v, wing: v, tail: v } })); assert.equal(r.hits, 0); assert.ok(Math.abs(r.time - best.time) < 5); } }
+  for (const car of Object.keys(G.CARS)) for (const t of tracks) { const r = race(t, 2, {}, 'medium', 1, G.specOf({ look: { car } })), gt = race(t, 2, {}, 'medium', 1); assert.equal(r.hits, 0, car); assert.ok(Math.abs(r.time / gt.time - 1) < .06, `${car} ${t.id} ${r.time} ${gt.time}`); }
+  assert.deepEqual(G.tidyLook({ hex: 'url(x)', finish: 'constructor', stripe: '#12ab9F' }), { car: 'gt', paint: 0, hex: null, finish: 'gloss', stripe: '#12ab9F', rims: null });
+});
+test('the career counts points, opens the next cup for the top three, and its rivals finish every race', () => {
+  const c = C.tidyCareer(), names = ['You', 'Vex', 'Comet', 'Mochi', 'Volt', 'Fern']; assert.ok(!C.open(c, 1)); assert.equal(C.finishRace(c, names), 0); C.finishRace(c, names); assert.equal(C.finishRace(c, names), 1); assert.equal(c.points.You, 30); assert.ok(C.open(c, 1) && !C.open(c, 2)); C.pickCup(c, 1); assert.deepEqual(c.points, {});
+  for (const cup of C.CUPS) { assert.equal(cup.before.length, cup.races.length); for (const r of cup.races) { const w = sky(tidy(r.rules), 3, 0, 1).wet, x = race(tracks.find(t => t.id === r.track), r.laps, { wet: w, wear: r.rules.wear ? 1 : 0, pits: r.rules.wear }, fits(w, r.laps), cup.skill, G.rivalSpec(cup.parts)); assert.ok(x.hits < 3 && x.time < 800, `${cup.name} ${r.track} ${x.hits} ${x.time}`); } }
 });

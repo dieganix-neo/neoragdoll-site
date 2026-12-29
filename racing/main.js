@@ -10,6 +10,8 @@ import { makeFx } from '/racing/fx.js?v=20261229015738';
 import { makeGfx, makePilot, LEVELS, NAMES } from '/racing/gfx.js?v=20261229015738';
 import { sound } from '/racing/sound.js?v=20261229015738';
 import { WEATHER, TIMES, HOUR, PLAIN, tidy, tell, sky as weatherAt } from '/racing/weather.js?v=20261229015738';
+import { CARS, PARTS, TUNES, FINISH, EXTRA, NEW, specOf, rivalSpec, average, price, buy, own, prize, tidyLook } from '/racing/garage.js?v=20261229015738';
+import { CUPS, FIELD, tidyCareer, open as cupOpen, table as cupTable, finishRace, pickCup } from '/racing/career.js?v=20261229015738';
 import { makeOnline } from '/racing/online.js?v=20261229015738';
 
 const $ = s => document.querySelector(s), root = document.documentElement, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, f) => a + (b - a) * f;
@@ -17,9 +19,12 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; 
 const saved = { track: 'pine', mode: 'race', rivals: 1, laps: 3, paint: 0, best: {}, ghost: {}, wins: {}, chase: 'mine', cam: 0, sound: true, help: null, pedal: false, units: 'mph', hour: 'track', level: 'auto', fine: {}, cap: 0, fps: false, ...read('neo-racing') };
 const save = () => { try { localStorage.setItem('neo-racing', JSON.stringify(saved)); } catch {} };
 if (!TRACKS[saved.track]) saved.track = 'pine';
+saved.garage = { ...structuredClone(NEW), ...saved.garage }; saved.career = tidyCareer(saved.career);
+const mine = () => tidyLook({ ...saved.garage.look, paint: saved.paint }), myPaint = () => saved.garage.look.hex || PAINTS[saved.paint] || PAINTS[0];
 saved.rules = { tyre: 'auto', ...saved.rules, ...tidy(saved.rules) };
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const button = (text, cls, click, label) => { const b = el('button', cls, text); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', click); return b; };
+const DRIVES = { Comet: 'gt', Mochi: 'hopper', Volt: 'i3', Fern: 'brute', Dusk: 'arrow' };
 const PAINTS = ['#e01f2d', '#ff8a1f', '#f2c200', '#12a150', '#1f6bff', '#7a3cff', '#eef1f6', '#15181f'], RIVALS = [['Comet', '#2f7bff'], ['Mochi', '#ff6fae'], ['Volt', '#f7d21a'], ['Fern', '#2fae5c'], ['Dusk', '#8a4dff']];
 const LEVEL = [{ skill: .8, wait: .0011 }, { skill: .9, wait: .0008 }, { skill: 1, wait: .0003 }];
 const svg = d => `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -79,10 +84,10 @@ function paintSigns() {
 // ---------- cars ----------
 let cars = [], models = [], shadows = [], drivers = [], me = null, ghost = null, ghostModel = null, ghostData = null;
 function clearCars() { for (const m of models) m.dispose(); shadows.forEach(s => { s.geometry.dispose(); s.material.dispose(); s.removeFromParent(); }); ghostModel?.dispose(); models = []; shadows = []; cars = []; drivers = []; ghostModel = null; $('#tags').replaceChildren(); }
-function addCar(at, lat, paint) { const c = makeCar(t, at, lat), m = makeModel(paint, { shine: set.shine }), s = fx.shadow(); c.was = { x: c.x, y: c.y, z: c.z, h: c.h }; m.root.add(s); scene.add(m.root); cars.push(c); models.push(m); shadows.push(s); return c; }
+function addCar(at, lat, paint, look) { const c = makeCar(t, at, lat), m = makeModel(paint, { shine: set.shine, look }), s = fx.shadow(); c.electric = look?.car === 'i3'; c.was = { x: c.x, y: c.y, z: c.z, h: c.h }; m.root.add(s); scene.add(m.root); cars.push(c); models.push(m); shadows.push(s); return c; }
 
 // ---------- a race ----------
-let state = 'load', mode = 'race', time = 0, count = 0, laps = 3, lapStart = 0, lapTimes = [], lapNo = 0, finish = [], record = [], ticks = 0, lapTicks = 0, token = null, chase = null, given = 0, wrong = 0, fresh = null, over = 0, clean = true, race = null;   // race: an online one, { at, info, racers }
+let state = 'load', mode = 'race', time = 0, count = 0, laps = 3, lapStart = 0, lapTimes = [], lapNo = 0, finish = [], record = [], ticks = 0, lapTicks = 0, token = null, chase = null, given = 0, wrong = 0, fresh = null, over = 0, clean = true, race = null, cup = null, paid = 0;   // cup: a race of the career. race: an online one, { at, info, racers }
 const board = () => 'race-' + saved.track;
 async function api(data, query = '') {
   let r; try { r = await fetch('/api/games' + query, data && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); } catch { throw Error('Can’t reach the leaderboard. Check your internet.'); }
@@ -90,24 +95,25 @@ async function api(data, query = '') {
 }
 // How long the ghost took to reach each bit of road, for the gap on screen
 function studyGhost(text, ms) { const g = text && readGhost(text); if (!g) return null; const reach = new Float32Array(t.n + 1).fill(-1), p = {}, w = { at: 0 }; let near = -1, far = 0; for (let k = 0; k < g.n; k++) { g.at(k, p); locate(t, p.x, p.z, near, w, 20); let d = near < 0 ? 0 : w.at - near; if (d > t.n / 2) d -= t.n; if (d < -t.n / 2) d += t.n; near = w.at; far += d; const i = Math.round(far); if (i >= 0 && i <= t.n && reach[i] < 0) reach[i] = k * EVERY * DT * 1000; } let last = 0; for (let i = 0; i <= t.n; i++) { if (reach[i] < 0) { let j = i; while (j <= t.n && reach[j] < 0) j++; reach[i] = j <= t.n ? mix(last, reach[j], 1 / (j - i + 1)) : ms; } last = reach[i]; } return { g, reach, ms }; }
-async function begin(kind = saved.mode, online = null) {
-  mode = kind; race = online; if (race) saved.track = race.info.track; state = 'load'; menu(); sound.wake(); await loadTrack(); if (race !== online) return; clearCars(); fx.clear();
-  rules = mode === 'trial' ? PLAIN : tidy(race ? race.info.rules : saved.rules); seed = race ? race.info.seed : Math.floor(Math.random() * 1e4); time = 0; lapTimes = []; lapNo = 0; finish = []; ticks = 0; record = []; lapTicks = 0; token = null; ghostData = null; chase = null; fresh = null; wrong = 0; over = 0; laps = race ? race.info.laps : saved.laps; for (const k in held) held[k] = 0; wheel = 0; clean = true;
+async function begin(kind = saved.mode, online = null, event = null) {
+  mode = kind; race = online; cup = event; paid = 0; if (race) saved.track = race.info.track; if (cup) saved.track = cup.track; state = 'load'; menu(); sound.wake(); await loadTrack(); if (race !== online) return; clearCars(); fx.clear();
+  rules = mode === 'trial' ? PLAIN : tidy(race ? race.info.rules : cup ? cup.rules : saved.rules); seed = race ? race.info.seed : Math.floor(Math.random() * 1e4); time = 0; lapTimes = []; lapNo = 0; finish = []; ticks = 0; record = []; lapTicks = 0; token = null; ghostData = null; chase = null; fresh = null; wrong = 0; over = 0; laps = race ? race.info.laps : cup ? cup.laps : saved.laps; for (const k in held) held[k] = 0; wheel = 0; clean = true;
   if (race) {
-    race.racers.forEach((p, i) => { const c = addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, p.k); drivers.push(makeDriver(.92, 0, 0)); Object.assign(c, p); if (p.id === rooms.net.id) me = c; else { c.tag = el('div', '', p.name); c.tag.style.setProperty('--k', p.k); $('#tags').append(c.tag); } });
+    race.racers.forEach((p, i) => { const c = addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, p.k, p.look); drivers.push(makeDriver(.92, 0, 0)); Object.assign(c, p); if (p.id === rooms.net.id) me = c; else { c.tag = el('div', '', p.name); c.tag.style.setProperty('--k', p.k); $('#tags').append(c.tag); } });
   } else if (mode === 'race') {
-    const L = LEVEL[saved.rivals];
-    RIVALS.forEach(([, k], i) => { addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, k); drivers.push(makeDriver(L.skill * (1.012 - i * .014), [(-.9), .8, 0, -.4, .5][i], L.wait)); });
-    me = addCar(-3 - 5 * 4, -2.6, PAINTS[saved.paint]); drivers.push(makeDriver(.92, 0, 0)); cars.forEach((c, i) => { c.name = RIVALS[i]?.[0] || 'You'; c.k = RIVALS[i]?.[1] || PAINTS[saved.paint]; });
+    const L = cup ? { skill: CUPS[saved.career.cup].skill, wait: .0003 } : LEVEL[saved.rivals], F = cup ? FIELD : RIVALS, theirs = rivalSpec(cup ? CUPS[saved.career.cup].parts : average(saved.garage) * .75);
+    F.forEach(([, k], i) => { addCar(-3 - i * 4, i % 2 ? -2.6 : 2.6, k, cup && !i ? { car: 'arrow', finish: 'matte', stripe: '#111318', rims: '#b7ff2a' } : { car: DRIVES[F[i][0]] }).spec = theirs; drivers.push(makeDriver(L.skill * (1.012 - i * .014), [(-.9), .8, 0, -.4, .5][i], L.wait)); });
+    me = addCar(-3 - 5 * 4, -2.6, myPaint(), mine()); drivers.push(makeDriver(.92, 0, 0)); cars.forEach((c, i) => { c.name = F[i]?.[0] || 'You'; c.k = F[i]?.[1] || myPaint(); });
   } else {
-    me = addCar(-48, 0, PAINTS[saved.paint]); me.name = 'You'; me.boost = .35; drivers.push(makeDriver(.92, 0, 0));
+    me = addCar(-48, 0, myPaint(), mine()); me.k = myPaint(); me.name = 'You'; me.boost = .35; drivers.push(makeDriver(.92, 0, 0));
     api({ action: 'start', board: board() }).then(r => { token = r.token; }, () => {});
     const mine = saved.ghost[t.id] && studyGhost(saved.ghost[t.id], saved.best[t.id]); if (saved.chase === 'mine') ghostData = mine;
     if (saved.chase === 'top') api(null, `?board=${board()}&ghost=1`).then(r => { if (state !== 'menu' && r.ghost) { ghostData = studyGhost(r.ghost, r.score); note(`Chasing ${r.name}, ${clock(r.score)}`); } else note('Nobody has a ghost here yet. Be the first!'); }, e => note(e.message));
     ghostModel = makeModel('#fff', { ghost: true }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   }
+  if (mode === 'race' && (!race || rules.own)) me.spec = specOf(saved.garage);   // time trials and equal rooms: the standard car for everyone
   t.now = { wet: 0, wear: rules.wear ? 1 : 0, pits: mode === 'race' && (rules.wear || rules.weather === 'change'), laps }; state = 'count'; weather();
-  for (const c of cars) c.tyre = c.next = c === me && !race && saved.rules.tyre !== 'auto' ? saved.rules.tyre : mode === 'trial' ? 'medium' : fits(cond.wet, rules.wear ? laps : 1);
+  for (const c of cars) c.tyre = c.next = c === me && !race && !cup && saved.rules.tyre !== 'auto' ? saved.rules.tyre : mode === 'trial' ? 'medium' : fits(cond.wet, rules.wear ? laps : 1);
   $('#tyre').hidden = !t.now.pits; for (const k of ['warned', 'soaked']) me[k] = 0;
   root.classList.toggle('pedal', !!saved.pedal); $('#hud').hidden = false; $('#order').hidden = $('#place').hidden = mode !== 'race'; placeCam(true); state = 'count'; count = race ? (race.at - rooms.net.now()) / 1000 : 3.6; given = 4; last = 0; pilot.pause(); view.focus?.(); hud(true);
   if (!saved.taught) { saved.taught = 1; save(); note(touching ? 'Left thumb steers. Hold Slide in a bend to fill your boost.' : 'Arrows or WASD to drive. Hold Space in a bend to slide and fill your boost, Shift to use it.'); }
@@ -143,7 +149,7 @@ function tick() {
     if (hard > 1.5 && (cars[a] === me || cars[b] === me)) { sound.bang(clamp(hard / 10, .2, 1)); fx.sparks((cars[a].x + cars[b].x) / 2, me.y, (cars[a].z + cars[b].z) / 2, me.vx, me.vz, 6); } }
 }
 const NTH = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
-function ended() { const at = ranks().indexOf(me) + 1; big(NTH[at - 1], at === 1 ? 'You win!' : 'Finished'); sound.tune(at === 1 ? [523, 659, 784, 1046] : [523, 659]); if (at === 1 && !race) { const k = t.id + saved.rivals; saved.wins[k] = (saved.wins[k] || 0) + 1; save(); } over = 3.2; }
+function ended() { const at = ranks().indexOf(me) + 1; big(NTH[at - 1], at === 1 ? 'You win!' : 'Finished'); sound.tune(at === 1 ? [523, 659, 784, 1046] : [523, 659]); if (at === 1 && !race && !cup) { const k = t.id + saved.rivals; saved.wins[k] = (saved.wins[k] || 0) + 1; save(); } over = 3.2; }
 const ranks = () => [...cars].sort((a, b) => (a.done || (a.left ? 2e12 : 1e12)) - (b.done || (b.left ? 2e12 : 1e12)) || b.far - a.far);
 
 // ---------- hands on the wheel ----------
@@ -197,7 +203,7 @@ function moveCam(c, dt) {
   const f = (kind === 2 ? 74 : 60) + v * .17 + (c.boosting ? 9 : 0), tall = innerHeight > innerWidth ? 14 : 0; cam.fov = mix(cam.fov, f + tall, 1 - Math.exp(-dt * 4)); if (Math.abs(camera.fov - cam.fov) > .02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 }
 // Behind the menu: the camera goes round your car on the grid
-function showroom(now, c) { const a = now * .00016 + 2.5, wide = innerWidth > innerHeight; camera.position.set(c.x + Math.sin(c.h + a) * 5.7, c.y + 1.45 + Math.sin(now * .0003) * .35, c.z + Math.cos(c.h + a) * 5.7); const side = wide ? 1.55 : 0, dx = camera.position.x - c.x, dz = camera.position.z - c.z, l = Math.hypot(dx, dz); camera.lookAt(c.x - dz / l * side, c.y + (wide ? .55 : -1), c.z + dx / l * side); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } }
+function showroom(now, c) { const a = now * .00016 + 2.5, wide = innerWidth > innerHeight; camera.position.set(c.x + Math.sin(c.h + a) * 7.4, c.y + 1.45 + Math.sin(now * .0003) * .35, c.z + Math.cos(c.h + a) * 7.4); const side = wide ? 1.75 : 0, dx = camera.position.x - c.x, dz = camera.position.z - c.z, l = Math.hypot(dx, dz); camera.lookAt(c.x - dz / l * side, c.y + (wide ? .55 : -1), c.z + dx / l * side); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } }
 
 // ---------- every frame ----------
 let last = 0, acc = 0, lastDraw = 0, drawn = { h: 0 }; const lights = [], P = new T.Vector3();
@@ -228,7 +234,7 @@ function draw(now, dt, live) {
     const w = c.was, o = models[i]; let dh = c.h - w.h; if (dh > Math.PI) dh -= 6.28318; if (dh < -Math.PI) dh += 6.28318;
     const s = Object.assign(c.see ||= {}, c, { x: mix(w.x, c.x, f), y: mix(w.y, c.y, f), z: mix(w.z, c.z, f), h: w.h + dh * f, see: null, was: null }); s.tilt = c.air ? (c.tilt || 0) * .98 : sample(t, t.slope, c.at) * Math.cos(c.h - t.h[c.i]); c.tilt = s.tilt;
     o.show(s, live || state === 'menu' ? dt : 0, s.tilt, night, time); o.root.visible = !c.gone && !(c === me && saved.cam === 2 && state !== 'menu');
-    const L = world.lampAt(c.at, c.lat) * night; o.paint.emissive.set(c.k || PAINTS[saved.paint]).multiplyScalar(L * .16);
+    const L = world.lampAt(c.at, c.lat) * night; o.paint.emissive.set(c.k || myPaint()).multiplyScalar(L * .16);
     shadows[i].material.opacity = clamp(.8 - (c.y - s.y) * .3, 0, .8) * (set.shadows ? .55 : 1);
     if (live && !c.gone) {
       const fx0 = Math.sin(s.h), fz0 = Math.cos(s.h); fx.mark(i, s, c.rough > .5 || c.air ? 0 : c.skid > .15 ? .25 + c.skid * .45 : 0);
@@ -303,22 +309,59 @@ const seg = (list, now, pick, label) => { const d = el('div', 'seg'); d.setAttri
 const line = (name, thing) => { const d = el('div', 'line'); d.append(el('span', '', name), thing); return d; };
 const head = (text, close) => { const d = el('div', 'top'); d.append(el('h2', '', text)); if (close) { const b = button('', 'sq', close, 'Close'); b.innerHTML = ICON.shut; d.append(b); } return d; };
 async function home(box = homeBox) {
-  race = null; state = 'load'; menu(); $('#hud').hidden = true; $('#big').classList.remove('pop'); sound.drive({}, false); await loadTrack(); if (race) return; clearCars(); fx.clear(); me = addCar(4, 0, PAINTS[saved.paint]); state = 'menu'; last = 0; pilot.pause(); box();
+  race = cup = null; state = 'load'; menu(); $('#hud').hidden = true; $('#big').classList.remove('pop'); sound.drive({}, false); await loadTrack(); if (race) return; clearCars(); fx.clear(); me = addCar(4, 0, myPaint(), mine()); state = 'menu'; last = 0; pilot.pause(); box();
 }
-function paintRow(done) { const paints = el('div', 'paints'); PAINTS.forEach((k, i) => { const b = button('', '', () => { saved.paint = i; save(); for (const x of paints.children) x.setAttribute('aria-pressed', x === b); models[0]?.paint.color.set(k); done?.(); }, ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'][i]); b.style.setProperty('--k', k); b.setAttribute('aria-pressed', i === saved.paint); paints.append(b); }); return paints; }
+function paintRow(done) { const paints = el('div', 'paints'); PAINTS.forEach((k, i) => { const b = button('', '', () => { saved.paint = i; saved.garage.look.hex = null; save(); for (const x of paints.children) x.setAttribute('aria-pressed', x === b); models[0]?.paint.color.set(k); done?.(); }, ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'][i]); b.style.setProperty('--k', k); b.setAttribute('aria-pressed', i === saved.paint && !saved.garage.look.hex); paints.append(b); }); return paints; }
 function homeBox() {
   const drive = () => saved.mode === 'trial' ? 'trial' : 'race';
-  const two = el('div', 'row two'), top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to All Apps'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
+  const two = el('div', 'row two'), side = el('div', 'row'), top = el('div', 'top'), back = el('a', 'sq'); back.href = '/tools'; back.setAttribute('aria-label', 'Back to All Apps'); back.innerHTML = ICON.back; const gear = button('', 'sq', () => settings(homeBox), 'Settings'), cup = button('', 'sq', () => scores(homeBox), 'Leaderboard'); gear.innerHTML = ICON.gear; cup.innerHTML = ICON.cup; top.append(back, el('h1', '', 'NEO Racing'), cup, gear);
   const tracks = el('div', 'tracks'); for (const [id, d] of Object.entries(TRACKS)) { const b = button('', '', async () => { if (saved.track === id) return; saved.track = id; save(); await home(); }, `${d.name}. ${d.about}`), c = el('canvas'); outline(c, id, 104, 88, 4, '#ffffff', '#0000'); b.setAttribute('aria-pressed', id === saved.track); b.append(c, el('b', '', d.name), el('span', '', saved.best[id] ? clock(saved.best[id]) : 'No time yet')); tracks.append(b); }
   rules = drive() === 'race' ? tidy(saved.rules) : PLAIN; weather(); light();
   const more = el('div', 'fine'), go = button('Start', 'go', () => begin(drive())), fill = () => { more.replaceChildren(...(drive() === 'race' ? [line('Rivals', seg([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], saved.rivals, v => { saved.rivals = v; save(); })), line('Laps', seg([[1, '1'], [3, '3'], [5, '5'], [10, '10']], saved.laps, v => { saved.laps = v; save(); })), line('Rules', button(tell(saved.rules, snowy(saved.track)), 'quiet', () => rulesBox(saved.rules, r => { Object.assign(saved.rules, r); save(); }, homeBox)))] : [line('Chase', seg([['mine', 'My best'], ['top', 'The record'], ['none', 'Nobody']], saved.chase, v => { saved.chase = v; save(); })), el('p', 'hint', 'Lap after lap, alone. Your best lap can go on the leaderboard.')])); };
-  two.append(go, button('Race online', 'go net', () => rooms.lobby())); fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial']], drive(), v => { saved.mode = v; save(); fill(); rules = v === 'race' ? tidy(saved.rules) : PLAIN; weather(); light(); })), more, line('Paint', paintRow()), two);
+  side.append(button(`Garage, ${coins()}`, 'quiet', () => garage()), button('Career', 'quiet', () => career()));
+  two.append(go, button('Race online', 'go net', () => rooms.lobby())); fill(); menu('home', top, tracks, el('p', 'tell', TRACKS[saved.track].about), line('Drive', seg([['race', 'Race'], ['trial', 'Time trial']], drive(), v => { saved.mode = v; save(); fill(); rules = v === 'race' ? tidy(saved.rules) : PLAIN; weather(); light(); })), more, side, two);
+}
+// ---------- the garage and the career ----------
+const coins = (n = saved.garage.cash) => `${n.toLocaleString('en-GB')} coins`;
+function earned(n) { if (!paid && n) { paid = n; saved.garage.cash += n; save(); } return paid ? el('p', 'mid pay', `+${coins(paid)}`) : null; }   // once a race, however often the result is shown
+function newLook() { const old = me; clearCars(); me = addCar(4, 0, myPaint(), mine()); me.h = old.h; }
+function garage(tab = 'Cars', back = homeBox) {
+  const g = saved.garage, body = el('div', 'fine'), redo = () => { save(); garage(tab, back); }, poor = () => note('Not enough coins yet. Races and the career earn them.');
+  if (tab === 'Cars') { for (const [k, c] of Object.entries(CARS)) {
+    const on = (g.look.car || 'gt') === k, got = !c.cost || g.owned.includes(k), row = el('div', 'part car'), b = button(on ? 'Driving' : got ? 'Drive' : c.cost.toLocaleString('en-GB'), 'quiet', () => { if (!own(g, k, c.cost)) return poor(); g.look.car = k; if (!got) sound.tune([523, 784]); newLook(); redo(); }, on ? `${c.name}, the one you drive` : got ? `Drive the ${c.name}` : `Buy the ${c.name} for ${c.cost} coins`); b.setAttribute('aria-pressed', on); if (!got && c.cost > g.cash) b.classList.add('dear'); row.append(el('b', '', c.name), el('span', '', c.about), b); body.append(row); }
+  } else if (tab === 'Upgrades') for (const [k, p] of Object.entries(PARTS)) {
+    const now = g.parts[k] || 0, cost = price(g, k), row = el('div', 'part'), pips = el('i'); pips.style.setProperty('--n', now); const b = button(cost ? cost.toLocaleString('en-GB') : 'Best', 'quiet', () => { if (!buy(g, k)) return poor(); sound.tune([523, 784]); redo(); }, cost ? `Upgrade ${p.name} for ${cost} coins` : `${p.name} is at its best`); b.disabled = !cost; if (cost > g.cash) b.classList.add('dear'); row.append(el('b', '', p.name), pips, el('span', '', p.about), b); body.append(row);
+  } else if (tab === 'Tuning') {
+    for (const [k, p] of Object.entries(TUNES)) { const r = el('input'); r.type = 'range'; r.min = -2; r.max = 2; r.step = 1; r.value = g.tune[k] || 0; r.setAttribute('aria-label', `${p.name}: from ${p.low} to ${p.high}`); r.addEventListener('input', () => { g.tune[k] = Number(r.value); save(); }); const ends = el('div', 'ends'); ends.append(el('span', '', p.low), el('span', '', p.high)); body.append(el('h3', '', p.name), r, ends); }
+    body.append(el('p', 'hint', 'Free to change before every race. The middle is a bit of both.'));
+  } else {
+    const look = g.look, pick = (label, now, set) => { const i = el('input'); i.type = 'color'; i.value = now || '#ffffff'; i.setAttribute('aria-label', label); i.addEventListener('change', () => set(i.value)); return i; }, put = (id, cost, f) => { if (!own(g, id, cost)) return poor(); f(); newLook(); redo(); };
+    const mix = el('div', 'mix'); mix.append(paintRow(), pick('Any colour', look.hex || PAINTS[saved.paint], v => { look.hex = v; newLook(); redo(); }));
+    const extra = (name, key) => { const w = el('div', 'mix'), s = seg([[false, 'None'], [true, look[key] || g.owned.includes(key) ? 'On' : `On, ${EXTRA[key]}`]], !!look[key], v => v ? put(key, EXTRA[key], () => { look[key] = '#ffffff'; }) : put(key, 0, () => { look[key] = null; })); w.append(s); if (look[key]) w.append(pick(`${name} colour`, look[key], v => { look[key] = v; newLook(); redo(); })); return line(name, w); };
+    body.append(line('Paint', mix), line('Finish', seg(Object.entries(FINISH).map(([k, [n, c]]) => [k, !c || g.owned.includes(k) ? n : `${n} ${c}`]), look.finish, v => { put(v, FINISH[v][1], () => { look.finish = v; }); if (look.finish !== v) redo(); })), extra('Stripes', 'stripe'), extra('Wheels', 'rims'), el('p', 'hint', 'Tap the big square to mix your own colour.'));
+  }
+  menu('home', head('Garage', back), el('p', 'pay', coins()), seg(['Cars', 'Upgrades', 'Tuning', 'Paint'].map(x => [x, x]), tab, v => garage(v, back)), body, button('Done', 'go', back)); leave = back;
+}
+const VEX = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#14161c" d="M4 1h8v1h2v2h1v8h-1v2h-2v1H5v-1H3v-1H2v-2H1V4h1V2h2z"/><path fill="#b7ff2a" d="M7 1h2v4H7zM2 11h12v1H2zM3 13h3v1H3z"/><path fill="#2b3c55" d="M4 5h10v5H4z"/><path fill="#8fd0ff" d="M5 6h4v1H5zM5 7h2v1H5z"/></svg>';
+function vex(words) { const d = el('div', 'vex'), p = el('p'); d.innerHTML = VEX; p.append(el('b', '', 'Vex'), el('span', '', words)); d.append(p); return d; }
+const cupRows = c => { const x = el('table'); cupTable(c).forEach(([n, p], i) => { const tr = x.insertRow(); if (n === 'You') tr.className = 'me'; for (const v of [i + 1, n, `${p} points`]) tr.append(el('td', '', String(v))); }); return x; };
+function career() {
+  const c = saved.career, def = CUPS[c.cup], next = def.races[c.race], cups = el('div', 'cups');
+  CUPS.forEach((d, k) => { const ok = cupOpen(c, k), b = button('', '', () => { if (k === c.cup) return; if (c.race && !confirm(`Leave the ${def.name}? Its points are lost.`)) return; pickCup(c, k); save(); career(); }); b.disabled = !ok; b.setAttribute('aria-pressed', k === c.cup); b.append(el('b', '', d.name), el('span', '', !ok ? 'Locked' : c.best[k] ? NTH[c.best[k] - 1] : k === c.cup ? 'Now' : 'Open')); cups.append(b); });
+  if (!next) { pickCup(c, c.cup); save(); return career(); }
+  menu('home', head('Career', homeBox), cups, vex(def.before[c.race]), el('p', 'mid', `Race ${c.race + 1} of ${def.races.length}: ${TRACKS[next.track].name}, ${next.laps} laps`), el('p', 'mid hint', tell(next.rules, snowy(next.track))), c.race ? cupRows(c) : el('p', 'mid hint', 'Points for every place. Come in the top three to open the next cup.'), button('Race', 'go', () => begin('race', null, next)), button('Garage', 'quiet', () => garage('Cars', career))); leave = homeBox;
+}
+function cupResults() {
+  const c = saved.career, def = CUPS[c.cup], all = ranks(), at = all.indexOf(me) + 1, place = cup.place ??= finishRace(c, all.map(x => x.name)) || -1, over = place > 0, won = over && place <= 3; if (!paid) { const n = prize(at, laps, 1) + (over ? Math.round(def.prize * [1, .6, .4, .15, .1, .05][place - 1] / 10) * 10 : 0); earned(n); }
+  const x = el('table'); all.forEach((q, i) => { const tr = x.insertRow(); if (q === me) tr.className = 'me'; for (const v of [i + 1, q.name, `+${[10, 7, 5, 3, 2, 1][i]}`]) tr.append(el('td', '', String(v))); });
+  const on = () => { if (over) { pickCup(c, won && c.cup < CUPS.length - 1 ? c.cup + 1 : c.cup); save(); } home(career); }; save();
+  menu('dim', head(over ? `${def.name}: ${NTH[place - 1]}` : `You came ${NTH[at - 1]}`), over ? cupRows(c) : x, earned(0), vex(over ? (place === 1 ? def.win : won ? 'You’re through. I’ll be waiting.' : def.lose) : at < all.findIndex(q => q.name === 'Vex') + 1 ? 'You got me this time.' : 'Behind me again. The view must be nice.'), button('Carry on', 'go', on));
 }
 // Weather, hour and tyres, for a race of your own or an online room
 function rulesBox(r, change, back, online) {
   const snow = snowy(saved.track), hint = el('p', 'hint'), say = () => { hint.textContent = { dry: '', rain: snow ? 'Heavy snow and a slippery road. ' : 'A slippery road with puddles. Wet tyres hold best. ', fog: 'You can’t see far. ', change: 'It starts or stops raining on the way. Change tyres in the pits. ' }[r.weather] + (r.wear ? 'Tyres last about four laps, hard ones longer. Worn ones can puncture. Turn right into the pits after the line: the car stops by itself.' : ''); };
   const S = (name, key, list) => line(name, seg(list, r[key], v => { r = { ...r, [key]: v }; change(r); rules = tidy(r); weather(); light(); say(); })); say(); rules = tidy(r); weather();
-  menu('home', head('Weather and tyres', back), S('Weather', 'weather', Object.entries(WEATHER).map(([k, v]) => [k, snow && k === 'rain' ? 'Snow' : v])), S('Time', 'hour', Object.entries(TIMES)), S('Tyre wear', 'wear', [[false, 'Off'], [true, 'On, with pits']]), online ? null : S('Start on', 'tyre', [['auto', 'Auto'], ...Object.entries(TYRES).map(([k, v]) => [k, v.name])]), hint, button('Done', 'go', back)); leave = back;
+  menu('home', head('Weather and tyres', back), S('Weather', 'weather', Object.entries(WEATHER).map(([k, v]) => [k, snow && k === 'rain' ? 'Snow' : v])), S('Time', 'hour', Object.entries(TIMES)), S('Tyre wear', 'wear', [[false, 'Off'], [true, 'On, with pits']]), online ? S('Cars', 'own', [[false, 'Equal'], [true, 'From the garage']]) : S('Start on', 'tyre', [['auto', 'Auto'], ...Object.entries(TYRES).map(([k, v]) => [k, v.name])]), hint, button('Done', 'go', back)); leave = back;
 }
 function pause() {
   if (state !== 'race' && state !== 'count' || over > 0) return;
@@ -330,20 +373,21 @@ function pause() {
 }
 let before = 'race';
 function pauseBox(was = before) {
-  before = was; const row = el('div', 'row'); row.append(button('Start again', 'quiet', () => begin(mode)), button('Settings', 'quiet', () => settings(() => pauseBox())));
+  before = was; const row = el('div', 'row'); row.append(button('Start again', 'quiet', () => begin(mode, null, cup)), button('Settings', 'quiet', () => settings(() => pauseBox())));
   menu('dim', head('Paused'), button('Carry on', 'go', carryOn), was === 'race' ? button('Back on the road', 'quiet', () => { putBack(t, me); placeCam(true); carryOn(); }) : null, row, mode === 'trial' && lapTimes.length ? button('Finish and see my laps', 'quiet', results) : null, button('Main menu', 'quiet', home)); leave = carryOn;
 }
 function carryOn() { menu(); state = before; last = 0; acc = 0; pilot.pause(); for (const k in held) held[k] = 0; }
 let table1 = null;
 function onlineRows() { if (!table1?.isConnected || !race) return; table1.replaceChildren(); ranks().forEach((c, i) => { const tr = table1.insertRow(); if (c === me) tr.className = 'me'; for (const v of [i + 1, c.name, c.done ? clock(c.done) : c.left ? 'Left' : race.final ? 'Not finished' : 'Racing']) tr.append(el('td', '', String(v))); }); }
 function onlineResults() {
-  const at = ranks().indexOf(me) + 1; table1 = el('table'); menu('dim', head(!me.done ? 'Time’s up' : at === 1 ? 'You win!' : `You came ${NTH[at - 1]}`), table1, lapTimes.length ? el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`) : null, button('Back to the room', 'go', () => home(rooms.lobby))); onlineRows();
+  const at = ranks().indexOf(me) + 1; table1 = el('table'); menu('dim', head(!me.done ? 'Time’s up' : at === 1 ? 'You win!' : `You came ${NTH[at - 1]}`), table1, lapTimes.length ? el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`) : null, earned(me.done ? 100 + 60 * ranks().slice(at).filter(c => !c.left).length : 0), button('Back to the room', 'go', () => home(rooms.lobby))); onlineRows();
 }
 function results() {
   state = 'done'; over = 0; if (race) return onlineResults(); over = 0; sound.drive({}, false); const row = el('div', 'row'); row.append(button('Main menu', 'quiet', home));
+  if (cup) return cupResults();
   if (mode === 'race') {
     row.prepend(button('Leaderboard', 'quiet', () => scores(results))); const all = ranks(), at = all.indexOf(me) + 1, table = el('table'); let last0 = 0; all.forEach((c, i) => { const tr = table.insertRow(); if (c === me) tr.className = 'me'; const ms = c.done || Math.max(last0 + 300, time + (laps * t.n - c.far) * t.gap / 42 * 1000); last0 = ms; for (const v of [i + 1, c.name, clock(ms)]) tr.append(el('td', '', String(v))); });
-    menu('dim', head(at === 1 ? 'You win!' : `You came ${['1st', '2nd', '3rd', '4th', '5th', '6th'][at - 1]}`), table, el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`), button('Race again', 'go', () => begin('race')), row); return;
+    menu('dim', head(at === 1 ? 'You win!' : `You came ${['1st', '2nd', '3rd', '4th', '5th', '6th'][at - 1]}`), table, el('p', 'mid hint', `Your best lap ${clock(Math.min(...lapTimes))}`), earned(prize(at, laps, saved.rivals)), button('Race again', 'go', () => begin('race')), row); return;
   }
   const best = lapTimes.length ? Math.min(...lapTimes) : 0, table = el('table'); lapTimes.slice(-8).forEach((ms, i) => { const tr = table.insertRow(); if (ms === best) tr.className = 'me'; for (const v of [Math.max(0, lapTimes.length - 8) + i + 1, 'Lap', clock(ms)]) tr.append(el('td', '', String(v))); });
   row.prepend(button('Leaderboard', 'quiet', () => scores(results))); const rows = el('div', 'rows'); rows.append(table);
@@ -381,7 +425,7 @@ function settings(back, tab = 'Graphics') {
   menu(state === 'menu' ? 'home' : 'dim', head('Settings', close), seg(['Graphics', 'Light', 'Driving'].map(x => [x, x]), tab, v => settings(back, v)), body, button('Done', 'go', close)); $('.box').classList.add('wide'); leave = close;
 }
 
-const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note, PAINTS, home, begin, rulesBox, show(r) { rules = tidy(r); weather(); }, paints: paintRow, shut: ICON.shut, get touching() { return touching; }, get race() { return race; }, get cars() { return cars; }, get me() { return me; }, get state() { return state; }, leave(f) { leave = f; }, refresh: onlineRows, finish() { if (me.done && over > 0) return; if (state === 'done') onlineRows(); else results(); } });
+const rooms = makeOnline({ el, button, seg, line, head, menu, saved, save, note, PAINTS, home, begin, rulesBox, look: mine, show(r) { rules = tidy(r); weather(); }, paints: paintRow, shut: ICON.shut, get touching() { return touching; }, get race() { return race; }, get cars() { return cars; }, get me() { return me; }, get state() { return state; }, leave(f) { leave = f; }, refresh: onlineRows, finish() { if (me.done && over > 0) return; if (state === 'done') onlineRows(); else results(); } });
 view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'load'; $('#load').classList.remove('off'); $('#load span').textContent = 'The graphics stopped. Reload the page to carry on.'; });
 sound.set(saved.sound); applyGfx();
 // For the tests: look inside, drive by itself, pick a moment

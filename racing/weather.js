@@ -1,9 +1,9 @@
 // The rules of a race besides the track and laps: the weather, the hour and the tyres.
 export const WEATHER = { dry: 'Dry', rain: 'Rain', fog: 'Fog', change: 'Changing' }, TIMES = { track: 'The track’s', day: 'Midday', dusk: 'Sunset', night: 'Night' };
 export const HOUR = { day: 12.5, dusk: 18.7, night: 23 };
-export const PLAIN = { weather: 'dry', hour: 'track', wear: false };
-export const tidy = r => ({ weather: Object.hasOwn(WEATHER, r?.weather) ? r.weather : 'dry', hour: Object.hasOwn(TIMES, r?.hour) ? r.hour : 'track', wear: r?.wear === true });
-export const tell = (r, snow) => [{ dry: 'dry', rain: snow ? 'snow' : 'rain', fog: 'fog', change: 'changing weather' }[r.weather], { track: '', day: 'midday', dusk: 'sunset', night: 'night' }[r.hour], r.wear ? 'tyre wear' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
+export const PLAIN = { weather: 'dry', hour: 'track', wear: false, own: false };
+export const tidy = r => ({ weather: Object.hasOwn(WEATHER, r?.weather) ? r.weather : 'dry', hour: Object.hasOwn(TIMES, r?.hour) ? r.hour : 'track', wear: r?.wear === true, own: r?.own === true });
+export const tell = (r, snow) => [{ dry: 'dry', rain: snow ? 'snow' : 'rain', fog: 'fog', change: 'changing weather' }[r.weather], { track: '', day: 'midday', dusk: 'sunset', night: 'night' }[r.hour], r.wear ? 'tyre wear' : '', r.own ? 'own cars' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
 
 const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
 // The weather so many seconds into a race that takes about "whole" seconds. The same seed gives everyone the same rain.
