@@ -37,7 +37,9 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 	if sounds: cat.thud.connect(sounds.play)
 	if old:
 		cat.muscle = old.muscle; cat.balance = old.balance; cat.punch_power = old.punch_power
-		for h in old.hands.values(): if h.mode == "hold": old.drop(h)
+		for h in old.hands.values():
+			if h.mode == "hold": old.drop(h)
+			if h.gun: var g: Gun = h.gun; g.let_go(); g.take(cat, cat.hands[h.side])
 		old.queue_free()
 
 const RING := Vector3(-5.5, 0, 14.5)
@@ -52,6 +54,22 @@ func add_other(kind: String, at: Vector3, face: float) -> Fighter:
 	others.append(f)
 	if sounds: c.thud.connect(sounds.play)
 	return f
+
+# a gun goes into the right hand; the same key again puts it back on the rack
+func arm(kind: String) -> void:
+	var g: Gun = room.guns[kind]
+	if cat.state != RagCat.STAND: return
+	if g.holder == cat: g.go_home(); return
+	if cat.hands.R.gun: cat.hands.R.gun.go_home()
+	g.take(cat, cat.hands.R)
+	hud.say({"pistol": "Pistol", "shotgun": "Shotgun", "rocket": "Rocket launcher"}[kind] + ": right click or E to fire")
+
+func disarm() -> void:
+	for h in cat.hands.values(): if h.gun: h.gun.let_go()
+
+var deaths := 0
+func fell(f: Fighter) -> void:
+	deaths += 1; hud.say({"target": "Blue", "fighter": "Yellow", "bully": "Red"}[f.kind] + " fell out of the map")
 
 const MOST := 8
 func more() -> void:
@@ -120,6 +138,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_SPACE: cat.jump()
 			KEY_C: swap()
 			KEY_N: more()
+			KEY_1: arm("pistol")
+			KEY_2: arm("shotgun")
+			KEY_3: arm("rocket")
+			KEY_X: disarm()
 			KEY_B: fewer()
 			KEY_T: rigs = (rigs + 1) % 3; hud.say(["Just the ragdoll", "Animation rig shown inside the ragdoll", "Animation rig shown beside the ragdoll"][rigs])
 			KEY_R: reset()
@@ -135,6 +157,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			JOY_BUTTON_B: cat.knock_out()
 			JOY_BUTTON_BACK: reset()
 			JOY_BUTTON_X: swap()
+			JOY_BUTTON_DPAD_LEFT: arm("pistol")
+			JOY_BUTTON_DPAD_UP: arm("shotgun")
+			JOY_BUTTON_DPAD_RIGHT: arm("rocket")
+			JOY_BUTTON_DPAD_DOWN: disarm()
 
 func full_screen() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -181,7 +207,9 @@ func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.01)
 	if played: controls(real)
 	cat.aim = look()
-	if cat.com.y < -12: cat.place(Vector3(0, 0, 3), PI)
+	if cat.com.y < -14:
+		for h in cat.hands.values(): if h.gun: h.gun.go_home()
+		cat.place(Vector3(0, 0, 3), PI); yaw = 0.0; pitch = -0.18; focus = Vector3(0, 0.9, 3); hud.say("You fell out of the map")
 	cat.ghost.visible = rigs > 0
 	cat.ghost_shift = Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0) if rigs == 2 else Vector3.ZERO
 	var at: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin + Vector3.UP * 0.32
@@ -196,3 +224,7 @@ func _process(dt: float) -> void:
 	var hit := get_world_3d().direct_space_state.cast_motion(qy)
 	cam.global_position = from + (to - from) * (hit[0] if hit.size() > 0 else 1.0)
 	cam.global_basis = Basis.from_euler(Vector3(pitch, yaw, 0))
+	# what the dot is on, past the character himself
+	var a := cam.global_position + dir * (cam.global_position.distance_to(focus) + 0.35)
+	var see := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * 120.0, 1 | 4, cat.self_rids))
+	cat.aim_point = see.position if not see.is_empty() else a + dir * 120.0

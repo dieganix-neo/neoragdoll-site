@@ -7,7 +7,7 @@
 class_name RagCat
 extends Node3D
 
-signal got_hit(by: RagCat)
+signal got_hit(by: RagCat)     # by is null when a thing hit him
 signal thud(where: Vector3, power: float, kind: String)
 
 const TRUNK := ["Hips", "Spine", "Chest", "Neck", "Head"]
@@ -42,9 +42,14 @@ var npc := false              # nobody plays him: a Fighter does (fighter.gd)
 var tint := Color.WHITE
 var guard := false            # fists up, eyes on the other one
 var turn_to := INF
-var hp := 100.0
-var hurt_t := 9.0             # time since the last punch he took
+# Nobody has health. Every blow is an energy in joules; what the body part passes on to his head is `shock`.
+# It fades within seconds. Past 100 he is knocked out. The only way to die is to fall out of the map.
+var shock := 0.0
+var hurt_t := 9.0             # time since the last real blow
 var down_for := 1.4
+var sore := {}                # part -> time until the same knock may count again
+var last_blow := ""           # for the tests
+var aim_point := Vector3.INF  # what the dot in the middle of the screen is on
 var anim := CatAnim.new()
 var bones := {}               # name -> RigidBody3D
 var info := {}                # name -> spring numbers
@@ -100,11 +105,13 @@ var dbg := ""
 class Hand:
 	var side: String
 	var s: float
-	var mode := "rest"        # rest, wind, strike, reach, hold
+	var mode := "rest"        # rest, wind, strike, reach, hold, gun
+	var gun: Gun
 	var t := 0.0
 	var tap := false
 	var was := false
 	var hit := false
+	var top := 0.0            # fastest this punch has been
 	var near := 0.0
 	var joint: Generic6DOFJoint3D
 	var body: PhysicsBody3D
@@ -322,7 +329,8 @@ ALBEDO = mix(vec3(0.95,0.22,0.02), vec3(1.0,0.5,0.05), s); ALPHA = 0.5 + 0.45 * 
 func _physics_process(dt: float) -> void:
 	if bones.is_empty(): return
 	hurt_t += dt
-	if state == STAND and hurt_t > 4.0: hp = minf(100.0, hp + dt * 14.0)
+	shock *= exp(-dt * 0.45)
+	knocks(dt)
 	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt
 	sense(dt)
 	think(dt)
@@ -408,7 +416,9 @@ func knock_out() -> void:
 		var d := flat(vel) * 0.4 + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 		d = d.normalized()
 		for e in [["Head", 9.0], ["Chest", 11.0], ["Spine", 6.0]]: bones[e[0]].apply_central_impulse(d * e[1])
-		for h in hands.values(): if h.mode == "hold": drop(h)
+		for h in hands.values():
+			if h.mode == "hold": drop(h)
+			if h.gun: h.gun.let_go()
 
 func think(dt: float) -> void:
 	var up: float = bones.Hips.global_basis.y.y
@@ -419,15 +429,16 @@ func think(dt: float) -> void:
 			# a hard bang: a long fall, or hit by something heavy
 			if not hanging() and (vel - last_vel).length() > 3.0 and hop_t > 0.2 and last_vel.length() > 9.0: set_state(LIMP)
 		LIMP:
-			if not hold_limp and state_t > down_for and (vel.length() < 0.8 or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; hp = 100.0 if hp <= 0.0 else hp
+			if not hold_limp and state_t > down_for and (vel.length() < 0.8 or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; shock = minf(shock, 25.0)
 		RISE:
 			if state_t > 0.9: set_state(STAND)
 	if hold_limp and state != LIMP: set_state(LIMP)
 	# knocked out: balance and movement drop to nothing, that's all it takes
 	var goal := 1.0
 	if state == LIMP: goal = 0.02
-	elif hurt_t < 0.16: goal = 0.45       # a punch loosens him for a moment
+	elif hurt_t < 0.16: goal = 0.45       # a blow loosens him for a moment
 	elif state == RISE: goal = smoothstep(0.0, 0.7, state_t)
+	elif shock > 30.0: goal = lerpf(1.0, 0.62, clampf((shock - 30.0) / 70.0, 0.0, 1.0))      # groggy
 	tone = lerpf(tone, goal, 1 - exp(-dt * (30.0 if goal < tone else 10.0)))
 
 func jump() -> void: jump_buf = 0.13
@@ -745,7 +756,7 @@ func hand_step(h: Hand, dt: float) -> void:
 			if down and not h.was: h.mode = "wind"; h.t = 0.0; h.tap = false
 		"wind":
 			if not down: h.tap = true
-			if h.tap and h.t > 0.09: h.mode = "strike"; h.t = 0.0; h.hit = false; jab(h, body)
+			if h.tap and h.t > 0.09: h.mode = "strike"; h.t = 0.0; h.hit = false; h.top = 0.0; jab(h, body)
 			elif not h.tap and h.t > (0.19 if grounded else 0.16 if hanging() else 0.05): h.mode = "reach"; h.t = 0.0
 		"strike":
 			if not h.hit: try_hit(h, body)
@@ -755,6 +766,8 @@ func hand_step(h: Hand, dt: float) -> void:
 			else: try_grab(h, body)
 		"hold":
 			if not down or not is_instance_valid(h.body): drop(h)
+		"gun":
+			if down and not h.was: h.gun.pull_trigger()
 	h.was = down
 	# idle arms dangle, a punch or a reach makes them stiff
 	var stiff := lerpf(15.0, 9.0, anim.run)
@@ -763,6 +776,7 @@ func hand_step(h: Hand, dt: float) -> void:
 		"wind": stiff = 90.0
 		"strike": stiff = 120.0
 		"reach": stiff = 80.0
+		"gun": stiff = 100.0
 		"hold": stiff = 35.0 if hanging() else 60.0
 	arm_stiffness(h.side, stiff)
 	var on: bool = h.mode == "reach"
@@ -789,14 +803,14 @@ func hand_force(h: Hand, _dt: float) -> void:
 		var to := shoulder(h) + world_dir(h) * 0.72 * reach - body.global_position
 		var f := to.normalized() * 190.0 * punch_power * minf(1.0, to.length() * 6.0)
 		body.apply_central_force(f); bones.Chest.apply_central_force(-f)
-	elif h.mode == "reach" or h.mode in ["rest", "wind"] and hanging():
-		var to := shoulder(h) + world_dir(h) * (0.47 if h.mode == "reach" else 0.36) * reach - body.global_position
+	elif h.mode in ["reach", "gun"] or h.mode in ["rest", "wind"] and hanging():
+		var to := shoulder(h) + world_dir(h) * (0.47 if h.mode == "reach" else 0.43 if h.mode == "gun" else 0.36) * reach - body.global_position
 		var f: Vector3 = to * 260.0 - (body.linear_velocity - bones.Chest.linear_velocity) * 9.0
 		f = f.limit_length(90.0) * tone
 		# something loose is close: let the paw drift onto it
 		var near := feel(body, h, 0.20, LOOSE | LIMB) if grounded else feel(body, h, 0.24, WORLD)
 		var spot: Vector3 = near.get("point", Vector3.ZERO)
-		if h.mode != "reach": near = {}; f += Vector3.UP * 14.0
+		if h.mode != "reach": near = {}; f += Vector3.UP * (h.gun.mass * 6.0 if h.gun else 14.0)
 		elif grounded and near.is_empty():
 			# a wall with its top edge just above the hand: slip up onto the edge
 			var wall := feel(body, h, 0.10, 16)
@@ -846,39 +860,89 @@ func holders(b: PhysicsBody3D) -> float:
 	return c
 
 func try_hit(h: Hand, body: RigidBody3D) -> void:
+	h.top = maxf(h.top, (body.linear_velocity - motor.linear_velocity).dot(world_dir(h)))
 	if h.t < 0.015: return
 	var hit := feel(body, h, 0.03, WORLD | LIMB)
 	if hit.is_empty(): return
+	# a fist that starts right against him has to get going first
+	if h.top < 5.0 and h.t < 0.09: return
 	h.hit = true
 	var o: Object = instance_from_id(hit.collider_id)
 	var dir := (world_dir(h) + Vector3.UP * 0.12).normalized()
-	# how hard it lands comes from how fast the fist is really going, with the arm's weight behind it
-	var fast := maxf(2.0, (body.linear_velocity - (o.linear_velocity if o is RigidBody3D else Vector3.ZERO)).dot(dir))
-	var j := fast * 6.5
+	# the fist's own weight and a bit of the arm behind it, at the speed it is really going
+	var fast := maxf(0.0, h.top + (motor.linear_velocity - (o.linear_velocity if o is RigidBody3D and o.has_meta("who") else Vector3.ZERO)).dot(dir))
+	var j := maxf(2.0, fast) * 6.5
 	if o is RigidBody3D and o.has_meta("who"):
-		j = clampf(j, 18.0, 36.0) * minf(punch_power, 4.0)
-		(o.get_meta("who") as RagCat).take_hit(o, hit.point, dir, j, self)
+		j = clampf(j, 14.0, 60.0)
+		(o.get_meta("who") as RagCat).blow(o, hit.point, dir * j, energy(FIST_KG, o, fast), self)
 	elif o is RigidBody3D and not o.freeze:
 		j = minf(j, o.mass * 9.0 * punch_power)
 		o.apply_impulse(dir * j, hit.point - o.global_position)
 	for n in TRUNK: bones[n].apply_central_impulse(-dir * minf(j, 30.0) * bones[n].mass / limb_mass)
 	thud.emit(hit.point, clampf(0.5 + j / 80.0, 0.5, 1.3), "punch")
 
-# a fist landed on him: the part it hit flies, the rest is pushed along, and enough of them knock him out
-func take_hit(part: RigidBody3D, at: Vector3, dir: Vector3, j: float, by: RagCat) -> void:
+# ---------------------------------------------------------------- blows
+
+const FIST_KG := 3.0          # a fist with the arm and shoulder behind it
+# how much of him is really behind a part when it is hit, and how much of a blow there reaches his head
+static func behind(n: String) -> float: return 5.0 if n in ["Head", "Neck"] else 20.0 if n in TRUNK else 3.0
+static func harm(n: String) -> float: return 2.0 if n in ["Head", "Neck"] else 0.5 if n in TRUNK else 0.10
+
+# joules that go into the two bodies when they meet at this speed
+static func energy(kg: float, part: RigidBody3D, speed: float) -> float:
+	var me := behind(part.name)
+	return 0.5 * (kg * me / (kg + me)) * speed * speed
+
+# anything that bangs into him, or that he bangs into: a crate, a wall, a wrecking ball, somebody's knee
+func knocks(dt: float) -> void:
+	for n in sore.keys():
+		sore[n] -= dt
+		if sore[n] <= 0.0: sore.erase(n)
+	for n: String in order:
+		var b: RigidBody3D = bones[n]
+		if b.get_contact_count() == 0 or sore.has(n): continue
+		var st := PhysicsServer3D.body_get_direct_state(b.get_rid())
+		for i in st.get_contact_count():
+			var speed := (st.get_contact_collider_velocity_at_position(i) - st.get_contact_local_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
+			if speed < 1.8: continue
+			var o: Object = st.get_contact_collider_object(i)
+			if o == null or holding(o): continue
+			var kg := 1e5; var by: RagCat = null
+			if o is RigidBody3D and o.has_meta("who"): kg = behind(o.name); by = o.get_meta("who")
+			elif o is RigidBody3D and not o.freeze: kg = o.mass
+			# running into something that stands still is only a bump
+			if not (o is RigidBody3D) or o.freeze: speed -= 4.0
+			elif not o.has_meta("who") and st.get_contact_collider_velocity_at_position(i).length() < 1.5: speed -= 3.0
+			if speed < 1.8: continue
+			var e := energy(kg, b, speed)
+			sore[n] = 0.12
+			if e * harm(n) < 4.0: continue
+			blow(b, st.get_contact_collider_position(i), Vector3.ZERO, e, by)
+			thud.emit(b.global_position, clampf(0.3 + e / 160.0, 0.3, 1.2), "punch")
+			break
+
+func holding(o: Object) -> bool:
+	for h: Hand in hands.values(): if h.mode == "hold" and h.body == o: return true
+	return false
+
+# push: what it does to the part it hits (zero when the physics already did it). joule: how much energy went in.
+func blow(part: RigidBody3D, at: Vector3, push: Vector3, joule: float, by: RagCat, carry := 0.6) -> void:
 	var n := String(part.name)
-	var harm := j * (0.62 if n in ["Head", "Neck"] else 0.38 if n in TRUNK else 0.16) * (1.3 if by.npc else 1.7)
-	if state == STAND: hp -= harm
-	hurt_t = 0.0
-	var out := state == STAND and hp <= 0.0
-	part.apply_impulse(dir * minf(j, part.mass * 11.0) * (1.3 if out else 1.0), at - part.global_position)
-	var shove := dir * j * (0.055 if out else 0.035)
-	motor.apply_central_impulse(flat(shove) * MOTOR_KG)
-	for t in TRUNK: bones[t].apply_central_impulse((shove + Vector3.UP * (0.9 if out else 0.0)) * bones[t].mass)
+	var add := joule * harm(n)
+	last_blow = "%s %.0f J, shock %.0f + %.0f%s" % [n, joule, shock, add, " push" if push != Vector3.ZERO else ""]
+	shock = minf(shock + add, 400.0); hurt_t = 0.0; sore[n] = 0.12
+	var out := state == STAND and shock >= 100.0
+	if push != Vector3.ZERO:
+		part.apply_impulse(push.limit_length(part.mass * 11.0) * (1.3 if out else 1.0), at - part.global_position)
+		var shove := push / mass * carry * (2.6 if out else 1.6)
+		motor.apply_central_impulse(flat(shove) * MOTOR_KG)
+		for t in TRUNK: bones[t].apply_central_impulse((shove + Vector3.UP * (0.9 if out else 0.0)) * bones[t].mass)
 	if out:
-		hp = 0.0; down_for = 3.2 if npc else 2.0
-		vel = dir * 3.0
+		# a harder blow keeps him down for longer
+		down_for = clampf(1.2 + shock / 90.0, 2.0, 5.0)
+		vel = push / mass if push != Vector3.ZERO else vel
 		knock_out()
+	elif state == LIMP: down_for = maxf(down_for, minf(state_t + 1.2, 8.0))
 	got_hit.emit(by)
 
 func feel(body: RigidBody3D, h: Hand, extra: float, mask := WORLD) -> Dictionary:
@@ -892,6 +956,12 @@ func feel(body: RigidBody3D, h: Hand, extra: float, mask := WORLD) -> Dictionary
 	return r
 
 func try_grab(h: Hand, body: RigidBody3D) -> void:
+	# a gun close to the open hand jumps into it
+	if not npc:
+		var best: Gun = null; var gap := 0.24
+		for g: Gun in get_tree().get_nodes_in_group("gun"):
+			if g.holder == null and g.near_hand(palm(h)) < gap: gap = g.near_hand(palm(h)); best = g
+		if best: best.take(self, h); return
 	var near := false
 	for x in h.sense.get_overlapping_bodies(): if not (x.get_rid() in self_rids): near = true
 	if not near: return
@@ -899,6 +969,9 @@ func try_grab(h: Hand, body: RigidBody3D) -> void:
 	if r.is_empty(): return
 	var o: Object = instance_from_id(r.collider_id)
 	if not (o is PhysicsBody3D) or o.is_in_group("no_grab"): return
+	if o is Gun:
+		if o.holder == null: o.take(self, h)
+		return
 	# a hand that lands just under an edge gets a moment to slip onto it
 	if not (o is RigidBody3D):
 		var top := lip(r.point, r.normal)
@@ -938,6 +1011,7 @@ func drop(h: Hand) -> void:
 
 func place(at: Vector3, yaw := 0.0) -> void:
 	for h in hands.values(): if h.mode == "hold": drop(h)
+	sore.clear()
 	var turn := Basis(Vector3.UP, yaw)
 	motor.global_position = at + Vector3.UP * R; motor.linear_velocity = Vector3.ZERO; motor.angular_velocity = Vector3.ZERO; motor.reset_physics_interpolation()
 	var lift: Vector3 = Vector3.UP * (R + pin - rest.Hips.y)
@@ -947,7 +1021,7 @@ func place(at: Vector3, yaw := 0.0) -> void:
 		b.linear_velocity = Vector3.ZERO; b.angular_velocity = Vector3.ZERO
 		b.reset_physics_interpolation()
 	facing = yaw; ground_y = at.y; tone = 1.0; pull = 0.0; over = false; tuck_ball(0.0, 9.0); jump_buf = 0.0; last_vel = Vector3.ZERO
-	hp = 100.0; hurt_t = 9.0; down_for = 1.4
+	shock = 0.0; hurt_t = 9.0; down_for = 1.4
 	set_state(STAND)
 
 # ---------------------------------------------------------------- drawing

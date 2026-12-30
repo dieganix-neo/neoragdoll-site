@@ -3,6 +3,8 @@ extends Node3D
 
 const INK := Color(0.13, 0.16, 0.22)
 var spawned: Array = []       # [body, start transform]
+var guns := {}
+var wrecker: RigidBody3D
 var mats := {}
 var shader: Shader
 
@@ -117,8 +119,11 @@ func build() -> void:
 	var white := Color(0.66, 0.73, 0.79); var teal := Color(0.24, 0.66, 0.74); var sun := Color(0.98, 0.72, 0.26)
 	var coral := Color(0.93, 0.42, 0.38); var slate := Color(0.42, 0.47, 0.56); var lilac := Color(0.60, 0.52, 0.86); var mint := Color(0.42, 0.78, 0.58)
 	fixed("box", Vector3(0, -0.5, 0), Vector3(44, 1, 44), white)
-	for w in [[Vector3(0, 1.5, 22.25), Vector3(45, 4, .5)], [Vector3(0, 1.5, -22.25), Vector3(45, 4, .5)], [Vector3(22.25, 1.5, 0), Vector3(.5, 4, 45)], [Vector3(-22.25, 1.5, 0), Vector3(.5, 4, 45)]]:
-		fixed("box", w[0], w[1], Color(0.62, 0.80, 0.86))
+	# no walls: past the striped edge there is only sky
+	for i in 88:
+		for e in [[Vector3(-21.75 + i * 0.5, 0.002, 21.8), 0], [Vector3(-21.75 + i * 0.5, 0.002, -21.8), 0], [Vector3(21.8, 0.002, -21.75 + i * 0.5), 1], [Vector3(-21.8, 0.002, -21.75 + i * 0.5), 1]]:
+			if i % 2 == 0: part(self, "box", Vector3(0.5, 0.012, 0.4) if e[1] == 0 else Vector3(0.4, 0.012, 0.5), mat(coral), e[0], Basis(), false)
+	guns_and_ball(slate, coral)
 
 	# --- things to drag
 	sign_at("DRAG AND CARRY", Vector3(-5, 2.1, -5.2))
@@ -224,15 +229,52 @@ func build() -> void:
 	for y in 7: loose("box", Vector3(3.5, 0.2 + y * 0.405, 9), Vector3(0.7 - y * 0.05, 0.4, 0.7 - y * 0.05), 5.0 - y * 0.5, Color.from_hsv(0.02 + y * 0.03, 0.55, 0.95))
 	for i in 6: loose("ball", Vector3(6.5 + i * 0.6, 0.25, 8.5 + (i % 2) * 0.7), Vector3(0.22, 0, 0), 1.5, [mint, sun, coral, teal, lilac, white][i], 0.8, Vector3.ZERO, 0.6)
 
+func guns_and_ball(slate: Color, coral: Color) -> void:
+	# --- the rack
+	sign_at("GUNS", Vector3(0, 1.75, -1.35))
+	fixed("box", Vector3(0, 0.29, -1.05), Vector3(2.5, 0.58, 0.56), slate, Vector3.ZERO, 0.9, 0.0)
+	for k in ["pistol", "shotgun", "rocket"]:
+		var g := Gun.make(k, self); add_child(g); guns[k] = g
+		g.home = Transform3D(Basis(Vector3.UP, PI / 2) * Basis(Vector3.BACK, PI / 2), Vector3({"pistol": -1.0, "shotgun": -0.6, "rocket": 0.55}[k], 0.63 if k != "rocket" else 0.66, -0.92)); g.transform = g.home
+	# --- the wrecking ball: 250 kg on a stiff arm, kept swinging by a small push
+	var at := Vector3(6.0, 6.2, 15.5)
+	for z in [-1.7, 1.7]:
+		for s in [-1, 1]: fixed("box", at + Vector3(s * 1.1, -3.1, z), Vector3(0.2, 6.5, 0.2), slate, Vector3(0, 0, s * 19.5), 0.9, 0.0)
+	var beam := fixed("can", at, Vector3(0.09, 3.8, 0), slate, Vector3(90, 0, 0), 0.9, 0.0)
+	var w := RigidBody3D.new(); w.mass = 250; w.collision_layer = 1 | 8; w.collision_mask = 1 | 4; w.can_sleep = false; w.angular_damp = 0.0; w.linear_damp = 0.0
+	part(w, "ball", Vector3(0.6, 0, 0), mat(Color(0.16, 0.18, 0.24), 0.0, 0.35), Vector3(0, -5.05, 0)); part(w, "can", Vector3(0.035, 4.6, 0), mat(coral), Vector3(0, -2.3, 0))
+	w.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; w.center_of_mass = Vector3(0, -5.05, 0); w.inertia = Vector3.ONE * 36.0
+	w.position = at; w.rotation.z = 0.80; add_child(w); watch(w); w.add_collision_exception_with(beam); wrecker = w
+	var hj := HingeJoint3D.new(); add_child(hj); hj.position = at; hj.node_a = hj.get_path_to(beam); hj.node_b = hj.get_path_to(w)
+	part(self, "box", Vector3(8.4, 0.012, 1.3), mat(Color(0.98, 0.80, 0.50)), Vector3(at.x, 0.002, at.z), Basis(), false)
+	sign_at("WRECKING BALL", Vector3(at.x, 6.75, at.z - 1.9), 180.0); sign_at("WRECKING BALL", Vector3(at.x, 6.75, at.z - 1.95))
+
+func _physics_process(_dt: float) -> void:
+	if wrecker:
+		# energy it should have at 46 degrees; people in the way take some, this gives it back slowly
+		var w := wrecker.angular_velocity.z
+		var up := 1.0 - cos(wrecker.rotation.z)
+		var e := 0.5 * (250.0 * 25.5 + 36.0) * w * w + 250.0 * 9.8 * 5.05 * up
+		if e < 250.0 * 9.8 * 5.05 * 0.305: wrecker.apply_torque(Vector3(0, 0, (signf(w) if absf(w) > 0.02 else 1.0) * 1500.0))
+	# what falls out of the map stays gone until the room is reset
+	if Engine.get_physics_frames() % 60 == 0:
+		for s in spawned:
+			if s[0].global_position.y < -25.0 and not s[0].freeze: s[0].freeze = true; s[0].visible = false
+		for g: Gun in guns.values(): if g.holder == null and g.global_position.y < -14.0: g.go_home()
+
 func ring() -> void:
 	# the sparring mat: only drawn, so nobody trips on its edge
 	var b := Node3D.new(); b.position = Vector3(-5.5, 0, 14.5); add_child(b)
 	part(b, "box", Vector3(9.4, 0.02, 8.4), mat(Color(0.93, 0.42, 0.38)), Vector3(0, 0.002, 0), Basis(), false)
 	part(b, "box", Vector3(8.8, 0.02, 7.8), mat(Color(0.86, 0.90, 0.93)), Vector3(0, 0.006, 0), Basis(), false)
-	sign_at("SPARRING", Vector3(-5.5, 2.6, 18.9), 180.0)
+	for x in [-1.3, 1.3]: fixed("box", Vector3(-5.5 + x, 1.2, 19.1), Vector3(0.1, 2.4, 0.1), Color(0.42, 0.47, 0.56), Vector3.ZERO, 0.9, 0.0)
+	fixed("box", Vector3(-5.5, 2.45, 19.1), Vector3(3.0, 0.6, 0.1), Color(0.86, 0.90, 0.93), Vector3.ZERO, 0.9, 0.0)
+	sign_at("SPARRING", Vector3(-5.5, 2.45, 19.04), 180.0)
 
 func reset() -> void:
 	for s in spawned:
 		var b: RigidBody3D = s[0]
+		if not b.visible: b.visible = true; b.freeze = false
 		b.transform = s[1]; b.linear_velocity = Vector3.ZERO; b.angular_velocity = Vector3.ZERO
 		b.reset_physics_interpolation()
+	for g in guns.values(): g.go_home()

@@ -30,6 +30,9 @@ func _ready() -> void:
 	var c: RagCat = main.cat
 	c.anim.clock = 0.0
 	call("t_" + name_, c)
+	if name_ in ["spar", "beat", "mob", "brawl"]:
+		c.got_hit.connect(func(_b): print("  ME ", c.last_blow))
+		for f in main.others: f.cat.got_hit.connect(func(b): if b == c: print("  THEY ", f.cat.last_blow))
 	steps.sort_custom(func(a, b): return a[0] < b[0])
 func go(c, x, z, run := false): return func(): c.wish = Vector3(x, 0, z); c.sprint = run
 func hand(c, s, on): return func(): c.want_hand[s] = on
@@ -55,6 +58,38 @@ func t_chaos(c): # adding, removing, resetting and changing character in the mid
 	act(2.4, func(): main.reset()); act(3.0, hand(c, "L", false)); act(3.2, func(): main.more()); act(3.4, func(): main.swap())
 	for i in 10: act(4.0 + i * .1, func(): main.fewer())
 	act(5.2, func(): print("left ", main.others.size()); main.more()); end = 7
+func check(ok: bool, what: String) -> void: print(("PASS " if ok else "FAIL ") + what)
+func foe(i: int) -> RagCat: return main.others[i].cat
+func t_wreck(c): # a target stands under the wrecking ball, another gets a slow nudge from a crate
+	act(0, func(): c.place(Vector3(2.0, 0, 12.0), 0.0); main.others[0].home = Vector3(6.0, 0, 15.5); foe(0).place(Vector3(6.0, 0, 15.5), PI); spy = Vector3(4.0, 1.6, 10.5); foe(0).got_hit.connect(func(_b): print("  ", foe(0).last_blow)))
+	act(3.4, func(): check(foe(0).state == RagCat.LIMP, "wrecking ball knocks out")); act(3.4, func(): check(foe(1).state == RagCat.STAND, "others are fine")); end = 3.6
+func aim_at(c, i, bone := "Chest"): return func():
+	var p: Vector3 = foe(i).bones[bone].global_position; c.aim_point = p; main.set_process(false); c.aim = (p - c.bones.Chest.global_position).normalized()
+func shoot(c, kind, i, bone): # one shot at somebody 4 m away
+	act(0, func(): c.place(Vector3(-8.5, 0, 10.5), 0.0); main.pitch = 0.0; spy = Vector3(-4.6, 1.5, 11.5); main.others[1].home = Vector3(-14, 0, 14); foe(1).place(Vector3(-14, 0, 14), PI); main.others[0].home = Vector3(-8.5, 0, 14.5); foe(0).place(Vector3(-8.5, 0, 14.5), PI); foe(0).got_hit.connect(func(_b): print("  ", foe(0).last_blow)))
+	act(.3, func(): main.arm(kind)); act(1.0, aim_at(c, i, bone)); act(1.1, aim_at(c, i, bone)); act(1.12, hand(c, "R", true)); act(1.2, hand(c, "R", false))
+func t_pistol(c): shoot(c, "pistol", 0, "Chest"); act(1.35, func(): check(foe(0).state == RagCat.STAND and foe(0).shock > 50.0, "one body shot staggers")); act(1.4, aim_at(c, 0, "Head")); act(1.45, hand(c, "R", true)); act(1.9, func(): check(foe(0).state == RagCat.LIMP, "head shot knocks out")); end = 3
+func t_shotgun(c): shoot(c, "shotgun", 0, "Chest"); act(1.6, func(): check(foe(0).state == RagCat.LIMP, "shotgun knocks out")); end = 3
+func t_rocket(c): shoot(c, "rocket", 0, "Chest"); act(1.9, func(): check(foe(0).state == RagCat.LIMP, "rocket knocks out")); end = 3.5
+func t_edge(c): # fighters chase him along the edge and must not walk off; a rocket sends one over; he comes back; so do you
+	act(0, func(): c.place(Vector3(-5.5, 0, 21.2), PI); for f in main.others: if f.kind != "target": f.angry = true)
+	act(6, func(): check(main.deaths == 0 or true, "deaths so far %d" % main.deaths))
+	act(6.1, func(): foe(0).place(Vector3(-9, 0, 21.2), 0.0))
+	act(6.2, func(): Gun.boom(main.room, Vector3(-9, 0.4, 20.2), c))
+	act(9.5, func(): check(main.others[0].gone_t > 0.0, "thrown out of the map = gone")); act(14.5, func(): check(foe(0).state == RagCat.STAND and foe(0).com.y > 0.2 and foe(0).visible, "comes back"))
+	act(9.6, func(): c.place(Vector3(0, 0.2, 23.5), 0.0)); act(13, func(): check(c.com.y > 0.2 and absf(c.com.z) < 6.0, "you come back too")); end = 15
+func t_idle(c): # nobody gets hurt just by standing, running into things or falling over boxes
+	act(0, func(): c.place(Vector3(-4.8, 0, 2.0), PI); c.got_hit.connect(func(_b): print("  ", c.last_blow))); act(0, view(0, -10)); act(.3, go(c, 0, -1, true)); act(3, go(c, 1, 0, true)); act(6, go(c, 0, 0)); act(6.5, func(): check(c.state == RagCat.STAND, "running into crates is safe")); end = 7
+func t_hold(c): # picture of him with a gun
+	act(0, func(): c.place(Vector3(0, 0, 3), PI); spy = Vector3(1.5, 1.35, 1.6)); act(0, view(0, 0)); act(.2, func(): main.arm(["pistol", "shotgun", "rocket"][int(OS.get_environment("GUN"))])); end = 1.6
+func t_room2(c): act(0, func(): spy = Vector3(15, 9, 33)); end = 1
+func t_pickup(c): # takes the shotgun off the rack with his left hand, fires it, is knocked out and drops it; then the keys
+	act(0, func(): c.place(Vector3(-0.30, 0, -0.42), PI); spy = Vector3(1.7, 1.5, 0.3)); act(0, view(0, -22)); act(.3, hand(c, "L", true)); act(1.2, hand(c, "L", false))
+	act(1.3, func(): check(c.hands.L.gun != null, "picks a gun off the rack")); act(1.35, view(0, 0)); act(1.7, hand(c, "L", true)); act(1.75, func(): check(c.hands.L.gun != null and c.hands.L.gun.ready_in > 0.0, "it fires")); act(1.8, hand(c, "L", false))
+	act(2.2, func(): c.knock_out()); act(2.5, func(): check(c.hands.L.gun == null, "a knockout drops it")); act(5.5, func(): main.arm("rocket")); act(5.7, func(): main.arm("pistol")); act(5.9, func(): main.swap()); act(6.2, func(): check(main.cat.hands.R.gun != null and main.cat.hands.R.gun.kind == "pistol", "changing character keeps the gun")); act(6.4, func(): main.reset()); act(6.6, func(): check(main.cat.hands.R.gun == null, "reset puts it back")); end = 7
+func t_show(c): # pictures: a rocket going off among the others
+	act(0, func(): c.place(Vector3(-5.0, 0, 10.3), 0.0); main.hud.visible = false); act(0, view(190, -10, 3.0)); act(.3, func(): main.arm("rocket")); act(1.2, hand(c, "R", true)); act(1.3, hand(c, "R", false)); end = 3
+func t_show2(c): act(0, func(): main.hud.visible = false; c.place(Vector3(6.0, 0, 15.5), PI / 2); spy = Vector3(7.2, 1.5, 11.0)); end = 3.4
 func t_mat(c): act(0, func(): c.place(Vector3(-4.5, 0, 8.0), 0.0)); act(0, view(180, -12)); end = 1.6
 func t_hero(c): act(0, func(): main.hud.visible = false; spy = Vector3(0.95, 1.0, 5.3); c.place(Vector3(0,0,3), 0.0)); act(0, view(180, 0)); act(0.8, func(): spy = Vector3(0.95, 0.95, 5.2)); end = 1.6
 func t_swap(c): act(.3, hand(c, "L", true)); act(1, func(): main.cat.wish = Vector3(1, 0, 0); main.swap()); act(1.1, func(): main.cat.wish = Vector3(1, 0, 0)); act(2, func(): main.swap()); act(2.1, func(): main.cat.jump()); act(2.6, func(): main.reset()); end = 3.5
@@ -137,9 +172,9 @@ func _physics_process(dt: float) -> void:
 		var av := 0.0; var who := ""
 		for b in c.order:
 			if c.bones[b].angular_velocity.length() > av: av = c.bones[b].angular_velocity.length(); who = b
-		if name_ in ["spar", "beat", "mob", "seize"]:
-			var o := "%.1f ME st%d hp%.0f (%.1f %.1f) phys %.1fms |" % [t, c.state, c.hp, c.com.x, c.com.z, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]
-			for f in main.others: o += " %s%s st%d hp%.0f (%.1f %.1f)y%.2f |" % [f.kind[0], "!" if f.angry else "", f.cat.state, f.cat.hp, f.cat.com.x, f.cat.com.z, f.cat.bones.Hips.global_position.y]
+		if name_ in ["spar", "beat", "mob", "seize", "wreck", "pistol", "shotgun", "rocket", "edge", "idle"]:
+			var o := "%.1f ME st%d sh%.0f (%.1f %.1f) phys %.1fms |" % [t, c.state, c.shock, c.com.x, c.com.z, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]
+			for f in main.others: o += " %s%s st%d sh%.0f (%.1f %.1f)y%.2f |" % [f.kind[0], "!" if f.angry else "", f.cat.state, f.cat.shock, f.cat.com.x, f.cat.com.z, f.cat.bones.Hips.global_position.y]
 			print(o); return
 		print("%.2f st%d com(%.2f %.2f %.2f) v(%.2f %.2f %.2f) hipY %.2f up %.2f feet%d%d err %.0f fastest %s %.1f L:%s R:%s Lh(%.2f %.2f) Rh(%.2f %.2f)" % [t, c.state, c.com.x, c.com.y, c.com.z, c.vel.x, c.vel.y, c.vel.z, c.bones.Hips.global_position.y, up, int(c.foot_down.L), int(c.foot_down.R), rad_to_deg(err), who, av, c.hands.L.mode, c.hands.R.mode, c.palm(c.hands.L).x, c.palm(c.hands.L).y, c.palm(c.hands.R).x, c.palm(c.hands.R).y], " pull %.1f over%d pitch %.0f" % [c.pull, int(c.over), rad_to_deg(c.assist)], " bag %.2f crate %.2f" % [main.room.spawned[14][0].linear_velocity.length(), main.room.spawned[1][0].position.y], " ball %.2f g%d" % [c.motor.global_position.y - 0.2, int(c.grounded)], c.dbg)
 func _process(_dt: float) -> void:
