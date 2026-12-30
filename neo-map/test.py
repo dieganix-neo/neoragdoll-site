@@ -405,6 +405,23 @@ def closely(rc):
     check(deep[0] == 200 and b'lapis_block' in deep[2] and b'lapis_block' not in near[2], f'dark caves are in their own pieces, {len(deep[2])} bytes against {len(near[2])}')
 
 
+def crowd(rc):
+    """Hundreds of mobs that come and go while someone looks: the list must follow and the game must go on."""
+    line = Line()
+    everyone = set()
+    for _ in range(3):
+        for i in range(300):
+            rc(f'summon armor_stand {i % 20} -60 {i // 20} {{Tags:["crowd"]}}')
+        time.sleep(.3)
+        rc('kill @e[tag=crowd]')
+        time.sleep(1.5)
+    for _, m in line.heard:
+        everyone |= {row[0] for row in m.get('mobs', []) if row[1] == 'armor_stand'}
+        everyone -= set(m.get('gone', []))
+    check(any(row[1] == 'armor_stand' for _, m in line.heard for row in m.get('mobs', [])) and not everyone, f'a crowd comes and goes, {len(everyone)} left behind')
+    line.r.close()
+
+
 def run(rc):
     status, headers, data = ask('/info?dim=overworld')
     info = json.loads(data)
@@ -446,6 +463,7 @@ def run(rc):
     check(ask('/near/overworld/5000.5000.bin')[0] == 404, 'nothing where nobody has been')
     watch(rc, ann)
     closely(rc)
+    crowd(rc)
     ann.leave()
     check(view.until(lambda m: not m['players']), 'a player who leaves is gone')
     return view
@@ -466,5 +484,5 @@ try:
 finally:
     stop(server, rc)
 log = (FOLDER / 'test.log').read_text()
-check('piece of the map could not be made' not in log, 'no errors in the log')
+check('piece of the map could not be made' not in log and 'live map skipped a look' not in log, 'no errors in the log')
 sys.exit(1 if check.failed else 0)
