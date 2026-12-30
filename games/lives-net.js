@@ -1,8 +1,8 @@
 // What goes over the line in Nine Lives. The host's world is the real one: 14 times a second it sends where everything
 // is (snapshot) and what happened. A guest moves its own cat, tells the host where it is and what it shot, and asks
 // for everything else (act in lives-sim.js). The rooms server allows 1,500 letters a message and 40 messages a second.
-import { ZOMBIES, BUILDS, GIFTS, GUNS, PERKS, S, WIDE } from './lives-rules.js?v=20261230031525';
-import { aimFor, newCat, healthOf } from './lives-sim.js?v=20261230031525';
+import { ZOMBIES, BUILDS, GIFTS, GUNS, PERKS, S, WIDE } from './lives-rules.js?v=20261230032022';
+import { aimFor, newCat, healthOf } from './lives-sim.js?v=20261230032022';
 
 export const GAP = 1 / 14, KINDS = Object.keys(ZOMBIES), BUILT = Object.keys(BUILDS), GOT = Object.keys(GIFTS), GUN = Object.keys(GUNS), PERK = Object.keys(PERKS), MOST = 1380;
 // Numbers as letters: 91 signs that JSON writes as one letter each

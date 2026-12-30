@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#050706">
+<title>Marrow Lane · All Apps · NEO</title>
+<meta name="description" content="A horror game that looks like 1997. You fall asleep on the last train and wake up in a London tube station that is not on the map. Find a light, get the power back, and don't run.">
+<link rel="canonical" href="https://neoragdoll.co.uk/tools/marrow-lane">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="Marrow Lane · All Apps · NEO">
+<meta property="og:description" content="A horror game that looks like 1997, in a London tube station that is not on the map.">
+<meta property="og:url" content="https://neoragdoll.co.uk/tools/marrow-lane">
+<meta property="og:image" content="https://neoragdoll.co.uk/marrow-lane/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20261230032022">
+<link rel="stylesheet" href="/marrow-lane/style.css?v=20261230032022">
+<script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
+</head>
+<body>
+<canvas id="view" aria-label="The station, seen through your eyes"></canvas>
+<div id="slits" hidden aria-hidden="true"></div>
+<div id="lines" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <p id="goal" role="status"></p>
+  <div id="cell" aria-label="Torch battery"><i></i><span></span></div>
+  <i id="dot" aria-hidden="true"></i>
+  <p id="prompt"></p>
+</div>
+<p id="caption" role="status"></p>
+<p id="saved" hidden>Saved</p>
+<div id="touch" hidden>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button id="tUse">Use</button><button id="tTorch">Torch</button><button id="tRun" aria-pressed="false">Run</button><button id="tDuck" aria-pressed="false">Crouch</button>
+  <button id="tPause" aria-label="Pause"><i></i><i></i></button>
+</div>
+<div id="sheet" class="boot"><div class="card"><h1>MARROW LANE</h1><p>Loading</p><div class="bar"><i></i></div></div></div>
+<script type="module" src="/marrow-lane/main.js?v=20261230032022"></script>
+</body>
+</html>

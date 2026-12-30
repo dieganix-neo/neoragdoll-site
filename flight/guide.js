@@ -1,6 +1,6 @@
 // The landing guide: draws a way through the sky from where you are to the runway, and says one thing to do at a time.
 // It can also fly that way by itself ("Show me"). No page here, so the tests can land every plane with it.
-import { along } from '/flight/ports.js?v=20261230031525';
+import { along } from '/flight/ports.js?v=20261230032022';
 const D = Math.PI / 180, TAU = Math.PI * 2, G = 9.81, KNOT = 1.9438, FOOT = 3.2808, STEP = 40;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mod = v => { v = (v % TAU + TAU) % TAU; return v > TAU - 1e-3 ? 0 : v; }, turn = v => mod(v + Math.PI + 2e-3) - Math.PI - 2e-3;
 /** Metres past the near end where the wheels should touch. */

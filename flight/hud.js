@@ -1,5 +1,5 @@
 // The instruments, the map and the arrows, drawn on one canvas over the view.
-import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261230031525';
+import { angles, limits, KNOT, FOOT, unrotate, rotate } from '/flight/physics.js?v=20261230032022';
 const FONT = n => n <= 8 ? '400 10px "B612 Mono", monospace' : `600 ${n}px Barlow, sans-serif`, NUM = n => `400 ${n}px "B612 Mono", monospace`, W = '#f3f5f7', DIM = '#b4bec8', RED = '#ff4b4f', GOLD = '#ffc44d', GREEN = '#5ee08a', PANE = '#0c1116b8', D = Math.PI / 180, TAU = Math.PI * 2;
 const pad = (n, k) => String(n).padStart(k, '0');
 export class Hud {

@@ -1,6 +1,6 @@
 // Two cats on one screen: who plays with what. A player is a controller, a side of the keyboard, or a set of
 // buttons on the screen. Everybody joins by pressing a button.
-import { hands as controllers, shake } from '/gamepad.js?v=20261230031525';
+import { hands as controllers, shake } from '/gamepad.js?v=20261230032022';
 
 const LEFT = { KeyA: 'left', KeyD: 'right', KeyS: 'down', KeyW: 'go', Space: 'go', KeyF: 'hit', KeyG: 'shoot', ShiftLeft: 'dash', KeyH: 'dash' };
 const RIGHT = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'go', KeyK: 'hit', KeyL: 'shoot', ShiftRight: 'dash', Semicolon: 'dash' };
