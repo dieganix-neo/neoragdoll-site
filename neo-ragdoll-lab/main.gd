@@ -1,0 +1,198 @@
+extends Node3D
+var room: LabRoom
+var cat: RagCat
+var cam := Camera3D.new()
+var yaw := PI; var pitch := -0.18; var dist := 3.4; var want_dist := 3.4
+var focus := Vector3(0, 0.9, 3)
+var hud: LabHud
+var sounds: LabSounds
+var played := true
+var test: Node
+var others: Array[Fighter] = []
+var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
+var slow := false
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	played = args.is_empty()
+	light()
+	if OS.get_name() == "macOS": fit(); get_window().size_changed.connect(fit)
+	room = LabRoom.new(); add_child(room)
+	var who := "doll"
+	for a in args: if a.begins_with("who="): who = a.substr(4)
+	spawn(who, Vector3(0, 0, 3), PI)
+	crowd()
+	add_child(cam); cam.fov = 65; cam.near = 0.05; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	sounds = LabSounds.new(); add_child(sounds); cat.thud.connect(sounds.play)
+	for f in others: f.cat.thud.connect(sounds.play)
+	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build()
+	hud.say("Turn around for the sparring mat"); hud.tip_t = 5.0
+	if played: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		test = load("res://dev/test.gd").new(); test.main = self; add_child(test)
+
+func spawn(who: String, at: Vector3, face: float) -> void:
+	var old := cat
+	cat = RagCat.new(); cat.model = who; add_child(cat); cat.setup(at, face)
+	if sounds: cat.thud.connect(sounds.play)
+	if old:
+		cat.muscle = old.muscle; cat.balance = old.balance; cat.punch_power = old.punch_power
+		for h in old.hands.values(): if h.mode == "hold": old.drop(h)
+		old.queue_free()
+
+const RING := Vector3(-5.5, 0, 14.5)
+const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
+func crowd() -> void:
+	for e in [["target", -3.0, -2.2], ["target", -3.0, 0.4], ["fighter", 0.0, 2.0], ["fighter", 2.6, 0.6], ["bully", -1.4, 3.2]]:
+		add_other(e[0], RING + Vector3(e[1], 0, e[2]), PI)
+
+func add_other(kind: String, at: Vector3, face: float) -> Fighter:
+	var c := RagCat.new(); c.npc = true; c.tint = PAINT[kind]; add_child(c); c.setup(at, face); c.punch_power = 0.8
+	var f := Fighter.new(); f.cat = c; f.main = self; f.kind = kind; f.home = at; f.home_yaw = face; c.add_child(f); f.setup()
+	others.append(f)
+	if sounds: c.thud.connect(sounds.play)
+	return f
+
+const MOST := 8
+func more() -> void:
+	if others.size() >= MOST: hud.say("That's the most the room can take"); return
+	var at := cat.motor.global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -3.0)
+	at = Vector3(clampf(at.x, -20.5, 20.5), 0, clampf(at.z, -20.5, 20.5))
+	# find clear floor from above
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at + Vector3.DOWN, 1))
+	if not hit.is_empty(): at.y = hit.position.y + 0.02
+	add_other("fighter", at, yaw).angry = true
+	hud.say("Another fighter")
+
+func fewer() -> void:
+	if others.is_empty(): return
+	var f: Fighter = others.pop_back()
+	for h in cat.hands.values(): if h.mode == "hold" and h.body in f.cat.bones.values(): cat.drop(h)
+	f.cat.queue_free()
+
+func swap() -> void:
+	var who := "neo" if cat.model == "doll" else "doll"
+	spawn(who, cat.motor.global_position + Vector3.DOWN * (RagCat.R - 0.02), cat.facing)
+	hud.say("Neo" if who == "neo" else "White character")
+
+func light() -> void:
+	var env := WorldEnvironment.new(); var e := Environment.new()
+	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.30, 0.62, 0.80); sm.sky_horizon_color = Color(0.74, 0.90, 0.95)
+	sm.ground_bottom_color = Color(0.5, 0.66, 0.72); sm.ground_horizon_color = Color(0.74, 0.90, 0.95); sm.sun_angle_max = 1.0
+	sky.sky_material = sm; e.sky = sky; e.background_mode = Environment.BG_SKY
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 0.6
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 1.4
+	e.ssao_enabled = true; e.ssao_radius = 0.6; e.ssao_intensity = 1.6
+	env.environment = e; add_child(env)
+	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.95; s.light_color = Color(1, 0.96, 0.9)
+	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; s.shadow_blur = 1.4; s.light_angular_distance = 0.6
+	add_child(s)
+
+func look() -> Vector3:
+	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not played: return
+	var caught := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if ev is InputEventMouseMotion and caught:
+		yaw = wrapf(yaw - ev.relative.x * 0.0024 * hud.sens, -PI, PI); pitch = clampf(pitch - ev.relative.y * 0.0024 * hud.sens, -1.40, 1.35)
+	elif ev is InputEventMouseButton:
+		if not caught:
+			if ev.pressed and not hud.panel.visible: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		match ev.button_index:
+			MOUSE_BUTTON_LEFT: cat.want_hand.L = ev.pressed
+			MOUSE_BUTTON_RIGHT: cat.want_hand.R = ev.pressed
+			MOUSE_BUTTON_WHEEL_UP: want_dist = maxf(1.6, want_dist * 0.9)
+			MOUSE_BUTTON_WHEEL_DOWN: want_dist = minf(9.0, want_dist * 1.1)
+	# two fingers or a pinch on a trackpad: camera distance
+	elif ev is InputEventPanGesture: want_dist = clampf(want_dist * (1.0 + ev.delta.y * 0.02), 1.6, 9.0)
+	elif ev is InputEventMagnifyGesture: want_dist = clampf(want_dist / maxf(ev.factor, 0.5), 1.6, 9.0)
+	# Q and E do the same as the two buttons: a trackpad can't hold both down at once
+	elif ev is InputEventKey and ev.physical_keycode in [KEY_Q, KEY_E] and not ev.echo:
+		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): cat.want_hand["L" if ev.physical_keycode == KEY_Q else "R"] = ev.pressed
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.meta_pressed:
+		# Command shortcuts belong to the Mac, not to the game
+		if ev.physical_keycode == KEY_F: full_screen()
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		match ev.physical_keycode:
+			KEY_SPACE: cat.jump()
+			KEY_C: swap()
+			KEY_N: more()
+			KEY_B: fewer()
+			KEY_T: rigs = (rigs + 1) % 3; hud.say(["Just the ragdoll", "Animation rig shown inside the ragdoll", "Animation rig shown beside the ragdoll"][rigs])
+			KEY_R: reset()
+			KEY_F: cat.knock_out()
+			KEY_G: set_slow(not slow)
+			KEY_TAB: hud.toggle()
+			KEY_F11: full_screen()
+			KEY_ESCAPE: hud.toggle()
+	elif ev is InputEventJoypadButton and ev.pressed:
+		match ev.button_index:
+			JOY_BUTTON_A: cat.jump()
+			JOY_BUTTON_Y: rigs = (rigs + 1) % 3
+			JOY_BUTTON_B: cat.knock_out()
+			JOY_BUTTON_BACK: reset()
+			JOY_BUTTON_X: swap()
+
+func full_screen() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+# a Retina screen has up to four times the dots: draw the room at about 1440 lines and the text at full sharpness
+func fit() -> void:
+	get_viewport().scaling_3d_scale = clampf(1440.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+
+var pad := {"L": false, "R": false}
+func controls(dt: float) -> void:
+	var v := Vector2.ZERO
+	if not hud.panel.visible:
+		v = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
+	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if st.length() > 0.2: v = st
+	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if rs.length() > 0.15:
+		yaw -= rs.x * 3.0 * dt; pitch = clampf(pitch - rs.y * 2.2 * dt, -1.40, 1.35)
+	for h in [["L", JOY_AXIS_TRIGGER_LEFT], ["R", JOY_AXIS_TRIGGER_RIGHT]]:
+		var on := Input.get_joy_axis(0, h[1]) > 0.4
+		if on != pad[h[0]]: pad[h[0]] = on; cat.want_hand[h[0]] = on
+	v = v.limit_length(1.0)
+	cat.sprint = Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+	if v == st and v != Vector2.ZERO:
+		# half stick walks, a full push runs
+		var fast := lerpf(0.0, RagCat.WALK, clampf(v.length() / 0.55, 0, 1)) + (RagCat.RUN - RagCat.WALK) * smoothstep(0.65, 0.95, v.length())
+		cat.sprint = true; v = v.normalized() * fast / RagCat.RUN
+	cat.wish = Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
+	cat.want_jump = not hud.panel.visible and (Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
+
+func set_slow(on: bool) -> void:
+	slow = on; Engine.time_scale = 0.25 if on else 1.0
+	hud.say("Slow motion on" if on else "Slow motion off")
+
+func reset() -> void:
+	room.reset(); cat.place(Vector3(0, 0, 3), PI); yaw = 0.0
+	for f in others: f.go_home()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cat:
+		cat.want_hand.L = false; cat.want_hand.R = false
+
+func _process(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.01)
+	if played: controls(real)
+	cat.aim = look()
+	if cat.com.y < -12: cat.place(Vector3(0, 0, 3), PI)
+	cat.ghost.visible = rigs > 0
+	cat.ghost_shift = Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0) if rigs == 2 else Vector3.ZERO
+	var at: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin + Vector3.UP * 0.32
+	focus = focus.lerp(at, 1 - exp(-dt * 14))
+	dist = lerpf(dist, want_dist, 1 - exp(-real * 10))
+	var dir := look()
+	var side := Basis(Vector3.UP, yaw) * Vector3.RIGHT * 0.32
+	var from := focus + side * 0.0
+	var to := from - dir * dist + side
+	var qy := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.16; qy.shape = sp
+	qy.transform.origin = from; qy.motion = to - from; qy.collision_mask = 16
+	var hit := get_world_3d().direct_space_state.cast_motion(qy)
+	cam.global_position = from + (to - from) * (hit[0] if hit.size() > 0 else 1.0)
+	cam.global_basis = Basis.from_euler(Vector3(pitch, yaw, 0))
