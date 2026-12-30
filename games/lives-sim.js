@@ -1,7 +1,7 @@
 // The world of Nine Lives: cats, zombies, bullets and everything that was built. It runs in steps, draws nothing
 // and says what happened in `events`, so it is the same alone, with two at one screen, online, and in the tests.
 // Online, the host's world is the real one. A guest runs only its own cat (drive, fight) and copies the rest (lives-net.js).
-import { S, WIDE, HIGH, INSIDE, GATES, at, GUNS, gunAt, gunPrice, BUILDS, buildAt, buildPrice, PERKS, perkPrice, lifePrice, ZOMBIES, waveOf, toughness, fierceness, MOST_AT_ONCE, GIFTS, TOP_GUN, TOP_BUILD, TOP_PERK, TOP_LIVES, TOP_BUILDS } from './lives-rules.js?v=20261230031043';
+import { S, WIDE, HIGH, INSIDE, GATES, at, GUNS, gunAt, gunPrice, BUILDS, buildAt, buildPrice, PERKS, perkPrice, lifePrice, ZOMBIES, waveOf, toughness, fierceness, MOST_AT_ONCE, GIFTS, TOP_GUN, TOP_BUILD, TOP_PERK, TOP_LIVES, TOP_BUILDS } from './lives-rules.js?v=20261230031525';
 
 export const STEP = 1 / 60;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by), turnOf = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));

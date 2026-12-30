@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slide, stuck, field, opens, around, LEVELS, emptyWell, fullRows, fits, turned, cellsOf, PIECES, groundRow, GROUND, WIDE } from './logic.js';
-import { makeRoom, waves, deal, strengthOf, CARDS, KINDS, BOSSES, JUMP } from './tower-rules.js';
+import { makeRoom, roomOf, waves, deal, strengthOf, CARDS, KINDS, BOSSES, JUMP } from './tower-rules.js';
 import { SONGS, hz, meow, RATE } from './tower-meow.js';
 import { BOARDS, refuse, better, shown } from './rules.js';
+import * as lives from './lives-sim.js';
+import * as wire from './lives-net.js';
+import { ZOMBIES, GATES } from './lives-rules.js';
 
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const line = (...v) => v.flatMap((n, x) => n ? [{ x, y: 0, v: n }] : []);
@@ -67,7 +70,7 @@ test('scores: impossible ones are refused, times go the other way', () => {
   assert.ok(refuse('mines-easy', 200, 40000) === undefined && refuse('mines-easy', 200, 5000));
   assert.ok(better('mines-easy', 90, 100) && better('snake', 11, 10));
   assert.equal(shown('mines-easy', 123), '12.3s');
-  assert.equal(Object.keys(BOARDS).length, 11);
+  assert.equal(Object.keys(BOARDS).length, 14);
 });
 
 test('Caped Cat: every plank can be reached, spikes can be jumped, and the way to the stairs is open', () => {
@@ -94,4 +97,28 @@ test('Caped Cat: every bar of every song is full, and the meows are in tune', ()
     const f = hz(note), m = meow(f, .6, { wobble: 0 }), from = Math.floor(m.length * .35), n = 6000, power = q => { let a = 0, b = 0; for (let i = 0; i < n; i++) { a += m[from + i] * Math.cos(6.28319 * q * i / RATE); b += m[from + i] * Math.sin(6.28319 * q * i / RATE); } return Math.hypot(a, b); };
     assert.ok(power(f) > power(f * 1.03) * 2 && power(f) > power(f * .97) * 2, note);
   }
+});
+test('Caped Cat with two: more monsters, the same rules, and the friend gets the same room', () => {
+  for (let floor = 1; floor < 41; floor++) {
+    const one = waves(floor, seeded(floor)).flat(), two = waves(floor, seeded(floor), 2).flat(); if (floor % 5) assert.ok(two.length > one.length && two.length <= 23, `floor ${floor}`); else assert.deepEqual(two, one);
+    const room = makeRoom(floor, seeded(floor)), sent = JSON.stringify({ rows: room.rows, start: room.start, door: room.door, boss: room.boss, torches: room.torches.map(t => [t.x, t.y]) }), there = roomOf(JSON.parse(sent));
+    for (let y = -1; y <= room.h; y++) for (let x = -1; x <= room.w; x++) assert.equal(there.at(x, y), room.at(x, y));
+    assert.deepEqual([there.w, there.h, there.start, there.door, there.ground], [room.w, room.h, room.start, room.door, room.ground]);
+  }
+});
+
+test('Nine Lives: every gate leads to the fountain, and a bot gets through the first waves', () => {
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, cat = lives.newCat(1), w = lives.makeWorld([cat], { rnd }), field = lives.charted(w);
+  for (const g of GATES) { const x = Math.min(47, Math.max(0, g.x + (g.w >> 1))), y = Math.min(33, Math.max(0, g.y + (g.h >> 1))); assert.ok(field[y * 48 + x] < 9999, `gate ${g.x},${g.y}`); }
+  while (w.wave < 4 && !w.over && w.time < 600) { if (w.phase === 'break' && !cat.ready) { lives.botShop(w, cat); lives.act(w, cat, ['ready', 1]); } lives.step(w, { 1: lives.bot(w, cat) }); w.events.length = 0; }
+  assert.equal(w.wave, 4); const back = lives.unpack(JSON.parse(JSON.stringify(lives.pack(w)))); assert.ok(back);
+});
+
+test('Nine Lives online: a full park fits in a message, and arrives where it was', () => {
+  const cats = [1, 2, 3, 4].map(i => lives.newCat(i, i % 2 ? 'neo' : 'creed', { name: 'WWWWWWWWWWWW' })), w = lives.makeWorld(cats), kinds = Object.keys(ZOMBIES); w.wave = 50;
+  for (let i = 0; i < 75; i++) lives.spawn(w, kinds[i % kinds.length], 40 + i * 9, 80 + i * 5);
+  for (let i = 0; i < 34; i++) lives.addBuild(w, 'sentry', 3 + i, 28, 1, 4);
+  for (const m of [wire.snapshot(w), wire.sheet(w), wire.plan(w), ...wire.letters(w, w.events)].flat()) assert.ok(JSON.stringify(m).length < 1450, `${m.k}: ${JSON.stringify(m).length}`);
+  const far = lives.makeWorld([lives.newCat(2, 'creed')]); wire.readSheet(far, JSON.parse(JSON.stringify(wire.sheet(w))), 2); wire.readPlan(far, wire.plan(w)); wire.readSnapshot(far, JSON.parse(JSON.stringify([wire.snapshot(w)].flat()[0])), 2);
+  assert.equal(far.cats.length, 4); assert.equal(far.builds.length, 34); assert.ok(far.zombies.length > 40);
 });

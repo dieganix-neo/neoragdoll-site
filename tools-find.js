@@ -6,6 +6,7 @@
   const APPS = {
     'chess-open': ['chess', 'puzzles review trainer coach stockfish board game'],
     'tower-open': ['caped-cat', 'game caped cat dungeon sword bow zombies boss'],
+    'lives-open': ['nine-lives', 'game zombie zombies survival waves sentry guns co-op coop online two players neo creed cat'],
     'typetest-open': ['typing-test', 'wpm speed monkeytype keyboard'],
     'notes-open': ['notes', 'write text notepad list places coordinates minecraft'],
     'worldmap-open': ['world-map', 'minecraft server chat 3d players mobs'],

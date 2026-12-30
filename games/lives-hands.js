@@ -1,7 +1,7 @@
 // The hands of Nine Lives: turns keys, the mouse, fingers and controllers into what one cat does.
 // Alone or online one player may use anything ('any', whatever was touched last). At one screen everybody has their own:
 // 'mouse' (WASD and the mouse), 'wasd', 'arrows' (these aim by themselves), 'pad:0' (a controller) or 'touch' (half the screen).
-import { pad as last, hands as pads, shake as rumble, say as named } from '/gamepad.js?v=20261230031043';
+import { pad as last, hands as pads, shake as rumble, say as named } from '/gamepad.js?v=20261230031525';
 
 const KEYS = {
   wasd: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], dash: ['Space', 'ShiftLeft'], use: ['KeyE'], swap: ['KeyQ'], reload: ['KeyR'], shop: ['KeyF'], ready: ['KeyG'], sell: ['KeyX'] },

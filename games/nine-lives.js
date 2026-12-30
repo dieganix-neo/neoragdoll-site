@@ -2,16 +2,16 @@
 // This file draws the world and ties the rest together: lives-rules.js (numbers and the park), lives-sim.js (what happens),
 // lives-net.js (what goes over the line), lives-hands.js (keys, fingers, controllers), lives-menu.js (menus and the shop),
 // lives-art.js (pictures) and lives-sound.js. Neo and Creed are the ones of Caped Cat (tower-art.js, tower-cape.js).
-import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261230031043';
-import * as T from '/games/tower-art.js?v=20261230031043';
-import { makeCape } from '/games/tower-cape.js?v=20261230031043';
-import * as A from '/games/lives-art.js?v=20261230031043';
-import { S, WIDE, HIGH, PROPS, LAMPS, GUNS, gunAt, BUILDS, buildAt, ZOMBIES, bossOf, GIFTS } from '/games/lives-rules.js?v=20261230031043';
-import * as sim from '/games/lives-sim.js?v=20261230031043';
-import * as wire from '/games/lives-net.js?v=20261230031043';
-import { sound } from '/games/lives-sound.js?v=20261230031043';
-import { hands } from '/games/lives-hands.js?v=20261230031043';
-import { menus } from '/games/lives-menu.js?v=20261230031043';
+import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261230031525';
+import * as T from '/games/tower-art.js?v=20261230031525';
+import { makeCape } from '/games/tower-cape.js?v=20261230031525';
+import * as A from '/games/lives-art.js?v=20261230031525';
+import { S, WIDE, HIGH, PROPS, LAMPS, GUNS, gunAt, BUILDS, buildAt, ZOMBIES, bossOf, GIFTS } from '/games/lives-rules.js?v=20261230031525';
+import * as sim from '/games/lives-sim.js?v=20261230031525';
+import * as wire from '/games/lives-net.js?v=20261230031525';
+import { sound } from '/games/lives-sound.js?v=20261230031525';
+import { hands } from '/games/lives-hands.js?v=20261230031525';
+import { menus } from '/games/lives-menu.js?v=20261230031525';
 
 const { STEP } = sim, rand = (a, b) => a + Math.random() * (b - a), sign = v => v < 0 ? -1 : 1, near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
 const KEY = 'neo-nine-lives', CAPES = ['red', 'teal', 'gold', 'purple'];
@@ -69,7 +69,7 @@ export default host => {
   const burst = (x, y, z, colours, n, power, size = 2, up = 60) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(.2, 1) * power; bit(x, y, z, Math.cos(a) * v, Math.sin(a) * v * .7, rand(.2, 1) * up, colours[i % colours.length], rand(.25, .65), i % 3 ? size : size + 1); } };
   const say = (x, y, s, k = INK, big = false) => { if (words.length < 60) words.push({ x: x + (big ? 0 : rand(-5, 5)), y, s: String(s), k, t: 0, big, vx: String(s).length < 5 ? rand(-14, 14) : 0 }); };
   // many small hits on one zombie add up to one number
-  const count = (x, y, n, k, big) => { const q = words.find(o => o.n && o.t < .4 && o.born > time - .5 && Math.abs(o.ax - x) < 16 && Math.abs(o.ay - y) < 16); if (q) { q.n += n; q.s = String(q.n); q.t = Math.min(q.t, .16); if (big) { q.big = true; q.k = k; } } else if (words.length < 60) words.push({ x: x + rand(-4, 4), y, ax: x, ay: y, n, born: time, s: String(n), k, t: 0, big, vx: rand(-14, 14) }); };
+  const count = (x, y, n, k, big) => { const q = words.find(o => o.n && o.t < .4 && o.born > time - 1.1 && Math.abs(o.ax - x) < 24 && Math.abs(o.ay - y) < 24); if (q) { q.n += n; q.s = String(q.n); q.t = Math.min(q.t, .12); if (big) { q.big = true; q.k = k; } } else if (words.length < 60) words.push({ x: x + rand(-4, 4), y, ax: x, ay: y, n, born: time, s: String(n), k, t: 0, big, vx: rand(-14, 14) }); };
   const ring = (x, y, r, k, life = .3) => rings.push({ x, y, r, k, t: 0, life });
   const light = (x, y, r, life = .08) => { if (flashes.length < 30) flashes.push({ x, y, r, t: 0, life }); };
   const buzz = (id, strong, ms) => { const p = players.find(q => q.id === id); if (p) input.shake(p, strong, ms); };
@@ -88,7 +88,7 @@ export default host => {
     boom(x, y, r, bad) { stain(x, y, ['#1a1a24', '#24283a'], 30, r * .8); light(x, y, r * 2.4, .22); if (!seen(x, y, r + 40)) return; ring(x, y - 4, r, bad ? '#ff7a80' : '#fff2a8', .3); ring(x, y - 4, r * .6, '#ffffff', .2); burst(x, y, 6, ['#ffffff', '#ffd84d', '#ff9a3d', '#5a5f75'], 26, r * 4.2, 3, 90); jolt(r > 40 ? .55 : .35); snd.play(r > 40 ? 'blast' : 'boom', pan(x), .8); },
     stomp(x, y, r) { ring(x, y, r, '#d9e4ff', .35); ring(x, y, r * .6, '#ffffff', .25); burst(x, y, 1, ['#b8bdd0', '#8088a6'], 20, 130, 3, 40); jolt(.6); snd.play('stomp', pan(x)); },
     roar(x) { snd.play('roar', pan(x)); jolt(.3); }, boss(kind) { banner = { big: ZOMBIES[kind].name, small: 'is coming', t: 0, red: true }; snd.play('roar'); snd.music('boss', 0); snd.heat(1); if (kind === 'vacuum') snd.hum(true); },
-    hurt(id, damage) { const c = cat(id); if (!c) return; say(c.x, c.y - 24, '-' + damage, '#ff5a66', true); burst(c.x, c.y, 10, ['#fdf4e6', '#ff3346'], 9, 90); snd.play('hurt', pan(c.x)); snd.meow('ow'); if (players.some(p => p.id === id)) { flash = .2; flashFor = '#ff3346'; jolt(.5); buzz(id, .8, 160); c.hurt = .25; } },
+    hurt(id, damage) { const c = cat(id); if (!c) return; say(c.x, c.y - 24, '-' + damage, '#ff5a66', true); burst(c.x, c.y, 10, ['#fdf4e6', '#ff3346'], 9, 90); snd.play('hurt', pan(c.x)); snd.meow('ow'); if (players.some(p => p.id === id)) { flash = players.length > 1 ? .06 : .1; flashFor = '#ff3346'; jolt(.5); buzz(id, .8, 160); c.hurt = .25; } },
     down(id) { const c = cat(id); if (!c) return; snd.meow('sad'); jolt(.7); const p = players.find(q => q.id === id); if (p) { p.shop = false; menu.showShop(p, false); } if (w.cats.length > 1) banner = { big: `${nameOf(c)} is down`, small: 'Stand close to help', t: 0, red: true }; },
     rise(id, free) { const c = cat(id); if (!c) return; ring(c.x, c.y, 70, GOLD, .45); burst(c.x, c.y, 8, [GOLD, '#ffffff', '#ff7ab8'], 30, 160, 2, 110); snd.play('life'); jolt(.5); say(c.x, c.y - 30, free ? 'Back up!' : 'One life used', GOLD, true); },
     out(id) { const c = cat(id); if (c) say(c.x, c.y - 26, 'Back after this wave', '#c3cfe8', true); },
@@ -232,7 +232,7 @@ export default host => {
     players.forEach((p, i) => {
       const q = cat(p.id); if (!q) return; const r = i % 2, bw = narrow || two && W < 330 ? 54 : 72, x = r ? W - 5 - bw - 18 : 5, full = sim.healthOf(q), f = clamp(q.hp / full), low = f < .3 && Math.floor(time * 5) % 2;
       box(c, x, up, 16, 15, '#0a0d18c0'); small(c, T.head(q.down ? 'hurt' : 'open', q.who), x + 2, up + 2); p.shown = (p.shown ?? 1) > f ? Math.max(f, p.shown - .006) : f;
-      box(c, x + 18, up, bw, 10, '#0a0d18'); box(c, x + 19, up + 1, bw - 2, 8, low ? '#7a1424' : '#2b3147'); box(c, x + 19, up + 1, (bw - 2) * p.shown, 8, '#ffffff'); box(c, x + 19, up + 1, (bw - 2) * f, 8, '#ff3346'); box(c, x + 19, up + 1, (bw - 2) * f, 2, '#ff8f8a'); text(c, `${Math.ceil(q.hp)}/${full}`, x + 18 + bw / 2, up + 5, '#ffffff');
+      box(c, x + 18, up, bw, 10, '#0a0d18'); box(c, x + 19, up + 1, bw - 2, 8, low ? '#7a1424' : '#2b3147'); box(c, x + 19, up + 1, (bw - 2) * p.shown, 8, '#f0a63c'); box(c, x + 19, up + 1, (bw - 2) * f, 8, '#ff3346'); box(c, x + 19, up + 1, (bw - 2) * f, 2, '#ff8f8a'); shade(c, `${Math.ceil(q.hp)}/${full}`, x + 18 + bw / 2, up + 5, '#ffffff');
       small(c, T.small.coin[0], x + 18, up + 11); shade(c, q.coins.toLocaleString('en-GB'), x + 27, up + 15, GOLD, 'left');
       const g = gunAt(q.gun, q.guns[q.gun] || 1), art = A.gun(q.gun, q.guns[q.gun] || 1).art, y = up + 21, left = q.ammo[q.gun] ?? g.mag; box(c, x, y, bw + 18, 13, '#0a0d18a0'); small(c, art, x + 2, Math.round(y + 6.5 - art.h / 2));
       if (q.reload > 0) { const u = 1 - q.reload / (q.reloadAll || 1); box(c, x + 36, y + 5, bw - 22, 4, '#2b3147'); box(c, x + 36, y + 5, (bw - 22) * u, 4, GOLD); } else shade(c, `${left}`, x + bw + 15, y + 6, left < g.mag * .25 ? '#ff8f8a' : INK, 'right');
@@ -249,7 +249,7 @@ export default host => {
     for (const q of w.cats) {
       const x = q.x - X, y = q.y - Y, p = players.find(o => o.id === q.id); if (q.out) continue;
       if (q.down) { box(c, x - 13, y - 22, 26, 5, '#0a0d18'); box(c, x - 12, y - 21, 24 * clamp(q.help || q.down / 12), 3, q.help ? '#4fd46b' : '#ff3346'); if (w.cats.length > 1) shade(c, 'Help!', x, y - 28, '#ff8f8a'); }
-      else if (wide && (!p || players.length > 1) && !p?.shop) shade(c, q.asleep ? 'Asleep' : nameOf(q), x, y - 27, p ? ['#ff8f8a', '#7fe0d0'][p.index] : '#c3cfe8');
+      else if (wide && (!p || players.length > 1) && !p?.shop) shade(c, q.asleep ? 'Asleep' : nameOf(q), x, y - 27 - (q !== w.cats[0] && w.cats.some(o => o !== q && Math.abs(o.x - q.x) < 44 && Math.abs(o.y - q.y) < 12) ? 9 * w.cats.indexOf(q) : 0), p ? ['#ff8f8a', '#7fe0d0'][p.index] : '#c3cfe8');
       if (!sim.standing(q) || x > 6 && x < W - 6 && y > 6 && y < H) { } if ((x < 0 || x > W || y < 0 || y > H + 10) && !p) { const a = Math.atan2(y - H / 2, x - mid), ex = clamp(x, 12, W - 12), ey = clamp(y, 40, H - 14); box(c, ex - 7, ey - 7, 14, 14, '#0a0d18c0'); small(c, T.head(q.down ? 'hurt' : 'open', q.who), ex - 5, ey - 5); box(c, ex + Math.cos(a) * 9 - 1, ey + Math.sin(a) * 9 - 1, 3, 3, q.down ? '#ff3346' : GOLD); }
       if (p && sim.standing(q) && !p.shop) { const h = hint(p, q); if (h) shade(c, h, clamp(x, 40, W - 40), y + 9 + p.index * 9, GOLD); }
       if (p && q.reload > 0) { box(c, x - 9, y - 24, 18, 3, '#0a0d18'); box(c, x - 8, y - 23, 16 * (1 - q.reload / (q.reloadAll || 1)), 1, GOLD); }

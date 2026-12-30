@@ -1,7 +1,7 @@
 // Every picture of Nine Lives: the park, the zombies, the guns and what cats build. Painted in small pixels like
 // the tower's (tower-art.js), which also has the two cats. x is the middle of a picture, y its feet.
-import { pic, monster } from '/games/tower-art.js?v=20261230031043';
-import { S, WIDE, HIGH, INSIDE, PROPS, LAMPS, GATES, at } from '/games/lives-rules.js?v=20261230031043';
+import { pic, monster } from '/games/tower-art.js?v=20261230031525';
+import { S, WIDE, HIGH, INSIDE, PROPS, LAMPS, GATES, at } from '/games/lives-rules.js?v=20261230031525';
 
 const K = '#14121f', rnd = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
 const METAL = ['#4a5270', '#8892b2', '#d3dbef'], WOOD = ['#5a3420', '#8a5530', '#b87b48'], RED = ['#8a1628', '#d8283f', '#ff7a80'];

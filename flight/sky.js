@@ -1,5 +1,5 @@
 // Rain, snow and lightning, drawn round the eye.
-import { HEAD, FRAME } from '/flight/shaders.js?v=20261230031043';
+import { HEAD, FRAME } from '/flight/shaders.js?v=20261230031525';
 const fallV = HEAD + FRAME + `uniform vec3 fall, rel; uniform float size, far; out float k;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.545); }
 void main() { float i = float(gl_VertexID / 6); int c = gl_VertexID % 6; vec3 s = vec3(h1(i), h1(i + .37), h1(i + .71)); vec3 p = (fract(s + (fall - eye) / size) - .5) * size; float d = length(p); vec3 a = p + eye, b = a - rel * far; vec3 side = normalize(cross(b - a, p)) * (size * .0003 + d * .0006); vec2 q = vec2(c == 1 || c == 2 || c == 4, c == 2 || c >= 4); if (c == 3) q = vec2(0, 0); if (c == 5) q = vec2(0, 1);
