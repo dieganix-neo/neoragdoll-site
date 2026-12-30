@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 6.3
+NEO RAGDOLL LAB, version 7.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -8,10 +8,11 @@ MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, mac
 CONTROLS
   WASD            walk                Shift        run
   Space           jump                Mouse        look, and aim the arms up or down
-  Left click      punch with the left hand
-  Hold left       left hand reaches out and grabs whatever it touches
-  Right click     the same for the right hand
-  Q and E         the same as left and right click (easier on a trackpad)
+  Left click      shoot a web from the left hand, hold to stay on it
+  Right click     the same from the right hand
+  Space on a web  pull yourself in (or pull a loose thing to you)
+  Q               punch with the left hand. Hold: reach out and grab
+  E               the same for the right hand
   Look up while holding something                  lift it over your head
   C               change character (white character or Neo)
   T               show the hidden rig and ball (off, inside, beside)
@@ -20,7 +21,7 @@ CONTROLS
   N               add a fighter       B            remove one
   M               add a GIGA fighter (three times your size, punches barely tickle him)
   Tab or Esc      test settings and Quit           F11 (Mac: Command F)   window or full screen
-  Controller: half stick walks, full stick runs, A jump, LT and RT hands,
+  Controller: half stick walks, full stick runs, A jump, LT and RT webs, LB and RB punch or grab,
               B knock out, X change character, Y hidden rig, Back reset
 
 FIGHTING
@@ -39,20 +40,28 @@ GUNS
   1  pistol        two shots to the body, or one to the head
   2  shotgun       nine pellets, strong up close
   3  rocket        throws everything near it, you too if you are close
-  The keys put the gun in the right hand: right click or E fires, the same key
-  puts it away, X drops it. Or take one from the rack with either hand (hold the
-  button on it): that hand's button then fires. One in each hand works.
+  The keys put the gun in the right hand: right click fires, the same key
+  puts it away, X drops it. Or take one from the rack with either hand (hold Q
+  or E on it): that side's mouse button then fires. One in each hand works.
   Controller: left, up and right on the D-pad are the guns, down drops them.
 
+WEBS
+  A web flies straight at the dot until it touches something, and sticks. Then it
+  is a rope that stretches a little. Let go of the button to let go of the web.
+  To swing: shoot high up a pillar, jump, and keep Space held for a moment so the
+  rope lifts you. WASD pushes the swing. Let go on the way up and shoot the next.
+  It sticks to people, crates and guns too: walk off to drag them, or press Space
+  to pull them in. A gun pulled all the way lands in that hand.
+
 CLIMBING
-  1. Look up, jump, and hold both buttons so both hands glue to the edge.
+  1. Look up, jump, and hold Q and E so both hands glue to the edge.
   2. Look down. His arms pull towards his waist and lift him.
      (Holding Space pulls too, without looking down.)
-  3. Hold W to roll over the edge, then let go of the buttons.
+  3. Hold W to roll over the edge, then let go of Q and E.
   Hanging: WASD swings him. Let go at the top of a swing to fly off.
   Along a ledge: look a little to the side, let go with one hand, grab
   again further on, then do the same with the other hand.
-  Hands stay glued to anything, even the floor, until you release the button.
+  Hands stay glued to anything, even the floor, until you release the key.
 
 HOW IT WORKS
   A hidden 25 kg ball sits at foot level and rolls him around. The pelvis is

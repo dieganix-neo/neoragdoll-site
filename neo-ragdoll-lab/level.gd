@@ -124,6 +124,7 @@ func build() -> void:
 		for e in [[Vector3(-21.75 + i * 0.5, 0.002, 21.8), 0], [Vector3(-21.75 + i * 0.5, 0.002, -21.8), 0], [Vector3(21.8, 0.002, -21.75 + i * 0.5), 1], [Vector3(-21.8, 0.002, -21.75 + i * 0.5), 1]]:
 			if i % 2 == 0: part(self, "box", Vector3(0.5, 0.012, 0.4) if e[1] == 0 else Vector3(0.4, 0.012, 0.5), mat(coral), e[0], Basis(), false)
 	guns_and_ball(slate, coral)
+	pillars([teal, sun, coral, lilac, mint])
 
 	# --- things to drag
 	sign_at("DRAG AND CARRY", Vector3(-5, 2.1, -5.2))
@@ -228,6 +229,16 @@ func build() -> void:
 	# tower to knock down
 	for y in 7: loose("box", Vector3(3.5, 0.2 + y * 0.405, 9), Vector3(0.7 - y * 0.05, 0.4, 0.7 - y * 0.05), 5.0 - y * 0.5, Color.from_hsv(0.02 + y * 0.03, 0.55, 0.95))
 	for i in 6: loose("ball", Vector3(6.5 + i * 0.6, 0.25, 8.5 + (i % 2) * 0.7), Vector3(0.22, 0, 0), 1.5, [mint, sun, coral, teal, lilac, white][i], 0.8, Vector3.ZERO, 0.6)
+
+# tall ones to swing around on: on the map, and out in the sky around it. The wide top keeps a rope off the sides.
+const PILLARS := [[-11, 0.6, 11], [11.3, 3.4, 12], [0, -8.4, 10], [-19.5, -19, 13], [19.5, -19, 12], [-6, -18.5, 11], [6.5, -18.5, 13], [-19.5, -3, 12], [19.7, -6.5, 11], [-19.8, 19.8, 13], [19.7, 19.5, 12], [19.7, 5, 14], [0.8, 20, 12],
+	[-31, 0, 15], [31, 0, 14], [0, -31, 15], [0, 32, 14], [-29, -27, 13], [29, -27, 15], [-29, 27, 14], [29, 27, 13]]
+func pillars(paint: Array) -> void:
+	for i in PILLARS.size():
+		var p: Array = PILLARS[i]; var c: Color = paint[i % paint.size()]
+		var low := -40.0 if maxf(absf(p[0]), absf(p[1])) > 22.0 else 0.0
+		fixed("box", Vector3(p[0], (p[2] + low) / 2.0, p[1]), Vector3(1.0, p[2] - low, 1.0), c)
+		fixed("box", Vector3(p[0], p[2] + 0.3, p[1]), Vector3(4.0, 0.6, 4.0), Color(0.86, 0.90, 0.93))
 
 func guns_and_ball(slate: Color, coral: Color) -> void:
 	# --- the rack

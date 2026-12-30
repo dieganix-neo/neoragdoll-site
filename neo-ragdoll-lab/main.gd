@@ -64,7 +64,7 @@ func arm(kind: String) -> void:
 	if g.holder == cat: g.go_home(); return
 	if cat.hands.R.gun: cat.hands.R.gun.go_home()
 	g.take(cat, cat.hands.R)
-	hud.say({"pistol": "Pistol", "shotgun": "Shotgun", "rocket": "Rocket launcher"}[kind] + ": right click or E to fire")
+	hud.say({"pistol": "Pistol", "shotgun": "Shotgun", "rocket": "Rocket launcher"}[kind] + ": right click to fire")
 
 func disarm() -> void:
 	for h in cat.hands.values(): if h.gun: h.gun.let_go()
@@ -122,14 +122,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if ev.pressed and not hud.panel.visible: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 		match ev.button_index:
-			MOUSE_BUTTON_LEFT: cat.want_hand.L = ev.pressed
-			MOUSE_BUTTON_RIGHT: cat.want_hand.R = ev.pressed
+			MOUSE_BUTTON_LEFT: web("L", ev.pressed)
+			MOUSE_BUTTON_RIGHT: web("R", ev.pressed)
 			MOUSE_BUTTON_WHEEL_UP: want_dist = maxf(1.6, want_dist * 0.9)
 			MOUSE_BUTTON_WHEEL_DOWN: want_dist = minf(9.0, want_dist * 1.1)
 	# two fingers or a pinch on a trackpad: camera distance
 	elif ev is InputEventPanGesture: want_dist = clampf(want_dist * (1.0 + ev.delta.y * 0.02), 1.6, 9.0)
 	elif ev is InputEventMagnifyGesture: want_dist = clampf(want_dist / maxf(ev.factor, 0.5), 1.6, 9.0)
-	# Q and E do the same as the two buttons: a trackpad can't hold both down at once
+	# Q and E: punch, or hold to reach and grab
 	elif ev is InputEventKey and ev.physical_keycode in [KEY_Q, KEY_E] and not ev.echo:
 		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): cat.want_hand["L" if ev.physical_keycode == KEY_Q else "R"] = ev.pressed
 	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.meta_pressed:
@@ -172,6 +172,16 @@ func full_screen() -> void:
 func fit() -> void:
 	get_viewport().scaling_3d_scale = clampf(1440.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
 
+# the two buttons shoot webs. A hand with a gun in it fires the gun.
+func web(side: String, on: bool) -> void:
+	if on and cat.hands[side].gun: cat.want_hand[side] = true; return
+	cat.want_web[side] = on
+	if not on and cat.hands[side].gun: cat.want_hand[side] = false
+
+func calm() -> void:
+	for d in [cat.want_hand, cat.want_web]: d.L = false; d.R = false
+
+var bump := {"L": false, "R": false}
 var pad := {"L": false, "R": false}
 func controls(dt: float) -> void:
 	var v := Vector2.ZERO
@@ -184,7 +194,10 @@ func controls(dt: float) -> void:
 		yaw -= rs.x * 3.0 * dt; pitch = clampf(pitch - rs.y * 2.2 * dt, -1.40, 1.35)
 	for h in [["L", JOY_AXIS_TRIGGER_LEFT], ["R", JOY_AXIS_TRIGGER_RIGHT]]:
 		var on := Input.get_joy_axis(0, h[1]) > 0.4
-		if on != pad[h[0]]: pad[h[0]] = on; cat.want_hand[h[0]] = on
+		if on != pad[h[0]]: pad[h[0]] = on; web(h[0], on)
+	for h in [["L", JOY_BUTTON_LEFT_SHOULDER], ["R", JOY_BUTTON_RIGHT_SHOULDER]]:
+		var on := Input.is_joy_button_pressed(0, h[1])
+		if on != bump[h[0]]: bump[h[0]] = on; cat.want_hand[h[0]] = on
 	v = v.limit_length(1.0)
 	cat.sprint = Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
 	if v == st and v != Vector2.ZERO:
@@ -204,7 +217,7 @@ func reset() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cat:
-		cat.want_hand.L = false; cat.want_hand.R = false
+		calm()
 
 func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.01)
@@ -225,6 +238,7 @@ func _process(dt: float) -> void:
 	var qy := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.16; qy.shape = sp
 	qy.transform.origin = from; qy.motion = to - from; qy.collision_mask = 16
 	var hit := get_world_3d().direct_space_state.cast_motion(qy)
+	cam.fov = lerpf(cam.fov, 65.0 + 14.0 * smoothstep(8.0, 20.0, cat.vel.length()), 1 - exp(-dt * 4))
 	cam.global_position = from + (to - from) * (hit[0] if hit.size() > 0 else 1.0)
 	cam.global_basis = Basis.from_euler(Vector3(pitch, yaw, 0))
 	# what the dot is on, past the character himself
