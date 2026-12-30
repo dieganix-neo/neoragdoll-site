@@ -71,6 +71,17 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 - Progress is in localStorage (`neo-caped-cat`). The small part, without the climb in progress, is also in a cookie for `neoragdoll.co.uk`, so both addresses share it.
 - `document.querySelector('.stage canvas').game` has `peek()` and `jumpTo(floor, cards)` for trying a floor.
 
+### Nine Lives
+
+`/tools/games/nine-lives` is zombie survival for one to four cats: alone, two on one screen, or up to four online. `nine-lives.js` draws and joins everything. Next to it: `lives-rules.js` (every number, the zombies, the park), `lives-sim.js` (the whole game without a screen, so Node can test it), `lives-net.js` (what is sent online), `lives-hands.js` (who plays with what), `lives-menu.js` (menus and shop), `lives-art.js` and `lives-sound.js`. The cats and the music are Caped Cat's.
+
+- `step(world, inputs)` moves the game 1/60 s and leaves what happened in `world.events`; the screen only shows it.
+- Online, through the rooms server, the page that made the room runs the world and sends it 14 times a second. The others move their own cat and say where it is, so walking never lags. A message must stay under 1500 characters.
+- Raise `VERSION` in `lives-rules.js` when the numbers or the messages change, so an old page can't join a new one.
+- `lives-sim.js` and `lives-net.js` import with `./` because Node loads them too; `stamp.py` knows about that.
+- Scores are waves: `nine-lives` alone, `nine-lives-team` together. The game in progress is in localStorage (`neo-nine-lives`).
+- `bot()` and `botShop()` in `lives-sim.js` play by themselves, for tuning how hard it gets.
+
 Tests: `node --test games/games.test.mjs`.
 
 ## Controllers
