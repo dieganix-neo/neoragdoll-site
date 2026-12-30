@@ -1,0 +1,89 @@
+# Tests NEO Ragdoll Lab and builds its Windows and Mac downloads.
+# On main it then replaces both in the "neo-ragdoll-lab" release.
+# "Run workflow" also opens the released Mac app on a real Mac.
+name: NEO Ragdoll Lab
+
+on:
+  pull_request:
+    paths: ['neo-ragdoll-lab/**', '.github/workflows/neo-ragdoll-lab.yml']
+  push:
+    branches: [main]
+    paths: ['neo-ragdoll-lab/**', '.github/workflows/neo-ragdoll-lab.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-ragdoll-lab-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Get Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v$GODOT_VERSION
+          curl -fsSL --retry 3 -o /tmp/g.zip "${base}_linux.x86_64.zip" & curl -fsSL --retry 3 -o /tmp/t.zip "${base}_export_templates.tpz" & wait
+          mkdir -p /tmp/g /tmp/t; unzip -q /tmp/g.zip -d /tmp/g; unzip -q /tmp/t.zip 'templates/macos.zip' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d /tmp/t
+          sudo mv /tmp/g/Godot_v* /usr/local/bin/godot; sudo chmod +x /usr/local/bin/godot
+          d=~/.local/share/godot/export_templates/$(cat /tmp/t/templates/version.txt); mkdir -p "$d"; mv /tmp/t/templates/* "$d"/
+      - run: neo-ragdoll-lab/build.sh
+      - run: neo-ragdoll-lab/test.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neo-ragdoll-lab
+          path: neo-ragdoll-lab/build/*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: neo-ragdoll-lab
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: neo-ragdoll-lab
+          path: out
+      - name: Put both downloads in the release
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' neo-ragdoll-lab/project.godot)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release upload "$TAG" out/*.zip --clobber
+            gh release edit "$TAG" --title "NEO Ragdoll Lab $version" --notes-file neo-ragdoll-lab/RELEASE.md
+          else
+            gh release create "$TAG" out/*.zip --target "$GITHUB_SHA" --latest=false --title "NEO Ragdoll Lab $version" --notes-file neo-ragdoll-lab/RELEASE.md
+          fi
+
+  mac:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - name: Open the released Mac app
+        run: |
+          curl -fsSL -o m.zip "https://github.com/${{ github.repository }}/releases/download/neo-ragdoll-lab/NEO-Ragdoll-Lab-Mac.zip"
+          ditto -x -k m.zip m; app="m/NEO Ragdoll Lab.app"; bin="$app/Contents/MacOS/NEO Ragdoll Lab"
+          codesign --verify --deep --strict --verbose=2 "$app"; lipo -archs "$bin"
+          plutil -p "$app/Contents/Info.plist" | grep -iE "minimum|version|identifier"
+          "$bin" --headless --quit-after 300 2>&1 | tee log.txt
+          ! grep -E "SCRIPT ERROR|Failed to load|Couldn't" log.txt
