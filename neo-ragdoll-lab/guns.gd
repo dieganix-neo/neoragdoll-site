@@ -173,7 +173,7 @@ static func boom(r: LabRoom, at: Vector3, by: RagCat, size := 4.2) -> void:
 		if o.has_meta("who"):
 			var who: RagCat = o.get_meta("who")
 			# the ball that carries him is found through his hips
-			if o == who.bones.Hips: who.motor.apply_central_impulse(dir * RagCat.MOTOR_KG * 11.0 * near)
-			o.apply_central_impulse(dir * o.mass * 11.0 * near)
+			if o == who.bones.Hips: who.motor.apply_central_impulse(dir * who.MOTOR_KG * 11.0 * near / who.s3 * who.sv)
+			o.apply_central_impulse(dir * o.mass * 11.0 * near / who.s3 * who.sv)
 			if o == who.bones.Head or o == who.bones.Chest: who.blow(o, mid, Vector3.ZERO, 620.0 * near * near, by, 1.0)
 		elif not o.freeze: o.sleeping = false; o.apply_impulse(dir * minf(o.mass * 13.0, 420.0) * near, Vector3(randf_range(-0.1, 0.1), randf_range(-0.1, 0.1), randf_range(-0.1, 0.1)))
