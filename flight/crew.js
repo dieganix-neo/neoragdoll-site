@@ -1,7 +1,7 @@
 // Flying one plane together. The one who has the controls works out the flight and tells the others where the plane is,
 // so the stick never lags; the others follow, and can still press flaps, wheels and brakes.
-import { makeNet, awake } from '/rooms-net.js?v=20261230000811';
-import { PLANES, plane } from '/flight/physics.js?v=20261230000811';
+import { makeNet, awake } from '/rooms-net.js?v=20261230001424';
+import { PLANES, plane } from '/flight/physics.js?v=20261230001424';
 const R = (v, n = 100) => Math.round(v * n) / n, all = (l, n) => l.map(v => R(v, n)), num = v => Number.isFinite(v), nums = (l, n) => Array.isArray(l) && l.length === n && l.every(num), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const HURT = ['left', 'right', 'engine', 'engine2', 'gear', 'flaps', 'leak'];
 /** A plane as a short message, and back. */

@@ -1,8 +1,8 @@
 // The map screen: drag, zoom, pick an airfield or any other place, and see how far it is. main.js decides what the buttons do.
-import { angles, KNOT, FOOT } from '/flight/physics.js?v=20261230000811';
-import { TOWNS, TOWN_NAMES, PEAKS } from '/flight/land.js?v=20261230000811';
-import { runway } from '/flight/tower.js?v=20261230000811';
-import { NEED } from '/flight/ports.js?v=20261230000811';
+import { angles, KNOT, FOOT } from '/flight/physics.js?v=20261230001424';
+import { TOWNS, TOWN_NAMES, PEAKS } from '/flight/land.js?v=20261230001424';
+import { runway } from '/flight/tower.js?v=20261230001424';
+import { NEED } from '/flight/ports.js?v=20261230001424';
 const W = '#f4f6ff', GOLD = '#ffc44d', DIM = '#c9d2ea', TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, FONT = n => `600 ${n > 16 ? 24 : 15}px Barlow, sans-serif`, dist = m => m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`, mins = s => s < 90 ? `${Math.round(s / 5) * 5} seconds` : `${Math.round(s / 60)} minutes`;
 export class Atlas {
   /** o: { scene, plane, chart, wind, flying, extra: things to draw, name, can(strip), actions(pick) -> [[id, words, main?]], act(id, pick), close() } */

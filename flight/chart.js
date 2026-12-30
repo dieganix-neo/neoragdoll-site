@@ -1,6 +1,6 @@
 // The map as a picture: painted in tiles from the same numbers as the land, so it stays sharp however near you go.
 // A tile is 256 pixels square; level L has 64 / 2^L metres to a pixel. Tiles are painted a little each frame.
-import { ROADS, CITY, roadLine, noise } from '/flight/land.js?v=20261230000811';
+import { ROADS, CITY, roadLine, noise } from '/flight/land.js?v=20261230001424';
 const T = 256, TOP = 64, FINEST = 5, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 const fract = v => v - Math.floor(v), hash = (x, y) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
 const FIELDS = [[201, 188, 110], [164, 182, 98], [184, 156, 104], [146, 172, 90], [178, 160, 196], [212, 200, 134]];
@@ -11,7 +11,7 @@ export class Chart {
   get(l, i, j) { const k = this.key(l, i, j), t = this.tiles.get(k); if (t) { t.used = ++this.painted; if (t.done) return t.c; } else { const c = document.createElement('canvas'); c.width = c.height = T; this.tiles.set(k, { c, l, i, j, done: false, used: ++this.painted, asked: 0 }); } this.tiles.get(k).asked = performance.now(); return null; }
   /** Paints for some milliseconds. all: until everything asked for is there. True when nothing is left. */
   work(ms, all) {
-    const end = performance.now() + ms; for (;;) { if (!this.now) { let best = null; const t0 = performance.now(); for (const t of this.tiles.values()) if (!t.done && (all || t0 - t.asked < 700) && (!best || t.l < best.l || t.l === best.l && t.asked > best.asked)) best = t; if (!best) return true; this.now = { t: best, run: this.paint(best) }; } if (this.now.run.next().done) { this.now.t.done = true; this.now = null; if (this.tiles.size > 260) this.thin(); } if (performance.now() > end && !all) return false; }
+    const end = performance.now() + ms; for (;;) { if (!this.now) { let best = null; const t0 = performance.now(); for (const t of this.tiles.values()) if (!t.done && (all || t.l < 2 || t0 - t.asked < 700) && (!best || t.l < best.l || t.l === best.l && t.asked > best.asked)) best = t; if (!best) return true; this.now = { t: best, run: this.paint(best) }; } if (this.now.run.next().done) { this.now.t.done = true; this.now = null; if (this.tiles.size > 260) this.thin(); } if (performance.now() > end && !all) return false; }
   }
   thin() { const old = [...this.tiles.entries()].filter(([, t]) => t.done && t.l > 1).sort((a, b) => a[1].used - b[1].used).slice(0, 90); for (const [k] of old) this.tiles.delete(k); }
   /** The rough map of everything, painted once. */
