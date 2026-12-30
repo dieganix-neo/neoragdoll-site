@@ -1,9 +1,9 @@
 // Places to land that are not on land: the seaplane docks and the aircraft carrier. No page here, so the tests can check it.
 const D = Math.PI / 180;
 export const DOCKS = [
-  { id: 'pawdock', name: 'Paw Dock', x: -6950, z: 4800, heading: 0, length: 820, width: 70, y: 0, water: true, side: -1, off: 85 },
+  { id: 'pawdock', name: 'Paw Dock', x: -6950, z: 4800, heading: 0, length: 820, width: 70, y: 0, water: true, side: -1, off: 160 },
   { id: 'buttondock', name: 'Button Dock', x: 12550, z: 7350, heading: 30 * D, length: 820, width: 70, y: 0, water: true, side: -1, off: 115 },
-  { id: 'palmdock', name: 'Palm Dock', x: 12550, z: 300, heading: 30 * D, length: 820, width: 70, y: 0, water: true, side: -1, off: 85 },
+  { id: 'palmdock', name: 'Palm Dock', x: 13000, z: 160, heading: 0, length: 820, width: 70, y: 0, water: true, side: -1, off: 90 },
   { id: 'mittendock', name: 'Mitten Dock', x: 6500, z: -4300, heading: 150 * D, length: 820, width: 70, y: 0, water: true, side: 1, off: 160 },
 ];
 export const CARRIER = { id: 'carrier', name: 'NEO Carrier', x: 1500, z: 12500, heading: 307 * D, length: 270, width: 38, y: 19, deck: true };

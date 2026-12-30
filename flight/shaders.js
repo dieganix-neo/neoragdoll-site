@@ -72,7 +72,7 @@ void main() {
 }`;
 export const landF = HEAD + FRAME + LIGHT + HASH + FARM + `
 in vec3 pos; out vec4 colour;
-uniform sampler2D heights, normals, uses, digits, sides; uniform float cell; uniform vec4 stripA[6], stripB[6]; uniform int strips;
+uniform sampler2D heights, normals, uses, digits, sides; uniform float cell; uniform vec4 stripA[8], stripB[8]; uniform int strips;
 const float D = 6.2831853;
 vec3 sea(vec3 p, float h, float lit) {
   vec3 v = p - eye; float d = length(v); v /= d; float near = exp(-d / 900.), mid = exp(-d / 5000.);
@@ -143,7 +143,7 @@ void main() {
       float scree = smoothstep(.10, .17, steep + (g1.b - .5) * .1) * (1. - rock) * smoothstep(90., 190., h); q = mix(q, mix(soil, vec3(.26, .24, .215) * (.55 + .9 * mix(.5, g2.b, fair)), .65), scree * .8); }
 #endif
     q = mix(q, stone, rock);
-    float snow = smoothstep(640., 800., h + (b.b - .5) * 190. + n.z * -120.) * (1. - smoothstep(.27, .42, steep + (a.b - .5) * .1)); q = mix(q, vec3(.83, .87, .94), snow); rough = mix(rough, .7, snow);
+    float cold = 330. * smoothstep(4500., 2500., distance(pos.xz, vec2(-10700., -11100.))), snow = smoothstep(640., 800., h + cold + (b.b - .5) * 190. + n.z * -120.) * (1. - smoothstep(.27, .42, steep + (a.b - .5) * .1)); q = mix(q, vec3(.83, .87, .94), snow); rough = mix(rough, .7, snow);
 #if DETAIL > 0
     q *= 1. + snow * ((g1.b - .5) * .10 + (g2.b - .5) * .08 * fair); q += snow * step(.965, hash(floor(pos.xz * 9.))) * close * .5 * sunCol * .2;
 #endif
@@ -180,7 +180,7 @@ void main() {
 #endif
      q = mix(mix(q, vec3(.2, .17, .11), smoothstep(8., 6.4, road) * .7), tar, w); bump *= 1. - w; }
   // Runways
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 8; i++) {
     if (i >= strips) break; vec2 o = pos.xz - stripA[i].xy, f = stripA[i].zw; float l = dot(o, f), x = dot(o, vec2(-f.y, f.x)), L = stripB[i].x, W = stripB[i].y, al = abs(l), ax = abs(x); if (al > L + 200. || ax > W + 190.) continue;
     float aa = max(fwidth(x), .02), edge = L - al; bump *= .25;
     float mow = step(.5, fract(l / 24.)) * .12 + .92; if (ax < W + 60. && al < L + 100.) q = vec3(.072, .115, .032) * mow * (.8 + .4 * a.b);
@@ -417,7 +417,7 @@ export const blackF = HEAD + `void main() {}`;
 
 // ---------------------------------------------------------------- grass: tufts of six blades on a net round the eye. Nothing is stored; each blade works out its own place
 export const grassV = HEAD + FRAME + HASH + FARM + `
-uniform sampler2D heights, uses, sides; uniform vec4 patch_, stripA[6], stripB[6]; uniform int strips; uniform float cell; out vec3 pos, tint; out float tip;
+uniform sampler2D heights, uses, sides; uniform vec4 patch_, stripA[8], stripB[8]; uniform int strips; uniform float cell; out vec3 pos, tint; out float tip;
 float land_(vec2 w) { vec2 u = (w - land.xy) / cell; ivec2 i = ivec2(floor(u)); vec2 f = fract(u); float p = texelFetch(heights, i, 0).r, q = texelFetch(heights, i + ivec2(1, 0), 0).r, r = texelFetch(heights, i + ivec2(0, 1), 0).r, s = texelFetch(heights, i + 1, 0).r; return f.x + f.y < 1. ? p + (q - p) * f.x + (r - p) * f.y : s + (r - s) * (1. - f.x) + (q - s) * (1. - f.y); }
 void main() {
   gl_Position = vec4(2, 2, 2, 1); pos = tint = vec3(0); tip = 0.; int side = int(patch_.y); vec2 id = floor(eye.xz / patch_.x) + vec2(gl_InstanceID % side, gl_InstanceID / side) - floor(patch_.y / 2.), r = hash2(id), w = (id + r) * patch_.x; float away = distance(w, eye.xz), fade = smoothstep(patch_.w, patch_.w * .72, away) * smoothstep(patch_.z - 4., patch_.z + 4., away + step(patch_.z, .1) * 9.); if (fade <= 0.) return;
@@ -427,7 +427,7 @@ void main() {
   if (use.b > .1) { vec2 B = floor(w / 120.); if (hash(B + 4.) < .86) return; vec2 g = abs(mod(w + 60., vec2(120.)) - 60.); if (min(g.x, g.y) < 14. || length(mod(w, 120.) - 60.) < 12.) return; tall *= .45; }
   if (use.a > .4) { vec2 best; float gap = farm(w, best), kind = hash(best); if (gap > .08) { col = crop(kind) * 1.15; float turn = hash(best + 7.) * 3.14, line = dot(w, vec2(cos(turn), sin(turn))); if (abs(abs(fract(line / 26.) - .5) * 26. - .97) < .45) return; if (kind > .66 && kind < .8) return; tall = kind < .3 ? .75 + .2 * k : kind > .94 ? .55 : tall * .8; } }
   if (use.g > .3) { col = mix(col, vec3(.05, .085, .024), .7); if (k < .35) return; }
-  for (int i = 0; i < 6; i++) { if (i >= strips) break; vec2 o = w - stripA[i].xy, f = stripA[i].zw; float l = abs(dot(o, f)), x = dot(o, vec2(-f.y, f.x)), W = stripB[i].y; if (l < stripB[i].x + 100. && abs(x) < W + 60.) { if (l < stripB[i].x + 1. && abs(x) < W + .8) return; tall = .13 + .07 * k; col = vec3(.072, .115, .032) * (step(.5, fract(dot(o, f) / 24.)) * .12 + .92); if (x > 0. && abs(l - 140.) < 8. && x < W + 40.) return; } if (l < 172. && x > W + 31. && x < W + 113.) return; }
+  for (int i = 0; i < 8; i++) { if (i >= strips) break; vec2 o = w - stripA[i].xy, f = stripA[i].zw; float l = abs(dot(o, f)), x = dot(o, vec2(-f.y, f.x)), W = stripB[i].y; if (l < stripB[i].x + 100. && abs(x) < W + 60.) { if (l < stripB[i].x + 1. && abs(x) < W + .8) return; tall = .13 + .07 * k; col = vec3(.072, .115, .032) * (step(.5, fract(dot(o, f) / 24.)) * .12 + .92); if (x > 0. && abs(l - 140.) < 8. && x < W + 40.) return; } if (l < 172. && x > W + 31. && x < W + 113.) return; }
   int blade = gl_VertexID / 3, v = gl_VertexID % 3; vec2 br = hash2(id + float(blade) * 17.3), off = (br - .5) * patch_.x * 1.5; float turn = br.x * 6.28 + br.y * 9., wide = (.024 + .016 * br.y) * (1. + away / 20.), H = tall * (.7 + .6 * br.x) * fade; vec2 d = vec2(cos(turn), sin(turn)); vec2 wind = vec2(.8, .6) * (sin(time * 1.7 + w.x * .21 + w.y * .16) * .5 + .5) * (textureLod(noise, w / 90. - time * .02, 0.).b) * .42; tip = v == 2 ? 1. : 0.;
   pos = vec3(w.x + off.x, h - .03, w.y + off.y); if (v == 2) pos += vec3((d.y * .28 + wind.x) * H, H, (d.x * .28 + wind.y) * H); else pos.xz += d * wide * (v == 0 ? -1. : 1.);
   tint = col * mix(.55, 1.55, tip) * (.8 + .4 * br.y); if (use.a < .4 && use.g < .3 && br.x > .994 && tip > .5) tint = mix(vec3(.6, .5, .1), vec3(.6), step(.5, k)); gl_Position = view * vec4(pos, 1);
@@ -495,12 +495,14 @@ vec3 look(vec2 u) { vec3 c = texture(from, u).rgb; return raw > .5 ? c : pow(fil
 void main() {
   vec2 u = p * .5 + .5; vec3 c = texture(from, u).rgb;
   if (bloomOn > .5) {
-    c += texture(bloom, u).rgb * .11;
+    c += texture(bloom, u).rgb * .15;
     if (sunAt.z > 0.) { vec2 d = (sunAt.xy - u) / 18.; vec3 s = vec3(0); float w = 1., q = hash(gl_FragCoord.xy); vec2 t = u + d * q; for (int i = 0; i < 16; i++) { s += textureLod(bloom, t, 0.).rgb * w; w *= .93; t += d; } c += s * .013 * sunAt.z; }
   }
   if (raw < .5) c = pow(film(c), vec3(1. / 2.2));
   if (sharp > 0.) { vec3 n = look(u + vec2(0, px.y)), s = look(u - vec2(0, px.y)), e = look(u + vec2(px.x, 0)), w = look(u - vec2(px.x, 0)), me = look(u), lo = min(me, min(min(n, s), min(e, w))), hi = max(me, max(max(n, s), max(e, w))); vec3 k = sqrt(clamp(min(lo, 1. - hi) / max(hi, .001), 0., 1.)) * sharp; c += (me * 4. - n - s - e - w) * k * .22; }
-  vec2 v = p * vec2(.75, .7); c *= 1. - dot(v, v) * .13; c += (hash(gl_FragCoord.xy + 7.) - .5) / 255.; colour = vec4(c, 1);
+  // The film's colours: calmer greens, cool shadows, warm lights, a little more contrast
+  float leafy = max(0., c.g - max(c.r, c.b)); c.g -= leafy * .32; c.r += leafy * .07; float l = dot(c, vec3(.3, .59, .11)); c += mix(vec3(-.016, .001, .024), vec3(.026, .012, -.012), smoothstep(.12, .6, l) * (1. - smoothstep(.7, .98, l))); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .24) * 1.03;
+  vec2 v = p * vec2(.75, .7); c *= 1. - dot(v, v) * .24; c += (hash(gl_FragCoord.xy + 7.) - .5) / 255.; colour = vec4(c, 1);
 }`;
 
 /** The large ones, made ready before they are needed (Gfx.warm). */

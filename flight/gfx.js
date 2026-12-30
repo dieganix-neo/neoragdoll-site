@@ -1,7 +1,7 @@
 // The drawing machine: programs, light by the hour, shadows, and turning light into a picture.
-import * as S from '/flight/shaders.js?v=20261229225005';
-import { noise as smooth } from '/flight/land.js?v=20261229225005';
-import { marks, leaves } from '/flight/pictures.js?v=20261229225005';
+import * as S from '/flight/shaders.js?v=20261230000811';
+import { noise as smooth } from '/flight/land.js?v=20261230000811';
+import { marks, leaves } from '/flight/pictures.js?v=20261230000811';
 export const rad = Math.PI / 180, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -21,8 +21,8 @@ const HOURS = [ // sun height, top of the sky, horizon, glow round the sun, dire
   [-9, [.006, .014, .055], [.045, .055, .11], [.05, .03, .03], [.045, .06, .10], [.040, .052, .092], 1.3],
   [-4, [.035, .065, .20], [.36, .20, .17], [.75, .28, .10], [0, 0, 0], [.105, .105, .165], 1.15],
   [0, [.075, .15, .39], [.74, .42, .24], [1.7, .66, .20], [1.0, .36, .11], [.18, .18, .25], 1],
-  [6, [.09, .21, .54], [.76, .56, .38], [1.25, .66, .28], [2.3, 1.2, .52], [.22, .25, .35], .9],
-  [18, [.085, .23, .64], [.60, .68, .74], [.70, .52, .34], [2.6, 2.05, 1.42], [.25, .31, .43], .84],
+  [6, [.09, .20, .50], [.98, .58, .33], [1.9, .86, .30], [3.3, 1.5, .52], [.23, .25, .36], .9],
+  [18, [.085, .23, .62], [.70, .67, .62], [1.0, .62, .34], [3.0, 2.1, 1.25], [.25, .31, .43], .84],
   [60, [.06, .20, .62], [.45, .64, .86], [.36, .33, .26], [2.75, 2.5, 2.1], [.27, .35, .48], .82],
 ];
 /** The sun and the light at an hour (0 to 24), as in late April in London. */

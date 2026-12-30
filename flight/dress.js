@@ -1,6 +1,6 @@
 // Everything small that is only there when you are near: roofs, balconies, gardens, cars, bushes, rocks and hedges.
 // islands.js puts the big things down; this looks at them and dresses them. Made only near the plane, and only where the quality level asks for it.
-import { STRIPS, CITY } from '/flight/land.js?v=20261229225005';
+import { STRIPS, CITY, onSite } from '/flight/land.js?v=20261230000811';
 const F = v => v - Math.floor(v), hash2 = (x, y) => { let a = F(x * .1031), b = F(y * .1030), c = F(x * .0973); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return [F((a + b) * c), F((a + c) * b)]; }, hash = (x, y) => { let a = F(x * .1031), b = F(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return F((a + b) * c); };
 /** The field a spot lies in, by the same sum as the ground's colours: [distance to its edge, what grows there from 0 to 1, the way its rows run]. */
 export function farm(x, z, tile) {
@@ -60,7 +60,7 @@ export function dress(field, tile) {
     }
     // Wild ground
     if (Math.max(raw(X + 200, Z + 200), raw(X + 800, Z + 200), raw(X + 200, Z + 800), raw(X + 800, Z + 800), raw(X + 512, Z + 512)) < -8) return;
-    const clear = (x, z) => useAt(x, z, 0) > 55 && useAt(x, z, 2) < 40; for (let i = 0, n = 2600 + 1500 * rich; i < n; i++) {
+    const clear = (x, z) => useAt(x, z, 0) > 55 && useAt(x, z, 2) < 40 && !onSite(x, z); for (let i = 0, n = 2600 + 1500 * rich; i < n; i++) {
       if (i % 100 === 0) yield; const x = X + r() * size, z = Z + r() * size, k = r(), t = r(), y = raw(x, z); if (y < .25 || !clear(x, z)) continue; const w = useAt(x, z, 1), up = slope(x, z), a = t * 40, strip = STRIPS.some(s => { const dx = x - s.x, dz = z - s.z, c = Math.sin(s.heading), n = -Math.cos(s.heading); return Math.abs(dx * c + dz * n) < s.length / 2 + 300 && Math.abs(-dx * n + dz * c) < s.width / 2 + 180; }); if (strip) continue;
       const S = (name, s, col, h = s) => add(name, x, y - .06, z, a, s, h, s, col);
       if (y < 1.7) { if (up < .25 && k < .5) S('reeds', .8 + t * .5, [.55, .6, .35]); else if (k > .93) S('rock', .4 + t, stone(r)); continue; }

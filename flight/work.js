@@ -1,7 +1,7 @@
 // The menus for missions and the career. main.js hands over what it needs and flies the job that comes back.
-import { PLANES, KNOT } from '/flight/physics.js?v=20261229225005';
-import { WEATHER } from '/flight/weather.js?v=20261229225005';
-import { SPECIAL, TRADE, board, bill, fresh, money, special } from '/flight/jobs.js?v=20261229225005';
+import { PLANES, KNOT } from '/flight/physics.js?v=20261230000811';
+import { WEATHER } from '/flight/weather.js?v=20261230000811';
+import { SPECIAL, TRADE, board, bill, fresh, money, special } from '/flight/jobs.js?v=20261230000811';
 export const stars = n => `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 export class Work {

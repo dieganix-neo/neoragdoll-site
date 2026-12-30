@@ -1,9 +1,9 @@
 // The inside of every plane: a cabin in 3D, levers that move and can be pulled, and a panel of working instruments.
 // Everything here is measured in metres from the pilot's eye (x right, y up, -z ahead). README, "Flight Simulator".
-import * as S from '/flight/shaders.js?v=20261229225005';
-import { Shape } from '/flight/models.js?v=20261229225005';
-import { Hud } from '/flight/hud.js?v=20261229225005';
-import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261229225005';
+import * as S from '/flight/shaders.js?v=20261230000811';
+import { Shape } from '/flight/models.js?v=20261230000811';
+import { Hud } from '/flight/hud.js?v=20261230000811';
+import { angles, limits, KNOT, FOOT } from '/flight/physics.js?v=20261230000811';
 
 const BLACK = '#14161b', PANEL = '#39404e', GREY = '#5c6370', LIGHT = '#8d929c', RED = '#e01822', STEEL = '#aeb4bf', WHITE = '#e8eaf0', HAZARD = '#ffd84d';
 /** half: half the panel's width. roof: a closed cabin. grip: what you steer with. glass: screens in place of dials. */
@@ -59,7 +59,7 @@ function grip(C) {
 }
 
 // ---------------------------------------------------------------- the panel, drawn in millimetres: 1000 across, 0 at the top
-const H = 520, FONT = n => `${n}px "NEO Pixel 8", monospace`, TAU = Math.PI * 2, INK = '#f4f6ff', DIM = '#aab3cf', GREEN = '#4fd46b', CYAN = '#5fd4ff', PINK = '#ff6bd6';
+const H = 520, FONT = n => `400 ${n <= 8 ? 9.5 : n * .86}px "B612 Mono", monospace`, TAU = Math.PI * 2, INK = '#f4f6ff', DIM = '#aab3cf', GREEN = '#4fd46b', CYAN = '#5fd4ff', PINK = '#ff6bd6';
 export class Panel {
   constructor(gfx) { this.gfx = gfx; this.canvas = document.createElement('canvas'); this.hud = new Hud(this.canvas); this.at = -1; this.map = 0; }
   size() { const w = { low: 1024 }[this.gfx.level.shadows ? '' : 'low'] || (this.gfx.scale > 1.8 ? 2048 : 1536); if (w !== this.canvas.width) { this.canvas.width = w; this.canvas.height = Math.round(w * H / 1000); this.fresh = true; } }
