@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 7.0
+NEO RAGDOLL LAB, version 7.1
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -10,14 +10,14 @@ CONTROLS
   Space           jump                Mouse        look, and aim the arms up or down
   Left click      shoot a web from the left hand, hold to stay on it
   Right click     the same from the right hand
-  Space on a web  pull yourself in (or pull a loose thing to you)
+  Mouse wheel     on a web: reel it in or let it out. Otherwise: camera distance
   Q               punch with the left hand. Hold: reach out and grab
   E               the same for the right hand
   Look up while holding something                  lift it over your head
   C               change character (white character or Neo)
   T               show the hidden rig and ball (off, inside, beside)
   F               knock out           G            slow motion
-  R               reset the room      Mouse wheel  camera distance
+  R               reset the room
   N               add a fighter       B            remove one
   M               add a GIGA fighter (three times your size, punches barely tickle him)
   Tab or Esc      test settings and Quit           F11 (Mac: Command F)   window or full screen
@@ -48,10 +48,12 @@ GUNS
 WEBS
   A web flies straight at the dot until it touches something, and sticks. Then it
   is a rope that stretches a little. Let go of the button to let go of the web.
-  To swing: shoot high up a pillar, jump, and keep Space held for a moment so the
+  To swing: shoot high up a pillar, jump, and scroll up so the
   rope lifts you. WASD pushes the swing. Let go on the way up and shoot the next.
-  It sticks to people, crates and guns too: walk off to drag them, or press Space
-  to pull them in. A gun pulled all the way lands in that hand.
+  It sticks to people, crates and guns too: walk off to drag them, or scroll
+  up to pull them to you. On anything fixed, scrolling up pulls you there.
+  The blue half ring shows where the left web lands, the orange one the right.
+  A faint one means there is nothing to hit there. A gun pulled all the way lands in that hand.
 
 CLIMBING
   1. Look up, jump, and hold Q and E so both hands glue to the edge.

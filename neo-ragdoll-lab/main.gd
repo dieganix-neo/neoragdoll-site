@@ -124,9 +124,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		match ev.button_index:
 			MOUSE_BUTTON_LEFT: web("L", ev.pressed)
 			MOUSE_BUTTON_RIGHT: web("R", ev.pressed)
-			MOUSE_BUTTON_WHEEL_UP: want_dist = maxf(1.6, want_dist * 0.9)
-			MOUSE_BUTTON_WHEEL_DOWN: want_dist = minf(9.0, want_dist * 1.1)
+			MOUSE_BUTTON_WHEEL_UP: if ev.pressed: wheel(maxf(ev.factor, 0.1) if ev.factor > 0.0 else 1.0)
+			MOUSE_BUTTON_WHEEL_DOWN: if ev.pressed: wheel(-maxf(ev.factor, 0.1) if ev.factor > 0.0 else -1.0)
 	# two fingers or a pinch on a trackpad: camera distance
+	elif ev is InputEventPanGesture and on_web(): wheel(-ev.delta.y * 0.25)
 	elif ev is InputEventPanGesture: want_dist = clampf(want_dist * (1.0 + ev.delta.y * 0.02), 1.6, 9.0)
 	elif ev is InputEventMagnifyGesture: want_dist = clampf(want_dist / maxf(ev.factor, 0.5), 1.6, 9.0)
 	# Q and E: punch, or hold to reach and grab
@@ -178,6 +179,12 @@ func web(side: String, on: bool) -> void:
 	cat.want_web[side] = on
 	if not on and cat.hands[side].gun: cat.want_hand[side] = false
 
+# the wheel winds the web in or lets it out. Without a web it moves the camera, as before.
+func on_web() -> bool: return cat.hands.L.web != null or cat.hands.R.web != null
+func wheel(clicks: float) -> void:
+	if on_web(): cat.reel = clampf((cat.reel if signf(cat.reel) == signf(clicks) else 0.0) + clicks * 1.2, -12.0, 12.0)
+	else: want_dist = clampf(want_dist * pow(0.9, clicks), 1.6, 9.0)
+
 func calm() -> void:
 	for d in [cat.want_hand, cat.want_web]: d.L = false; d.R = false
 
@@ -205,6 +212,7 @@ func controls(dt: float) -> void:
 		var fast := lerpf(0.0, RagCat.WALK, clampf(v.length() / 0.55, 0, 1)) + (RagCat.RUN - RagCat.WALK) * smoothstep(0.65, 0.95, v.length())
 		cat.sprint = true; v = v.normalized() * fast / RagCat.RUN
 	cat.wish = Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
+	if on_web() and Input.is_joy_button_pressed(0, JOY_BUTTON_A): cat.reel = maxf(cat.reel, 0.4)
 	cat.want_jump = not hud.panel.visible and (Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
 
 func set_slow(on: bool) -> void:
@@ -245,3 +253,4 @@ func _process(dt: float) -> void:
 	var a := cam.global_position + dir * (cam.global_position.distance_to(focus) + 0.35)
 	var see := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * 120.0, 1 | 4, cat.self_rids))
 	cat.aim_point = see.position if not see.is_empty() else a + dir * 120.0
+	hud.marks.show_for(cat, cam)
