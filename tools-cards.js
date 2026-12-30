@@ -23,7 +23,6 @@
     nether: `............ .kskkkksskk. .kkpppppwks. .skpwpppppk. .kkppppwpkk. .kspppppppk. .kkpwpppwkk. .skppppppks. .kkpppwppkk. .kspwppppsk. .kkskkkskkk. ............`,
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
-    playground: `............ ..k......k.. ..kk....kk.. ..wwwwwwww.. ..wkkwwkkw.. ..wbkwwkbw.. ..wwwkkwww.. k..wwwwww..k .kwwwwwwwwk. ...wwwwww... ...ww..ww... ..kk....kk..`,
     flight: `............ .....ww..... .....ww..... ....bbww.... ....wwww.... ..rwwwwwwr.. rrwwwwwwwwrr rwwwwwwwwwwr .....ww..... .....ww..... ....rwwr.... ...rr..rr...`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
     notes: `............ ..yyyyyyyy.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnyyyy.. ..yyyyyooo.. ..yyyyyoo... ..yyyyyo.... ............`,
@@ -213,19 +212,6 @@
       c.drawImage(once('ores', w, h, paint(false)), 0, 0);
       const p = t % 6, cut = Math.round(w * (p < 2.4 ? p / 2.4 : p < 4 ? 1 : 1 - (p - 4) / 2));
       if (cut < w) { c.drawImage(once('stone', w, h, paint(true)), cut, 0, w - cut, h, cut, 0, w - cut, h); box(c, cut, 0, 2, h, '#5fd8ff'); }
-    },
-    playground(c, t, w, h) {
-      // A cat thrown over a trampoline, a swinging ball and a stack of crates that falls and stands up again.
-      box(c, 0, 0, w, h, '#ffb489'); box(c, 0, h * .4, w, h * .4, '#ffcfa6'); const floor = Math.round(h * .82); box(c, 0, floor, w, h - floor, '#c8674c'); box(c, 0, floor, w, 3, '#f7c9a0');
-      const p = (t * .42) % 1, half = p < .5 ? p * 2 : 2 - p * 2, x = Math.round(w * .16 + half * w * .3), up = Math.abs(Math.sin(t * .42 * Math.PI * 2)), y = Math.round(floor - 18 - up * h * .46), press = up < .16 ? 3 : 0;
-      for (const q of [.16, .46]) { const X = Math.round(w * q), low = Math.abs(X - x) < 14 ? press : 0; box(c, X - 17, floor - 9 + low, 34, 3, '#2b3147'); box(c, X - 19, floor - 10, 4, 4, '#35b6ff'); box(c, X + 15, floor - 10, 4, 4, '#35b6ff'); box(c, X - 16, floor - 6, 2, 6, '#1f8fe0'); box(c, X + 14, floor - 6, 2, 6, '#1f8fe0'); }
-      // The cat turns over in quarter turns, arms and legs loose
-      const turn = Math.floor(t * 3.4) % 4, put = (a, b, W, H, k) => { const [A, B, P, Q] = [[a, b, W, H], [-b - H, a, H, W], [-a - W, -b - H, W, H], [b, -a - W, H, W]][turn]; box(c, x + A, y + B, P, Q, k); }, limb = Math.round(Math.sin(t * 9) * 2);
-      put(-4, -2, 8, 11, '#fdf4e6'); put(-6, -12, 12, 10, '#fdf4e6'); put(-6, -15, 3, 4, '#5c4a48'); put(3, -15, 3, 4, '#5c4a48'); put(-4, -9, 3, 3, '#4f86ff'); put(1, -9, 3, 3, '#4f86ff'); put(-1, -6, 2, 2, '#5c4a48'); put(-10, -1 + limb, 6, 3, '#e8dccb'); put(4, -1 - limb, 6, 3, '#e8dccb'); put(-12, -1 + limb, 2, 3, '#5c4a48'); put(10, -1 - limb, 2, 3, '#5c4a48'); put(-4 - limb, 9, 3, 6, '#5c4a48'); put(1 + limb, 9, 3, 6, '#5c4a48');
-      // The ball swings into the crates
-      const a = Math.cos(t * 1.32) * 1.05, L = h * .56, bx = Math.round(w * .7 + Math.sin(a) * L * .62), by = Math.round(4 + Math.cos(a) * L), hit = Math.sin(t * 1.32) < 0 && a > -.2 ? Math.min(1, (a + .2) * 1.6) : Math.sin(t * 1.32) >= 0 && a > .3 ? Math.min(1, (a - .3) * 3) : 0;
-      for (let i = 0; i < 9; i++) box(c, w * .7 + (bx - w * .7) * i / 9, 4 + (by - 4) * i / 9, 2, 2, '#2b3147'); box(c, bx - 5, by - 7, 12, 14, '#2b3147'); box(c, bx - 7, by - 5, 16, 10, '#2b3147'); box(c, bx - 3, by - 5, 4, 3, '#8b93ad');
-      for (let i = 0; i < 4; i++) { const X = Math.round(w * .86 + hit * (i * 5 - 2)), Y = Math.round(floor - 12 * (i + 1) + hit * i * 7); box(c, X, Y, 12, 12, '#7a4a22'); box(c, X + 1, Y + 1, 10, 10, i % 2 ? '#ffc52e' : '#ff5a3c'); box(c, X + 3, Y + 3, 6, 2, '#ffffff80'); }
     },
     flight(c, t, w, h) {
       // A small plane over the islands: sea, a snowy volcano, clouds, and a ring now and then.
@@ -619,10 +605,6 @@
       if (!s?.best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
-    } },
-    'playground-open': { art: 'playground', note: 'Seven worlds to break', live() {
-      const n = Object.keys(read('neo-playground')?.done || {}).length;
-      if (n) return { text: `${n} of 21 dares done` };
     } },
     'flight-open': { art: 'flight', note: 'Ragdoll Islands', live() {
       const s = read('neo-flight');
