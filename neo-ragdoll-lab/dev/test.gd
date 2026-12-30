@@ -90,6 +90,16 @@ func t_pickup(c): # takes the shotgun off the rack with his left hand, fires it,
 func t_show(c): # pictures: a rocket going off among the others
 	act(0, func(): c.place(Vector3(-5.0, 0, 10.3), 0.0); main.hud.visible = false); act(0, view(190, -10, 3.0)); act(.3, func(): main.arm("rocket")); act(1.2, hand(c, "R", true)); act(1.3, hand(c, "R", false)); end = 3
 func t_show2(c): act(0, func(): main.hud.visible = false; c.place(Vector3(6.0, 0, 15.5), PI / 2); spy = Vector3(7.2, 1.5, 11.0)); end = 3.4
+func t_clean(c): # hitting somebody who doesn't hit back must not hurt or wobble the one who hits: standing punches, then running ones
+	var worst := [0.0, 0.0, 0]
+	act(0, func(): c.place(Vector3(-8.5, 0, 14.0), 0.0); for i in 4: main.fewer())
+	act(.05, func(): c.got_hit.connect(func(_b): worst[0] = maxf(worst[0], c.shock); print("  ME ", c.last_blow)); foe(0).got_hit.connect(func(_b): worst[1] = maxf(worst[1], foe(0).shock); worst[2] += 1)); act(0, view(180, 2))
+	act(.1, func(): main.others[0].home = Vector3(-8.5, 0, 14.9); foe(0).place(Vector3(-8.5, 0, 14.9), PI))
+	for i in 12: act(.8 + i * .4, hand(c, ["L", "R"][i % 2], true)); act(.86 + i * .4, hand(c, ["L", "R"][i % 2], false)); act(.8 + i * .4, go(c, 0, .35)); act(1.0 + i * .4, go(c, 0, 0))
+	for k in 3:
+		var s := 9.0 + k * 3.0
+		act(s, func(): foe(0).place(Vector3(-8.5, 0, 14.9), PI); c.place(Vector3(-8.5, 0, 10.5), 0.0)); act(s + .1, go(c, 0, 1, true)); act(s + .72, hand(c, "R", true)); act(s + .78, hand(c, "R", false)); act(s + 1.1, go(c, 0, 0))
+	act(17.5, func(): check(worst[1] > 100.0 and worst[2] > 5, "he gets hurt (%.0f, %d hits)" % [worst[1], worst[2]]); check(worst[0] < 1.0, "you don't (%.1f)" % worst[0])); end = 18
 func t_mat(c): act(0, func(): c.place(Vector3(-4.5, 0, 8.0), 0.0)); act(0, view(180, -12)); end = 1.6
 func t_hero(c): act(0, func(): main.hud.visible = false; spy = Vector3(0.95, 1.0, 5.3); c.place(Vector3(0,0,3), 0.0)); act(0, view(180, 0)); act(0.8, func(): spy = Vector3(0.95, 0.95, 5.2)); end = 1.6
 func t_swap(c): act(.3, hand(c, "L", true)); act(1, func(): main.cat.wish = Vector3(1, 0, 0); main.swap()); act(1.1, func(): main.cat.wish = Vector3(1, 0, 0)); act(2, func(): main.swap()); act(2.1, func(): main.cat.jump()); act(2.6, func(): main.reset()); end = 3.5
