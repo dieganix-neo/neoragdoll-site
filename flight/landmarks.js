@@ -1,6 +1,6 @@
 // The great things worth flying to: their shapes, and where they stand. All made up for these islands.
-import { Shape, THINGS } from '/flight/models.js?v=20261230022325';
-import { SITES } from '/flight/land.js?v=20261230022325';
+import { Shape, THINGS } from '/flight/models.js?v=20261230025229';
+import { SITES } from '/flight/land.js?v=20261230025229';
 const TAU = Math.PI * 2, dice = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 const cone = (s, x, y, z, r, h, col, mat = 0, seg = 10) => s.tube('y', [x, y + h / 2, z], r, .1, h, col, mat, seg);
 Object.assign(THINGS, {

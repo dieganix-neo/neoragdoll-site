@@ -1,6 +1,6 @@
 // The start screen: what it says, and the film behind it. Each shot follows the plane past one of the best places.
-import { PLANES, KNOT, turned } from '/flight/physics.js?v=20261230022325';
-import { NEED } from '/flight/ports.js?v=20261230022325';
+import { PLANES, KNOT, turned } from '/flight/physics.js?v=20261230025229';
+import { NEED } from '/flight/ports.js?v=20261230025229';
 const D = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, P = { back: 'M15 5l-7 7 7 7', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', help: 'M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 17.5v.1', friends: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11M3 19c.4-3.4 2.700-5 6-5s5.600 1.600 6 5M16 5a3 3 0 0 1 0 5.800M17.500 14.300c2.100.6 3.300 2.200 3.500 4.700' };
 export const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 /** The bar along the top of every tab. */
