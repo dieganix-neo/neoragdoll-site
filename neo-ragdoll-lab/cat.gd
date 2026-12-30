@@ -48,6 +48,7 @@ var shock := 0.0
 var hurt_t := 9.0             # time since the last real blow
 var down_for := 1.4
 var sore := {}                # part -> time until the same knock may count again
+var rush := Vector3.ZERO      # how he was running a moment ago: two bodies meeting stop each other at once
 var last_blow := ""           # for the tests
 var aim_point := Vector3.INF  # what the dot in the middle of the screen is on
 var anim := CatAnim.new()
@@ -878,7 +879,7 @@ func try_hit(h: Hand, body: RigidBody3D) -> void:
 	elif o is RigidBody3D and not o.freeze:
 		j = minf(j, o.mass * 9.0 * punch_power)
 		o.apply_impulse(dir * j, hit.point - o.global_position)
-	for n in TRUNK: bones[n].apply_central_impulse(-dir * minf(j, 30.0) * bones[n].mass / limb_mass)
+	for n in TRUNK: bones[n].apply_central_impulse(-dir * minf(j * 0.4, 12.0) * bones[n].mass / limb_mass)
 	thud.emit(hit.point, clampf(0.5 + j / 80.0, 0.5, 1.3), "punch")
 
 # ---------------------------------------------------------------- blows
@@ -895,20 +896,29 @@ static func energy(kg: float, part: RigidBody3D, speed: float) -> float:
 
 # anything that bangs into him, or that he bangs into: a crate, a wall, a wrecking ball, somebody's knee
 func knocks(dt: float) -> void:
+	rush = rush.move_toward(Vector3.ZERO, dt * 12.0)
+	if motor.linear_velocity.length() > rush.length(): rush = flat(motor.linear_velocity)
 	for n in sore.keys():
 		sore[n] -= dt
 		if sore[n] <= 0.0: sore.erase(n)
 	for n: String in order:
 		var b: RigidBody3D = bones[n]
 		if b.get_contact_count() == 0 or sore.has(n): continue
+		if hitting(n): continue
 		var st := PhysicsServer3D.body_get_direct_state(b.get_rid())
 		for i in st.get_contact_count():
 			var speed := (st.get_contact_collider_velocity_at_position(i) - st.get_contact_local_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
 			if speed < 1.8: continue
 			var o: Object = st.get_contact_collider_object(i)
 			if o == null or holding(o): continue
+			if o.has_meta("who") and o.get_meta("who") == self: continue       # his own arm brushing past his hip
 			var kg := 1e5; var by: RagCat = null
-			if o is RigidBody3D and o.has_meta("who"): kg = behind(o.name); by = o.get_meta("who")
+			if o is RigidBody3D and o.has_meta("who"):
+				kg = behind(o.name); by = o.get_meta("who")
+				# whoever brings the speed does the hitting: only what the other one brings hurts him, never his own fist or run
+				speed = minf(speed, (st.get_contact_collider_velocity_at_position(i) - motor.linear_velocity).dot(st.get_contact_local_normal(i)))
+				speed = minf(speed, by.push_speed(st.get_contact_local_normal(i)) + by.swing_speed(o, st.get_contact_local_normal(i)))
+				if maxf(0.0, rush.dot(-st.get_contact_local_normal(i))) >= speed: continue      # he ran into the other one, not the other way round
 			elif o is RigidBody3D and not o.freeze: kg = o.mass
 			# running into something that stands still is only a bump
 			if not (o is RigidBody3D) or o.freeze: speed -= 4.0
@@ -920,6 +930,16 @@ func knocks(dt: float) -> void:
 			blow(b, st.get_contact_collider_position(i), Vector3.ZERO, e, by)
 			thud.emit(b.global_position, clampf(0.3 + e / 160.0, 0.3, 1.2), "punch")
 			break
+
+# the arm that is throwing a punch, or has just landed one, is not being hit
+func hitting(n: String) -> bool:
+	if not ("Hand" in n or "Arm" in n): return false
+	var h: Hand = hands[n.right(1)]
+	return h.mode in ["wind", "strike"] or h.top > 0.0 and h.mode == "rest" and h.t < 0.3
+
+# how fast he is coming along n: his whole body, and on top of that the part that hits
+func push_speed(n: Vector3) -> float: return maxf(0.0, flat(motor.linear_velocity).dot(n))
+func swing_speed(part: RigidBody3D, n: Vector3) -> float: return maxf(0.0, (part.linear_velocity - motor.linear_velocity).dot(n))
 
 func holding(o: Object) -> bool:
 	for h: Hand in hands.values(): if h.mode == "hold" and h.body == o: return true
