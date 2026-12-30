@@ -1,6 +1,6 @@
 // Looking through a player's eyes on the live world map, or over their shoulder: where the camera is between two
 // looks of the server, and the hands in front of it. The numbers follow the game's own first person view.
-import { DOES, clamp, displayed, move, size, spin, still } from '/world-map-gear.js?v=20261229225005';
+import { DOES, clamp, displayed, move, size, spin, still } from '/world-map-gear.js?v=20261230000811';
 const RAD = Math.PI / 180;
 const mix = (a, b, k) => a + (b - a) * k;
 

@@ -1,17 +1,18 @@
 // The planes, the gates and the smoke: everything that moves.
-import * as S from '/flight/shaders.js?v=20261229225005';
+import * as S from '/flight/shaders.js?v=20261230000811';
 import '/flight/fleet.js';
-import { PLANE_SHAPES, THINGS, ring, Shape } from '/flight/models.js?v=20261229225005';
-import { corners } from '/flight/scene.js?v=20261229225005';
-import { Weather } from '/flight/sky.js?v=20261229225005';
-import { Cockpit } from '/flight/cockpit.js?v=20261229225005';
-import { mul, clamp } from '/flight/gfx.js?v=20261229225005';
+import { PLANE_SHAPES, THINGS, ring, Shape } from '/flight/models.js?v=20261230000811';
+import { corners } from '/flight/scene.js?v=20261230000811';
+import { Weather } from '/flight/sky.js?v=20261230000811';
+import { Cockpit } from '/flight/cockpit.js?v=20261230000811';
+import { Way } from '/flight/way.js?v=20261230000811';
+import { mul, clamp } from '/flight/gfx.js?v=20261230000811';
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const about = ([x, y, z], a) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]); };
 export const pose = (p, [x, y, z, w]) => new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, ...p, 1]);
 export class Actors {
-  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); this.weather = new Weather(gfx); }
+  constructor(gfx) { this.gfx = gfx; this.made = {}; this.puffs = []; this.gates = []; this.next = 0; this.inside = false; this.ringMesh = this.mesh(ring()); this.cockpit = new Cockpit(this); this.weather = new Weather(gfx); this.way = new Way(gfx); this.guide = null; }
   mesh(shape) { const gl = this.gfx.gl, q = shape.pack(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); this.gfx.buffer(q.data); corners(gl); gl.bindVertexArray(null); return { vao, n: q.count }; }
   model(kind) { if (this.made[kind]) return this.made[kind]; const d = PLANE_SHAPES[kind](); return this.made[kind] = { cabin: this.mesh(d.cabin), glass: this.mesh(d.glass), crew: this.mesh(d.crew), parts: d.parts.map(p => ({ ...p, s: this.mesh(p.s) })), props: (d.props || (d.prop ? [d.prop] : [])).map(p => ({ blades: this.mesh(p.s), disc: this.mesh(p.disc), at: p.at, lie: p.lie, rate: p.rate || 1 })), flames: d.flames || (d.flame ? [[...d.flame, .24]] : []), lights: d.lights }; }
   put(u, q, m) { const gl = this.gfx.gl; gl.uniformMatrix4fv(u.model, false, m); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); }
@@ -23,13 +24,18 @@ export class Actors {
       for (const p of d.parts) { if (p.front && this.inside && !shadow) continue; if (p.ch === 'gear') { if (a.gear > .03) this.put(u, p.s, mul(M, move(0, (1 - a.gear) * (p.up || .9), 0))); continue; } if (p.ch === 'left' && a.hurt.left >= 1 || p.ch === 'right' && a.hurt.right >= 1) continue; const t = turn[p.ch]; this.put(u, p.s, t === undefined ? M : mul(M, mul(mul(move(...p.at), about(p.axis, t)), move(...p.at.map(v => -v))))); }
       const s = clamp(1.6 - a.engine * 6 - (a.spec.rotor ? 0 : a.speed / 60), 0, 1), dead = a.hurt.engine2 >= 1; for (const p of d.props) { const own = mul(M, move(...p.at)), flat = p.lie === 'y' ? mul(own, about([1, 0, 0], -Math.PI / 2)) : p.lie === 'x' ? mul(own, about([0, 1, 0], Math.PI / 2)) : own; p.m = mul(flat, about([0, 0, 1], (dead && p.at[0] > 1 ? .4 : a.spin * p.rate) + p.at[0])); if ((s > 0 || shadow || dead && p.at[0] > 1) && !(this.inside && !shadow && p.lie === 'y' && s < .2)) this.put(u, p.blades, p.m); }
     }
-    for (const e of this.props || []) this.put(u, (this.bits ||= {})[e.shape] ||= this.mesh(THINGS[e.shape]()), new Float32Array([Math.cos(e.turn || 0), 0, -Math.sin(e.turn || 0), 0, 0, 1, 0, 0, Math.sin(e.turn || 0), 0, Math.cos(e.turn || 0), 0, ...e.p, 1]));
+    this.others(u, shadow); for (const e of [...this.props || [], ...this.traffic?.ship ? [this.traffic.ship] : []]) this.put(u, (this.bits ||= {})[e.shape] ||= this.mesh(THINGS[e.shape]()), new Float32Array([Math.cos(e.turn || 0), 0, -Math.sin(e.turn || 0), 0, 0, 1, 0, 0, Math.sin(e.turn || 0), 0, Math.cos(e.turn || 0), 0, ...e.p, 1]));
     if (!shadow) this.gates.forEach((g, i) => { const k = i - this.next; if (k < 0 || k > 4) return; const s = g.r, c = Math.cos(g.turn), n = Math.sin(g.turn); gl.vertexAttrib4f(2, 1, 1, 1, 1); this.gate(g, s, c, n, k); });
+  }
+  /** The other planes, when they are near enough to see. */
+  others(u, shadow) {
+    this.near = []; if (!this.traffic) return; const e = this.gfx.eye; let built = false;
+    for (const o of this.traffic.list) { if (o.hidden) continue; const far = Math.hypot(o.p[0] - e[0], o.p[1] - e[1], o.p[2] - e[2]); if (far > (shadow ? 700 : 260 * o.spec.cam) || !this.made[o.kind] && built) continue; built ||= !this.made[o.kind]; const d = this.model(o.kind), M = pose(o.p, o.q); this.near.push([o, d, M]); this.put(u, d.cabin, M); this.put(u, d.glass, M); for (const p of d.parts) if (p.ch !== 'gear' || o.gear) this.put(u, p.s, M); if (far < 900) for (const p of d.props) this.put(u, p.blades, mul(mul(M, move(...p.at)), about([0, 0, 1], o.spin))); }
   }
   gate(g, s, c, n, k) { const gl = this.gfx.gl, u = this.gfx.use('gate', S.planeV, GATE_F); const col = k === 0 ? [1.6, .95, .1] : k === 1 ? [1.0, .12, .16] : [.42, .5, .75], w = k === 0 ? 1 + Math.sin(this.gfx.time * 5) * .012 : 1; gl.uniform3f(u.paint, ...col); this.put(u, this.ringMesh, new Float32Array([c * s * w, 0, -n * s * w, 0, 0, s * w, 0, 0, n * s, 0, c * s, 0, ...g.p, 1])); this.gfx.use('plane', S.planeV, S.planeF); }
   /** See-through parts: the propeller, smoke and the lights on the wings. */
   over() {
-    const { gfx } = this, gl = gfx.gl, a = this.plane; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const { gfx } = this, gl = gfx.gl, a = this.plane; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.guide && !this.guide.quiet) this.way.draw(this.guide);
     if (a && !a.hidden && !this.inside) { const u = gfx.use('glass', S.planeV, S.glassF); this.put(u, this.model(a.kind).glass, this.M); }
     if (a && !a.hidden && a.engine > .05) { const u = gfx.use('plane', S.planeV, S.planeF); gl.uniform1f(u.fade, .16); for (const p of this.model(a.kind).props) if (p.m && !(a.hurt.engine2 >= 1 && p.at[0] > 1)) { this.put(u, p.disc, p.m); this.put(u, p.blades, p.m); } }
     if (a && !a.hidden && !this.inside && a.engine > .6 && this.model(a.kind).flames.length) { this.flame ||= this.mesh(cone()); gl.blendFunc(gl.ONE, gl.ONE); const u = gfx.use('flame', S.planeV, FLAME_F), k = a.burning ? 1 : clamp((a.engine - .6) * .5); gl.uniform1f(u.hot, k); gl.uniform1f(u.wave, gfx.time); for (const [x, y, z, r] of this.model(a.kind).flames) this.put(u, this.flame, mul(this.M, new Float32Array([r, 0, 0, 0, 0, r, 0, 0, 0, 0, (a.burning ? 4.6 : 1.2) * (1 + .1 * Math.sin(gfx.time * 60)), 0, x, y, z, 1]))); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
@@ -39,7 +45,7 @@ export class Actors {
       gl.bindVertexArray(this.puffSet.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.puffSet.b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW); const u = gfx.use('cloud', S.cloudV, S.cloudF); gl.uniformMatrix3fv(u.turn, false, gfx.turn); gl.uniform1f(u.close, .012); gl.uniform3f(u.dye, ...(orange ? [1.1, -.25, -.85] : [0, 0, 0])); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, some.length); gl.uniform3f(u.dye, 0, 0, 0); }
     }
     this.weather.draw(a); gl.blendFunc(gl.ONE, gl.ONE); if (this.sparks?.length) { const L = this.sparks.filter(q => q.age > 0), d = new Float32Array(L.length * 8); L.forEach((q, i) => { const k = (1 - q.age / q.life) * (2.2 + Math.random()); d.set([...q.p, q.size || 1.3, 1.6 * k, (q.fire ? .55 : .9) * k, (q.fire ? .1 : .4) * k, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('spark', S.lampV.replace('k > 1.5 ? 1. : night', '1.'), S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
-    if (a && !a.hidden && !this.inside) { const L = this.model(a.kind).lights, d = new Float32Array(L.length * 8), M = this.M; L.forEach(([x, y, z, r, g, b], i) => { const on = i === 2 ? (gfx.time % 1.2 < .08 ? 1.5 : 0) : .8; d.set([M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14], .25, r * on, g * on, b * on, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('lamp', S.lampV, S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
+    for (const [L, M] of [...(a && !a.hidden && !this.inside ? [[this.model(a.kind).lights, this.M]] : []), ...(this.near || []).map(([, d, M]) => [d.lights, M])]) { const d = new Float32Array(L.length * 8); L.forEach(([x, y, z, r, g, b], i) => { const on = i === 2 ? (gfx.time % 1.2 < .08 ? 1.5 : 0) : .8; d.set([M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14], .25, r * on, g * on, b * on, 0], i * 8); }); this.lamps ||= this.lampSet(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lamps.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gfx.use('lamp', S.lampV, S.lampF); gl.bindVertexArray(this.lamps.vao); gl.drawArrays(gl.POINTS, 0, L.length); }
   }
   lampSet() { const gl = this.gfx.gl, vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); } return { vao, b }; }
   smoke(p, o = {}) { this.puffs.push({ p: [...p], age: 0, life: 7, size: 1.1, grow: 5, seed: Math.random(), solid: .8, v: [0, 0, 0], ...o }); if (this.puffs.length > 420) this.puffs.shift(); }

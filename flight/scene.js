@@ -1,9 +1,9 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js fills it in.
-import * as S from '/flight/shaders.js?v=20261229225005';
-import { THINGS } from '/flight/models.js?v=20261229225005';
-import { NEAR } from '/flight/scenery.js?v=20261229225005';
-import { clamp, mix, dot } from '/flight/gfx.js?v=20261229225005';
-import { seeded } from '/flight/land.js?v=20261229225005';
+import * as S from '/flight/shaders.js?v=20261230000811';
+import { THINGS } from '/flight/models.js?v=20261230000811';
+import { NEAR } from '/flight/scenery.js?v=20261230000811';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261230000811';
+import { seeded } from '/flight/land.js?v=20261230000811';
 
 // By the detail level: how far small things reach, and to where trees are drawn in full
 const REACH = [0, 700, 1500, 2000], FULL = [0, 0, 150, 240], TREES = { pine: 'pineFine', oak: 'oakFine' }, MID = { pine: 'pineMid', oak: 'oakMid' }, FAR = { pine: 'farPine', oak: 'farOak' };
@@ -117,7 +117,7 @@ export class Scene {
     for (const [step, side, from] of [[.55 / Math.sqrt(much), Math.round(120 * Math.sqrt(much)), 0], [1.5 / Math.sqrt(much), Math.round(150 * Math.sqrt(much)), 1]]) { gl.uniform4f(u.patch_, step, side, from ? 30 : 0, step * side / 2); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, side * side); }
   }
   strip(u) {
-    const gl = this.gfx.gl, s = this.strips.filter(q => !q.water && !q.deck), A = new Float32Array(24), B = new Float32Array(24);
+    const gl = this.gfx.gl, s = this.strips.filter(q => !q.water && !q.deck), A = new Float32Array(32), B = new Float32Array(32);
     s.forEach((q, i) => { A.set([q.x, q.z, Math.sin(q.heading), -Math.cos(q.heading)], i * 4); const a = Math.round(q.heading / Math.PI * 18) || 36; B.set([q.length / 2, q.width / 2, a, (a + 17) % 36 + 1], i * 4); }); gl.uniform4fv(u.stripA, A); gl.uniform4fv(u.stripB, B); gl.uniform1i(u.strips, s.length);
   }
 

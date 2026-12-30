@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a1a30">
+<meta name="theme-color" content="#0a0e12">
 <title>Flight Simulator · All Apps · NEO</title>
 <meta name="description" content="Fly small planes, jets and airliners over the Ragdoll Islands, right in your browser. Take off, race through rings and land in the mountains, by touch or keyboard.">
 <link rel="canonical" href="https://neoragdoll.co.uk/tools/flight-simulator">
@@ -17,8 +17,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/font/neo-pixel.css?v=20261229225005">
-<link rel="stylesheet" href="/flight/style.css?v=20261229225005">
+<link rel="stylesheet" href="/flight/style.css?v=20261230000811">
 <script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
 </head>
 <body>
@@ -29,12 +28,13 @@
   <div id="extras"><button id="act" hidden>Photo</button><button id="heat" aria-pressed="false" hidden>Heat</button><button id="flare" hidden>Flares</button><button id="auto" aria-pressed="false">Auto</button><button id="gear" aria-pressed="true" hidden>Wheels</button><button id="flaps">Flaps</button><button id="brake">Brake</button></div>
   <div id="stick" aria-label="Steering stick"><i></i></div>
 </div>
-<div id="corner" hidden><button id="menu" aria-label="Pause">II</button><button id="look">View</button><button id="smoke" aria-pressed="false" hidden>Smoke</button><button id="swap" hidden>Give controls</button></div>
+<div id="corner" hidden><button id="menu" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="look">View</button><button id="smoke" aria-pressed="false" hidden>Smoke</button><button id="land" aria-pressed="false" hidden>Help me land</button><button id="show" aria-pressed="false" hidden>Show me</button><button id="swap" hidden>Give controls</button></div>
 <p id="crewline" hidden></p>
 <button id="mapzone" aria-label="Open the map" hidden></button>
 <p id="score" hidden></p>
-<div id="flash"></div><div id="notes"><p id="coach" role="status" hidden></p><p id="toast" role="status" hidden></p><p id="radio" hidden></p></div>
-<div id="sheet" role="dialog" aria-modal="false"></div>
-<script type="module" src="/flight/main.js?v=20261229225005"></script>
+<div id="flash"></div><div id="notes"><p id="coach" role="status" hidden></p><p id="toast" role="status" hidden></p><div id="result" role="status" hidden></div><p id="radio" hidden></p></div>
+<div id="bars" aria-hidden="true"><div><b></b><span></span></div></div><div id="veil"></div>
+<div id="sheet" role="dialog" aria-modal="false" class="on boot"><div class="card"><h1>Flight Simulator</h1><p>Starting the engines</p><div class="bar"><i></i></div></div></div>
+<script type="module" src="/flight/main.js?v=20261230000811"></script>
 </body>
 </html>
