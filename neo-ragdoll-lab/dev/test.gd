@@ -37,6 +37,29 @@ func _ready() -> void:
 func go(c, x, z, run := false): return func(): c.wish = Vector3(x, 0, z); c.sprint = run
 func hand(c, s, on): return func(): c.want_hand[s] = on
 func view(y, p, d := 3.4): return func(): main.yaw = deg_to_rad(y); main.pitch = deg_to_rad(p); main.want_dist = d
+func giga(i := 6) -> Fighter: return main.others[i]
+var downs := 0
+var gdown := false
+func t_giga(c): # he stands, walks, runs, falls over and gets up
+	var g := giga().cat
+	act(0, func(): giga().set_physics_process(false); c.place(Vector3(-8, 0, 6.0), 0.0); g.place(Vector3(-15, 0, 15), PI); spy = Vector3(-11, 2.4, 5.0); set_meta("look", g))
+	act(2, func(): check(g.state == RagCat.STAND and absf(g.bones.Hips.global_position.y - 1.27) < 0.15, "stands (hips %.2f)" % g.bones.Hips.global_position.y); g.wish = Vector3(1, 0, 0))
+	act(4.2, func(): check(g.vel.x > 4.2 and g.state == RagCat.STAND, "walks at %.1f m/s" % g.vel.x); g.wish = Vector3(-1, 0, 0); g.sprint = true)
+	act(6.0, func(): check(g.vel.x < -6.0 and g.state == RagCat.STAND, "runs at %.1f m/s" % -g.vel.x); g.wish = Vector3.ZERO)
+	act(8.5, func(): check(g.vel.length() < 0.5 and g.state == RagCat.STAND, "stops"); g.knock_out())
+	act(10.7, func(): check(g.bones.Hips.global_position.y < 0.75, "falls (%.2f)" % g.bones.Hips.global_position.y))
+	act(17, func(): check(g.state == RagCat.STAND and g.bones.Hips.global_position.y > 1.1, "gets up")); end = 17.2
+func t_gigafight(c): # he comes for you and floors you
+	var g := giga()
+	act(0, func(): c.place(Vector3(-11, 0, 11), 0.0); spy = Vector3(-9, 2.4, 6.0); g.angry = true; c.got_hit.connect(func(_b): print("  ME %.1f " % t, c.last_blow, " v %.1f" % c.vel.length())))
+	act(12, func(): check(downs > 0, "he knocks you out (%d times)" % downs); check(g.cat.state == RagCat.STAND, "and stays up")); end = 12.1
+func t_gigashot(c): # what it takes to floor one: fists don't, rockets do
+	var g := giga(5).cat
+	act(0, func(): c.place(Vector3(-13, 0, 12.0), 0.0); g.got_hit.connect(func(_b): print("  GIGA %.1f " % t, g.last_blow)))
+	for i in 6: act(.5 + i * .4, hand(c, ["L", "R"][i % 2], true)); act(.56 + i * .4, hand(c, ["L", "R"][i % 2], false))
+	act(3.2, func(): check(not gdown and g.last_blow != "", "fists only tickle him"); c.place(Vector3(-13, 0, 6), 0.0)); act(3.3, func(): main.arm("rocket"))
+	for i in 5: act(3.9 + i * 1.1, aim_at(c, 5, "Head")); act(4.0 + i * 1.1, aim_at(c, 5, "Head")); act(4.02 + i * 1.1, hand(c, "R", true)); act(4.1 + i * 1.1, hand(c, "R", false))
+	act(9.4, func(): check(gdown, "rockets knock him out")); end = 9.5
 func t_spar(c): # you against one fighter: hits him three times, then stands still
 	act(0, func(): c.place(Vector3(-5.5, 0, 15.6), 0.0); spy = Vector3(-1.5, 1.7, 15.0)); act(0, view(180, -6))
 	for i in 3: act(.8 + i * .5, hand(c, ["L", "R"][i % 2], true)); act(.86 + i * .5, hand(c, ["L", "R"][i % 2], false))
@@ -158,6 +181,8 @@ func t_panel(c): act(.5, func(): main.hud.panel.visible = true); act(0, view(150
 func _physics_process(dt: float) -> void:
 	t += dt
 	var c: RagCat = main.cat
+	if name_ == "gigafight" and c.state == RagCat.LIMP and c.state_t < 0.005: downs += 1
+	if name_ == "gigashot" and giga(5).cat.state == RagCat.LIMP: gdown = true
 	if t > 2.0 and t < 5.0 and name_ in ["walk", "run"]: ys.append(c.bones.Hips.global_position.y); vs.append(c.flat(c.vel).length()); airn += int(not c.foot_down.L and not c.foot_down.R); minup = minf(minup, c.bones.Chest.global_basis.y.y)
 	if t > 2.0 and t < 5.0 and name_ in ["walk", "run"]:
 		for sd in ["L", "R"]:
@@ -189,7 +214,7 @@ func _physics_process(dt: float) -> void:
 			print(o); return
 		print("%.2f st%d com(%.2f %.2f %.2f) v(%.2f %.2f %.2f) hipY %.2f up %.2f feet%d%d err %.0f fastest %s %.1f L:%s R:%s Lh(%.2f %.2f) Rh(%.2f %.2f)" % [t, c.state, c.com.x, c.com.y, c.com.z, c.vel.x, c.vel.y, c.vel.z, c.bones.Hips.global_position.y, up, int(c.foot_down.L), int(c.foot_down.R), rad_to_deg(err), who, av, c.hands.L.mode, c.hands.R.mode, c.palm(c.hands.L).x, c.palm(c.hands.L).y, c.palm(c.hands.R).x, c.palm(c.hands.R).y], " pull %.1f over%d pitch %.0f" % [c.pull, int(c.over), rad_to_deg(c.assist)], " bag %.2f crate %.2f" % [main.room.spawned[14][0].linear_velocity.length(), main.room.spawned[1][0].position.y], " ball %.2f g%d" % [c.motor.global_position.y - 0.2, int(c.grounded)], c.dbg)
 func _process(_dt: float) -> void:
-	if spy != Vector3.ZERO: main.cam.look_at_from_position(spy, main.cat.com + (Vector3.UP * 0.3 if name_ == "hero" else Vector3.ZERO))
+	if spy != Vector3.ZERO: main.cam.look_at_from_position(spy, (get_meta("look") if has_meta("look") else main.cat).com + (Vector3.UP * 0.3 if name_ == "hero" else Vector3.ZERO))
 	# draw only around the moments a picture is taken (needs --fixed-fps)
 	RenderingServer.render_loop_enabled = shots != "" and (every == 0 or next_shot - t < 0.06)
 	if shots != "" and every > 0 and t >= next_shot:

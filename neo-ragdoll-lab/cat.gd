@@ -14,9 +14,15 @@ const TRUNK := ["Hips", "Spine", "Chest", "Neck", "Head"]
 const SPRINGY := ["Ear1_L", "Ear2_L", "Ear1_R", "Ear2_R", "Belly"]
 enum { STAND, LIMP, RISE }
 
-const R := 0.20               # size of the ball
+# SIZE. A giga one is the same body scaled up the way nature does it: lengths times s, weights times s*s*s,
+# speeds times the root of s. His own clock runs slower by that root too, so every time in here still fits.
+var size := 1.0
+var s3 := 1.0                 # weights and forces
+var s4 := 1.0                 # muscles and other turning forces
+var sv := 1.0                 # speeds and times
+var R := 0.20                 # radius of the ball
 var pin := 0.244             # pelvis height above the middle of the ball
-const MOTOR_KG := 25.0
+var MOTOR_KG := 25.0
 const WALK := 3.0             # metres a second
 const RUN := 6.5
 const JUMP := 5.2             # take-off speed
@@ -122,6 +128,8 @@ class Hand:
 
 func setup(at: Vector3, yaw := 0.0) -> void:
 	rate = Engine.physics_ticks_per_second
+	s3 = size * size * size; s4 = s3 * size; sv = sqrt(size); R = 0.20 * size; MOTOR_KG = 25.0 * s3
+	var s5 := s4 * size
 	facing = yaw
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://models/%s_ragdoll.json" % model))
 	var scene: Node3D = load("res://models/%s.glb" % model).instantiate()
@@ -138,10 +146,10 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 			if c.get_blend_shape_count() > 0 and c.find_blend_shape_by_name("Blink") >= 0: face = c
 	for i in skel.get_bone_count():
 		var n := skel.get_bone_name(i)
-		rest[n] = skel.get_bone_global_rest(i).origin
+		rest[n] = skel.get_bone_global_rest(i).origin * size
 		rest_basis[n] = skel.get_bone_global_rest(i).basis.orthonormalized()
-	pin = rest.Hips.y + 0.004 - R
-	reach = (absf(rest.Hand_L.x - rest.UpperArm_L.x) + 0.09) / 0.51
+	pin = rest.Hips.y + 0.004 * size - R
+	reach = (absf(rest.Hand_L.x - rest.UpperArm_L.x) + 0.09 * size) / 0.51
 	var turn := Basis(Vector3.UP, yaw)
 	var skin := PhysicsMaterial.new(); skin.friction = 0.4
 	var slick := PhysicsMaterial.new(); slick.friction = 0.0
@@ -160,15 +168,15 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 		var d: Dictionary = data.bones[n]
 		var b := RigidBody3D.new()
 		b.name = n
-		b.mass = KG[n.get_slice("_", 0).rstrip("12345")]
+		b.mass = KG[n.get_slice("_", 0).rstrip("12345")] * s3
 		b.can_sleep = false
 		b.collision_layer = LIMB; b.collision_mask = WORLD | LIMB
 		b.physics_material_override = slick if "Leg" in n or "Foot" in n else skin
 		b.linear_damp = 0.02; b.angular_damp = 0.3
 		b.add_to_group("cat"); b.set_meta("who", self)
-		var pa: Vector3 = zup(d.collider.a) - rest[n]
-		var pb: Vector3 = zup(d.collider.b) - rest[n]
-		var r: float = d.collider.r
+		var pa: Vector3 = zup(d.collider.a) * size - rest[n]
+		var pb: Vector3 = zup(d.collider.b) * size - rest[n]
+		var r: float = d.collider.r * size
 		if n.begins_with("Tail"): r *= 0.72
 		if n.begins_with("LowerLeg"): r *= 0.7
 		var cs := CollisionShape3D.new()
@@ -183,12 +191,12 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 		b.center_of_mass = cs.position
 		var l: float = pa.distance_to(pb) + 2 * r
 		# (a bit of extra turning weight keeps the muscles steady)
-		var inr := maxf(b.mass * (0.25 * r * r + l * l / 12.0), 0.012)
-		if n in TRUNK: inr = 0.12 if n == "Neck" else 0.38
-		elif "Leg" in n: inr = maxf(inr, 0.06)
-		elif "Foot" in n: inr = 0.035
-		elif "Arm" in n: inr = maxf(inr, 0.018)
-		elif "Tail" in n: inr = maxf(inr, 0.012)
+		var inr := maxf(b.mass * (0.25 * r * r + l * l / 12.0), 0.012 * s5)
+		if n in TRUNK: inr = (0.12 if n == "Neck" else 0.38) * s5
+		elif "Leg" in n: inr = maxf(inr, 0.06 * s5)
+		elif "Foot" in n: inr = 0.035 * s5
+		elif "Arm" in n: inr = maxf(inr, 0.018 * s5)
+		elif "Tail" in n: inr = maxf(inr, 0.012 * s5)
 		b.inertia = Vector3.ONE * inr
 		b.contact_monitor = true
 		b.max_contacts_reported = 6
@@ -209,8 +217,8 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 	for h in [["L", 1.0], ["R", -1.0]]:
 		var hd := Hand.new(); hd.side = h[0]; hd.s = h[1]; hands[h[0]] = hd
 		hd.sense = Area3D.new(); hd.sense.collision_layer = 0; hd.sense.collision_mask = WORLD | LIMB; hd.sense.monitorable = false; hd.sense.monitoring = false
-		var ss := CollisionShape3D.new(); var sb := SphereShape3D.new(); sb.radius = 0.12; ss.shape = sb; hd.sense.add_child(ss)
-		hd.sense.position = Vector3(0.09 * hd.s, 0, 0); bones["Hand_" + hd.side].add_child(hd.sense)
+		var ss := CollisionShape3D.new(); var sb := SphereShape3D.new(); sb.radius = 0.12 * size; ss.shape = sb; hd.sense.add_child(ss)
+		hd.sense.position = Vector3(0.09 * hd.s * size, 0, 0); bones["Hand_" + hd.side].add_child(hd.sense)
 	for n in SPRINGY:
 		spring_state[n] = {"a": Vector3.ZERO, "v": Vector3.ZERO, "last": Vector3.ZERO, "lv": Vector3.ZERO}
 	# --- the pin: pelvis locked above the middle of the ball, free to turn
@@ -288,6 +296,7 @@ func make_drive(n: String) -> void:
 	var w := 18.0
 	if "Leg" in n or "Foot" in n: w = 32.0
 	elif "Tail" in n: w = 9.0
+	w /= sv
 	var inert := subtree(n, rest[n])
 	var own: float = info[n].inr + bones[n].mass * bones[n].center_of_mass.length_squared()
 	for k in info[n].kids: own += bones[k].mass * (rest[k] as Vector3).distance_squared_to(rest[n])
@@ -301,7 +310,7 @@ func make_drive(n: String) -> void:
 
 const ARM_SHARE := {"UpperArm": 1.0, "LowerArm": 0.5, "Hand": 0.18}
 func arm_stiffness(side: String, newton: float) -> void:
-	for a in ARM_SHARE: info[a + "_" + side].k = newton * ARM_SHARE[a]
+	for a in ARM_SHARE: info[a + "_" + side].k = newton * ARM_SHARE[a] * s4
 
 func make_ghost() -> void:
 	ghost = load("res://models/%s.glb" % model).instantiate()
@@ -329,16 +338,18 @@ ALBEDO = mix(vec3(0.95,0.22,0.02), vec3(1.0,0.5,0.05), s); ALPHA = 0.5 + 0.45 * 
 
 func _physics_process(dt: float) -> void:
 	if bones.is_empty(): return
+	var real := dt
+	dt /= sv          # his own clock
 	hurt_t += dt
-	shock *= exp(-dt * 0.45)
-	knocks(dt)
+	shock *= exp(-real * 0.45)
+	knocks(real)
 	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt
 	sense(dt)
 	think(dt)
 	for h in hands.values(): hand_step(h, dt)
 	climb(dt)
 	pose_rig(dt)
-	muscles(dt)
+	muscles(real)
 	upright()
 	roll(dt)
 	leap()
@@ -359,7 +370,7 @@ func sense(dt: float) -> void:
 	com /= mass; vel /= mass
 	# ground check: a short ray straight down from the middle of the ball
 	var at := motor.global_position
-	var r := ray(at, at + Vector3.DOWN * (R + 0.09))
+	var r := ray(at, at + Vector3.DOWN * (R + 0.09 * size))
 	var on: bool = not r.is_empty() and r.normal.y > 0.55
 	var where: Vector3 = r.position if on else Vector3.ZERO
 	var nrm: Vector3 = r.normal if on else Vector3.UP
@@ -416,7 +427,7 @@ func knock_out() -> void:
 		# knees go, and whatever way he was moving is the way he falls
 		var d := flat(vel) * 0.4 + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 		d = d.normalized()
-		for e in [["Head", 9.0], ["Chest", 11.0], ["Spine", 6.0]]: bones[e[0]].apply_central_impulse(d * e[1])
+		for e in [["Head", 9.0], ["Chest", 11.0], ["Spine", 6.0]]: bones[e[0]].apply_central_impulse(d * e[1] * s3 * sv)
 		for h in hands.values():
 			if h.mode == "hold": drop(h)
 			if h.gun: h.gun.let_go()
@@ -428,9 +439,9 @@ func think(dt: float) -> void:
 			tilt_t = tilt_t + dt if up < 0.35 and not hanging() and not over else 0.0
 			if tilt_t > 0.6 and balance > 0.3: set_state(LIMP)
 			# a hard bang: a long fall, or hit by something heavy
-			if not hanging() and (vel - last_vel).length() > 3.0 and hop_t > 0.2 and last_vel.length() > 9.0: set_state(LIMP)
+			if not hanging() and (vel - last_vel).length() > 3.0 * sv and hop_t > 0.2 and last_vel.length() > 9.0 * sv: set_state(LIMP)
 		LIMP:
-			if not hold_limp and state_t > down_for and (vel.length() < 0.8 or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; shock = minf(shock, 25.0)
+			if not hold_limp and state_t > down_for and (vel.length() < 0.8 * sv or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; shock = minf(shock, 25.0)
 		RISE:
 			if state_t > 0.9: set_state(STAND)
 	if hold_limp and state != LIMP: set_state(LIMP)
@@ -448,7 +459,7 @@ func flat(v: Vector3) -> Vector3: return Vector3(v.x, 0, v.z)
 
 # ---------------------------------------------------------------- the ball: walking, running, stopping
 
-func top_speed() -> float: return RUN if sprint else WALK
+func top_speed() -> float: return (RUN if sprint else WALK) * sv
 
 func roll(_dt: float) -> void:
 	motor.angular_damp = 0.5
@@ -468,7 +479,7 @@ func roll(_dt: float) -> void:
 		# along the slope, not into it
 		var along := want.slide(ground_n)
 		if along.length() > 0.01: along = along.normalized() * want.length()
-		var a := (along - v.slide(ground_n)) * (11.0 if moving else 9.0)
+		var a := (along - v.slide(ground_n)) * (11.0 if moving else 9.0) / sv
 		var most := minf(15.0 if moving else 13.0, ground_mu * maxf(g, 3.0) * 1.7)   # no grip, no push: ice
 		a = a.limit_length(most)
 		# hold still on a slope he can stand on
@@ -479,7 +490,7 @@ func roll(_dt: float) -> void:
 			var f := (-a * mass).limit_length(ground_o.mass * 12.0)
 			ground_o.apply_force(f, motor.global_position + Vector3.DOWN * R - ground_o.global_position)
 	elif moving and not hanging():
-		var a := (want - flat(v)) * 9.0
+		var a := (want - flat(v)) * 9.0 / sv
 		var push := a.limit_length(15.0 * AIR)
 		# steering must not slow him down when he is already going that way, only bend his path
 		if flat(v).length() > want.length() and push.dot(flat(v)) < 0.0 and want.dot(flat(v)) > 0.0: push = push.slide(flat(v).normalized())
@@ -512,25 +523,25 @@ func upright() -> void:
 		var err := ax.normalized() * minf(ang, 0.9) if ax.length() > 1e-4 else Vector3.ZERO
 		var w := b.angular_velocity
 		var spin := Vector3.UP * w.y
-		var t: Vector3 = err * e[1] - (w - spin) * e[2]
+		var t: Vector3 = (err * e[1] - (w - spin) * e[2] * sv) * s4
 		# yaw: a spring that twists him round to where he wants to go
 		var fw := flat(b.global_basis.z)
 		if fw.length() > 0.2:
 			var off := wrapf(facing - atan2(fw.x, fw.z), -PI, PI)
-			t += Vector3.UP * (clampf(off, -1.3, 1.3) * e[3] * busy * tone - w.y * e[4]) / maxf(grip, 0.05) * minf(grip, 1.0)
+			t += Vector3.UP * (clampf(off, -1.3, 1.3) * e[3] * busy * tone - w.y * e[4] * sv) * s4 / maxf(grip, 0.05) * minf(grip, 1.0)
 		b.apply_torque(t * grip)
 	# the head looks first, the body follows
 	var hd: RigidBody3D = bones.Head
 	var hf := flat(hd.global_basis.z)
 	if hf.length() > 0.2 and wish.length() > 0.1 and not guard:
 		var off := wrapf(atan2(wish.x, wish.z) - atan2(hf.x, hf.z), -PI, PI)
-		hd.apply_torque(Vector3.UP * clampf(off, -1.0, 1.0) * 14.0 * tone)
+		hd.apply_torque(Vector3.UP * clampf(off, -1.0, 1.0) * 14.0 * tone * s4)
 
 # ---------------------------------------------------------------- jumping
 
 func leap() -> void:
 	if jump_buf <= 0.0 or state != STAND or jump_cool > 0.0 or over: return
-	var up := JUMP
+	var up := JUMP * sv
 	if not (grounded or air_t < 0.09): return
 	jump_buf = 0.0; jump_cool = 0.22; hop_t = 0.0; grounded = false; air_t = maxf(air_t, 0.1)
 	# one kick for the ball and one for the body, each scaled to its weight, so the pin never yanks
@@ -641,13 +652,13 @@ func pose_rig(dt: float) -> void:
 	if absf(lag) > 1.2: facing = wrapf(hips_yaw + signf(lag) * 1.2, -PI, PI)
 	# the legs swing as fast as the ball really rolls
 	var mv := flat(motor.linear_velocity - ground_v)
-	var sp := mv.length()
-	var dir := Basis(Vector3.UP, -facing) * (mv / sp) if sp > 0.25 else Vector3.BACK
+	var sp := mv.length() / sv
+	var dir := Basis(Vector3.UP, -facing) * mv.normalized() if sp > 0.25 else Vector3.BACK
 	if wish.length() < 0.05: sp = maxf(0.0, sp - 0.3)
 	# in the air the knees tuck up, and stretch out again just before the floor
 	var tuck := 0.0
 	if air_t > 0.05 and not hanging():
-		var fall := maxf(0.0, -vel.y) * 0.13 + 0.05
+		var fall := maxf(0.0, -vel.y) * 0.13 * sv + 0.05 * size
 		var at := motor.global_position
 		tuck = 1.0 if vel.y > 0.0 or ray(at, at + Vector3.DOWN * (R + fall)).is_empty() else 0.0
 	elif hanging(): tuck = 0.2 + 0.5 * pull * minf(1.0, wish.length())
@@ -664,7 +675,7 @@ func pose_rig(dt: float) -> void:
 		anim.pose.Head = anim.pose.Head * Quaternion(Vector3.UP, ly * 0.45) * Quaternion(Vector3.RIGHT, lp * 0.45)
 		# spine assist: while a hand is out, back and head bend the way the camera looks
 		var out := 0.0
-		for h in hands.values(): if h.mode in ["reach", "hold"]: out = 1.0
+		for h in hands.values(): if h.mode in ["reach", "hold"] or size > 1.5 and h.mode == "strike": out = 1.0      # (a giga one bends down to hit)
 		assist = lerpf(assist, out * (-aim.y), 1 - exp(-dt * 9))
 		var bend := rad_to_deg(assist) * ((1.28 if grounded else 0.80) if assist > 0.0 else 0.38)
 		if over: bend = 14.0
@@ -732,7 +743,7 @@ func muscles(dt: float) -> void:
 		var want: Quaternion = pq * (anim.pose[n] as Quaternion)
 		var err := turn_vec(want * b.global_basis.get_rotation_quaternion().inverse())
 		# speed at which rig 1 is turning this joint
-		var feed: Vector3 = pq * (turn_vec(anim.pose[n] * (d.prev as Quaternion).inverse()) / dt).limit_length(18.0)
+		var feed: Vector3 = pq * (turn_vec(anim.pose[n] * (d.prev as Quaternion).inverse()) / dt).limit_length(18.0 / sv)
 		d.prev = anim.pose[n]
 		var str_: float = tone * muscle
 		var k: float = d.k * str_
@@ -785,12 +796,12 @@ func hand_step(h: Hand, dt: float) -> void:
 
 func jab(h: Hand, body: RigidBody3D) -> void:
 	# the punch: a forward kick straight into the fist, and the kick back into the chest
-	var j := world_dir(h) * 9.0 * punch_power
+	var j := world_dir(h) * 9.0 * punch_power * s3 * sv
 	body.apply_central_impulse(j); bones.Chest.apply_central_impulse(-j * 0.5); bones.Hips.apply_central_impulse(-j * 0.5)
 	thud.emit(body.global_position, 0.5, "swing")
 
 func palm(h: Hand) -> Vector3:
-	return bones["Hand_" + h.side].global_transform * Vector3(0.09 * h.s, 0, 0)
+	return bones["Hand_" + h.side].global_transform * Vector3(0.09 * h.s * size, 0, 0)
 
 func shoulder(h: Hand) -> Vector3:
 	return bones["UpperArm_" + h.side].global_position
@@ -802,16 +813,16 @@ func hand_force(h: Hand, _dt: float) -> void:
 	var body: RigidBody3D = bones["Hand_" + h.side]
 	if h.mode == "strike" and h.t < 0.12 and not h.hit:
 		var to := shoulder(h) + world_dir(h) * 0.72 * reach - body.global_position
-		var f := to.normalized() * 190.0 * punch_power * minf(1.0, to.length() * 6.0)
+		var f := to.normalized() * 190.0 * s3 * punch_power * minf(1.0, to.length() * 6.0 / size)
 		body.apply_central_force(f); bones.Chest.apply_central_force(-f)
 	elif h.mode in ["reach", "gun"] or h.mode in ["rest", "wind"] and hanging():
 		var to := shoulder(h) + world_dir(h) * (0.47 if h.mode == "reach" else 0.43 if h.mode == "gun" else 0.36) * reach - body.global_position
-		var f: Vector3 = to * 260.0 - (body.linear_velocity - bones.Chest.linear_velocity) * 9.0
-		f = f.limit_length(90.0) * tone
+		var f: Vector3 = to * 260.0 * size * size - (body.linear_velocity - bones.Chest.linear_velocity) * 9.0 * size * size * sv
+		f = f.limit_length(90.0 * s3) * tone
 		# something loose is close: let the paw drift onto it
-		var near := feel(body, h, 0.20, LOOSE | LIMB) if grounded else feel(body, h, 0.24, WORLD)
+		var near := feel(body, h, 0.20 * size, LOOSE | LIMB) if grounded else feel(body, h, 0.24, WORLD)
 		var spot: Vector3 = near.get("point", Vector3.ZERO)
-		if h.mode != "reach": near = {}; f += Vector3.UP * (h.gun.mass * 6.0 if h.gun else 14.0)
+		if h.mode != "reach": near = {}; f += Vector3.UP * (h.gun.mass * 6.0 if h.gun else 14.0 * s3)
 		elif grounded and near.is_empty():
 			# a wall with its top edge just above the hand: slip up onto the edge
 			var wall := feel(body, h, 0.10, 16)
@@ -819,7 +830,7 @@ func hand_force(h: Hand, _dt: float) -> void:
 		if not near.is_empty():
 			var top := lip(spot, near.normal)
 			if top != Vector3.INF: spot = top
-		if not near.is_empty(): f += (spot - palm(h)).normalized() * (45.0 if grounded else 85.0) * tone
+		if not near.is_empty(): f += (spot - palm(h)).normalized() * (45.0 if grounded else 85.0) * s3 * tone
 		body.apply_central_force(f); bones.Chest.apply_central_force(-f)
 	elif h.mode == "hold":
 		var at: Vector3 = h.body.global_transform * h.local
@@ -839,18 +850,18 @@ func hand_force(h: Hand, _dt: float) -> void:
 				if h.body is RigidBody3D: h.body.apply_force(-a * mass, at - h.body.global_position)
 			return
 		var free: float = h.body.mass if h.body is RigidBody3D and not h.body.freeze else 1e6
-		if h.body.has_meta("who"): free = 14.0      # holding on to somebody
+		if h.body.has_meta("who"): free = 14.0 * (h.body.get_meta("who") as RagCat).s3      # holding on to somebody
 		var me := mass * 0.8
 		var red := me * free / (me + free)
 		var ov := Vector3.ZERO
 		if h.body is RigidBody3D: ov = h.body.linear_velocity + h.body.angular_velocity.cross(at - h.body.global_transform * h.body.center_of_mass)
-		var f: Vector3 = red * ((want - at) * 130.0 - (ov - vel) * 15.0)
+		var f: Vector3 = red * ((want - at) * 130.0 / size - (ov - vel) * 15.0 / sv)
 		if free < 1e5: f.y += minf(free, 14.0) * 9.8 * 0.9 / maxf(1.0, holders(h.body))
 		# arms pull hard, but only so hard
-		f = f.limit_length(470.0 * minf(muscle, 2.0)) * tone
-		if heavy(h.body) and grounded: f = f.limit_length(60.0 if not (h.body is RigidBody3D) else 230.0)
+		f = f.limit_length(470.0 * s3 * minf(muscle, 2.0)) * tone
+		if heavy(h.body) and grounded: f = f.limit_length(60.0 if not (h.body is RigidBody3D) else 230.0 * s3)
 		# leaning on something loose must not lift him off his feet
-		if not heavy(h.body) or grounded: f.y = maxf(f.y, -70.0)
+		if not heavy(h.body) or grounded: f.y = maxf(f.y, -70.0 * s3)
 		if h.body is RigidBody3D: h.body.apply_force(f, at - h.body.global_position)
 		trunk_push(-f)
 
@@ -863,23 +874,25 @@ func holders(b: PhysicsBody3D) -> float:
 func try_hit(h: Hand, body: RigidBody3D) -> void:
 	h.top = maxf(h.top, (body.linear_velocity - motor.linear_velocity).dot(world_dir(h)))
 	if h.t < 0.015: return
-	var hit := feel(body, h, 0.03, WORLD | LIMB)
+	var hit := feel(body, h, 0.03 * size, WORLD | LIMB)
 	if hit.is_empty(): return
 	# a fist that starts right against him has to get going first
-	if h.top < 5.0 and h.t < 0.09: return
+	if h.top < 5.0 * sv and h.t < 0.09: return
 	h.hit = true
 	var o: Object = instance_from_id(hit.collider_id)
 	var dir := (world_dir(h) + Vector3.UP * 0.12).normalized()
 	# the fist's own weight and a bit of the arm behind it, at the speed it is really going
 	var fast := maxf(0.0, h.top + (motor.linear_velocity - (o.linear_velocity if o is RigidBody3D and o.has_meta("who") else Vector3.ZERO)).dot(dir))
-	var j := maxf(2.0, fast) * 6.5
+	var j := maxf(2.0, fast) * 6.5 * s3
 	if o is RigidBody3D and o.has_meta("who"):
-		j = clampf(j, 14.0, 60.0)
-		(o.get_meta("who") as RagCat).blow(o, hit.point, dir * j, energy(FIST_KG, o, fast), self)
+		var he: RagCat = o.get_meta("who")
+		# no more push than the lighter one of the two can take
+		j = clampf(j, 14.0, 60.0 * s3 if he.size >= size else he.mass * 4.5)
+		he.blow(o, hit.point, dir * j, energy(FIST_KG * s3, o, fast), self)
 	elif o is RigidBody3D and not o.freeze:
 		j = minf(j, o.mass * 9.0 * punch_power)
 		o.apply_impulse(dir * j, hit.point - o.global_position)
-	for n in TRUNK: bones[n].apply_central_impulse(-dir * minf(j * 0.4, 12.0) * bones[n].mass / limb_mass)
+	for n in TRUNK: bones[n].apply_central_impulse(-dir * minf(j * 0.4, 12.0 * s3) * bones[n].mass / limb_mass)
 	thud.emit(hit.point, clampf(0.5 + j / 80.0, 0.5, 1.3), "punch")
 
 # ---------------------------------------------------------------- blows
@@ -891,7 +904,7 @@ static func harm(n: String) -> float: return 2.0 if n in ["Head", "Neck"] else 0
 
 # joules that go into the two bodies when they meet at this speed
 static func energy(kg: float, part: RigidBody3D, speed: float) -> float:
-	var me := behind(part.name)
+	var me: float = behind(part.name) * (part.get_meta("who") as RagCat).s3
 	return 0.5 * (kg * me / (kg + me)) * speed * speed
 
 # anything that bangs into him, or that he bangs into: a crate, a wall, a wrecking ball, somebody's knee
@@ -914,19 +927,20 @@ func knocks(dt: float) -> void:
 			if o.has_meta("who") and o.get_meta("who") == self: continue       # his own arm brushing past his hip
 			var kg := 1e5; var by: RagCat = null
 			if o is RigidBody3D and o.has_meta("who"):
-				kg = behind(o.name); by = o.get_meta("who")
+				by = o.get_meta("who"); kg = behind(o.name) * by.s3
 				# whoever brings the speed does the hitting: only what the other one brings hurts him, never his own fist or run
 				speed = minf(speed, (st.get_contact_collider_velocity_at_position(i) - motor.linear_velocity).dot(st.get_contact_local_normal(i)))
 				speed = minf(speed, by.push_speed(st.get_contact_local_normal(i)) + by.swing_speed(o, st.get_contact_local_normal(i)))
 				if maxf(0.0, rush.dot(-st.get_contact_local_normal(i))) >= speed: continue      # he ran into the other one, not the other way round
 			elif o is RigidBody3D and not o.freeze: kg = o.mass
 			# running into something that stands still is only a bump
-			if not (o is RigidBody3D) or o.freeze: speed -= 4.0
+			if not (o is RigidBody3D) or o.freeze: speed -= 4.0 * sv
 			elif not o.has_meta("who") and st.get_contact_collider_velocity_at_position(i).length() < 1.5: speed -= 3.0
 			if speed < 1.8: continue
 			var e := energy(kg, b, speed)
+			if not (o is RigidBody3D) or o.freeze: e /= size * size      # a big one falls harder, but he is built for it
 			sore[n] = 0.12
-			if e * harm(n) < 4.0: continue
+			if e * harm(n) < (4.0 if by == null else 12.0): continue      # (a loose arm flopping against him is nothing)
 			blow(b, st.get_contact_collider_position(i), Vector3.ZERO, e, by)
 			thud.emit(b.global_position, clampf(0.3 + e / 160.0, 0.3, 1.2), "punch")
 			break
@@ -948,9 +962,10 @@ func holding(o: Object) -> bool:
 # push: what it does to the part it hits (zero when the physics already did it). joule: how much energy went in.
 func blow(part: RigidBody3D, at: Vector3, push: Vector3, joule: float, by: RagCat, carry := 0.6) -> void:
 	var n := String(part.name)
-	var add := joule * harm(n)
+	var add := joule * harm(n) / (size * size)      # a giga one shrugs off what would floor you
 	last_blow = "%s %.0f J, shock %.0f + %.0f%s" % [n, joule, shock, add, " push" if push != Vector3.ZERO else ""]
-	shock = minf(shock + add, 400.0); hurt_t = 0.0; sore[n] = 0.12
+	shock = minf(shock + add, 400.0); sore[n] = 0.12
+	if size < 1.5 or add > 12.0: hurt_t = 0.0
 	var out := state == STAND and shock >= 100.0
 	if push != Vector3.ZERO:
 		part.apply_impulse(push.limit_length(part.mass * 11.0) * (1.3 if out else 1.0), at - part.global_position)
@@ -967,7 +982,7 @@ func blow(part: RigidBody3D, at: Vector3, push: Vector3, joule: float, by: RagCa
 
 func feel(body: RigidBody3D, h: Hand, extra: float, mask := WORLD) -> Dictionary:
 	var qy := PhysicsShapeQueryParameters3D.new()
-	var sp := SphereShape3D.new(); sp.radius = 0.067 + extra
+	var sp := SphereShape3D.new(); sp.radius = 0.067 * size + extra
 	qy.shape = sp
 	qy.transform = Transform3D(Basis(), palm(h))
 	qy.exclude = self_rids
@@ -985,7 +1000,7 @@ func try_grab(h: Hand, body: RigidBody3D) -> void:
 	var near := false
 	for x in h.sense.get_overlapping_bodies(): if not (x.get_rid() in self_rids): near = true
 	if not near: return
-	var r := feel(body, h, 0.035, WORLD | LIMB)
+	var r := feel(body, h, 0.035 * size, WORLD | LIMB)
 	if r.is_empty(): return
 	var o: Object = instance_from_id(r.collider_id)
 	if not (o is PhysicsBody3D) or o.is_in_group("no_grab"): return
@@ -1056,7 +1071,7 @@ func _process(dt: float) -> void:
 			t = bones[n].get_global_transform_interpolated()
 			t.basis = t.basis * (rest_basis[n] as Basis)
 		else: t = wobble(n, i, dt)
-		skel.set_bone_global_pose(i, inv * t)
+		t.basis = t.basis * Basis.from_scale(Vector3.ONE * size); skel.set_bone_global_pose(i, inv * t)
 	blink_t -= dt
 	if face:
 		face.set("blend_shapes/Blink", 1.0 if state == LIMP else clampf(1.0 - absf(blink_t) / 0.07, 0, 1))

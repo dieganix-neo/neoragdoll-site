@@ -25,7 +25,7 @@ func setup() -> void:
 	cat.got_hit.connect(on_hit)
 
 func on_hit(from: RagCat) -> void:
-	wait = maxf(wait, randf_range(0.25, 0.45))
+	if cat.size < 1.5: wait = maxf(wait, randf_range(0.25, 0.45))
 	if kind != "target" and from == main.cat: angry = true
 
 func go_home() -> void:
@@ -37,7 +37,7 @@ func go_home() -> void:
 func careful() -> void:
 	var w := cat.wish
 	if w.length() < 0.05: return
-	for reach: float in [0.55, 1.0]:
+	for reach: float in [0.55 * cat.size, 1.0 * cat.size]:
 		if not floor_at(w.normalized() * reach):
 			for turn: float in [0.8, -0.8, 1.5, -1.5]:
 				var o := w.rotated(Vector3.UP, turn)
@@ -46,7 +46,7 @@ func careful() -> void:
 
 func floor_at(d: Vector3) -> bool:
 	var p := cat.motor.global_position + d
-	return not cat.ray(p + Vector3.UP * 0.2, p + Vector3.DOWN * 1.6).is_empty()
+	return not cat.ray(p + Vector3.UP * 0.2, p + Vector3.DOWN * 1.6 * cat.size).is_empty()
 
 func _physics_process(dt: float) -> void:
 	if gone_t > 0.0:
@@ -70,21 +70,21 @@ func mind(dt: float) -> void:
 	me.want_hand.L = false; me.want_hand.R = false
 	var ahead := Basis(Vector3.UP, me.facing).z
 	if me.state != RagCat.STAND: me.aim = ahead; press = 0.0; return
-	if kind == "bully" and d < 5.5 and foe.state == RagCat.STAND: angry = true
-	if angry and d > 13.0: angry = false
+	if kind == "bully" and d < 5.5 * me.sv and foe.state == RagCat.STAND: angry = true
+	if angry and d > 13.0 * me.sv: angry = false
 	if kind == "target" or not angry:
 		# back to his spot, then turn round to face the way he started
 		var way := me.flat(home - me.motor.global_position)
-		if way.length() > 0.45: me.wish = way.normalized() * minf(1.0, way.length()); me.aim = me.wish.normalized()
+		if way.length() > 0.45 * me.size: me.wish = way.normalized() * minf(1.0, way.length()); me.aim = me.wish.normalized()
 		else:
 			me.aim = Basis(Vector3.UP, home_yaw).z; me.turn_to = home_yaw
 		return
 	var eye: Vector3 = (foe.bones.Head.global_position * 0.55 + foe.bones.Chest.global_position * 0.45) if side > 0.0 else foe.bones.Chest.global_position
-	me.aim = (eye - me.bones.Chest.global_position - Vector3.UP * 0.12).normalized()
+	me.aim = (eye - me.bones.Chest.global_position - Vector3.UP * 0.12 * me.size).normalized()
 	me.guard = true
 	if foe.state != RagCat.STAND:
 		# you are down: he backs off and throws his arms up
-		if d < 1.9: me.wish = -to * 0.8
+		if d < 1.9 * me.sv: me.wish = -to * 0.8
 		else: me.guard = false; me.aim = (to + Vector3.UP * 3.0).normalized(); me.want_hand.L = true; me.want_hand.R = true
 		wait = 0.9
 		return
@@ -97,16 +97,20 @@ func mind(dt: float) -> void:
 	saw_wind = wind
 	var across := Vector3(to.z, 0, -to.x) * side
 	var near := 0.80 * me.reach
+	if me.size > 1.5:
+		# close enough that the fist still gets down to somebody far below his shoulders
+		var arm := 0.56 * me.reach; var drop: float = me.shoulder(me.hands.L).y - eye.y
+		near = sqrt(maxf(0.2 * arm * arm, arm * arm - drop * drop)) + 0.15 * me.size
 	if back_t > 0.0: me.wish = (-to + across * 0.5).normalized()
-	elif d > near + 0.35: me.wish = to; me.sprint = d > 4.5
-	elif d < near - 0.20: me.wish = -to * 0.6
+	elif d > near + 0.35 * me.size: me.wish = to; me.sprint = d > 4.5 * me.size
+	elif d < near - 0.20 * me.size: me.wish = -to * 0.6
 	else: me.wish = across * 0.30 + to * clampf((d - near) * 2.0, -0.4, 0.4)
-	if wait <= 0.0 and d < near + 0.22 and back_t <= 0.0 and absf(wrapf(atan2(to.x, to.z) - me.facing, -PI, PI)) < 0.5:
-		hand = "R" if hand == "L" else "L"; press = 0.05
+	if wait <= 0.0 and d < near + 0.22 * me.size and back_t <= 0.0 and absf(wrapf(atan2(to.x, to.z) - me.facing, -PI, PI)) < 0.5:
+		hand = "R" if hand == "L" else "L"; press = 0.05 * me.sv
 		# quick one-two, or a longer breather and a step back
-		if randf() < 0.45: wait = 0.34
+		if randf() < 0.45: wait = 0.34 * me.sv
 		else:
-			wait = randf_range(0.7, 1.25)
+			wait = randf_range(0.7, 1.25) * me.sv
 			if randf() < 0.5: hop_t = 0.30
 	if press > 0.0: me.want_hand[hand] = true
 	if hop_t > 0.0 and hop_t < 0.05: back_t = randf_range(0.2, 0.4); hop_t = 0.0

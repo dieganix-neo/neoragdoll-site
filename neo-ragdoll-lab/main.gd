@@ -44,12 +44,14 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 
 const RING := Vector3(-5.5, 0, 14.5)
 const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
+const GIGA := 3.0             # times the size of everybody else
 func crowd() -> void:
 	for e in [["target", -3.0, -2.2], ["target", -3.0, 0.4], ["fighter", 0.0, 2.0], ["fighter", 2.6, 0.6], ["bully", -1.4, 3.2]]:
 		add_other(e[0], RING + Vector3(e[1], 0, e[2]), PI)
+	add_other("target", Vector3(-13.0, 0, 13.0), PI, GIGA); add_other("fighter", Vector3(-17.0, 0, 15.0), PI, GIGA)
 
-func add_other(kind: String, at: Vector3, face: float) -> Fighter:
-	var c := RagCat.new(); c.npc = true; c.tint = PAINT[kind]; add_child(c); c.setup(at, face); c.punch_power = 0.8
+func add_other(kind: String, at: Vector3, face: float, size := 1.0) -> Fighter:
+	var c := RagCat.new(); c.npc = true; c.size = size; c.tint = PAINT[kind]; add_child(c); c.setup(at, face); c.punch_power = 0.8
 	var f := Fighter.new(); f.cat = c; f.main = self; f.kind = kind; f.home = at; f.home_yaw = face; c.add_child(f); f.setup()
 	others.append(f)
 	if sounds: c.thud.connect(sounds.play)
@@ -69,18 +71,18 @@ func disarm() -> void:
 
 var deaths := 0
 func fell(f: Fighter) -> void:
-	deaths += 1; hud.say({"target": "Blue", "fighter": "Yellow", "bully": "Red"}[f.kind] + " fell out of the map")
+	deaths += 1; hud.say(("Giga " if f.cat.size > 1.5 else "") + {"target": "Blue", "fighter": "Yellow", "bully": "Red"}[f.kind] + " fell out of the map")
 
-const MOST := 8
-func more() -> void:
+const MOST := 10
+func more(size := 1.0) -> void:
 	if others.size() >= MOST: hud.say("That's the most the room can take"); return
-	var at := cat.motor.global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -3.0)
+	var at := cat.motor.global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -3.0 * size)
 	at = Vector3(clampf(at.x, -20.5, 20.5), 0, clampf(at.z, -20.5, 20.5))
 	# find clear floor from above
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at + Vector3.DOWN, 1))
 	if not hit.is_empty(): at.y = hit.position.y + 0.02
-	add_other("fighter", at, yaw).angry = true
-	hud.say("Another fighter")
+	add_other("fighter", at, yaw, size).angry = true
+	hud.say("Another fighter" if size < 1.5 else "A giga fighter")
 
 func fewer() -> void:
 	if others.is_empty(): return
@@ -90,7 +92,7 @@ func fewer() -> void:
 
 func swap() -> void:
 	var who := "neo" if cat.model == "doll" else "doll"
-	spawn(who, cat.motor.global_position + Vector3.DOWN * (RagCat.R - 0.02), cat.facing)
+	spawn(who, cat.motor.global_position + Vector3.DOWN * (cat.R - 0.02), cat.facing)
 	hud.say("Neo" if who == "neo" else "White character")
 
 func light() -> void:
@@ -138,6 +140,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_SPACE: cat.jump()
 			KEY_C: swap()
 			KEY_N: more()
+			KEY_M: more(GIGA)
 			KEY_1: arm("pistol")
 			KEY_2: arm("shotgun")
 			KEY_3: arm("rocket")

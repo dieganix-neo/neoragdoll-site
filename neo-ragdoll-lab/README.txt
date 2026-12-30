@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 6.2
+NEO RAGDOLL LAB, version 6.3
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -18,6 +18,7 @@ CONTROLS
   F               knock out           G            slow motion
   R               reset the room      Mouse wheel  camera distance
   N               add a fighter       B            remove one
+  M               add a GIGA fighter (three times your size, punches barely tickle him)
   Tab or Esc      test settings and Quit           F11 (Mac: Command F)   window or full screen
   Controller: half stick walks, full stick runs, A jump, LT and RT hands,
               B knock out, X change character, Y hidden rig, Back reset
