@@ -6,7 +6,7 @@ export const GAMES = {
   2048: { name: '2048', about: 'Slide matching gems together until you reach 2048.' },
   minesweeper: { name: 'Minesweeper', about: 'Clear the field without setting off a mine. The first tap is always safe.' },
   'flappy-cat': { name: 'Flappy Cat', about: 'Fly a ragdoll cat between the scratching posts.' },
-  'caped-cat': { name: 'Caped Cat', title: 'Tower of the Caped Cat', about: 'Fight up a tower of zombies with a sword, a bow and a very good cape.' },
+  'caped-cat': { name: 'Caped Cat', title: 'Tower of the Caped Cat', about: 'Fight up a tower of zombies in a very good cape. Alone, or two cats on one screen or online.' },
   'deep-miner': { name: 'Deep Miner', about: 'Dig for diamonds, dodge creepers and stay ahead of the lava.' },
 };
 // low: the lowest score wins (a time, in tenths of a second). most: the points nobody can beat in one second.
@@ -19,7 +19,8 @@ export const BOARDS = {
   'mines-medium': { label: 'Medium', low: true, min: 80 },
   'mines-hard': { label: 'Hard', low: true, min: 250 },
   'flappy-cat': { label: 'Flappy Cat', most: 1.1, min: 1 },
-  'caped-cat': { label: 'Caped Cat', most: .25, min: 1, before: 'Floor ' },
+  'caped-cat': { label: 'One cat', most: .25, min: 1, before: 'Floor ' },
+  'caped-cat-duo': { label: 'Two cats', most: .25, min: 1, before: 'Floor ' },
   'deep-miner': { label: 'Deep Miner', most: 150, min: 1 },
   // The flight simulator (/flight/)
   'flight-islands': { label: 'Down the river', low: true, min: 1200 },

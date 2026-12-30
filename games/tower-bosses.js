@@ -1,4 +1,10 @@
 // How the four bosses think. Each has a few moves, always shown before they land, and gets faster when it is hurt.
+// What shows of a move: drawn for both players, so it doesn't belong to the thinking
+export function bossLook(m, w) {
+  const { rand } = w; if (m.dying) return;
+  if (m.kind === 'bones' && m.mode === 'ready' && m.marks && Math.random() < .5) for (const x of m.marks) w.bit(x + rand(-3, 3), w.room.ground * w.S - rand(0, 26), 0, -30, '#5fd8ff', .25, 1, 0);
+  if (m.mode === 'suck') for (let i = 0; i < 2; i++) { const far = rand(30, 190); if (Math.random() < .5) w.bit(m.x + m.face * (30 + far), m.y - rand(2, 50), -m.face * far * 3.2, rand(-6, 14), Math.random() < .5 ? '#8b93ad' : '#c3cfe8', .3, 2, 0); }
+}
 export function bossMinds(w, mode, near) {
   const { S, sign, rand, clamp, snd } = w;
   const angry = m => m.hp < m.full * .5, ground = () => w.room.ground * S, middle = () => w.room.w * S / 2;
@@ -23,7 +29,7 @@ export function bossMinds(w, mode, near) {
       const home = ground() - 14 + Math.sin(m.t * 2.2) * 5; m.face = sign(dx); if (w.touching(m, -6)) w.bite(m, .7);
       if (m.mode !== 'sweep') m.vy = near(m.vy, clamp((home - m.y) * 4, -90, 90), 300 * dt);
       if (m.mode === 'ready') {   // bones fall where the marks are
-        m.vx = near(m.vx, 0, 200 * dt); if (m.marks && Math.random() < .5) for (const x of m.marks) w.bit(x + rand(-3, 3), ground() - rand(0, 26), 0, -30, '#5fd8ff', .25, 1, 0);
+        m.vx = near(m.vx, 0, 200 * dt);
         if (m.modeFor <= 0) { m.marks.forEach((x, i) => w.shoot({ x, y: 34 - i * 5, vx: 0, vy: 90, g: 320, art: 'rain', damage: m.k.hit * w.fierce() * .8, life: 3, r: 4 })); snd.play('boom', 0, .5, 1.4); mode(m, 'rest', .6, 2); }
       } else if (m.mode === 'aim') { m.vx = near(m.vx, -m.face * 46, 200 * dt); if (m.modeFor <= 0) { mode(m, 'sweep', .75, 2); m.vx = sign(w.cat.x - m.x) * 280; m.vy = clamp((w.cat.y - m.y) * 1.6, -120, 90); snd.play('swing', 0, 1, .5); } }
       else if (m.mode === 'sweep') { if (w.touching(m, 6)) w.bite(m); m.vx = near(m.vx, 0, 260 * dt); if (Math.random() < .4) w.bit(m.x + rand(-14, 14), m.y - rand(10, 50), 0, 0, '#3f6aa0', .4, 3, 0); if (m.modeFor <= 0) { mode(m, 'walk', 0); m.wait = .7; } }
@@ -43,8 +49,7 @@ export function bossMinds(w, mode, near) {
     vacuum(m, dt, dx, far) {
       const nose = () => m.x + m.face * 30;
       if (m.mode === 'suck') {   // everything loose flies to the nozzle, the cape first
-        const d = w.cat.x - nose(), pull = clamp(1.35 - Math.abs(d) / 330, .35, 1) * (angry(m) ? 440 : 370); if (sign(d) === m.face || Math.abs(d) < 20) { w.wind.pull = -m.face * 330; if (!(w.cat.dash > 0)) { w.cat.x -= m.face * pull * .17 * dt; w.cat.vx -= m.face * pull * 1.15 * dt; } }
-        for (let i = 0; i < 2; i++) { const far = rand(30, 190); if (Math.random() < .5) w.bit(nose() + m.face * far, m.y - rand(2, 50), -m.face * far * 3.2, rand(-6, 14), Math.random() < .5 ? '#8b93ad' : '#c3cfe8', .3, 2, 0); } for (const l of w.loot) l.x -= m.face * 60 * dt;
+        const d = w.cat.x - nose(); for (const l of w.loot) l.x -= m.face * 60 * dt;
         m.vx = near(m.vx, 0, 300 * dt); if (Math.abs(d) < 15 && w.cat.y > m.y - 34) { if (w.bite(m)) { w.cat.vx = m.face * 300; m.modeFor = Math.min(m.modeFor, .2); } } if (m.modeFor <= 0) { snd.hum(false); mode(m, 'blow', 1.1, 1); m.left = angry(m) ? 7 : 5; m.gap = .3; }
       } else if (m.mode === 'blow') { m.gap -= dt; if (m.gap <= 0 && m.left > 0) { m.gap = .13; m.left--; w.shoot({ x: nose(), y: m.y - 30, vx: m.face * rand(100, 240), vy: rand(-190, -60), g: 330, art: 'dust', damage: m.k.hit * w.fierce() * .55, r: 5, life: 3 }); w.burst(nose(), m.y - 30, ['#8b93ad', '#c3cfe8'], 5, 90, 10); snd.play('puff', w.pan(m.x)); } if (m.modeFor <= 0) { mode(m, 'walk', 0); m.wait = .7; } }
       else if (m.mode === 'aim') { m.vx = near(m.vx, -m.face * 26, 200 * dt); if (m.modeFor <= 0) { mode(m, 'charge', 1.9, 2); snd.play('roar', 0, .8, 1.6); } }
