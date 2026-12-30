@@ -1,5 +1,5 @@
-import { STEP } from '/games/logic.js?v=20261230020032';
-import { box, stamp, picture, rows, lerp, plate, hash, RED, GOLD, GREEN } from '/games/kit.js?v=20261230020032';
+import { STEP } from '/games/logic.js?v=20261230022325';
+import { box, stamp, picture, rows, lerp, plate, hash, RED, GOLD, GREEN } from '/games/kit.js?v=20261230022325';
 
 const S = 8;
 const APPLE = rows(`...nd... ..n.dd.. .rrnrr.. rwrrrrr. rwrrrrr. rrrrrrr. .rrrrr.. ..r.r...`);

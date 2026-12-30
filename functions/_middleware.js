@@ -12,6 +12,8 @@ export async function onRequest({ request, env, next }) {
   if (/^\/game-city(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
   // And for NEO Racing, removed in December 2026. Its invite links (/race/CODE) go there too.
   if (/^\/(racing|race|tools\/racing)(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
+  // And for Ragdoll Playground, removed on 30 December 2026.
+  if (/^\/(tools\/)?playground(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (url.hostname.startsWith('2fa.')) return codesSite(url, request, env, next);
   if (/^\/2fa\/?$/.test(url.pathname)) return codesPage(url, request, env);   // preview deployments have no 2fa. address

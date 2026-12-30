@@ -111,20 +111,6 @@ Tests: `node --test gamepad.test.mjs`.
 
 Tests: `node --test flight/flight.test.mjs`.
 
-## Ragdoll Playground
-
-`/tools/playground` (also `/playground/`) is the page in `playground/`: seven worlds of physics to grab, throw and blow up. No numbers or physics words on screen: a slider says what is at its ends (Noodle to Strong).
-
-- The physics is Jolt (`vendor/jolt.js` and `vendor/jolt.wasm`, the single-thread build of the npm package `jolt-physics` 1.1.2, MIT). The drawing is three.js 0.188 (`vendor/three.js`), only the parts the page uses, joined by esbuild.
-- `phys.js` is a thin layer over Jolt: `World` keeps "things" and steps 60 times a second; the picture is drawn between steps. What Jolt is given must live as long as Jolt uses it: a freed collision filter crashed the page.
-- `doll.js` is the active ragdoll: 13 bodies whose joints have motors. It balances, walks, jumps, punches, grabs, swims, is knocked out and gets up. `water.js` is a surface that waves run over, and what floats in it; `air.js` slows every thing by the side it shows to the wind; `truck.js` has the trucks and the boat.
-- `toys.js` lists the toys, `stage.js` says what they do (fuses, rockets, glass, jelly, cloth), `worlds.js` builds each world with its toys, sliders, buttons and dares. A new world: an entry in `WORLDS` and `ORDER`, and an icon in `main.js`.
-- `view.js` draws it. Things of one shape and material are drawn in one go. `main.js` has fingers, mouse, keys, controller and camera; `sound.js` makes every sound itself.
-- Trucks have no anti-roll bars: Jolt's threw them over on small bumps. `Truck.update` steadies them, and a test drives a whole lap.
-- `?world=water` opens a world. `window.neoPlayground` is there for tests. Done dares are in `localStorage['neo-playground']`.
-
-Tests: `node --test playground/playground.test.mjs`.
-
 ## Online rooms
 
 People meet in the Flight Simulator through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.
