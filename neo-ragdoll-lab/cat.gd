@@ -41,6 +41,8 @@ var sprint := false
 var aim := Vector3.FORWARD    # where the camera looks
 var want_hand := {"L": false, "R": false}
 var want_web := {"L": false, "R": false}      # a web from that hand, as long as it is true
+var reel := 0.0               # metres of web still to wind in (minus: to let out)
+var reel_now := 0.0           # this tick
 var want_jump := false        # jump button is down
 var hold_limp := false
 
@@ -350,6 +352,8 @@ func _physics_process(dt: float) -> void:
 	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt; fly_t = 0.0 if webbed() else fly_t + dt
 	sense(dt)
 	think(dt)
+	if not webbed(): reel = 0.0
+	reel_now = clampf(reel, -Web.REEL * real, Web.REEL * real); reel -= reel_now
 	for h in hands.values(): hand_step(h, dt)
 	climb(dt)
 	pose_rig(dt)

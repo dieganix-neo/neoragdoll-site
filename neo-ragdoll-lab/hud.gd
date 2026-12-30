@@ -5,6 +5,7 @@ var panel: PanelContainer
 var tip: Label
 var help: Label
 var dot: Panel
+var marks: AimMarks
 var fps: Label
 var tip_t := 0.0
 var sens := 1.0
@@ -21,9 +22,10 @@ func build() -> void:
 	var th := Theme.new(); th.default_font = f
 	var root := Control.new(); root.theme = th; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	var hp := PanelContainer.new(); hp.add_theme_stylebox_override("panel", box(Color(0.06, 0.09, 0.14, 0.62), 12, 14)); hp.position = Vector2(24, 24); hp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hp)
-	help = text("Left / right click   shoot a web, hold to swing\nSpace on a web   pull yourself in\nQ / E   punch, hold to reach and grab\nLook up or down   his arms reach where you look\nWASD   walk     Shift   run     Space   jump\nClimb   grab the edge, look down, then hold W\nHanging   WASD   swing\n1 2 3   pistol, shotgun, rockets     X   drop\nN   add a fighter     M   add a giga one     B   remove one\nF   go limp     G   slow motion     R   reset\nT   show the hidden rig     C   change character\nTab   test settings", 17, Color(1, 1, 1, 0.92)); help.add_theme_constant_override("line_spacing", 5); hp.add_child(help)
+	help = text("Left / right click   shoot a web, hold to swing\nMouse wheel   reel the web in or out\nQ / E   punch, hold to reach and grab\nLook up or down   his arms reach where you look\nWASD   walk     Shift   run     Space   jump\nClimb   grab the edge, look down, then hold W\nHanging   WASD   swing\n1 2 3   pistol, shotgun, rockets     X   drop\nN   add a fighter     M   add a giga one     B   remove one\nF   go limp     G   slow motion     R   reset\nT   show the hidden rig     C   change character\nTab   test settings", 17, Color(1, 1, 1, 0.92)); help.add_theme_constant_override("line_spacing", 5); hp.add_child(help)
 	dot = Panel.new(); var ds := box(Color(1, 1, 1, 0.75), 4, 0); ds.border_color = Color(0, 0, 0, 0.35); ds.set_border_width_all(1); dot.add_theme_stylebox_override("panel", ds); dot.size = Vector2(7, 7)
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(dot)
+	marks = AimMarks.new(); marks.set_anchors_preset(Control.PRESET_FULL_RECT); marks.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(marks)
 	tip = text("", 24); tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 70); tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); tip.add_theme_constant_override("outline_size", 8); root.add_child(tip)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", box(Color(0.06, 0.09, 0.14, 0.9), 16, 24)); root.add_child(panel)

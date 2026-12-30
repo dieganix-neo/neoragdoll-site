@@ -5,7 +5,7 @@ extends Node3D
 const SPEED := 90.0           # metres a second
 const FAR := 160.0            # past this there is nothing left to hit
 const STRETCH := 0.04         # how much of its length it gives when he hangs still on it
-const REEL := 7.0             # metres a second it is pulled in
+const REEL := 11.0            # metres a second it is wound in or let out at most
 const SHORT := 1.4
 const N := 24
 static var stuff: StandardMaterial3D
@@ -24,6 +24,11 @@ var tight := 0.0              # newtons
 var t := 0.0
 var rope := MultiMeshInstance3D.new()
 var splat := MeshInstance3D.new()
+
+# what a web from this hand would hit right now
+static func trace(c: RagCat, h: RagCat.Hand) -> Dictionary:
+	var from := c.palm(h); var d := ((c.aim_point if c.aim_point.is_finite() else from + c.aim * 50.0) - from).normalized()
+	return c.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * FAR, RagCat.WORLD | RagCat.LIMB, c.self_rids))
 
 static func shoot(c: RagCat, h: RagCat.Hand) -> Web:
 	var w := Web.new(); w.who = c; w.hand = h; c.add_child(w)
@@ -63,23 +68,39 @@ func step(dt: float) -> void:
 		return
 	var n := gap / maxf(far, 0.01)
 	var pulling := 0.0
-	if who.want_jump and rest > SHORT: rest = maxf(SHORT, minf(rest, far + 0.3) - REEL * dt); pulling = REEL
+	if who.reel_now > 0.0:
+		# (it never winds up much further than what it is pulling on can follow)
+		var least := 0.4 if body is Gun else SHORT
+		var to := maxf(least, maxf(minf(rest, far + 0.3) - who.reel_now, far - 2.5)); pulling = minf(REEL, (rest - to) / dt) if to < rest else 0.0; rest = minf(rest, to)
+	elif who.reel_now < 0.0: rest = minf(FAR, rest - who.reel_now)
 	tight = 0.0
-	if far <= rest: return
+	if far <= rest and not (body is RigidBody3D): return
 	# the lighter the thing on the other end, the softer the pull
 	var he: RagCat = body.get_meta("who") if body.has_meta("who") else null
 	var free: bool = body is RigidBody3D and not body.freeze
 	var other: float = he.mass if he else body.mass if free else 1e6
-	var red := who.mass * other / (who.mass + other)
+	# with his feet on the floor he stands firm and all of it goes into the loose thing. In the air both ends move.
+	var firm := free and who.grounded
+	var red := other if firm else who.mass * other / (who.mass + other)
 	var w := sqrt(9.8 / (STRETCH * maxf(rest, 2.0)))
 	var v := who.vel
 	var ov := Vector3.ZERO
 	if he: ov = he.vel
 	elif free: ov = body.linear_velocity + body.angular_velocity.cross(tip - body.global_transform * body.center_of_mass)
-	tight = clampf(red * ((far - rest) * w * w + ((ov - v).dot(n) + pulling) * 0.7 * w), 0.0, red * 90.0)
+	if firm and not (body is Gun):
+		# what he reels in slows down before it runs him over
+		var fast: float = (who.vel - ov).dot(n); var most := sqrt(2.0 * 7.0 * maxf(0.0, far - SHORT * 0.9)) + 0.6
+		if fast > most and far < 5.0:
+			var stop: Vector3 = (n * (fast - most) * 24.0).limit_length(70.0)
+			if he: he.push_all(stop)
+			else: body.apply_central_force(stop * other)
+	if far <= rest: return
+	tight = clampf(red * ((far - rest) * w * w + ((ov - v).dot(n) + pulling) * 0.7 * w), 0.0, red * (28.0 if firm else 90.0))
 	var f := n * tight
 	# most of the pull goes into all of him at once, a little through the arm itself
-	who.push_all(f * 0.92 / who.mass); who.bones["Hand_" + hand.side].apply_central_force(f * 0.08)
+	if firm: who.push_all((f * 0.5 / who.mass).limit_length(2.0 if who.wish.length() > 0.1 else 0.0))      # dragging something is a bit of work
+	else: who.push_all(f * 0.92 / who.mass)
+	if not firm: who.bones["Hand_" + hand.side].apply_central_force(f * 0.08)
 	if he: he.push_all(-f * 0.75 / he.mass); (body as RigidBody3D).apply_central_force((-f * 0.25).limit_length(body.mass * 120.0))
 	elif free: body.sleeping = false; body.apply_force(-f, tip - body.global_position)
 
