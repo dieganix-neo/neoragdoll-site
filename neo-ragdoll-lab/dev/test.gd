@@ -60,6 +60,25 @@ func t_gigashot(c): # what it takes to floor one: fists don't, rockets do
 	act(3.2, func(): check(not gdown and g.last_blow != "", "fists only tickle him"); c.place(Vector3(-13, 0, 6), 0.0)); act(3.3, func(): main.arm("rocket"))
 	for i in 5: act(3.9 + i * 1.1, aim_at(c, 5, "Head")); act(4.0 + i * 1.1, aim_at(c, 5, "Head")); act(4.02 + i * 1.1, hand(c, "R", true)); act(4.1 + i * 1.1, hand(c, "R", false))
 	act(9.4, func(): check(gdown, "rockets knock him out")); end = 9.5
+func dot(c, p: Callable): return func(): c.aim_point = p.call(); main.set_process(false); c.aim = (c.aim_point - c.bones.Chest.global_position).normalized()
+func web(c, s, on): return func(): c.want_web[s] = on
+var high := 0.0; var fast := 0.0; var give := 0.0
+func t_web(c): # up on a rope, a swing round the pillar, over to the next one
+	act(0, func(): c.place(Vector3(4.5, 0, 1.0), PI / 2); spy = Vector3(9, 4, -8))
+	act(.4, dot(c, func(): return Vector3(10.6, 12.0, 1.5))); act(.5, web(c, "L", true)); act(.7, func(): check(c.webbed(), "sticks"); c.jump(); c.want_jump = true); act(.8, go(c, 1, 0, true)); act(1.5, func(): c.want_jump = false)
+	act(3.0, func(): check(high > 2.0 and fast > 5.0 and c.state == RagCat.STAND, "swings (%.1f m up, %.1f m/s)" % [high, fast]); check(give > 0.01 and give < 0.25, "stretches %.0f%%" % (give * 100)))
+	act(3.05, dot(c, func(): return Vector3(18.4, 11.0, -5.2))); act(3.1, web(c, "R", true)); act(3.35, web(c, "L", false)); act(3.4, func(): check(c.webbed(), "next one sticks"); c.want_jump = true); act(4.0, func(): c.want_jump = false); act(4.0, go(c, 0, 0)); act(5.5, web(c, "R", false)); act(5.6, func(): check(not c.webbed(), "lets go")); act(9, func(): check(c.state == RagCat.STAND and c.com.y > 0.2, "lands on the map and stands")); end = 9.1
+func t_webhang(c): # hangs still: only a little stretch, no shaking
+	act(0, func(): c.place(Vector3(1.0, 0, -7.0), PI); spy = Vector3(7, 3, -4)); act(.4, dot(c, func(): return Vector3(1.0, 10.0, -7.2))); act(.5, web(c, "L", true)); act(.7, func(): c.jump(); c.want_jump = true); act(1.4, func(): c.want_jump = false)
+	act(9, func(): var w: Web = c.hands.L.web; check(w != null and c.com.y > 1.5, "hangs"); check(c.vel.length() < 0.7, "settles (%.2f m/s)" % c.vel.length()); check(absf(w.tip.distance_to(c.palm(c.hands.L)) / w.rest - 1.04) < 0.03, "stretch %.3f" % (w.tip.distance_to(c.palm(c.hands.L)) / w.rest)))
+	act(9.1, func(): c.knock_out()); act(9.3, func(): check(c.hands.L.web == null, "a knockout lets go")); end = 9.4
+func t_webpull(c): # a crate, somebody, and a gun
+	var b: RigidBody3D = main.room.spawned[1][0]
+	act(0, func(): c.place(Vector3(-6.2, 0, 1.5), PI); spy = Vector3(-1, 2, 2)); act(.4, dot(c, func(): return b.global_position)); act(.5, web(c, "R", true)); act(.8, func(): c.want_jump = true); act(2.2, func(): check(c.com.distance_to(b.global_position) < 2.6, "crate comes (%.1f m)" % c.com.distance_to(b.global_position)); check(c.state == RagCat.STAND and c.shock < 20, "without hurting him"); c.want_jump = false; c.want_web.R = false)
+	act(2.5, func(): c.place(Vector3(-8.5, 0, 6.8), 0.0)); act(2.9, dot(c, func(): return foe(0).bones.Chest.global_position)); act(3, web(c, "L", true)); act(3.2, func(): check(c.webbed(), "sticks to somebody"); c.want_jump = true); act(4.6, func(): check(c.com.distance_to(foe(0).com) < 3.0, "he comes too (%.1f m)" % c.com.distance_to(foe(0).com)); c.want_jump = false; c.want_web.L = false)
+	act(5, func(): c.place(Vector3(-1, 0, 2.5), PI)); act(5.4, dot(c, func(): return main.room.guns.pistol.global_position)); act(5.5, web(c, "R", true)); act(5.7, func(): c.want_jump = true); act(7, func(): check(c.hands.R.gun != null, "a gun lands in the hand"); c.want_jump = false); end = 7.1
+func t_webgiga(c): # climbs up to the head of a giga one
+	act(0, func(): c.place(Vector3(-13, 0, 8.5), 0.0); spy = Vector3(-7, 2.4, 8)); act(.4, dot(c, func(): return giga(5).cat.bones.Head.global_position)); act(.5, web(c, "L", true)); act(.8, func(): c.jump(); c.want_jump = true); act(3, func(): check(high > 0.8 and giga(5).cat.state == RagCat.STAND, "up to %.1f m" % high)); end = 3.1
 func t_spar(c): # you against one fighter: hits him three times, then stands still
 	act(0, func(): c.place(Vector3(-5.5, 0, 15.6), 0.0); spy = Vector3(-1.5, 1.7, 15.0)); act(0, view(180, -6))
 	for i in 3: act(.8 + i * .5, hand(c, ["L", "R"][i % 2], true)); act(.86 + i * .5, hand(c, ["L", "R"][i % 2], false))
@@ -181,6 +200,9 @@ func t_panel(c): act(.5, func(): main.hud.panel.visible = true); act(0, view(150
 func _physics_process(dt: float) -> void:
 	t += dt
 	var c: RagCat = main.cat
+	if name_.begins_with("web"):
+		high = maxf(high, c.com.y); fast = maxf(fast, c.vel.length())
+		for h in c.hands.values(): if h.web and h.web.stuck: give = maxf(give, h.web.tip.distance_to(c.palm(h)) / h.web.rest - 1.0)
 	if name_ == "gigafight" and c.state == RagCat.LIMP and c.state_t < 0.005: downs += 1
 	if name_ == "gigashot" and giga(5).cat.state == RagCat.LIMP: gdown = true
 	if t > 2.0 and t < 5.0 and name_ in ["walk", "run"]: ys.append(c.bones.Hips.global_position.y); vs.append(c.flat(c.vel).length()); airn += int(not c.foot_down.L and not c.foot_down.R); minup = minf(minup, c.bones.Chest.global_basis.y.y)

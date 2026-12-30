@@ -40,6 +40,7 @@ var wish := Vector3.ZERO      # which way to go, world space, length 0..1
 var sprint := false
 var aim := Vector3.FORWARD    # where the camera looks
 var want_hand := {"L": false, "R": false}
+var want_web := {"L": false, "R": false}      # a web from that hand, as long as it is true
 var want_jump := false        # jump button is down
 var hold_limp := false
 
@@ -89,6 +90,7 @@ var ground_o: Object
 var air_t := 0.0
 var jump_buf := 0.0           # a press just before landing still counts
 var jump_cool := 0.0
+var fly_t := 9.0              # time since a web last carried him
 var hop_t := 9.0              # time since the last take-off
 var tilt_t := 0.0
 var pull := 0.0               # hanging: 0 = looking up, arms long .. 1 = looking down, arms pull to the waist
@@ -112,7 +114,9 @@ var dbg := ""
 class Hand:
 	var side: String
 	var s: float
-	var mode := "rest"        # rest, wind, strike, reach, hold, gun
+	var mode := "rest"        # rest, wind, strike, reach, hold, gun, web
+	var web: Web
+	var web_was := false
 	var gun: Gun
 	var t := 0.0
 	var tap := false
@@ -343,7 +347,7 @@ func _physics_process(dt: float) -> void:
 	hurt_t += dt
 	shock *= exp(-real * 0.45)
 	knocks(real)
-	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt
+	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt; fly_t = 0.0 if webbed() else fly_t + dt
 	sense(dt)
 	think(dt)
 	for h in hands.values(): hand_step(h, dt)
@@ -439,7 +443,9 @@ func think(dt: float) -> void:
 			tilt_t = tilt_t + dt if up < 0.35 and not hanging() and not over else 0.0
 			if tilt_t > 0.6 and balance > 0.3: set_state(LIMP)
 			# a hard bang: a long fall, or hit by something heavy
-			if not hanging() and (vel - last_vel).length() > 3.0 * sv and hop_t > 0.2 and last_vel.length() > 9.0 * sv: set_state(LIMP)
+			# (only the speed he loses in the bang counts: landing off a swing he runs on)
+			var bang := last_vel - vel
+			if not hanging() and bang.length() > 3.0 * sv and hop_t > 0.2 and last_vel.dot(bang.normalized()) > (9.0 if fly_t > 2.0 else 14.0) * sv: set_state(LIMP)
 		LIMP:
 			if not hold_limp and state_t > down_for and (vel.length() < 0.8 * sv or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; shock = minf(shock, 25.0)
 		RISE:
@@ -491,7 +497,7 @@ func roll(_dt: float) -> void:
 			ground_o.apply_force(f, motor.global_position + Vector3.DOWN * R - ground_o.global_position)
 	elif moving and not hanging():
 		var a := (want - flat(v)) * 9.0 / sv
-		var push := a.limit_length(15.0 * AIR)
+		var push := a.limit_length(15.0 * AIR * (1.6 if webbed() else 1.0))
 		# steering must not slow him down when he is already going that way, only bend his path
 		if flat(v).length() > want.length() and push.dot(flat(v)) < 0.0 and want.dot(flat(v)) > 0.0: push = push.slide(flat(v).normalized())
 		motor.apply_central_force(push * MOTOR_KG)
@@ -708,6 +714,7 @@ func arms_pose() -> void:
 		elif h.mode == "wind":
 			d = Vector3(h.s * 0.55, -0.55, -0.55).normalized(); bend = 105.0; twist -= 24.0 * h.s
 		elif h.mode == "strike": twist += 34.0 * h.s; bend = 2.0
+		elif h.web: d = Basis(Vector3.UP, -facing) * (h.web.tip + h.web.dir * 0.5 - shoulder(h)).normalized()      # the arm follows the rope
 		var inv: Quaternion = (anim.pose.Hips * anim.pose.Spine * anim.pose.Chest).inverse()
 		var qd: Quaternion
 		if h.mode == "hold" and hanging():
@@ -763,6 +770,12 @@ func hand_step(h: Hand, dt: float) -> void:
 	h.t += dt
 	var down: bool = want_hand[h.side] and state == STAND
 	var body: RigidBody3D = bones["Hand_" + h.side]
+	var web: bool = want_web[h.side] and state == STAND
+	if web and not h.web_was and h.mode in ["rest", "wind", "strike", "reach"]: h.mode = "web"; h.t = 0.0; h.web = Web.shoot(self, h)
+	h.web_was = web
+	if h.web:
+		if web and h.web.alive(): h.web.step(dt * sv)
+		else: cut(h)
 	match h.mode:
 		"rest":
 			if down and not h.was: h.mode = "wind"; h.t = 0.0; h.tap = false
@@ -789,6 +802,7 @@ func hand_step(h: Hand, dt: float) -> void:
 		"strike": stiff = 120.0
 		"reach": stiff = 80.0
 		"gun": stiff = 100.0
+		"web": stiff = 80.0
 		"hold": stiff = 35.0 if hanging() else 60.0
 	arm_stiffness(h.side, stiff)
 	var on: bool = h.mode == "reach"
@@ -814,6 +828,9 @@ func hand_force(h: Hand, _dt: float) -> void:
 	if h.mode == "strike" and h.t < 0.12 and not h.hit:
 		var to := shoulder(h) + world_dir(h) * 0.72 * reach - body.global_position
 		var f := to.normalized() * 190.0 * s3 * punch_power * minf(1.0, to.length() * 6.0 / size)
+		body.apply_central_force(f); bones.Chest.apply_central_force(-f)
+	elif h.web:
+		var f: Vector3 = ((shoulder(h) + (h.web.tip + h.web.dir * 0.5 - shoulder(h)).normalized() * 0.47 * reach - body.global_position) * 260.0 - (body.linear_velocity - bones.Chest.linear_velocity) * 9.0).limit_length(90.0) * tone
 		body.apply_central_force(f); bones.Chest.apply_central_force(-f)
 	elif h.mode in ["reach", "gun"] or h.mode in ["rest", "wind"] and hanging():
 		var to := shoulder(h) + world_dir(h) * (0.47 if h.mode == "reach" else 0.43 if h.mode == "gun" else 0.36) * reach - body.global_position
@@ -956,7 +973,7 @@ func push_speed(n: Vector3) -> float: return maxf(0.0, flat(motor.linear_velocit
 func swing_speed(part: RigidBody3D, n: Vector3) -> float: return maxf(0.0, (part.linear_velocity - motor.linear_velocity).dot(n))
 
 func holding(o: Object) -> bool:
-	for h: Hand in hands.values(): if h.mode == "hold" and h.body == o: return true
+	for h: Hand in hands.values(): if h.mode == "hold" and h.body == o or h.web and h.web.stuck and h.web.body == o: return true
 	return false
 
 # push: what it does to the part it hits (zero when the physics already did it). joule: how much energy went in.
@@ -1032,6 +1049,15 @@ func try_grab(h: Hand, body: RigidBody3D) -> void:
 	if o is RigidBody3D: o.sleeping = false
 	thud.emit(r.point, 0.5, "grab")
 
+func cut(h: Hand) -> void:
+	if h.web: h.web.queue_free()
+	h.web = null
+	if h.mode == "web": h.mode = "rest"; h.t = 0.0; h.was = true
+
+func webbed() -> bool:
+	for h: Hand in hands.values(): if h.web and h.web.stuck: return true
+	return false
+
 func drop(h: Hand) -> void:
 	if is_instance_valid(h.joint): h.joint.queue_free()
 	h.joint = null
@@ -1045,8 +1071,10 @@ func drop(h: Hand) -> void:
 	h.mode = "rest"; h.t = 0.0
 
 func place(at: Vector3, yaw := 0.0) -> void:
-	for h in hands.values(): if h.mode == "hold": drop(h)
-	sore.clear()
+	for h in hands.values():
+		if h.mode == "hold": drop(h)
+		if h.web: cut(h)
+	fly_t = 9.0; sore.clear()
 	var turn := Basis(Vector3.UP, yaw)
 	motor.global_position = at + Vector3.UP * R; motor.linear_velocity = Vector3.ZERO; motor.angular_velocity = Vector3.ZERO; motor.reset_physics_interpolation()
 	var lift: Vector3 = Vector3.UP * (R + pin - rest.Hips.y)
