@@ -100,6 +100,7 @@ func t_clean(c): # hitting somebody who doesn't hit back must not hurt or wobble
 		var s := 9.0 + k * 3.0
 		act(s, func(): foe(0).place(Vector3(-8.5, 0, 14.9), PI); c.place(Vector3(-8.5, 0, 10.5), 0.0)); act(s + .1, go(c, 0, 1, true)); act(s + .72, hand(c, "R", true)); act(s + .78, hand(c, "R", false)); act(s + 1.1, go(c, 0, 0))
 	act(17.5, func(): check(worst[1] > 100.0 and worst[2] > 5, "he gets hurt (%.0f, %d hits)" % [worst[1], worst[2]]); check(worst[0] < 1.0, "you don't (%.1f)" % worst[0])); end = 18
+func t_cheer(c): act(0, func(): main.hud.visible = false; c.place(Vector3(-5.5, 0, 15.2), 0.0); spy = Vector3(-4.6, 1.5, 11.9); for f in main.others: if f.kind != "target": f.angry = true); act(.8, func(): c.shock = 0.0; c.knock_out(); c.down_for = 6.0); end = 3.6
 func t_mat(c): act(0, func(): c.place(Vector3(-4.5, 0, 8.0), 0.0)); act(0, view(180, -12)); end = 1.6
 func t_hero(c): act(0, func(): main.hud.visible = false; spy = Vector3(0.95, 1.0, 5.3); c.place(Vector3(0,0,3), 0.0)); act(0, view(180, 0)); act(0.8, func(): spy = Vector3(0.95, 0.95, 5.2)); end = 1.6
 func t_swap(c): act(.3, hand(c, "L", true)); act(1, func(): main.cat.wish = Vector3(1, 0, 0); main.swap()); act(1.1, func(): main.cat.wish = Vector3(1, 0, 0)); act(2, func(): main.swap()); act(2.1, func(): main.cat.jump()); act(2.6, func(): main.reset()); end = 3.5

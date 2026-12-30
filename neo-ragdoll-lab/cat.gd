@@ -978,7 +978,7 @@ func feel(body: RigidBody3D, h: Hand, extra: float, mask := WORLD) -> Dictionary
 func try_grab(h: Hand, body: RigidBody3D) -> void:
 	# a gun close to the open hand jumps into it
 	if not npc:
-		var best: Gun = null; var gap := 0.24
+		var best: Gun = null; var gap := 0.32
 		for g: Gun in get_tree().get_nodes_in_group("gun"):
 			if g.holder == null and g.near_hand(palm(h)) < gap: gap = g.near_hand(palm(h)); best = g
 		if best: best.take(self, h); return
