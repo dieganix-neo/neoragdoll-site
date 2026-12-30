@@ -16,9 +16,9 @@ def put(n,j,a,b,r):J[n]=np.array(w(*j));COL[n]=(np.array(w(*a)),np.array(w(*b)),
 put('Hips',(0,.29),(-.055,.315),(.055,.315),.108);put('Spine',(0,.385),(-.04,.43),(.04,.43),.112);put('Chest',(0,.49),(-.05,.56),(.05,.56),.098)
 put('Neck',(0,.675),(0,.69),(0,.71),.058);put('Head',(0,.735),(0,.868),(0,.868),.128)
 for q,x in (('L',1),('R',-1)):
-    f=lambda a,b:(x*a,b)
-    put('UpperArm_'+q,f(.125,.648),f(.185,.647),f(.29,.645),.042);put('LowerArm_'+q,f(.33,.645),f(.365,.644),f(.49,.643),.035);put('Hand_'+q,f(.53,.642),f(.565,.634),f(.590,.628),.040)
-    put('UpperLeg_'+q,f(.115,.265),f(.122,.235),f(.135,.18),.054);put('LowerLeg_'+q,f(.140,.150),f(.142,.125),f(.147,.09),.045);put('Foot_'+q,f(.148,.055),f(.149,.046),f(.149,.042),.038)
+    f=lambda a,b,z=0.:(x*a,b,z)
+    put('UpperArm_'+q,f(.146,.648,-.032),f(.190,.647),f(.29,.645),.042);put('LowerArm_'+q,f(.33,.645),f(.365,.644),f(.49,.643),.035);put('Hand_'+q,f(.53,.642),f(.565,.634),f(.590,.628),.040)
+    put('UpperLeg_'+q,f(.128,.258),f(.122,.235),f(.135,.18),.054);put('LowerLeg_'+q,f(.140,.150),f(.142,.125),f(.147,.09),.045);put('Foot_'+q,f(.148,.055),f(.149,.046),f(.149,.042),.038)
 if NEO:
     Z=lambda a:np.array([a[0],a[2],-a[1]],float)
     EB,EM,ET_=np.array([.098,1.400,.035]),np.array([.118,1.490,.030]),np.array([.132,1.585,.018])
@@ -77,10 +77,26 @@ if NEO:      # ears and tail move with their own bones, the body underneath stay
             if keep[i]!='Head':D[ear,i]=9
             else:D[ear,i]=np.where(far[ear]<.03,.02,9)
 W=np.exp(-(D-D.min(1,keepdims=True))/.022)
+W/=W.sum(1,keepdims=True)
+# The shoulder bends along the crease from the armpit to the top of the shoulder. Without this the side of the chest
+# swings out with a raised arm and leaves a sharp corner.
+def crease(q,body,limb,at,to,wide,where):
+    global W
+    x=1 if q=='L' else -1;n=np.array(to,float)/np.linalg.norm(to)*[x,1,1]
+    s=(V-np.array(at)*[x,1,1])@n;f=np.clip((s+wide)/(2*wide),0,1);f=f*f*(3-2*f)
+    A=[keep.index(l+q) for l in limb];B=[keep.index(b) for b in body];m=where&(V[:,0]*x>0)
+    wa=W[:,A].sum(1);wb=W[:,B].sum(1);t=wa+wb
+    A1=np.zeros((len(V),len(A)));A1[:,0]=1;A1=np.where(wa[:,None]>1e-3,W[:,A]/np.maximum(wa,1e-9)[:,None],A1)
+    B1=np.zeros((len(V),len(B)));B1[:,0]=1;B1=np.where(wb[:,None]>1e-3,W[:,B]/np.maximum(wb,1e-9)[:,None],B1)
+    W[m[:,None]&np.isin(np.arange(W.shape[1]),A+B)[None]]=0
+    for i,k in enumerate(A):W[m,k]=(t*f*A1[:,i])[m]
+    for i,k in enumerate(B):W[m,k]=(t*(1-f)*B1[:,i])[m]
+for q in 'LR':
+    crease(q,['Chest','Spine','Neck','Hips'],['UpperArm_','LowerArm_'],[.215,.945,0],[.92,.38,0],.050,(V[:,1]>.36)&(V[:,1]<1.045))
 # smooth weights over the surface
 E=np.unique(np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1),axis=0);c=np.bincount(E.ravel(),minlength=len(V))[:,None]
 W/=W.sum(1,keepdims=True)
-for _ in range(10):
+for _ in range(6):
     S=np.zeros_like(W);np.add.at(S,E[:,0],W[E[:,1]]);np.add.at(S,E[:,1],W[E[:,0]]);W=.5*W+.5*S/c
 def top4(W):
     j=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,j,1);w=np.where(w<.01,0,w);return j.astype(np.uint8),(w/w.sum(1,keepdims=True)).astype(np.float32)
