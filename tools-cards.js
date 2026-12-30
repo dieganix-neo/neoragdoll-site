@@ -23,6 +23,7 @@
     nether: `............ .kskkkksskk. .kkpppppwks. .skpwpppppk. .kkppppwpkk. .kspppppppk. .kkpwpppwkk. .skppppppks. .kkpppwppkk. .kspwppppsk. .kkskkkskkk. ............`,
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
+    marrow: `...kkkkkk... ..kkkkkkkk.. ...yyyyyy... ..kkkkkkkk.. ..kkrrrrkk.. ..krrwwrrk.. ..krrwwrrk.. ..kkrrrrkk.. ..kkkkkkkk.. ....ssss.... ..bbbyybbb.. .bbbbyybbbb.`,
     flight: `............ .....ww..... .....ww..... ....bbww.... ....wwww.... ..rwwwwwwr.. rrwwwwwwwwrr rwwwwwwwwwwr .....ww..... .....ww..... ....rwwr.... ...rr..rr...`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
     notes: `............ ..yyyyyyyy.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnyyyy.. ..yyyyyooo.. ..yyyyyoo... ..yyyyyo.... ............`,
@@ -212,6 +213,14 @@
       c.drawImage(once('ores', w, h, paint(false)), 0, 0);
       const p = t % 6, cut = Math.round(w * (p < 2.4 ? p / 2.4 : p < 4 ? 1 : 1 - (p - 4) / 2));
       if (cut < w) { c.drawImage(once('stone', w, h, paint(true)), cut, 0, w - cut, h, cut, 0, w - cut, h); box(c, cut, 0, 2, h, '#5fd8ff'); }
+    },
+    marrow(c, t, w, h) {
+      // A dark platform. The Signalman comes closer each time the lights fail: green, amber, red.
+      const p = t % 12, near = p < 4 ? 0 : p < 8 ? 1 : 2, off = p % 4 > 3.7 || (p > 6 && p < 6.2), mid = Math.round(w * .5), floor = Math.round(h * .7), lamp = ['#4fd46b', '#ffb52e', '#ff3346'][near], glow = ['#4fd46b', '#ffb52e', '#ff3346'][near];
+      box(c, 0, 0, w, h, '#0a0d0c'); for (let i = 0; i < 6; i++) { const k = i * i * 1.9, x = mid - 12 - k * 2.2, W = 24 + k * 4.4; if (x < -W) break; box(c, x, 14 - k * .4, W, 2, off ? '#10140f' : '#2c3429'); }
+      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const d = 1 + i * i * .28, x = mid + s * (14 + i * 11 + d), H = 14 + i * 7; box(c, s > 0 ? x : x - 9, floor - H, 9, H, off ? '#0e1110' : i % 2 ? '#39402f' : '#454c39'); box(c, s > 0 ? x : x - 9, floor - H * .55, 9, Math.max(2, H * .12), off ? '#180a0b' : '#6e1a1e'); }
+      box(c, 0, floor, w, h - floor, off ? '#0b0d0c' : '#1d211d'); for (let i = 0; i < 12; i++) box(c, mid + 8 + i * 9, floor + i * 3, 10, 2, off ? '#2a230a' : '#b08a1e');
+      if (!off) { const z = [1, 1.7, 3][near], H = Math.round(26 * z), x = mid - Math.round(4 * z), y = floor + Math.round(6 * z) - H, u = Math.max(1, Math.round(z)); c.globalAlpha = .16; box(c, x - 14 * z, y - 8 * z, 36 * z, 26 * z, glow); box(c, x - 7 * z, y - 4 * z, 22 * z, 16 * z, glow); c.globalAlpha = 1; box(c, x, y, 8 * z, 7 * z, '#14161a'); box(c, x - z, y - 2 * z, 10 * z, 2 * z, '#1c2030'); box(c, x + 2 * z, y + 1.5 * z, 4 * z, 4 * z, lamp); box(c, x + 3 * z, y + 2 * z, 2 * u, 2 * u, '#ffffff'); box(c, x - z, y + 8 * z, 10 * z, 15 * z, '#1c2030'); box(c, x - 3 * z, y + 9 * z, 2 * z, 13 * z, '#161a28'); box(c, x + 9 * z, y + 9 * z, 2 * z, 13 * z, '#161a28'); box(c, x + 3.5 * z, y + 10 * z, u, u, '#c8a048'); box(c, x + 3.5 * z, y + 14 * z, u, u, '#c8a048'); }
     },
     flight(c, t, w, h) {
       // A small plane over the islands: sea, a snowy volcano, clouds, and a ring now and then.
@@ -605,6 +614,9 @@
       if (!s?.best) return;
       if (Date.now() - (s.bestAt || 0) < DAY) return { text: `New best: ${s.best.toLocaleString('en-GB')}m`, glow: 'gold' };
       return { text: `Deepest: ${s.best.toLocaleString('en-GB')}m` };
+    } },
+    'marrow-open': { art: 'marrow', note: 'A PS1 horror game', live() {
+      const s = read('neo-marrow'); if (s?.ends?.length) return { text: `${s.ends.length} of 2 endings found` }; if (s?.save) return { text: 'Your game is saved' };
     } },
     'flight-open': { art: 'flight', note: 'Ragdoll Islands', live() {
       const s = read('neo-flight');

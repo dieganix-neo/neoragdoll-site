@@ -9,16 +9,16 @@
 // are whoever acts right now: be() and as() change that. While a monster thinks, `cat` is the one it is after.
 // Online, each player works out his own cat, so it never lags. The player who made the room (`boss`) also works
 // out the monsters and says where they are; the other one shows those and says what he hit.
-import { box, text, clamp, lerp, INK, GOLD, DIM } from '/games/kit.js?v=20261230031043';
-import * as A from '/games/tower-art.js?v=20261230031043';
-import { makeCape } from '/games/tower-cape.js?v=20261230031043';
-import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, placeOf, toughness, fierceness, waves, makeRoom, roomOf, standing, TWO } from '/games/tower-rules.js?v=20261230031043';
-import { sound } from '/games/tower-sound.js?v=20261230031043';
-import { bossMinds, bossLook } from '/games/tower-bosses.js?v=20261230031043';
-import { menus } from '/games/tower-menu.js?v=20261230031043';
-import { makeHands } from '/games/tower-hands.js?v=20261230031043';
-import { makeLink, MODES } from '/games/tower-link.js?v=20261230031043';
-import { camp } from '/games/tower-camp.js?v=20261230031043';
+import { box, text, clamp, lerp, INK, GOLD, DIM } from '/games/kit.js?v=20261230031505';
+import * as A from '/games/tower-art.js?v=20261230031505';
+import { makeCape } from '/games/tower-cape.js?v=20261230031505';
+import { WEAPONS, weaponDamage, strengthOf, KINDS, BOSSES, placeOf, toughness, fierceness, waves, makeRoom, roomOf, standing, TWO } from '/games/tower-rules.js?v=20261230031505';
+import { sound } from '/games/tower-sound.js?v=20261230031505';
+import { bossMinds, bossLook } from '/games/tower-bosses.js?v=20261230031505';
+import { menus } from '/games/tower-menu.js?v=20261230031505';
+import { makeHands } from '/games/tower-hands.js?v=20261230031505';
+import { makeLink, MODES } from '/games/tower-link.js?v=20261230031505';
+import { camp } from '/games/tower-camp.js?v=20261230031505';
 
 const S = A.S, STEP = 1 / 120, GRAVITY = 800, LEAP = 292;
 const sign = v => v < 0 ? -1 : 1, rand = (a, b) => a + Math.random() * (b - a), near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);

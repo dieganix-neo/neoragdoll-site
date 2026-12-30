@@ -1,6 +1,6 @@
 // The map as a picture: painted in tiles from the same numbers as the land, so it stays sharp however near you go.
 // A tile is 256 pixels square; level L has 64 / 2^L metres to a pixel. Tiles are painted a little each frame.
-import { ROADS, CITY, roadLine, noise } from '/flight/land.js?v=20261230031043';
+import { ROADS, CITY, roadLine, noise } from '/flight/land.js?v=20261230031505';
 const T = 256, TOP = 64, FINEST = 5, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k;
 const fract = v => v - Math.floor(v), hash = (x, y) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
 const FIELDS = [[201, 188, 110], [164, 182, 98], [184, 156, 104], [146, 172, 90], [178, 160, 196], [212, 200, 134]];

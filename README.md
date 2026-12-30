@@ -118,6 +118,21 @@ Tests: `node --test gamepad.test.mjs`.
 
 Tests: `node --test flight/flight.test.mjs`.
 
+## Marrow Lane
+
+`/tools/marrow-lane` is a first-person horror game in an invented London tube station, drawn like a 1997 console. It is the page in `marrow-lane/`, WebGL 2 and no library.
+
+- `map.js` is the plan: zones (a floor and a ceiling as sums), thin walls, doors, furniture, things to pick up, lamps, and the places the Signalman walks between (`beat`). It also does walking, seeing and finding a way. One cell is one metre, and no zone lies over another. `guard.js` is the Signalman. Neither needs a browser, so the tests use both.
+- `build.js` turns the plan into walls and works out how every lamp falls on every corner, once, at the start. Lamps in the group `dim` are always on, `mains` come on with the power. Signs and posters are the lists at its top.
+- `textures.js` paints every picture on a canvas, 128 dots for two metres. `gfx.swap` puts one picture in the place of another while playing (departure boards, posters).
+- `gl.js` makes the old look: 240 lines, corners that snap to whole dots (`uSnap`), pictures that bend (`uBend`), 5 bits a colour with dithering. Each has a setting.
+- `shapes.js` has the furniture, the train and the Signalman, all from boxes and prisms. `story.js` has every word, goal and hint. `main.js` runs the story: `USE` and `ACT` for things you can use, `story()` for what happens by itself.
+- `sound.js` makes all sounds but the voices, which are in `voice/` (made once with SVOX Pico and eSpeak NG, then roughened with ffmpeg).
+- The station's sign is a red gem with a bar, on purpose: the Underground's roundel is a trademark.
+- Settings, the save and the endings found are in `localStorage['neo-marrow']`. `window.marrow` lets a test player walk through it: `step(dt)` runs the game without waiting.
+
+Tests: `node --import ./marrow-lane/test-paths.mjs --test marrow-lane/marrow-lane.test.mjs`.
+
 ## Online rooms
 
 People meet in the Flight Simulator and in Tower of the Caped Cat through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.
