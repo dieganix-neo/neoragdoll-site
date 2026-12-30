@@ -1,7 +1,7 @@
 // The sounds of the tower and its band. Every instrument is a cat (tower-meow.js): meows sing the tune,
 // a choir of ooohs holds the chords, short mews run up and down, a fast purr is the bass, hisses and paws are the drums.
-import * as cat from '/games/tower-meow.js?v=20261230031043';
-import { RATE, hz, SONGS } from '/games/tower-meow.js?v=20261230031043';
+import * as cat from '/games/tower-meow.js?v=20261230032022';
+import { RATE, hz, SONGS } from '/games/tower-meow.js?v=20261230032022';
 
 // Keeps every sound that was made. A sound is written down as [which voice, how]; a worker makes it, or this page does.
 export function voices(ctx, worker) {
@@ -39,7 +39,7 @@ export function band(ctx, out, store = voices(ctx)) {
 
 export function sound(host) {
   let ctx, master, sfx, music, cats, song = null, wanted = null, turn = 0, shift = 0, at = 0, n = 0, heat = 1, timer = 0, resting = false, hummer = null; const last = {}, noises = {}; let store;
-  const crew = () => { try { return new Worker('/games/tower-meow-worker.js?v=20261230031043', { type: 'module' }); } catch { return null; } };
+  const crew = () => { try { return new Worker('/games/tower-meow-worker.js?v=20261230032022', { type: 'module' }); } catch { return null; } };
   function wake() {
     if (ctx) { if (ctx.state !== 'running' && !resting) ctx.resume().catch(() => {}); return; }
     try {
@@ -99,6 +99,8 @@ export function sound(host) {
     boom(o, l, r) { air(o, 'lowpass', 1600 * r, 90, 1, .3, .7 * l); tone(o, 'triangle', 140 * r, 35, .28, .7 * l); }, blast(o) { air(o, 'lowpass', 4000, 60, .8, 1.1, 1); tone(o, 'triangle', 160, 24, .9, 1); }, bossdown(o) { F.crit(o, 1, .6); tone(o, 'sawtooth', 320, 40, .9, .25); voice(o, 'roar', .7, 1.3); }, life(o) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(o, 'triangle', f, f * 1.01, .4, .24, i * .07)); V.trill(); },
   };
   return {
+    // another game's own effects, made with the same tools (Nine Lives)
+    add(more) { Object.assign(F, more({ tone, air, voice })); },
     play(name, pan = 0, loud = 1, high = 1) { wake(); if (!ctx || ctx.state !== 'running' || host.quiet()) return; const now = performance.now(); if (now - (last[name] || 0) < 28) return; last[name] = now; try { F[name](out(pan), loud, high * (.96 + Math.random() * .08)); } catch (e) { console.error(e); } },
     meow(name) { if (!ctx || ctx.state !== 'running' || host.quiet()) return; V[name](.94 + Math.random() * .12); },
     music(name, place = 0) { wake(); const s = [0, 0, 3, 2][place]; if (name === wanted && s === shift) return; const mine = ++turn; shift = s; song = null; wanted = name; if (!ctx) return; if (!name) { glide(music.gain, 0, 1.2); return; }

@@ -49,6 +49,7 @@
     'game-minesweeper': `............ .....ww..... ..w.bbbb.w.. ...bbbbbb... ..bbwwbbbb.. .wbbwwbbbbw. .wbbbbbbbbw. ..bbbbbbbb.. ...bbbbbb... ..w.bbbb.w.. .....ww..... ............`,
     'game-flappy-cat': `............ ..s......s.. ..ss....ss.. ..ssssssss.. ..ssssssss.. w.sbbssbbs.w wwsbbssbbsww wwwsskksswww .wwwsssswww. ...wwwwww... ....wwww.... ............`,
     'game-caped-cat': `............ ..M......M.. ..MM....MM.. ..MMMMMMMM.. .CMCCMMCCMC. CMMMMMMMMMMC CMbbMMMMbbMC CMbbMssMbbMC .CMMMssMMMC. ..CCMMMMCC.. rryyyyyyyyrr rrrrrrrrrrrr`,
+    'game-nine-lives': `............ ..gggggggg.. .gggggggggg. .ggggkggggg. .grrggggrrg. .grrggggrrg. .gggggggggg. .gkwkwkwkgg. .ggkwkwkkgg. ..gggggggg.. ...pppppp... ..pppppppp..`,
     'game-deep-miner': `...cccccc... ..cc....cc.. .........cc. ........n.cc .......nn..c ......nn...c .....nn....c ....nn.....c ...nn....... ..nn........ .nn......... ............`,
   });
 
@@ -523,6 +524,20 @@
       picture(c, ['M.....M', 'MM...MM', 'MMMMMMM', 'CMbMbMC', 'CMbMbMC', 'CMMsMMC', '.CCCCC.'], x0 + 1, y, 2);
       if (swing) for (let i = 0; i < 12; i++) { const a = -1.9 + i * .24, r = 22; if (i / 12 < (p - .36) * 6) box(c, x0 + 8 + Math.cos(a) * r, y + 14 + Math.sin(a) * r, 4, 4, i > 7 ? '#ffffff' : '#c3cfe8'); } else { for (let i = 0; i < 7; i++) box(c, x0 + 12 + i * 2, y + 12 - (i >> 1), 3, 3, i ? '#f4f6ff' : '#ffd84d'); }
     },
+    'game-nine-lives'(c, t, w, h) {
+      // Neo and a sentry hold the path while zombies walk in from the right.
+      box(c, 0, 0, w, h, '#1d4032'); for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) if (hash(x, y) > .72) box(c, x + 3, y + 4, 2, 1, '#3c7a48');
+      const mid = Math.round(h * .55), x0 = Math.round(w * .16); for (let x = 0; x < w; x += 16) for (let j = -2; j < 2; j++) box(c, x + (j & 1) * 8 - 8, mid + j * 12, 15, 11, hash(x, j) > .5 ? '#4b5170' : '#434967');
+      for (const x of [w * .34, w * .84]) { box(c, x - 9, mid - 42, 21, 24, '#ffd84d18'); box(c, x, mid - 34, 3, 16, '#2a3047'); box(c, x - 2, mid - 40, 7, 7, '#ffe48a'); }
+      const beat = 2.2; for (let i = 0; i < 4; i++) {
+        const p = (t / beat + i / 4) % 1, turn = Math.floor(t / beat + i / 4), y = mid - 20 + (i * 7) % 24, x = w + 8 - p * w * .9;
+        if (p < .62) picture(c, ['.gggg.', '.grgr.', '.gggg.', 'ggpppp', '..pppp', '..b.b.'].map(r => turn % 2 ? r.replace(/p/g, 'c') : r), x, y + (Math.floor(t * 6 + i) & 1), 2);
+        else if (p < .74) for (let k = 0; k < 8; k++) { const d = (p - .62) * 150; box(c, w + 8 - .62 * w * .9 + 5 + Math.cos(k * .8) * d, y + 6 + Math.sin(k * .8) * d, 3, 3, k % 2 ? '#4fd46b' : '#ffd84d'); }
+        if (p > .4 && p < .62) for (let k = 0; k < 2; k++) { const f = (t * 3 + k / 2) % 1; box(c, x0 + 26 + (x - x0 - 26) * f, mid - 6 + (y + 6 - mid + 6) * f, 6, 2, '#ffd84d'); }
+      }
+      const y = mid - 9; picture(c, ['..........s...s.', 's.........ks.sk.', 'k.........kkkkkk', 'kk.rrrrrwwkbkkbk', '.krrrrrrwwwkkkk.', '..rrrrrwwwwww...', '...wwwwwwww.....', '...ss.ss.ss.....'], x0, y); box(c, x0 + 13, y + 5, 11, 2, '#c3cfe8');
+      box(c, x0 + 4, mid + 18, 3, 7, '#8791b5'); box(c, x0 + 10, mid + 18, 3, 7, '#8791b5'); box(c, x0 + 2, mid + 11, 13, 8, '#3fae55'); box(c, x0 + 15, mid + 13, 9, 3, '#c3cfe8');
+    },
     'game-deep-miner'(c, t, w, h) {
       // The shaft goes down, the ground scrolls up, and the lava follows.
       const s = 10, cols = Math.ceil(w / s), deep = t * 12, shaft = cols >> 1;
@@ -538,7 +553,7 @@
       box(c, 0, 0, w, 6, '#d8480f'); for (let x = 0; x < w; x += 4) box(c, x, 5, 4, 3 + Math.round(Math.sin(x * .3 + t * 4) * 1.5), x % 8 ? '#ff7a1f' : '#ffb02e');
     },
     games(c, t, w, h) {
-      SCREENS['game-' + pick(['caped-cat', 'blocks', 'snake', 'deep-miner', '2048', 'flappy-cat', 'minesweeper'], t, 5)](c, t, w, h);
+      SCREENS['game-' + pick(['nine-lives', 'caped-cat', 'blocks', 'snake', 'deep-miner', '2048', 'flappy-cat', 'minesweeper'], t, 5)](c, t, w, h);
       const p = t % 5; if (p < .3 && !still.matches) for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) if (hash(x, y) > p / .3) box(c, x, y, 8, 8, '#0a0d18');
     },
   };
@@ -623,8 +638,9 @@
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best flight', glow: 'gold' };
     } },
     'tower-open': { art: 'game-caped-cat', note: 'Climb, fight, find capes' },
+    'lives-open': { art: 'game-nine-lives', note: 'Zombie waves, with friends' },
     'flappy-open': { art: 'game-flappy-cat', note: 'Tap to fly, mind the posts' },
-    'games-open': { art: 'games', note: 'Seven pixel games', live() {
+    'games-open': { art: 'games', note: 'Eight pixel games', live() {
       const s = read('neo-games');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best score', glow: 'gold' };
     } },

@@ -1,6 +1,6 @@
 // The way to the runway, drawn in the sky: frames to fly through, a road of arrows under them, a box where the wheels should touch, and a pillar of light over the airfield.
-import * as S from '/flight/shaders.js?v=20261230031043';
-import { touchAt } from '/flight/guide.js?v=20261230031043';
+import * as S from '/flight/shaders.js?v=20261230032022';
+import { touchAt } from '/flight/guide.js?v=20261230032022';
 // at: the place. more: metres to go, across (-1 to 1), along, and what it is: 0 frame, 1 road, 2 box on the ground, 3 pillar
 export const wayV = S.HEAD + S.FRAME + `
 layout(location=0) in vec4 at; layout(location=1) in vec4 more; uniform float left; out vec4 is; out float away, on;

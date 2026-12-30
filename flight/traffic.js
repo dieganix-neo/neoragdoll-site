@@ -1,7 +1,7 @@
 // Other planes in the sky. They fly between airfields on rails, so they cost next to nothing. No page here, so the tests can follow them.
-import { curve, touchAt } from '/flight/guide.js?v=20261230031043';
-import { turned, PLANES } from '/flight/physics.js?v=20261230031043';
-import { landingEnd } from '/flight/tower.js?v=20261230031043';
+import { curve, touchAt } from '/flight/guide.js?v=20261230032022';
+import { turned, PLANES } from '/flight/physics.js?v=20261230032022';
+import { landingEnd } from '/flight/tower.js?v=20261230032022';
 const G = 9.81, D = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ROUTES = [['albatross', 'neo', 'pebble', 1150, 0], ['pelican', 'neo', 'coral', 620, 0], ['sparrow', 'button', 'paw', 430, 0], ['swift', 'coral', 'button', 380, 0], ['heron', 'paw', 'button', 340, 0], ['sparrow', 'snowpaw', 'pebble', 420, 0]];
 /** One flight as pieces: roll, climb and cruise, come down, stop. */

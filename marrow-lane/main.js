@@ -1,13 +1,13 @@
 // Marrow Lane: the menus, your body, the story as it happens, and drawing it all. The plan of the station is in map.js.
-import * as M from '/marrow-lane/map.js?v=20261230031043';
-import { Guard, LEVELS } from '/marrow-lane/guard.js?v=20261230031043';
-import { Screen, Mesh, chain, move, turnX, turnY, turnZ, size } from '/marrow-lane/gl.js?v=20261230031043';
-import { paint, index as T } from '/marrow-lane/textures.js?v=20261230031043';
-import { build, lightAt } from '/marrow-lane/build.js?v=20261230031043';
-import { Shape, WAY, goods, hand, man, person, rat, carriage, slab, nose, beams, leaf, DOORS } from '/marrow-lane/shapes.js?v=20261230031043';
-import { Sound } from '/marrow-lane/sound.js?v=20261230031043';
-import { PAGES, NOTES, PHONE, CALLS, GOALS, HINTS, ENDINGS } from '/marrow-lane/story.js?v=20261230031043';
-import { scene as padScene, pad, key } from '/gamepad.js?v=20261230031043';
+import * as M from '/marrow-lane/map.js?v=20261230032022';
+import { Guard, LEVELS } from '/marrow-lane/guard.js?v=20261230032022';
+import { Screen, Mesh, chain, move, turnX, turnY, turnZ, size } from '/marrow-lane/gl.js?v=20261230032022';
+import { paint, index as T } from '/marrow-lane/textures.js?v=20261230032022';
+import { build, lightAt } from '/marrow-lane/build.js?v=20261230032022';
+import { Shape, WAY, goods, hand, man, person, rat, carriage, slab, nose, beams, leaf, DOORS } from '/marrow-lane/shapes.js?v=20261230032022';
+import { Sound } from '/marrow-lane/sound.js?v=20261230032022';
+import { PAGES, NOTES, PHONE, CALLS, GOALS, HINTS, ENDINGS } from '/marrow-lane/story.js?v=20261230032022';
+import { scene as padScene, pad, key } from '/gamepad.js?v=20261230032022';
 
 const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k, rand = (a, b) => a + Math.random() * (b - a), far = (a, b, c, d) => Math.hypot(a - c, b - d);
 const view = $('#view'), sheet = $('#sheet'), root = document.documentElement, snd = new Sound();
