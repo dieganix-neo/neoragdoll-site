@@ -63,6 +63,11 @@ The homepage is a desktop: the sky is its wallpaper and every tool is an app tha
 - Everything is drawn on one small canvas in whole pixels, then enlarged. The fight runs in steps of 1/120 s, so it plays the same on every screen.
 - The cat is the Flappy Cat one, a little bigger: four legs, flat colours, no outline, plain eyes. It holds its weapon in its mouth, and the cape lies over its back.
 - Every instrument in the music is a cat: meows are the tune, oohs the chords, a fast purr the bass, hisses and paws the drums. A song is written as notes in `SONGS`.
+- There are two cats, Neo and Creed (`CATS` in `tower-art.js`), with the same body and other colours, ears and tail. Coins and levels are for both; what each one wears and holds is his own.
+- `tower-menu.js` is the main menu and everything about two players; `tower-hands.js` says who plays with what (half a keyboard, a controller, half the screen). After every floor come the cards, then the upgrades.
+- In `caped-cat.js`, `heroes` are the cats. `be(hero)` makes one of them `cat`, `me`, `powers` and `gear`, so the same code moves both. A cat without health lies down until the other has stood next to him for two seconds.
+- Online (`tower-link.js`, through the rooms server) the page that made the room runs the monsters. The other one runs only its own cat, says what it hit, and draws the rest from what it is sent. If the friend leaves, the climb goes on alone; if the line drops, both wait.
+- Climbs with two have a leaderboard of their own, `caped-cat-duo`.
 - Progress is in localStorage (`neo-caped-cat`). The small part, without the climb in progress, is also in a cookie for `neoragdoll.co.uk`, so both addresses share it.
 - `document.querySelector('.stage canvas').game` has `peek()` and `jumpTo(floor, cards)` for trying a floor.
 
@@ -115,7 +120,7 @@ Tests: `node --test flight/flight.test.mjs`.
 
 ## Online rooms
 
-People meet in the Flight Simulator through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.
+People meet in the Flight Simulator and in Tower of the Caped Cat through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.
 
 - `rooms-net.js` is the connection. It comes back by itself and works out the server's time.
 - Put the server on Cloudflare (once): the button in `rooms-server/README.md`. That makes a copy of the folder as a repository of its own, which is what Cloudflare runs from then on. A change here has to go there too.

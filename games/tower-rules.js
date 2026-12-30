@@ -83,11 +83,13 @@ export const bossOf = floor => floor % 5 ? null : LINE[(floor / 5 - 1) % 4];
 export const placeOf = floor => Math.floor((floor - 1) / 5) % 4;
 export const toughness = floor => 1 + (floor - 1) * .13 + (floor - 1) ** 2 * .013;
 export const fierceness = floor => 1 + (floor - 1) * .055 + (floor - 1) ** 2 * .0016;
+// With two cats there are more monsters, and each can take more
+export const TWO = { more: 1.4, tough: 1.35, boss: 1.7 };
 // The groups that come one after another on a floor
-export function waves(floor, rand = Math.random) {
+export function waves(floor, rand = Math.random, cats = 1) {
   if (bossOf(floor)) return [[bossOf(floor)]];
   const kinds = Object.entries(KINDS).filter(([, k]) => k.from <= floor && k.often), fresh = kinds.filter(([, k]) => k.from === floor).map(k => k[0]);
-  const all = Math.min(16, 3 + Math.floor(floor * .8)), groups = Math.min(4, 1 + Math.ceil(all / 5)), out = Array.from({ length: groups }, () => []);
+  const all = Math.round(Math.min(16, 3 + Math.floor(floor * .8)) * (cats > 1 ? TWO.more : 1)), groups = Math.min(4, 1 + Math.ceil(all / 5)), out = Array.from({ length: groups }, () => []);
   for (let i = 0; i < all; i++) {
     let n = rand() * kinds.reduce((a, [, k]) => a + k.often, 0), j = 0;
     while (j < kinds.length - 1 && (n -= kinds[j][1].often) > 0) j++;
@@ -131,6 +133,11 @@ export function makeRoom(floor, rand = Math.random) {
   room.at = (x, y) => y < 0 || y >= h || x < 0 || x >= w ? '#' : room.rows[y][x];
   for (let x = 6; x < w - 4; x += pick(7, 9)) room.torches.push({ x: x * 16 + 8, y: (g[9][x] === '=' || g[8][x] !== '.' ? 7.6 : 9) * 16 });
   return room;
+}
+// The same room again from what a friend sent
+export function roomOf({ rows, start, door, boss, torches }) {
+  const room = { w: rows[0].length, h: rows.length, ground: 12, boss: boss || null, rows, start, door, torches: torches.map(([x, y]) => ({ x, y })) };
+  room.at = (x, y) => y < 0 || y >= room.h || x < 0 || x >= room.w ? '#' : room.rows[y][x]; return room;
 }
 // Places to stand in a room: [x, y] in tiles, y is the tile above the ground
 export function standing(room) {

@@ -1,8 +1,8 @@
 /* The flight simulator: everything on top of the picture. Barlow for words, B612 Mono (made for real cockpits) for numbers. */
-@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(/flight/fonts/barlow-latin-500-normal.woff2?v=20261230025608) format("woff2")}
-@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(/flight/fonts/barlow-latin-600-normal.woff2?v=20261230025608) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(/flight/fonts/barlow-condensed-latin-600-normal.woff2?v=20261230025608) format("woff2")}
-@font-face{font-family:"B612 Mono";font-weight:400;font-display:swap;src:url(/flight/fonts/b612-mono-latin-400-normal.woff2?v=20261230025608) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(/flight/fonts/barlow-latin-500-normal.woff2?v=20261230031043) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(/flight/fonts/barlow-latin-600-normal.woff2?v=20261230031043) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(/flight/fonts/barlow-condensed-latin-600-normal.woff2?v=20261230031043) format("woff2")}
+@font-face{font-family:"B612 Mono";font-weight:400;font-display:swap;src:url(/flight/fonts/b612-mono-latin-400-normal.woff2?v=20261230031043) format("woff2")}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{--font:Barlow,"Segoe UI",system-ui,sans-serif;--big:"Barlow Condensed",Barlow,sans-serif;--num:"B612 Mono",ui-monospace,monospace;--ink:#f3f5f7;--dim:#a9b3bd;--red:#e5383b;--gold:#ffc44d;--go:#5ee08a;--pane:#0c1116d9;--deep:#0a0e12f2;--line:#ffffff1f;--l:max(20px,env(safe-area-inset-left));--r:max(20px,env(safe-area-inset-right));--b:max(20px,env(safe-area-inset-bottom));--t:max(16px,env(safe-area-inset-top));color-scheme:dark}

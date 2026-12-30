@@ -109,7 +109,7 @@ async function divingPage(url, request, env) {
 
 // cat.neoragdoll.co.uk serves only Tower of the Caped Cat, which is also /tools/games/caped-cat, and its leaderboard.
 async function catSite(url, request, env, next) {
-  if (url.pathname === '/api/games' || url.pathname === '/tools-cards.js' || url.pathname === '/gamepad.js') return next();
+  if (url.pathname === '/api/games' || ['/tools-cards.js', '/gamepad.js', '/rooms-net.js'].includes(url.pathname)) return next();
   if (/^\/games\/[a-z0-9-]+\.(js|css)$/.test(url.pathname)) return next();
   if (url.pathname === '/favicon.ico' || url.pathname === '/og.jpg' || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/font/')) return next();
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });

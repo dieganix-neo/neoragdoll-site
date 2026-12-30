@@ -1,14 +1,14 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261230025608';
-import { forget } from '/games/kit.js?v=20261230025608';
-import { pad as controller, scene, hints } from '/gamepad.js?v=20261230025608';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261230031043';
+import { forget } from '/games/kit.js?v=20261230031043';
+import { pad as controller, scene, hints } from '/gamepad.js?v=20261230031043';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261230025608'), snake: () => import('/games/snake.js?v=20261230025608'), 2048: () => import('/games/2048.js?v=20261230025608'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261230025608'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261230025608'), 'deep-miner': () => import('/games/deep-miner.js?v=20261230025608'),
-  'caped-cat': () => import('/games/caped-cat.js?v=20261230025608'),
+  blocks: () => import('/games/blocks.js?v=20261230031043'), snake: () => import('/games/snake.js?v=20261230031043'), 2048: () => import('/games/2048.js?v=20261230031043'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261230031043'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261230031043'), 'deep-miner': () => import('/games/deep-miner.js?v=20261230031043'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20261230031043'),
 };
 // Controllers: which button is which key of the game, and what the help says. The arrows and the left stick are always the arrows.
 const HANDS = {
@@ -100,7 +100,7 @@ async function play() {
   function begin() { const mine = ++asked; token = null; api({ action: 'start', board }).then(r => { if (mine === asked) token = r.token; }, () => {}); }
   const host = {
     touch, held: new Set(), sound, el, button, quiet: () => !!saved.mute, token: () => token, best: () => saved.best[board] || 0,
-    resume(old) { asked++; token = old || null; }, began: begin,
+    resume(old) { asked++; token = old || null; }, began: begin, state: () => state, pause: () => pause(), again: () => ready(true), scores: () => scores(),
     buzz() { controller.rumble(.5, .7, 110); try { navigator.vibrate?.(15); } catch {} },
     toast(text) { toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on'); },
     stats(list) {
@@ -109,11 +109,15 @@ async function play() {
       all.forEach(([name, value], i) => { const [n, v] = stats.children[i].children, s = typeof value === 'number' ? value.toLocaleString('en-GB') : value; if (n.textContent !== name) n.textContent = name; if (v.textContent !== s) v.textContent = s; });
     },
     // For a game with screens of its own (Caped Cat): put one up, start playing, note a best score made before
-    menu(cls, ...parts) { state = 'menu'; host.held.clear(); cover(cls, ...parts); wake(); if (keyed) host.enter(over.querySelector('button')); },
+    menu(cls, ...parts) { state = 'menu'; listener = null; if (!newBack) backTo = null; newBack = false; host.held.clear(); cover(cls, ...parts); wake(); if (keyed) host.enter(over.querySelector('button')); },
+    // back(f): what Escape and B do on the menu that comes next. listen(f): this menu gets every key itself, and no controller walks through it.
+    back(f) { backTo = f; newBack = true; }, listen(f) { listener = f; act = null; document.activeElement?.blur?.(); },
+    // The buttons on the screen: one set, or one for each player in `list`, who gets them through finger(player, key, on)
+    thumbs(list, finger) { if (!touch || !game?.thumbs) return; pad.classList.toggle('keep', !!list?.length); pad.classList.toggle('two', list?.length > 1); pad.replaceChildren(); if (!list) thumbs(game.thumbs); else for (const i of list) thumbs(game.thumbs, key => { if (state === 'play') finger(i, key, true); }, key => finger(i, key, false)); pad.hidden = !pad.children.length; },
     enter(b) { act = null; if (keyed) b?.focus({ preventScroll: true }); },
-    start(old) { state = 'play'; uncover(); if (old) host.resume(old); else begin(); wake(); },
+    start(old, on) { state = 'play'; if (on) board = on; uncover(); if (old) host.resume(old); else begin(); wake(); },
     play() { state = 'play'; uncover(); wake(); },
-    known(score) { if (score > 0 && !(saved.best[id] >= score)) { saved.best[id] = score; save(); } },
+    known(score, on = id) { if (score > 0 && !(saved.best[on] >= score)) { saved.best[on] = score; save(); } },
     over(result) {
       if (state !== 'play') return;
       state = 'ending'; dirty = true; host.held.clear();
@@ -123,9 +127,10 @@ async function play() {
 
   // ---------- the screens over the game ----------
   let keyed = false;   // the last thing used was a key, so show where Enter goes
+  let listener = null, backTo = null, newBack = false;
   let act = null;   // what Enter and Space do on this screen
   function cover(cls, ...parts) { over.className = 'over on ' + cls; const glass = el('div', 'glass'); glass.append(...parts.filter(Boolean)); over.replaceChildren(glass); glass.scrollTop = 0; }
-  function uncover() { over.className = 'over'; over.replaceChildren(); act = null; }
+  function uncover() { listener = null; over.className = 'over'; over.replaceChildren(); act = null; }
   function ready(again) {
     board = game.board ? game.board(mode) : id;
     game.fresh?.(stage.clientWidth, stage.clientHeight);
@@ -143,9 +148,9 @@ async function play() {
     if (state !== 'play' || game.quiet) return;
     state = 'pause'; host.held.clear(); game.up?.({ x: -99, y: -99 });
     cover('', el('h2', '', 'Paused'), button('Carry on', 'fill', carryOn), button(game.leave || 'Start again', '', () => { game.rest?.(false); ready(true); }));
-    act = carryOn; game.rest?.(true);
+    act = carryOn; game.rest?.(true); game.paused?.(true);
   }
-  function carryOn() { state = 'play'; uncover(); game.rest?.(false); wake(); }
+  function carryOn() { state = 'play'; uncover(); game.rest?.(false); wake(); game.paused?.(false); }
   function finish({ board: on = board, score, title, say, again = 'Play again' }) {
     state = 'over'; ended = performance.now();
     const counts = score > 0, first = saved.best[on] === undefined, record = counts && (first || better(on, score, saved.best[on]));
@@ -184,7 +189,7 @@ async function play() {
       leave = () => { leave = null; [state, over.className] = was; over.replaceChildren(...was[2]); act = was[3]; if (state === 'play' && !game.quiet) pause(); wake(); };
     }
     state = 'board'; act = () => leave();
-    const box = el('div', 'rows'), say = t => box.replaceChildren(el('p', 'note', t)), mine = Object.keys(BOARDS).filter(b => b === id || id === 'minesweeper' && b.startsWith('mines-'));
+    const box = el('div', 'rows'), say = t => box.replaceChildren(el('p', 'note', t)), mine = Object.keys(BOARDS).filter(b => b === id || b.startsWith(id + '-') || id === 'minesweeper' && b.startsWith('mines-'));
     const tabs = el('div', 'chips');
     if (mine.length > 1) tabs.append(...mine.map(b => { const t = button(BOARDS[b].label, '', () => scores(b)); t.setAttribute('aria-pressed', b === on); return t; }));
     cover('board', el('h2', '', 'Leaderboard'), mine.length > 1 ? tabs : null, box, button('Back', 'fill', () => leave()));
@@ -227,25 +232,25 @@ async function play() {
 
   // ---------- two thumbs ----------
   // Left, down and right are one pad, so a thumb can slide from one to the next. Buttons on the right can be held together.
-  function thumbs({ left, right }) {
-    pad.classList.add('thumbs'); app.classList.add('two-thumbs');
+  function thumbs({ left, right }, press_ = press, release = key => host.held.delete(key)) {
+    const pair = el('div', 'pair'); pad.append(pair); pad.classList.add('thumbs'); app.classList.add('two-thumbs');
     const side = el('div', 'side'), keys = left.map(([key, face, label]) => { const b = el('div', 'key', face); b.dataset.key = key; b.setAttribute('aria-label', label); side.append(b); return b; });
     let finger = null, on = null;
     const slide = e => {
       const r = side.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, k = keys[x < .36 ? 0 : x > .64 ? 2 : 1]; if (k === on) return;
-      if (on) { on.classList.remove('on'); host.held.delete(on.dataset.key); } on = k; k.classList.add('on'); if (state === 'play') { host.held.add(k.dataset.key); game.press?.(k.dataset.key); }
+      if (on) { on.classList.remove('on'); release(on.dataset.key); } on = k; k.classList.add('on'); if (state === 'play') press_(k.dataset.key);
     };
-    const lift = e => { if (e.pointerId !== finger) return; finger = null; on?.classList.remove('on'); if (on) host.held.delete(on.dataset.key); on = null; };
+    const lift = e => { if (e.pointerId !== finger) return; finger = null; on?.classList.remove('on'); if (on) release(on.dataset.key); on = null; };
     side.addEventListener('pointerdown', e => { if (finger !== null) return; e.preventDefault(); finger = e.pointerId; try { side.setPointerCapture(e.pointerId); } catch {} slide(e); });
     side.addEventListener('pointermove', e => { if (e.pointerId === finger) slide(e); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) side.addEventListener(n, lift);
     const hand = el('div', 'hand');
     for (const [key, face, label] of right) {
       const b = el('div', 'key round k-' + face); b.setAttribute('role', 'button'); b.setAttribute('aria-label', label); b.innerHTML = PADS[face]; hand.append(b);
-      b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); press(key); });
-      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); host.held.delete(key); });
+      b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); press_(key); });
+      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); release(key); });
     }
-    pad.append(side, hand); for (const n of ['touchstart', 'touchmove', 'contextmenu']) pad.addEventListener(n, e => e.preventDefault(), { passive: false });
+    pair.append(side, hand); for (const n of ['touchstart', 'touchmove', 'contextmenu']) pair.addEventListener(n, e => e.preventDefault(), { passive: false });
   }
 
   // ---------- keys ----------
@@ -259,31 +264,33 @@ async function play() {
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input')) return;
     const key = KEYS[e.code] || e.code, pressable = e.target.closest?.('button,a'); keyed = true;
+    if (state === 'menu' && listener) { if (KEYS[e.code]) e.preventDefault(); if (!e.repeat && !/^(Tab|Meta|Control|Alt)/.test(e.code)) { if (e.code === 'Enter' && pressable) return; e.preventDefault(); listener(e.code); } return; }
     if (state === 'menu') {   // arrows walk through the buttons, 1 2 3 pick one
       const all = [...over.querySelectorAll('button')], at = all.indexOf(document.activeElement), way = { left: -1, up: -1, right: 1, down: 1 }[key], n = /^Digit([1-9])$/.exec(e.code);
-      if (way && all.length) { e.preventDefault(); all[(at + way + all.length) % all.length].focus(); } else if (n && over.querySelector('.cards')) all[n[1] - 1]?.click(); else if (key === 'KeyM') mute.click();
+      if (way && all.length) { e.preventDefault(); all[(at + way + all.length) % all.length].focus(); } else if (n && over.querySelector('.cards')) all[n[1] - 1]?.click(); else if (key === 'KeyM') mute.click(); else if (key === 'Escape') backTo?.();
       if ((key === 'go' || key === 'Enter') && (!pressable || e.repeat)) e.preventDefault();
       return;
     }
     if (key === 'Escape' || key === 'KeyP') { if (state === 'board') leave(); else if (state === 'pause') carryOn(); else pause(); return; }
     if (key === 'KeyM') { mute.click(); return; }
     if ((key === 'go' || key === 'Enter') && (pressable && state !== 'play' && state !== 'ready')) return;   // that presses the button
+    if (state === 'play' && game.split?.()) { if (!/^(Tab|Meta|Control|Alt|CapsLock|F\d)/.test(e.code)) { e.preventDefault(); if (!e.repeat) game.key(e.code, true); } return; }
     if (KEYS[e.code]) e.preventDefault();
     if (/^(Tab|Meta|Control|Alt|CapsLock|F\d)/.test(e.code)) return;
     if (act && (key === 'go' || key === 'Enter')) { if (!e.repeat && performance.now() - ended > 500) { e.preventDefault(); act(); } return; }
     press(key, e.repeat);
   });
-  addEventListener('keyup', e => host.held.delete(KEYS[e.code] || e.code));
+  addEventListener('keyup', e => { host.held.delete(KEYS[e.code] || e.code); if (game?.split?.()) game.key(e.code, false); });
 
   // ---------- a controller ----------
   let barOpen = false;   // Minesweeper and 2048 have no pause, so Menu goes to the buttons around the board
   const hand = HANDS[id], keyOf = n => n in hand.keys ? hand.keys[n] : ['left', 'right', 'up', 'down'].includes(n) ? n : null;
   scene({
     stick: hand.stick || 'one', repeat: id === 'minesweeper', controls: () => [...hand.says, ['menu', id === 'minesweeper' ? 'Buttons and levels' : 'Pause']].filter(([k], i, all) => all.findIndex(q => q[0] === k) === i),
-    root() { if (state !== 'play') barOpen = false; return barOpen ? [bar, pad, document.querySelector('.top')] : state === 'play' || state === 'ready' || state === 'ending' || state === 'load' ? null : [over, bar, pad, document.querySelector('.top')]; },
-    play(n, again) { if (n === 'menu') { if (state === 'play') { if (game.quiet) barOpen = true; else pause(); } else if (state === 'ready') start(); return; } const key = keyOf(n); if (key) press(key, again); else if (state === 'ready' && !again) start(); },
+    root() { if (state !== 'play') barOpen = false; return barOpen ? [bar, pad, document.querySelector('.top')] : state === 'play' || state === 'ready' || state === 'ending' || state === 'load' || listener ? null : [over, bar, pad, document.querySelector('.top')]; },
+    play(n, again) { if (listener || state === 'play' && game.split?.() && n !== 'menu') return; if (n === 'menu') { if (state === 'play') { if (game.quiet) barOpen = true; else pause(); } else if (state === 'ready') start(); return; } const key = keyOf(n); if (key) press(key, again); else if (state === 'ready' && !again) start(); },
     release(n) { const key = keyOf(n); if (key) host.held.delete(key); },
-    back() { if (barOpen) barOpen = false; else if (state === 'board') leave(); else if (state === 'pause') carryOn(); },
+    back() { if (barOpen) barOpen = false; else if (state === 'board') leave(); else if (state === 'pause') carryOn(); else if (state === 'menu') backTo?.(); },
     pause() { if (!game?.quiet) pause(); },
   });
 
@@ -315,7 +322,7 @@ async function play() {
   stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
   for (const name of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) stage.addEventListener(name, e => { if (!e.target.closest('.glass')) e.preventDefault(); }, { passive: false });
   // Out of sight, or another window on top: wait
-  addEventListener('blur', () => { host.held.clear(); pause(); });
+  addEventListener('blur', () => { host.held.clear(); if (!game?.stays?.()) pause(); });   // online, the other player goes on
   addEventListener('focus', () => { if (state !== 'pause' && !document.hidden) game?.rest?.(false); });
   addEventListener('neo-rest', () => { host.held.clear(); pause(); game?.rest?.(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); if (document.hidden || state !== 'pause') game?.rest?.(document.hidden); });
@@ -346,7 +353,7 @@ async function play() {
     b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     pad.append(b);
   }
-  if (touch && game.thumbs) thumbs(game.thumbs);
+  if (touch && game.thumbs) host.thumbs(null);
   pad.hidden = !pad.children.length;
   await document.fonts.load('8px "NEO Pixel 8"').catch(() => {});
   ready(false);

@@ -126,5 +126,20 @@ h1,h2,p{margin:0;font-weight:400}
 @media(max-height:480px){.key{height:48px}.glass{padding:12px 20px;gap:8px}}
 @media(prefers-reduced-motion:reduce){.blink,.glass{animation:none}}
 
+/* Caped Cat: the main menu and two players */
+.title-screen .glass{grid-template-rows:none;overflow:hidden auto;width:min(100% - 16px,400px);gap:12px;text-align:center}
+.glass .logo{font-size:48px;line-height:48px;color:#fff;text-shadow:0 4px 0 #a81c38}.logo small{display:block;font-size:24px;line-height:32px;color:var(--gold);text-shadow:none}
+.over.camp .glass:not(:has(.goods)){grid-template-rows:none;overflow:hidden auto}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px}.who button{display:grid;justify-items:center;gap:4px;padding:8px}.glass .who [aria-pressed=true]{border-color:var(--gold);background:#ffd84d24}
+.face{width:56px;height:52px}.pick h2 .face{display:inline-block;vertical-align:middle;margin-right:12px}
+.stack{display:grid;gap:8px}.camp .stack .go button{flex:1}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slot{display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 8px;text-align:center;background:#ffffff0c;box-shadow:inset 0 0 0 1px #ffffff24}.slot.on{box-shadow:inset 0 0 0 2px var(--green)}.slot b{font-weight:400;font-size:24px;line-height:32px}.slot span{color:var(--dim)}.slot.on span{color:#fff}.slot.on .small{color:var(--dim)}.slot button{width:100%;min-height:44px}
+.glass .code{letter-spacing:8px;text-align:center}.row .code{letter-spacing:4px;text-transform:uppercase}
+.keys-list{display:grid;grid-template-columns:auto 1fr;gap:6px 20px}.keys-list b{font-weight:400;color:var(--gold)}.keys-list span{color:var(--dim)}
+.pair{display:contents}.two .pair{display:flex;gap:12px;align-items:end}
+.two .side .key{width:64px;height:72px}.two .side .key[data-key=down]{width:48px}.two .hand{grid-template-columns:repeat(3,56px);gap:6px}.two .hand .key{width:56px;height:64px}.two .hand .k-jump{height:134px}.two .hand svg{width:28px;height:28px}.two .side{padding:8px 0 0}
+@media(max-height:480px){.glass .logo{font-size:32px;line-height:32px}.logo small{font-size:16px;line-height:20px}.face{width:42px;height:39px}}
+
 /* With a controller there is nothing to press on the screen */
-.pad-on .pad.thumbs,.pad-on .pad .key,.pad-on .pad .toggle{display:none}
+.pad-on .pad.thumbs:not(.keep),.pad-on .pad:not(.keep) .key,.pad-on .pad .toggle{display:none}
+@media(max-height:480px){.over.camp{position:fixed;inset:0;pointer-events:none;z-index:3}.camp .glass{pointer-events:auto}}

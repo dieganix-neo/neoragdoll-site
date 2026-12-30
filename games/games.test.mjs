@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slide, stuck, field, opens, around, LEVELS, emptyWell, fullRows, fits, turned, cellsOf, PIECES, groundRow, GROUND, WIDE } from './logic.js';
-import { makeRoom, waves, deal, strengthOf, CARDS, KINDS, BOSSES, JUMP } from './tower-rules.js';
+import { makeRoom, roomOf, waves, deal, strengthOf, CARDS, KINDS, BOSSES, JUMP } from './tower-rules.js';
 import { SONGS, hz, meow, RATE } from './tower-meow.js';
 import { BOARDS, refuse, better, shown } from './rules.js';
 
@@ -67,7 +67,7 @@ test('scores: impossible ones are refused, times go the other way', () => {
   assert.ok(refuse('mines-easy', 200, 40000) === undefined && refuse('mines-easy', 200, 5000));
   assert.ok(better('mines-easy', 90, 100) && better('snake', 11, 10));
   assert.equal(shown('mines-easy', 123), '12.3s');
-  assert.equal(Object.keys(BOARDS).length, 11);
+  assert.equal(Object.keys(BOARDS).length, 12);
 });
 
 test('Caped Cat: every plank can be reached, spikes can be jumped, and the way to the stairs is open', () => {
@@ -93,5 +93,13 @@ test('Caped Cat: every bar of every song is full, and the meows are in tune', ()
   for (const note of ['A4', 'D5', 'A5']) {
     const f = hz(note), m = meow(f, .6, { wobble: 0 }), from = Math.floor(m.length * .35), n = 6000, power = q => { let a = 0, b = 0; for (let i = 0; i < n; i++) { a += m[from + i] * Math.cos(6.28319 * q * i / RATE); b += m[from + i] * Math.sin(6.28319 * q * i / RATE); } return Math.hypot(a, b); };
     assert.ok(power(f) > power(f * 1.03) * 2 && power(f) > power(f * .97) * 2, note);
+  }
+});
+test('Caped Cat with two: more monsters, the same rules, and the friend gets the same room', () => {
+  for (let floor = 1; floor < 41; floor++) {
+    const one = waves(floor, seeded(floor)).flat(), two = waves(floor, seeded(floor), 2).flat(); if (floor % 5) assert.ok(two.length > one.length && two.length <= 23, `floor ${floor}`); else assert.deepEqual(two, one);
+    const room = makeRoom(floor, seeded(floor)), sent = JSON.stringify({ rows: room.rows, start: room.start, door: room.door, boss: room.boss, torches: room.torches.map(t => [t.x, t.y]) }), there = roomOf(JSON.parse(sent));
+    for (let y = -1; y <= room.h; y++) for (let x = -1; x <= room.w; x++) assert.equal(there.at(x, y), room.at(x, y));
+    assert.deepEqual([there.w, there.h, there.start, there.door, there.ground], [room.w, room.h, room.start, room.door, room.ground]);
   }
 });
