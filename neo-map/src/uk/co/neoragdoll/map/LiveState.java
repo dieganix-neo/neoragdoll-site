@@ -177,6 +177,7 @@ final class LiveState {
     private boolean thunder, asleep, stopped;
     private volatile long askedAt, lookedAt;
     private volatile boolean looking;
+    private long warnedAt;
 
     LiveState(MinecraftServer server, WorldTiles tiles) {
         this.server = server;
@@ -215,8 +216,19 @@ final class LiveState {
         });
     }
 
-    /** Server thread, at the end of every tick. */
+    /** Server thread, at the end of every tick. A mistake in the map must never stop the game. */
     void ticked() {
+        try {
+            tickMap();
+        } catch (Exception e) {
+            long now = System.currentTimeMillis();
+            if (now < warnedAt + 60_000) return;
+            warnedAt = now;
+            NeoMap.LOG.warn("The live map skipped a look", e);
+        }
+    }
+
+    private void tickMap() {
         tick++;
         if (viewers.isEmpty()) {
             patches.clear();
@@ -282,7 +294,7 @@ final class LiveState {
         String dim = level.dimension().identifier().getPath();
         Map<Integer, Seen> known = entities.computeIfAbsent(dim, k -> new HashMap<>());
         Set<Integer> here = new HashSet<>();
-        for (Entity e : level.getAllEntities()) {
+        for (Entity e : NeoMap.entities(level)) {
             if (e.isRemoved()) continue;
             Seen s = known.get(e.getId());
             if (s == null) {
