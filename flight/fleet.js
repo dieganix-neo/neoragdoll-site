@@ -1,6 +1,6 @@
 // Every plane, as lists of parts. Hulls are smooth skins through a few cuts; their paint, windows and panel lines are drawn by `livery` in shaders.js.
 // Materials here: 20 + number of the plane for its body, 40 + number for wings and tails (see PAINT), and those of models.js.
-import { Shape, oval, disc, PLANE_SHAPES } from '/flight/models.js?v=20261230031505';
+import { Shape, oval, disc, PLANE_SHAPES } from '/flight/models.js?v=20261230031043';
 /** The number each plane has in the paint shop (livery in shaders.js) and in the sheet of names (pictures.js). */
 export const PAINT = { sparrow: 0, swift: 1, heron: 2, kite: 3, hummingbird: 4, kestrel: 5, peregrine: 6, albatross: 7, pelican: 8 };
 const WHITE = '#dfe2e8', RED = '#e01822', INK = '#1a2036', DARK = '#15171c', STEEL = '#aeb4bf', GLASS = '#0e1c28', TYRE = '#191a1d', SOOT = '#2c2b2c', TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k;

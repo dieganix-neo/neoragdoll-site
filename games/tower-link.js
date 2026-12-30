@@ -1,7 +1,7 @@
 // Two cats, two screens. The line goes through the rooms server (rooms-server/, game name `capedcat`): a room for
 // two with a code of five letters. The one who made the room chose his cat; the other gets the other one.
 // About 20 times a second each side sends where his cat is and what happened since (`e`, a list of [name, ...]).
-import { makeNet } from '/rooms-net.js?v=20261230031505';
+import { makeNet } from '/rooms-net.js?v=20261230031043';
 
 export const MODES = ['walk', 'ready', 'lunge', 'leap', 'flee', 'rest', 'swoop', 'air', 'tired', 'slam', 'aim', 'charge', 'dizzy', 'sweep', 'cast', 'flat', 'spit', 'suck', 'blow'];
 const MOST = 1350;   // the server hangs up on a message over 1,500 letters
