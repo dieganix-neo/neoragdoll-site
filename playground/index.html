@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb489">
+<title>Ragdoll Playground · All Apps · NEO</title>
+<meta name="description" content="A physics playground you can grab. Throw a ragdoll cat about, make waves, start a tornado, drive a truck, knock down a castle and walk round a tiny planet.">
+<link rel="canonical" href="https://neoragdoll.co.uk/tools/playground">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="Ragdoll Playground · All Apps · NEO">
+<meta property="og:description" content="A physics playground you can grab: ragdolls, water, wind, trucks, explosions, planets and jelly.">
+<meta property="og:url" content="https://neoragdoll.co.uk/tools/playground">
+<meta property="og:image" content="https://neoragdoll.co.uk/playground/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/playground/style.css?v=20261230020032">
+<script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
+</head>
+<body class="loading">
+<canvas id="view" aria-label="The playground"></canvas>
+<div id="ui" inert>
+  <header id="top">
+    <a id="back" class="round" href="/tools" aria-label="Back to All Apps"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 class="only-read">Ragdoll Playground</h1>
+    <nav id="worlds" aria-label="Worlds"></nav>
+    <div id="quick"><button id="sound" class="round" aria-pressed="true" aria-label="Sound"></button><button id="again" class="round" aria-label="Start this world again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4h4"/></svg></button><button id="more" class="round" aria-expanded="true" aria-controls="panel" aria-label="Controls"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+  </header>
+  <button id="dare" aria-expanded="false" aria-controls="dares"></button>
+  <div id="dares" hidden></div>
+  <aside id="panel" aria-label="Controls"></aside>
+  <div id="tools" role="radiogroup" aria-label="What your finger does"></div>
+  <div id="status" aria-live="off" hidden></div>
+  <div id="tray" aria-label="Toys"></div>
+</div>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
+<div id="acts" hidden></div>
+<p id="keys" class="no-pad" hidden></p>
+<p id="toast" role="status"></p>
+<img id="ghost" alt="" hidden>
+<div id="boot"><b>Ragdoll Playground</b><span>Waking up the cat</span><i></i></div>
+<script type="module" src="/playground/main.js?v=20261230020032"></script>
+</body>
+</html>

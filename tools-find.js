@@ -10,6 +10,7 @@
     'notes-open': ['notes', 'write text notepad list places coordinates minecraft'],
     'worldmap-open': ['world-map', 'minecraft server chat 3d players mobs'],
     'krillion-open': ['krillion', 'game rarest answer quiz'],
+    'playground-open': ['playground', 'physics simulator game water air wind truck driving ragdoll smash explosions space jelly sandbox toys'],
     'flight-open': ['flight-simulator', 'game plane fly pilot jet airport islands'],
     'flappy-open': ['flappy-cat', 'game bird ragdoll arcade'],
     'games-open': ['', 'mini game blocks snake 2048 minesweeper deep miner play arcade'],
