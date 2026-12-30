@@ -1,7 +1,7 @@
 // Shapes seen from near: full trees, bushes, rocks, roofs, gardens and streets. dress.js decides where they stand.
 // Materials are those of models.js. Leaves are cards with a picture on them (material 12, pictures.js).
-import { Shape, THINGS } from '/flight/models.js?v=20261230001424';
-import { whole } from '/flight/fleet.js?v=20261230001424';
+import { Shape, THINGS } from '/flight/models.js?v=20261230020032';
+import { whole } from '/flight/fleet.js?v=20261230020032';
 const TAU = Math.PI * 2, dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** A rough ball. */
 function lump(s, [x, y, z], r, col, r1, seg = 6, tall = .8, mat = 2, dye = 1) { const n = Math.max(3, seg >> 1), rings = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, w = Math.sin(a) * r + .001; rings.push(Array.from({ length: seg }, (_, j) => { const b = (j + i * .5) / seg * TAU, k = .8 + r1() * .4; return [x + Math.cos(b) * w * k, y - Math.cos(a) * r * tall * (.88 + r1() * .24), z - Math.sin(b) * w * k]; })); } s.skin(rings, col, mat, false, dye); }
