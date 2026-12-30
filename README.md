@@ -78,6 +78,8 @@ Tests: `node --test games/games.test.mjs`.
 - View or Create opens the controls, with a choice of button names for when the browser gets the controller wrong (Steam and DS4Windows say every controller is an Xbox one) and a switch for vibration. Kept in `localStorage['neo-pad']`.
 - Only the page in front listens, so of the windows in NEO OS it is the active one.
 
+- `pad` follows the controller used last. For two players at one screen, `hands()` gives every controller apart and `shake(index, ...)` vibrates one.
+
 Tests: `node --test gamepad.test.mjs`.
 
 ## Flight Simulator

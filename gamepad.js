@@ -60,6 +60,15 @@ export const pad = {
     try { if (a?.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {}); else device.hapticActuators?.[0]?.pulse?.(clamp(strong, 0, 1), ms); } catch {}
   },
 };
+/** Every controller that is connected, each with its own buttons and sticks: for two players at one screen. `pad` is only the last one used. */
+export function hands() {
+  return [...(web && navigator.getGamepads?.() || [])].filter(p => p?.connected && p.buttons.length > 3 && p.axes.length > 1).map(p => { const q = layout(p), [x, y] = still(q.sticks[0], q.sticks[1]), [rx, ry] = still(q.sticks[2], q.sticks[3]); return { index: p.index, ...identify(p.id), v: q.v, x, y, rx, ry }; });
+}
+/** Vibrate one of them. */
+export function shake(index, strong, weak = strong, ms = 120) {
+  if (!saved.shake) return; const a = navigator.getGamepads?.()[index]?.vibrationActuator;
+  try { a?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {}); } catch {}
+}
 /** active(): is this part on screen. root(): the open menu (or several parts of it), or null while playing.
     play(name, again), release(name): buttons while playing. back(), menu(), extra(name): B, Menu and the others in a menu.
     controls(): [['a', 'Jump'], ...] for the help. pause(): the help opens or the controller is gone. typing(): the field
