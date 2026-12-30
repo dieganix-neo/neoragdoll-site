@@ -1,14 +1,14 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261230025608';
-import { forget } from '/games/kit.js?v=20261230025608';
-import { pad as controller, scene, hints } from '/gamepad.js?v=20261230025608';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261230031043';
+import { forget } from '/games/kit.js?v=20261230031043';
+import { pad as controller, scene, hints } from '/gamepad.js?v=20261230031043';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261230025608'), snake: () => import('/games/snake.js?v=20261230025608'), 2048: () => import('/games/2048.js?v=20261230025608'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261230025608'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261230025608'), 'deep-miner': () => import('/games/deep-miner.js?v=20261230025608'),
-  'caped-cat': () => import('/games/caped-cat.js?v=20261230025608'),
+  blocks: () => import('/games/blocks.js?v=20261230031043'), snake: () => import('/games/snake.js?v=20261230031043'), 2048: () => import('/games/2048.js?v=20261230031043'),
+  minesweeper: () => import('/games/minesweeper.js?v=20261230031043'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261230031043'), 'deep-miner': () => import('/games/deep-miner.js?v=20261230031043'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20261230031043'), 'nine-lives': () => import('/games/nine-lives.js?v=20261230031043'),
 };
 // Controllers: which button is which key of the game, and what the help says. The arrows and the left stick are always the arrows.
 const HANDS = {
@@ -18,6 +18,7 @@ const HANDS = {
   'flappy-cat': { keys: { a: 'go', b: 'go', x: 'go', y: 'go', rt: 'go', rb: 'go' }, says: [['a', 'Flap']] },
   'deep-miner': { keys: {}, says: [['arrows', 'Dig that way']] },
   'caped-cat': { keys: { up: null, a: 'go', x: 'hit', y: 'shoot', rt: 'shoot', b: 'dash', rb: 'dash', lb: 'dash' }, stick: 'free', says: [[['stick', 'arrows'], 'Move'], ['a', 'Jump'], ['x', 'Attack'], [['y', 'rt'], 'Shoot'], ['b', 'Dash'], [['down', 'x'], 'In the air: dive']] },
+  'nine-lives': { keys: { up: null, down: null, left: null, right: null }, says: [['stick', 'Walk'], [['look', 'rt'], 'Aim and shoot'], ['b', 'Dash'], ['a', 'Put down, mend, upgrade'], ['y', 'Shop'], ['x', 'Reload'], [['lb', 'rb'], 'Change gun'], ['up', 'Ready'], ['down', 'Sell']] },   // reads the buttons itself, for two players (lives-hands.js)
 };
 const app = document.getElementById('app'), own = document.documentElement.dataset.game, id = own || location.pathname.split('/')[3] || '';   // a game with an address of its own says its name on the page
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -88,7 +89,7 @@ async function play() {
   const info = GAMES[id], root = document.documentElement;
   document.getElementById('name').textContent = info.name;
   const touch = matchMedia('(any-pointer: coarse)').matches;
-  app.className = 'game';
+  app.className = 'game g-' + id;
   const bar = el('div', 'bar'), stats = el('div', 'stats'), tools = el('div', 'tools'), stage = el('div', 'stage'), canvas = el('canvas'), over = el('div', 'over'), pad = el('div', 'pad'), toast = el('div', 'toast');
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', info.name); toast.setAttribute('role', 'status');
   stage.append(canvas, toast, over); bar.append(stats, tools); app.append(bar, stage, pad);
@@ -99,7 +100,7 @@ async function play() {
   // The server notes when a game starts; without that note a score can't be saved
   function begin() { const mine = ++asked; token = null; api({ action: 'start', board }).then(r => { if (mine === asked) token = r.token; }, () => {}); }
   const host = {
-    touch, held: new Set(), sound, el, button, quiet: () => !!saved.mute, token: () => token, best: () => saved.best[board] || 0,
+    touch, stage, held: new Set(), sound, el, button, quiet: () => !!saved.mute, token: () => token, best: () => saved.best[board] || 0,
     resume(old) { asked++; token = old || null; }, began: begin,
     buzz() { controller.rumble(.5, .7, 110); try { navigator.vibrate?.(15); } catch {} },
     toast(text) { toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on'); },
@@ -111,9 +112,10 @@ async function play() {
     // For a game with screens of its own (Caped Cat): put one up, start playing, note a best score made before
     menu(cls, ...parts) { state = 'menu'; host.held.clear(); cover(cls, ...parts); wake(); if (keyed) host.enter(over.querySelector('button')); },
     enter(b) { act = null; if (keyed) b?.focus({ preventScroll: true }); },
-    start(old) { state = 'play'; uncover(); if (old) host.resume(old); else begin(); wake(); },
+    start(old) { state = 'play'; if (game.board) board = game.board(mode); uncover(); if (old) host.resume(old); else begin(); wake(); },
     play() { state = 'play'; uncover(); wake(); },
     known(score) { if (score > 0 && !(saved.best[id] >= score)) { saved.best[id] = score; save(); } },
+    get cover() { return over; },
     over(result) {
       if (state !== 'play') return;
       state = 'ending'; dirty = true; host.held.clear();
@@ -139,8 +141,9 @@ async function play() {
   }
   function hint() { if (!saved.seen?.[id]) { (saved.seen ||= {})[id] = 1; save(); host.toast(controller.on ? HANDS[id].says.map(([, does]) => does).join(', ') + '. The View or Create button shows how' : game.how); } }
   function start() { if (state !== 'ready') return; state = 'play'; uncover(); begin(); wake(); }
-  function pause() {
-    if (state !== 'play' || game.quiet) return;
+  // Online the world can't wait: another window in front doesn't stop it, and it goes on behind the pause screen
+  function pause(away) {
+    if (state !== 'play' || game.quiet || away === true && game.online) return;
     state = 'pause'; host.held.clear(); game.up?.({ x: -99, y: -99 });
     cover('', el('h2', '', 'Paused'), button('Carry on', 'fill', carryOn), button(game.leave || 'Start again', '', () => { game.rest?.(false); ready(true); }));
     act = carryOn; game.rest?.(true);
@@ -184,7 +187,7 @@ async function play() {
       leave = () => { leave = null; [state, over.className] = was; over.replaceChildren(...was[2]); act = was[3]; if (state === 'play' && !game.quiet) pause(); wake(); };
     }
     state = 'board'; act = () => leave();
-    const box = el('div', 'rows'), say = t => box.replaceChildren(el('p', 'note', t)), mine = Object.keys(BOARDS).filter(b => b === id || id === 'minesweeper' && b.startsWith('mines-'));
+    const box = el('div', 'rows'), say = t => box.replaceChildren(el('p', 'note', t)), mine = Object.keys(BOARDS).filter(b => b === id || b.startsWith(id + '-') || id === 'minesweeper' && b.startsWith('mines-'));
     const tabs = el('div', 'chips');
     if (mine.length > 1) tabs.append(...mine.map(b => { const t = button(BOARDS[b].label, '', () => scores(b)); t.setAttribute('aria-pressed', b === on); return t; }));
     cover('board', el('h2', '', 'Leaderboard'), mine.length > 1 ? tabs : null, box, button('Back', 'fill', () => leave()));
@@ -217,11 +220,12 @@ async function play() {
   function loop(now) {
     frame = 0;
     const ms = Math.min(50, last ? now - last : 16); last = now;
-    if (state === 'play') game.tick(ms);
+    const on = state === 'play' || game.online && (state === 'pause' || state === 'board');
+    if (on) game.tick(ms);
     else if (state === 'ready' || state === 'menu') game.hover?.(ms);
     else if (state === 'ending') game.after ? game.after(ms) : game.quiet && game.tick(ms);
     paint();
-    if (state === 'play' || state === 'ready' || state === 'menu' || state === 'ending') frame = requestAnimationFrame(loop);
+    if (on || state === 'play' || state === 'ready' || state === 'menu' || state === 'ending') frame = requestAnimationFrame(loop);
   }
   function wake() { if (!frame) { last = 0; frame = requestAnimationFrame(loop); } }
 
@@ -315,10 +319,10 @@ async function play() {
   stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
   for (const name of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) stage.addEventListener(name, e => { if (!e.target.closest('.glass')) e.preventDefault(); }, { passive: false });
   // Out of sight, or another window on top: wait
-  addEventListener('blur', () => { host.held.clear(); pause(); });
+  addEventListener('blur', () => { host.held.clear(); pause(true); });
   addEventListener('focus', () => { if (state !== 'pause' && !document.hidden) game?.rest?.(false); });
-  addEventListener('neo-rest', () => { host.held.clear(); pause(); game?.rest?.(true); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); if (document.hidden || state !== 'pause') game?.rest?.(document.hidden); });
+  addEventListener('neo-rest', () => { host.held.clear(); pause(true); game?.rest?.(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); if (document.hidden || state !== 'pause') game?.rest?.(document.hidden); });
 
   // ---------- the buttons ----------
   const icon = d => `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
