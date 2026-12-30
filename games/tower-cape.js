@@ -5,6 +5,7 @@ const COLS = 5, ROWS = 8, STEP = 1 / 120, SIZE = 72, MID = SIZE / 2;
 // Colours from the darkest fold to the brightest, then the hem.
 export const CAPES = {
   red: { name: 'Hero red', price: 0, tones: ['#6d0f2a', '#a81c38', '#e02a40', '#ff4a55', '#ff8f8a'], hem: '#ffd84d' },
+  teal: { name: 'Creed teal', price: 0, tones: ['#0b3140', '#0f5a68', '#17909c', '#35c4c8', '#9af0e6'], hem: '#ffd84d' },
   blue: { name: 'Night blue', price: 60, tones: ['#152052', '#22388c', '#345bd0', '#4f86ff', '#93b8ff'], hem: '#d9e4ff' },
   green: { name: 'Forest', price: 60, tones: ['#0f3a28', '#1c6239', '#2f9550', '#4fd46b', '#9df0a4'], hem: '#ffd84d' },
   purple: { name: 'Wizard', price: 120, tones: ['#2b1650', '#4b2a87', '#7748c8', '#a274f2', '#cfb2ff'], hem: '#5fd8ff' },
