@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 5
+NEO RAGDOLL LAB, version 6
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -27,9 +27,21 @@ FIGHTING
   Blue      stands there and takes it.
   Yellow    leaves you alone until you hit him, then fights back.
   Red       comes for you as soon as you get close.
-  Head punches hurt most. An empty bar means a knockout, for them and for you,
-  and everyone gets back up. Run far enough away and they give up.
-  You can also grab them and drag them around.
+  Nobody has health. Every blow counts by its real energy (weight and speed) and
+  by where it lands: the head most, the body less, arms and legs hardly at all.
+  Enough at once, or several quickly one after the other, is a knockout. That goes
+  for fists, crates, falls, bullets and the wrecking ball, for them and for you.
+  Everyone gets back up. The only way to die is to fall off the edge of the map.
+  You start again at once, they come back after five seconds.
+
+GUNS
+  1  pistol        two shots to the body, or one to the head
+  2  shotgun       nine pellets, strong up close
+  3  rocket        throws everything near it, you too if you are close
+  The keys put the gun in the right hand: right click or E fires, the same key
+  puts it away, X drops it. Or take one from the rack with either hand (hold the
+  button on it): that hand's button then fires. One in each hand works.
+  Controller: left, up and right on the D-pad are the guns, down drops them.
 
 CLIMBING
   1. Look up, jump, and hold both buttons so both hands glue to the edge.

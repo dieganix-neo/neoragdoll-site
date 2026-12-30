@@ -19,40 +19,49 @@ var side_t := 0.0
 var back_t := 0.0
 var hop_t := 0.0
 var saw_wind := false
-var bar: MeshInstance3D
-var bar_mat: ShaderMaterial
+var gone_t := 0.0             # fell out of the map: back after a while
 
 func setup() -> void:
 	cat.got_hit.connect(on_hit)
-	bar = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.62, 0.075); bar.mesh = q
-	bar_mat = ShaderMaterial.new(); bar_mat.shader = Shader.new()
-	bar_mat.shader.code = """shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled;
-uniform float hp = 1.0;
-void vertex(){ MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
-void fragment(){ vec2 p = (UV - 0.5) * vec2(0.62, 0.075); vec2 d = abs(p) - vec2(0.31, 0.0375) + 0.0375;
-if (length(max(d, 0.0)) > 0.0375) discard;
-vec2 e = abs(p) - vec2(0.30, 0.0275) + 0.0275; bool in_ = length(max(e, 0.0)) < 0.0275 && UV.x < hp * 0.968 + 0.016;
-ALBEDO = in_ ? mix(vec3(0.85, 0.08, 0.05), vec3(0.12, 0.62, 0.25), smoothstep(0.25, 0.7, hp)) : vec3(0.02, 0.03, 0.05); }"""
-	bar.material_override = bar_mat; bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bar.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; bar.visible = false; add_child(bar)
 
 func on_hit(from: RagCat) -> void:
 	wait = maxf(wait, randf_range(0.25, 0.45))
 	if kind != "target" and from == main.cat: angry = true
 
 func go_home() -> void:
-	angry = false; wait = 0.6; press = 0.0; back_t = 0.0; cat.hp = 100.0
+	angry = false; wait = 0.6; press = 0.0; back_t = 0.0; gone_t = 0.0
+	cat.process_mode = Node.PROCESS_MODE_INHERIT; cat.visible = true
 	cat.want_hand.L = false; cat.want_hand.R = false; cat.place(home, home_yaw)
 
-func _process(_dt: float) -> void:
-	bar.visible = cat.hp < 99.5
-	bar_mat.set_shader_parameter("hp", clampf(cat.hp / 100.0, 0.0, 1.0))
-	bar.global_position = cat.bones.Head.get_global_transform_interpolated().origin + Vector3.UP * 0.62
+# the map has no walls: never step, or dodge, over the edge. (A punch can still send him there.)
+func careful() -> void:
+	var w := cat.wish
+	if w.length() < 0.05: return
+	for reach: float in [0.55, 1.0]:
+		if not floor_at(w.normalized() * reach):
+			for turn: float in [0.8, -0.8, 1.5, -1.5]:
+				var o := w.rotated(Vector3.UP, turn)
+				if floor_at(o.normalized() * reach): cat.wish = o * 0.7; return
+			cat.wish = Vector3.ZERO; return
+
+func floor_at(d: Vector3) -> bool:
+	var p := cat.motor.global_position + d
+	return not cat.ray(p + Vector3.UP * 0.2, p + Vector3.DOWN * 1.6).is_empty()
 
 func _physics_process(dt: float) -> void:
+	if gone_t > 0.0:
+		gone_t -= dt
+		if gone_t <= 0.0: go_home()
+		return
+	mind(dt); careful()
+
+func mind(dt: float) -> void:
 	var me: RagCat = cat
 	var foe: RagCat = main.cat
-	if me.com.y < -8.0: go_home()
+	if me.com.y < -14.0:
+		main.fell(self); gone_t = 5.0; angry = false
+		me.visible = false; me.wish = Vector3.ZERO; process_mode = Node.PROCESS_MODE_ALWAYS; me.process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	if foe == null or foe.bones.is_empty(): return
 	var gap := me.flat(foe.com - me.com)
 	var d := gap.length()
