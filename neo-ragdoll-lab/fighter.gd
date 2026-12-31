@@ -19,6 +19,7 @@ var side_t := 0.0
 var back_t := 0.0
 var hop_t := 0.0
 var saw_wind := false
+var leap_t := 0.0
 var gone_t := 0.0             # fell out of the map: back after a while
 
 func setup() -> void:
@@ -37,6 +38,12 @@ func go_home() -> void:
 func careful() -> void:
 	var w := cat.wish
 	if w.length() < 0.05: return
+	leap_t -= get_physics_process_delta_time()
+	if leap_t > 0.6: return
+	# from truck to truck
+	if main.room.hop and angry and cat.grounded and leap_t <= 0.0 and not floor_at(w.normalized() * 0.7) and absf(main.cat.com.x - cat.com.x) > 1.5:
+		var over := Vector3(signf(main.cat.com.x - cat.com.x), 0, 0)
+		if floor_at(over * 3.2): cat.wish = over; cat.sprint = true; cat.jump(); leap_t = 1.6; return
 	for reach: float in [0.55 * cat.size, 1.0 * cat.size]:
 		if not floor_at(w.normalized() * reach):
 			for turn: float in [0.8, -0.8, 1.5, -1.5]:
@@ -64,7 +71,7 @@ func _physics_process(dt: float) -> void:
 func mind(dt: float) -> void:
 	var me: RagCat = cat
 	var foe: RagCat = main.cat
-	if me.com.y < -14.0:
+	if main.room.lost(me.com):
 		main.fell(self); gone_t = 5.0; angry = false
 		me.visible = false; me.wish = Vector3.ZERO; process_mode = Node.PROCESS_MODE_ALWAYS; me.process_mode = Node.PROCESS_MODE_DISABLED
 		return

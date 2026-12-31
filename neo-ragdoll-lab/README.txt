@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 8.2
+NEO RAGDOLL LAB, version 9.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -17,6 +17,12 @@ THE SKY GARDEN
   Find your way to the last door. There are no webs here: the mouse buttons are
   his hands, the same as Q and E. Fall off and you start again where you were.
   The blocks come back too. Your best time is on the level's picture.
+
+TRUCKS
+  Two trucks side by side on a motorway. Fight on the roofs, jump across, hide
+  inside. A green sign sweeps off whoever stands on its side, and the road takes
+  whoever falls. He faces the way he walks, and there are no webs here. The time
+  at the top is how long you have held on.
 
 ON AN IPAD
   Left thumb walks (push all the way to run). Drag anywhere else to look round.

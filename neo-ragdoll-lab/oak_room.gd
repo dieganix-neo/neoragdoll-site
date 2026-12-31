@@ -27,6 +27,7 @@ func _init() -> void:
 
 func spot() -> Vector3: return SPOTS[reached][1]
 
+func thrown() -> String: return "Try again"
 func click(at: Vector3) -> void: noise.emit(at, 0.9, "grab")
 func slide(at: Vector3) -> void: noise.emit(at, 0.5, "swing")
 

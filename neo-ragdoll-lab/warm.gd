@@ -34,7 +34,8 @@ func _ready() -> void:
 	mist = SubViewport.new(); mist.size = size; mist.own_world_3d = true; mist.render_target_update_mode = SubViewport.UPDATE_DISABLED; mist.msaa_3d = Viewport.MSAA_DISABLED; add_child(mist)
 	var c2 := Camera3D.new(); c2.position = Vector3(0, 0, 4); mist.add_child(c2); c2.make_current(); kit.env = WorldEnvironment.new(); kit.sun = DirectionalLight3D.new(); kit.sky()
 	for k in [kit.env, kit.sun]: kit.remove_child(k); mist.add_child(k)
-	for m: Material in [kit.soil(), Shapes.flat(Color.WHITE)]: var mi := MeshInstance3D.new(); mi.mesh = Shapes.box(1, 1, 1); mi.material_override = m; mi.set_meta("mist", 1); todo.push_front(mi)
+	var road: Material = TruckRoom.materials()[0]; var rm := many(Shapes.box(1, 1, 1), road); rm.set_meta("mist", 1); todo.append(rm)
+	for m: Material in [road, kit.soil(), Shapes.flat(Color.WHITE)]: var mi := MeshInstance3D.new(); mi.mesh = Shapes.box(1, 1, 1); mi.material_override = m; mi.set_meta("mist", 1); todo.push_front(mi)
 	for m: Material in [Shapes.flat(Color.WHITE), glow]: var mi := many(Shapes.box(1, 1, 1), m); mi.set_meta("mist", 1); todo.push_front(mi)
 	kit.free(); oak.kit = null; oak.queue_free(); lab.queue_free()
 func many(me: Mesh, m: Material) -> MultiMeshInstance3D:

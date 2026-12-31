@@ -45,6 +45,12 @@ func t_card1() -> void:
 	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("playground")); at(8.0, func():
 		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; c.place(Vector3(-6.0, 0, 11.5), 0.3); c.want_hand.L = true; c.aim = Vector3(0.3, 0.2, 1).normalized(); look_from(Vector3(-2.2, 2.0, 7.2), Vector3(-7.6, 1.55, 15.0), 58))
 	at(8.8, "x")
+func t_card3() -> void:
+	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("trucks")); at(9.0, func():
+		m = app.main; c = app.cat; m.hud.visible = false; m.room.next = 0.0); at(14.0, func():
+		m.set_process(false); m.played = false; for f in m.others: f.process_mode = Node.PROCESS_MODE_DISABLED
+		c.place(Vector3(2.2, 1.0, 1.6), PI / 2); c.want_hand.L = true; c.want_hand.R = true; c.wish = Vector3(1, 0, 0); c.aim = Vector3(1, 0.6, 0).normalized(); look_from(Vector3(2.6, 3.3, 9.2), Vector3(2.0, 0.2, -3.0), 58))
+	at(14.12, "x")
 func t_card2() -> void:
 	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("oak")); at(8.0, func():
 		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; c.place(Vector3(0.6, 0, -23.2), PI); c.want_hand.L = true; c.want_hand.R = true; c.aim = Vector3(0, 0.45, -1).normalized(); look_from(Vector3(3.1, 2.5, -20.1), Vector3(-0.9, 0.75, -31.0), 60))
@@ -81,6 +87,33 @@ func count_up(root: Node, what: String) -> void:
 func t_count() -> void:
 	at(1.0, func(): count_up(app, "menu"); app.drop_into("playground")); at(8.6, func(): count_up(app, "playground"); app.back_to_menu()); at(9.5, func(): app.drop_into("oak")); at(18.0, func(): count_up(app, "oak"))
 func t_fall() -> void: fall("playground")
+func t_ride() -> void: # pictures of a ride
+	at(0.2, func(): app.drop_into("trucks")); at(8.2, func(): app.main.room.next = 0.0)
+	at(8.6, "a"); at(12.8, "b"); at(14.0, "c"); at(20.0, func(): app.main.yaw = 0.8); at(21.5, "d"); at(24.0, func(): app.main.yaw = -0.7; app.main.pitch = -0.6); at(26.0, "e"); at(32.0, func(): app.main.yaw = 0.0; app.main.pitch = -0.34); at(34.0, "f")
+func t_falltrucks() -> void: fall("trucks")
+func t_trucks() -> void: # stand, walk, jump over, get swept, get carried off by the road
+	set_process(false); app.drop_into("trucks")
+	while app.mode != "play": await tick()
+	m = app.main; c = app.cat; m.played = false; var r: TruckRoom = m.room; r.next = 999.0
+	for f in m.others.duplicate(): f.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait(0.6); check(c.grounded and c.com.y > 0.2 and c.com.y < 1.2, "stands on the roof (%.2f)" % c.com.y); var from: float = c.com.z - r.trucks[0].position.z; await wait(3.0); check(absf(c.com.z - r.trucks[0].position.z - from) < 0.15 and c.state == RagCat.STAND, "the truck takes him along")
+	await go(-0.6, 1.5); face(5, 1.5); c.wish = Vector3(1, 0, 0); c.sprint = false
+	while c.motor.global_position.x < r.trucks[0].position.x + 1.05: await tick()
+	c.jump(); await wait(0.95); c.wish = Vector3.ZERO; await wait(0.8); check(c.com.x > 3.2 and c.com.y > 0.2, "jumps to the other truck (x %.1f y %.1f)" % [c.com.x, c.com.y])
+	r.next = 0.0; r.rng.seed = 1; await tick(4); r.gate.get_node("Plate").position.x = 0.0; r.next = 999.0; await wait(9.5); check(c.state == RagCat.STAND and c.com.y > 0.2, "a sign over the other lane passes him")
+	r.next = 0.0; await tick(4); r.gate.get_node("Plate").position.x = 4.6; r.next = 999.0; var hit := false
+	for i in Engine.physics_ticks_per_second * 9:
+		await tick(); if c.state == RagCat.LIMP: hit = true
+	check(hit, "a sign over his lane sweeps him"); c.place(Vector3(2.3, -3.8, 0)); var before: float = app.opt.best.get("trucks", 0.0); r.clock = before + 5.0; await wait(4.0); check(c.com.y > 0.0 and c.com.x < 1.5, "the road carries him off, and he is back on the truck (%s)" % c.com); check(app.opt.best.trucks > before, "the ride is remembered")
+	finish()
+func t_brawl() -> void: # the fighters come over to him
+	set_process(false); app.drop_into("trucks")
+	while app.mode != "play": await tick()
+	m = app.main; c = app.cat; m.room.next = 999.0; var over := false
+	for i in Engine.physics_ticks_per_second * 25:
+		await tick(); m.others[1].angry = true
+		if m.others[1].cat.com.x < 1.4 and m.others[1].cat.grounded and m.others[1].cat.com.y > 0.0: over = true
+	check(over, "the red one jumps over to him"); finish()
 func t_falloak() -> void: fall("oak")
 
 # ------------------------------------------- the sky garden, played by a robot that uses the same buttons

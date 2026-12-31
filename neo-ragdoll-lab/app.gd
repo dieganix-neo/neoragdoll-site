@@ -2,7 +2,7 @@
 # With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
 extends Node3D
 
-const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"]]
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
 const CAP := 17.0             # metres a second he falls at most
 var field: Field
 var cat: RagCat
@@ -169,7 +169,10 @@ var from_play := false
 func edit_pad() -> void: from_play = mode == "play"; show_page("pad"); pad.pick(pad.sel)
 func leave_pad() -> void: keep(); show_page("" if from_play else "options")
 
+func rode(seconds: float) -> void:
+	if seconds > opt.best.get("trucks", 0.0): opt.best.trucks = seconds; keep()
 func best_text(id: String) -> String:
+	if id == "trucks" and opt.best.has(id): return "Longest ride " + TruckRoom.time(opt.best[id])
 	return "Best time " + clock(opt.best[id]) if opt.best.has(id) else ""
 static func clock(s: float) -> String: return "%d:%04.1f" % [int(s) / 60, fmod(s, 60.0)]
 
@@ -258,7 +261,7 @@ func drop_into(id: String) -> void:
 	main = load("res://main.gd").new(); main.app = self; main.level = id; add_child(main)
 	field.reveal(); cam.global_transform = eye
 	var up := Vector3.ZERO
-	var spot := Vector3(0, 13.0, 3) if id == "oak" else Vector3(0, 15.0, 3)
+	var spot := Vector3(0, 13.0, 3) if id != "playground" else Vector3(0, 15.0, 3)
 	up = spot + Vector3.UP * Field.DEEP
 	main.visible = false
 	field.position = up; lean.base = up; cat.hold_pose(lean.place_at(), lean.pose())

@@ -424,6 +424,7 @@ func sense(dt: float) -> void:
 		ground_mu = 1.0; ground_v = Vector3.ZERO
 		if o is PhysicsBody3D and o.physics_material_override: ground_mu = minf(1.0, o.physics_material_override.friction)
 		if o is RigidBody3D: ground_v = o.linear_velocity + o.angular_velocity.cross(where - o.global_transform * o.center_of_mass)
+		elif o and o.has_meta("v"): ground_v = o.get_meta("v")
 		air_t = 0.0
 	else:
 		air_t += dt; ground_v = Vector3.ZERO; ground_n = ground_n.lerp(Vector3.UP, 1 - exp(-dt * 6)).normalized()
