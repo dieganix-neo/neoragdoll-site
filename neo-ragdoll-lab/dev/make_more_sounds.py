@@ -19,3 +19,12 @@ n=int(.5*R); t=np.arange(n)/R; save('pop',band(n,500,7000)*np.exp(-t/.05)*3+np.s
 n=int(3*R); t=np.arange(n)/R; save('wind',band(n,140,750)*(1+.25*np.sin(2*np.pi*t/3)+.15*np.sin(2*np.pi*t)),.5,0)
 for name,a,b in [('light',190,620),('heavy',520,95)]:
     n=int(.55*R); t=np.arange(n)/R; f=a*(b/a)**(t/.55)**.6 if False else a*(b/a)**np.minimum(1,t/.42); ph=2*np.pi*np.cumsum(f)/R; save(name,(np.sin(ph)+.3*np.sin(2*ph))*np.minimum(1,t/.02)*np.exp(-t/.26),.6)
+def tone(name,parts,sec,peak=.6):
+    x=np.zeros(int(sec*R))
+    for at,f,k,long in parts:
+        t=np.arange(len(x)-int(at*R))/R; x[int(at*R):]+=k*(np.sin(2*np.pi*f*t)+.3*np.sin(2*np.pi*3.9*f*t)*np.exp(-t/(long*.2)))*np.exp(-t/long)*np.minimum(1,t/.002)
+    save(name,x,peak)
+tone('good',[(0,784,1,.12),(.07,1175,1,.16)],.5); tone('bad',[(0,196,1,.12),(.10,147,1,.18)],.5); tone('tick',[(0,1320,1,.02)],.09,.4)
+n=int(.8*R); t=np.arange(n)/R; x=band(n,4000,14000)*np.exp(-t/.06)*2
+for _ in range(14): f=rng.uniform(2200,6500); a=rng.uniform(0,.35); u=np.maximum(0,t-a); x+=(t>a)*np.sin(2*np.pi*f*u)*np.exp(-u/.05)*rng.uniform(.2,.6)
+save('glass',x,.6)

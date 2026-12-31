@@ -7,8 +7,8 @@ var fans: Array[Gadgets.Fan] = []
 func _init() -> void:
 	super(); fall_y = -8.0; sky = [Color(0.36, 0.50, 0.78), Color(1.0, 0.80, 0.62), Color(0.95, 0.76, 0.66)]; title = "The Windworks"
 	stone_c = Color(0.86, 0.62, 0.45); trim_c = Color(0.36, 0.47, 0.50); rock_c = Color(0.66, 0.45, 0.35); wood_c = Color(0.50, 0.32, 0.22)
-	spots = [[99.0, Vector3(0, 0, 3)], [-7.6, Vector3(0, 4.4, -8.6)], [-20.2, Vector3(0, 9.0, -21.4)], [-39.4, Vector3(0, 8.0, -40.6)]]
-	hints = ["Step into the wind and let it lift you", "The fan needs weight on the plate", "Float across: from one wind into the next", "Blocks can fly too. Look up"]
+	spots = [[99.0, Vector3(0, 0, 3)], [-7.6, Vector3(0, 4.4, -8.6)], [-20.2, Vector3(0, 9.0, -21.4)], [-39.4, Vector3(0, 8.0, -40.6)], [-53.8, Vector3(0, 8.0, -54.8)], [-67.3, Vector3(0, 16.4, -68.6)], [-79.6, Vector3(1.0, 16.4, -82.0)], [-93.4, Vector3(1.0, 16.4, -96.0)], [-106.2, Vector3(0, 16.0, -108.0)]]
+	hints = ["Step into the wind and let it lift you", "The fan needs weight on the plate", "Float across: from one wind into the next", "Blocks can fly too. Look up", "The more weight, the stronger the wind", "The switch swaps which fans turn", "And back again", "Once more", "One fan feeds the other. Is there really no third block?"]
 
 func light_up(e: Environment, s: DirectionalLight3D) -> void:
 	e.ambient_light_color = Color(0.86, 0.78, 0.86); s.light_color = Color(1.0, 0.86, 0.68); s.rotation_degrees = Vector3(-40, 42, 0)
@@ -49,14 +49,53 @@ func build() -> void:
 	var over := fixed("box", Vector3(-2.2, 11.75, -49.2), Vector3(1.7, 0.3, 1.7), trim_c, Vector3.ZERO, 1.0, 0.0); over.collision_layer = 1
 	var arm := fixed("box", Vector3(-3.75, 11.75, -49.2), Vector3(1.5, 0.22, 0.4), trim_c, Vector3.ZERO, 1.0, 0.0); arm.collision_layer = 1
 	plate(Vector3(-2.2, 11.6, -49.2)).rotation.x = PI; bed(Vector3(3.4, 8.0, -51.2), 1.5); tree(Vector3(3.4, 8.45, -51.2), 0.8); await breathe()
+	# --- 5. every block on the plate makes the wind stronger. The third one waits on a shelf.
+	island(-53.4, -67.2, 8.0, 5.6); for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 13.4, -60.3), Vector3(0.6, 10.8, 13.8), false)
+	strong = fan(Vector3(0, 8.0, -64.7), 1.5, 2.2, false); fixed("box", Vector3(-3.45, 12.85, -62.9), Vector3(3.1, 0.3, 6.8), stone_c); fixed("box", Vector3(-3.45, 13.02, -62.9), Vector3(3.2, 0.06, 6.9), trim_c, Vector3.ZERO, 1.0, 0.0)
+	plate(Vector3(2.9, 8.0, -57.6), 2.3); for q in [Vector3(-3.2, 8.0, -56.4), Vector3(-1.2, 8.0, -58.0), Vector3(-3.7, 13.05, -61.0)]: threes.append(block(q))
+	await breathe()
+	# --- 6. the fans take turns
+	fixed("box", Vector3(0, 11.4, -69.8), Vector3(11.2, 10.0, 5.2), stone_c); fixed("box", Vector3(0, 16.34, -67.18), Vector3(11.3, 0.14, 0.12), trim_c, Vector3.ZERO, 1.0, 0.0); lump(Vector3(0, 6.4, -69.8), 5.6, 4.0); swap_at(Vector3(2.4, 16.4, -70.6))
+	for i in 3:
+		var z: float = [-76.4, -89.8, -103.2][i]; fixed("box", Vector3(0, 7.4, z), Vector3(4.2, 9.0, 4.2), stone_c); fixed("box", Vector3(0, 11.92, z), Vector3(4.4, 0.16, 4.4), trim_c, Vector3.ZERO, 1.0, 0.0); lump(Vector3(0, 3.0, z), 2.4, 2.4); turns.append(fan(Vector3(0, 12.0, z), 1.85, 6.6, false)); await breathe()
+	for z: float in [-83.1, -96.5]: fixed("box", Vector3(0, 15.4, z), Vector3(5.6, 2.0, 6.6), stone_c); fixed("box", Vector3(0, 16.34, z), Vector3(5.72, 0.14, 6.72), trim_c, Vector3.ZERO, 1.0, 0.0); fixed("box", Vector3(0, 16.405, z), Vector3(5.5, 0.03, 6.5), stone_c); lump(Vector3(0, 14.4, z), 2.8, 3.3); swap_at(Vector3(-1.7, 16.42, z)); await breathe()
+	# --- 7. one fan feeds the other
+	hall(-107.0, -124.0, 16.0, 5.0, 7.6, false); await breathe()
+	last_ = [fan(Vector3(-2.7, 16.0, -114.4), 1.1, 6.0, false), fan(Vector3(2.7, 16.0, -119.6), 1.1, 6.0, false)]
+	for q: Array in [[-2.7, -114.4], [2.7, -119.6]]:
+		var o2 := fixed("box", Vector3(q[0], 20.95, q[1]), Vector3(1.7, 0.3, 1.7), trim_c, Vector3.ZERO, 1.0, 0.0); o2.collision_layer = 1; var a2 := fixed("box", Vector3(signf(q[0]) * 4.3, 20.95, q[1]), Vector3(1.6, 0.22, 0.4), trim_c, Vector3.ZERO, 1.0, 0.0); a2.collision_layer = 1; plate(Vector3(q[0], 20.8, q[1])).rotation.x = PI
+	fixed("box", Vector3(-3.3, 18.85, -118.6), Vector3(3.4, 0.3, 5.0), stone_c); fixed("box", Vector3(-3.3, 19.02, -118.6), Vector3(3.5, 0.06, 5.1), trim_c, Vector3.ZERO, 1.0, 0.0)
+	plate(Vector3(2.7, 16.0, -112.2)); for q in [Vector3(3.6, 16.0, -109.0), Vector3(-3.4, 16.0, -109.4), Vector3(-3.0, 19.05, -119.4)]: finals.append(block(q))
+	await breathe()
 	# --- the end
-	island(-53.4, -62.0, 8.0, 3.6); turf(Vector3(0, 8.0, -58.6), 6.6, 5.6, 14.0); for s: float in [-1.0, 1.0]: tree(Vector3(s * 2.7, 8.0, -60.8), 1.0)
-	finish_at(Vector3(0, 9.0, -57.4), Vector3(4, 2, 3)); await breathe()
-	for p in [[-24, -2, -12, 1.5, 0.8], [26, 0, -30, 1.9, -0.7], [-28, 5, -50, 2.0, 0.6], [22, 6, -68, 1.7, -0.3], [-13, 5, -84, 2.2, 0.1]]: mill(Vector3(p[0], p[1], p[2]), p[3], p[4]); await breathe()
+	island(-124.0, -132.6, 16.0, 3.6); turf(Vector3(0, 16.0, -129.2), 6.6, 5.6, 14.0); for s: float in [-1.0, 1.0]: tree(Vector3(s * 2.7, 16.0, -131.4), 1.0)
+	finish_at(Vector3(0, 17.0, -128.0), Vector3(4, 2, 3)); await breathe()
+	for p in [[-24, -2, -12, 1.5, 0.8], [26, 0, -30, 1.9, -0.7], [-28, 5, -50, 2.0, 0.6], [24, 9, -72, 1.9, -0.6], [-25, 10, -92, 2.0, 0.6], [23, 12, -112, 1.8, -0.4], [-14, 13, -150, 2.2, 0.1]]: mill(Vector3(p[0], p[1], p[2]), p[3], p[4]); await breathe()
 	clouds(); kit.many(self, Field.tuft(6, 0.155, 0.075, 0.0085, 1), kit.blade_mat(), tufts, false)
 
 # rock hanging under a tower
 func lump(at: Vector3, half: float, long: float) -> void:
 	Shapes.put(self, Shapes.lathe([Vector2(0.0, -1.0), Vector2(0.16, -0.86), Vector2(0.34, -0.60), Vector2(0.62, -0.34), Vector2(0.88, -0.12), Vector2(1.0, 0.0)], 9), Shapes.flat(rock_c, 0.95), at, Vector3(0, 20, 0), Vector3(half * 1.12, 6.5, long * 1.12))
 
-func wire() -> void: fans[1].on = plates[0].on; doors[0].open = plates[1].on
+var strong: Gadgets.Fan
+var turns: Array = []
+var last_: Array = []
+var threes: Array = []
+var finals: Array = []
+var orange := false
+var swaps: Array[Gadgets.Press] = []
+const PAINT := [Color(0.25, 0.62, 0.95), Color(1.0, 0.56, 0.16)]
+func swap_at(at: Vector3) -> void:
+	fixed("box", at + Vector3(0, 0.7, -0.17), Vector3(0.95, 1.4, 0.3), trim_c, Vector3.ZERO, 1.0, 0.0); var p := Gadgets.Press.new(); p.room = self; p.flips = true; p.own = PAINT[1]; p.position = at + Vector3(0, 0.95, -0.02); add_child(p); swaps.append(p); p.pressed.connect(func(): set_swap(not orange))
+func set_swap(on: bool) -> void:
+	orange = on; for p in swaps: p.tint(PAINT[0 if on else 1])
+
+func wire() -> void:
+	fans[1].on = plates[0].on; doors[0].open = plates[1].on
+	# 5: by the number of blocks. He himself is worth nothing here.
+	var n := 0; for b in plates[2].feel.get_overlapping_bodies(): n += int(b in threes)
+	strong.on = n > 0; strong.goal = [2.2, 2.2, 6.0, 9.6][n]
+	# 6: first and last one way, the middle one the other
+	turns[0].on = orange; turns[1].on = not orange; turns[2].on = orange
+	last_[0].on = plates[5].on; last_[1].on = plates[3].on; doors[1].open = plates[4].on
+func reset() -> void: super(); set_swap(false)

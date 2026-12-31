@@ -55,14 +55,14 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 			if h.gun: var g: Gun = h.gun; g.let_go(); g.take(cat, cat.hands[h.side])
 		old.queue_free()
 
-const PUZZLES := ["oak", "wind", "moon"]
+const PUZZLES := ["oak", "wind", "moon", "light"]
 const RING := Vector3(-5.5, 0, 14.5)
 const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
 const GIGA := 3.0             # times the size of everybody else
 # the same room inside the game: built in small bites, so the fall stays smooth
 func set_up() -> void:
 	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level in PUZZLES else 3.0
-	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "trucks": TruckRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
+	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "light": LightRoom, "trucks": TruckRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()
 	await room.pack()

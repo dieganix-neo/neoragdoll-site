@@ -70,8 +70,24 @@ func gate(z: float, y: float, half: float, high := 4.6) -> Gadgets.Door:
 	for q: float in [-0.75, 0.75]: Shapes.put(d, Shapes.box(1.8, 0.16, 0.20, 0.02), Shapes.flat(Color(0.28, 0.31, 0.38), 0.5), Vector3(0, q, 0))
 	return d
 
-func plate(at: Vector3) -> Gadgets.Plate:
-	var p := Gadgets.Plate.new(); p.room = self; p.position = at; add_child(p); plates.append(p); return p
+func plate(at: Vector3, wide := 1.16, exact := 0.0) -> Gadgets.Plate:
+	var p := Gadgets.Plate.new(); p.room = self; p.position = at; p.wide = wide; p.exact = exact; add_child(p); plates.append(p); return p
+
+func button(at: Vector3, c := Color(0.95, 0.30, 0.26), secs := 0.0) -> Gadgets.Press:
+	var p := Gadgets.Press.new(); p.room = self; p.own = c; p.secs = secs; p.careful = secs > 0.0; p.position = at; add_child(p); buttons.append(p); return p
+var buttons: Array[Gadgets.Press] = []
+
+# a block with its weight on it
+func weight(at: Vector3, kg: int, c: Color) -> RigidBody3D:
+	var s := 0.44 + kg * 0.009; var b := loose("box", at + Vector3.UP * s / 2, Vector3.ONE * s, kg, c, 0.5)
+	for i in 4: tag(b, "%d" % kg, Basis(Vector3.UP, PI / 2 * i) * Vector3(0, 0, s / 2 + 0.004), Vector3(0, 90 * i, 0), 0.0036)
+	tag(b, "%d" % kg, Vector3(0, s / 2 + 0.004, 0), Vector3(-90, 0, 0), 0.0036); return b
+
+# a room: floor, two side walls, and a gate at the far end
+func hall(z1: float, z2: float, y: float, half := 5.0, high := 4.6, green := true) -> Gadgets.Door:
+	island(z1, z2, y, half + 0.6); var mid := (z1 + z2) / 2
+	for s: float in [-1.0, 1.0]: wall(Vector3(s * (half + 0.3), y + high / 2, mid), Vector3(0.6, high, absf(z1 - z2)), green)
+	return gate(z2 + 0.3, y, half, high)
 
 func block(at: Vector3) -> RigidBody3D:
 	var b := loose("box", at + Vector3.UP * 0.36, Vector3.ONE * 0.72, 18, Color(0.93, 0.70, 0.34), 0.5)
@@ -136,4 +152,5 @@ func track(at: Vector3, stands: bool) -> void:
 	if r != reached: reached = r; hint.emit(hints[r])
 
 func reset() -> void:
-	super(); reached = 0; clock = 0.0; done = false; fresh = 0.5; if star: star.back()
+	super(); for b in buttons: b.back()
+	reached = 0; clock = 0.0; done = false; fresh = 0.5; if star: star.back()

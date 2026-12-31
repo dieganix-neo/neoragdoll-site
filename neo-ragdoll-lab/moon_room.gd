@@ -15,8 +15,8 @@ var earth: MeshInstance3D
 func _init() -> void:
 	super(); sky = [Color(0.02, 0.025, 0.075), Color(0.17, 0.13, 0.34), Color(0.07, 0.05, 0.17)]; title = "Moon Base"; fall_y = -10.0
 	stone_c = Color(0.70, 0.72, 0.77); trim_c = Color(0.30, 0.34, 0.42); rock_c = Color(0.44, 0.45, 0.50); wood_c = Color(0.92, 0.56, 0.20)
-	spots = [[99.0, Vector3(0, 0, 3)], [-9.4, Vector3(0, 4.0, -10.6)], [-21.6, Vector3(0, 4.0, -23.0)], [-46.0, Vector3(0, 4.0, -48.0)], [-60.2, Vector3(0, 12.0, -61.6)]]
-	hints = ["Hit the switch, then jump", "Light to push it, heavy to press the plate", "A long way over. Make yourself light", "Light things rise", "There is the star"]
+	spots = [[99.0, Vector3(0, 0, 3)], [-9.4, Vector3(0, 4.0, -10.6)], [-21.6, Vector3(0, 4.0, -23.0)], [-46.0, Vector3(0, 4.0, -48.0)], [-60.2, Vector3(0, 12.0, -61.6)], [-90.4, Vector3(0, 12.0, -92.4)]]
+	hints = ["Hit the switch, then jump", "Light to push it, heavy to press the plate", "A long way over. Make yourself light", "Light things rise", "One door wants it heavy, the other wants it light", "Glass. It holds nothing heavy"]
 
 func light_up(e: Environment, s: DirectionalLight3D) -> void:
 	e.ambient_light_color = Color(0.55, 0.62, 0.86); e.ambient_light_energy = 0.42; s.light_color = Color(1.0, 0.97, 0.92); s.light_energy = 1.05; s.rotation_degrees = Vector3(-38, 48, 0)
@@ -107,13 +107,29 @@ func build() -> void:
 	ground(-46.0, -60.0, 4.0, 5.6); switch(Vector3(3.2, 4.0, -53.6)); await breathe()
 	fixed("box", Vector3(0, 6.0, -65.2), Vector3(11.2, 12.0, 10.4), stone_c); rock(Vector3(0, 0.1, -65.2), 5.6, 10.4); lamps(Vector3(-5.6, 11.86, -59.98), Vector3(5.6, 11.86, -59.98)); for s: float in [-2.0, 2.0]: lamps(Vector3(s, 4.0, -59.97), Vector3(s, 11.8, -59.97))
 	lift = Gadgets.Lift.new(); lift.room = self; lift.position = Vector3(0, 3.88, -58.2); lift.rise = 7.97; add_child(lift); switch(Vector3(1.05, 0.15, -1.1), lift); await breathe()
+	# --- 5. two doors, one after the other. The first opens when it is heavy, the second when it is light.
+	fixed("box", Vector3(0, 9.5, -80.0), Vector3(11.2, 5.0, 20.0), stone_c); rock(Vector3(0, 7.1, -80.0), 5.6, 20.0); await breathe()
+	for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 15.5, -76.4), Vector3(0.6, 7.0, 27.0), false); lamps(Vector3(s * 4.98, 14.4, -63.4), Vector3(s * 4.98, 14.4, -89.6))
+	gate(-82.0, 12.0, 5.0, 7.0); gate(-89.7, 12.0, 5.0, 7.0); roof(-62.4, -90.0, 19.0); await breathe()
+	switch(Vector3(3.4, 12.0, -66.0)); switch(Vector3(3.2, 12.0, -88.4)); heavy_block(Vector3(-3.0, 12.0, -68.0)); plate(Vector3(2.4, 12.0, -78.4)).need = 80.0
+	floaty = balloon(Vector3(3.2, 12.0, -72.4)); part(self, "box", Vector3(1.5, 0.02, 1.5), mat(BLUE), Vector3(-2.7, 12.005, -77.0), Basis(), false); part(self, "box", Vector3(1.3, 0.024, 1.3), mat(Color(0.60, 0.62, 0.68)), Vector3(-2.7, 12.006, -77.0), Basis(), false)
+	var o := fixed("box", Vector3(-2.7, 15.65, -77.0), Vector3(1.9, 0.3, 1.9), trim_c, Vector3.ZERO, 1.0, 0.0); o.collision_layer = 1; var a := fixed("box", Vector3(-4.3, 15.65, -77.0), Vector3(1.5, 0.22, 0.4), trim_c, Vector3.ZERO, 1.0, 0.0); a.collision_layer = 1
+	plate(Vector3(-2.7, 15.5, -77.0), 1.5).rotation.x = PI; plates[-1].need = 0.5; await breathe()
+	# --- 6. glass over nothing, and the weight has to come along
+	ground(-90.0, -98.0, 12.0, 5.0); switch(Vector3(3.4, 12.0, -94.4)); heavy_block(Vector3(-2.4, 12.0, -94.6))
+	for i in 6:
+		for k in 3:
+			var g := Gadgets.Glass.new(); g.room = self; g.position = Vector3((k - 1) * 1.6, 11.94, -99.0 - 2.0 * i); g.size = Vector3(1.6, 0.12, 2.0); add_child(g); panes.append(g)
+	for s: float in [-2.45, 2.45]: fixed("box", Vector3(s, 11.9, -104.0), Vector3(0.10, 0.2, 12.0), trim_c, Vector3.ZERO, 1.0, 0.0)
+	await breathe(); ground(-110.0, -121.0, 12.0, 5.6); for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 15.5, -115.6), Vector3(0.6, 7.0, 10.8), false)
+	gate(-120.7, 12.0, 5.0, 7.0); roof(-110.6, -121.0, 19.0); switch(Vector3(3.4, 12.0, -119.4)); plate(Vector3(-2.4, 12.0, -116.0)).need = 80.0; await breathe()
 	# --- the end
-	for s: float in [-1.0, 1.0]: Shapes.put(self, Shapes.can(0.05, 0.05, 2.4, 8), Shapes.flat(trim_c), Vector3(s * 3.4, 13.2, -68.4)); Shapes.put(self, Shapes.ball(0.17), glow(BLUE, 1.3), Vector3(s * 3.4, 14.5, -68.4))
-	finish_at(Vector3(0, 13.0, -65.4), Vector3(4.6, 2, 3)); await breathe()
+	ground(-121.0, -131.0, 12.0, 4.6); for s: float in [-1.0, 1.0]: Shapes.put(self, Shapes.can(0.05, 0.05, 2.4, 8), Shapes.flat(trim_c), Vector3(s * 3.4, 13.2, -129.4)); Shapes.put(self, Shapes.ball(0.17), glow(BLUE, 1.3), Vector3(s * 3.4, 14.5, -129.4))
+	finish_at(Vector3(0, 13.0, -125.6), Vector3(4.6, 2, 3)); await breathe()
 	# --- around it
-	for p in [[-24, -3, -14, 4.5], [25, 1, -34, 5.0], [-26, 4, -56, 4.6], [22, 6, -78, 5.2], [-18, 2, 12, 3.4]]:
+	for p in [[-24, -3, -14, 4.5], [25, 1, -34, 5.0], [-26, 4, -56, 4.6], [26, 6, -78, 5.2], [-27, 9, -96, 5.0], [25, 10, -122, 4.6], [-18, 2, 12, 3.4]]:
 		var at := Vector3(p[0], p[1], p[2]); var r: float = p[3]; Shapes.put(self, Shapes.lathe([Vector2(0.0, -1.25), Vector2(0.2, -0.95), Vector2(0.45, -0.5), Vector2(0.85, -0.12), Vector2(1.0, 0.0), Vector2(0.8, 0.06), Vector2(0.0, 0.09)], 11), Shapes.flat(rock_c, 0.95), at, Vector3.ZERO, Vector3.ONE * r); dome(at + Vector3(0, 0.08 * r, 0), r * 0.42); crater(at + Vector3(0.62 * r, 0.075 * r, 0.3 * r), r * 0.14); await breathe()
-	earth = MeshInstance3D.new(); earth.mesh = Shapes.ball(1.0, 48) if not Shapes.few else SphereMesh.new(); earth.scale = Vector3.ONE * (46.0 if not Shapes.few else 92.0); earth.material_override = earth_mat(); earth.add_to_group("moves"); earth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; earth.position = Vector3(-120, 74, -260); add_child(earth); stars()
+	earth = MeshInstance3D.new(); earth.mesh = Shapes.ball(1.0, 48) if not Shapes.few else SphereMesh.new(); earth.scale = Vector3.ONE * (46.0 if not Shapes.few else 92.0); earth.material_override = earth_mat(); earth.add_to_group("moves"); earth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; earth.position = Vector3(-130, 84, -330); add_child(earth); stars()
 
 # glass, so the light and the stars come in. The camera ignores it.
 func roof(z1: float, z2: float, y: float) -> void:
@@ -122,6 +138,18 @@ func roof(z1: float, z2: float, y: float) -> void:
 	for x: float in [-1.9, 1.9]: Shapes.put(self, Shapes.box(0.12, 0.18, long, 0.02), Shapes.flat(trim_c), Vector3(x, y + 0.1, mid))
 
 func _process(dt: float) -> void: if earth: earth.rotate_y(dt * 0.02)
-func wire() -> void: doors[0].open = plates[0].on
+# a tank full of something lighter than anything: when things weigh little, it goes up
+var floaty: RigidBody3D
+var panes: Array = []
+func balloon(at: Vector3) -> RigidBody3D:
+	var b := loose("box", at + Vector3.UP * 0.4, Vector3.ONE * 0.8, 10, Color(0.36, 0.72, 0.98), 0.6); b.linear_damp = 0.4; b.angular_damp = 2.0
+	for y: float in [-0.36, 0.36]: Shapes.put(b, Shapes.box(0.83, 0.07, 0.83, 0.02), Shapes.flat(Color(0.92, 0.94, 0.97), 0.5), Vector3(0, y, 0))
+	Shapes.put(b, Shapes.can(0.04, 0.2, 0.2, 16), Shapes.flat(Color(0.92, 0.94, 0.97), 0.5), Vector3(0, 0, 0)); for i in 4: var d := Basis(Vector3.UP, PI / 2 * i); Shapes.put(b, Shapes.box(0.08, 0.34, 0.02, 0.0), glow(Color.WHITE, 0.6), d * Vector3(0, -0.02, 0.405), Vector3(0, 90 * i, 0)); for s: float in [-1.0, 1.0]: Shapes.put(b, Shapes.box(0.07, 0.24, 0.02, 0.0), glow(Color.WHITE, 0.6), d * Vector3(s * 0.08, 0.09, 0.405), Vector3(0, 90 * i, s * 45))
+	return b
+func _physics_process(dt: float) -> void:
+	super(dt)
+	if floaty and light_: floaty.sleeping = false; floaty.apply_central_force(Vector3.UP * floaty.mass * (LIGHT + 1.6 - floaty.linear_velocity.y * 0.6))
+
+func wire() -> void: doors[0].open = plates[0].on; doors[1].open = plates[1].on; doors[2].open = plates[2].on; doors[3].open = plates[3].on
 func status() -> String: return "Light" if light_ else "Heavy"
-func reset() -> void: super(); set_light(false); lift.back()
+func reset() -> void: super(); set_light(false); lift.back(); for g in panes: g.mend()
