@@ -143,7 +143,7 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 	var s5 := s4 * size
 	facing = yaw
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://models/%s_ragdoll.json" % model))
-	var scene: Node3D = load("res://models/%s.glb" % model).instantiate()
+	var scene: Node3D = load("res://models/%s%s" % [model, "_lite.scn" if Shapes.few else ".glb"]).instantiate()
 	add_child(scene)
 	scene.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	skel = scene.find_child("Skeleton3D", true, false)
@@ -324,7 +324,7 @@ func arm_stiffness(side: String, newton: float) -> void:
 	for a in ARM_SHARE: info[a + "_" + side].k = newton * ARM_SHARE[a] * s4
 
 func make_ghost() -> void:
-	ghost = load("res://models/%s.glb" % model).instantiate()
+	ghost = load("res://models/%s%s" % [model, "_lite.scn" if Shapes.few else ".glb"]).instantiate()
 	add_child(ghost)
 	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	ghost_skel = ghost.find_child("Skeleton3D", true, false)
@@ -593,10 +593,13 @@ func leap() -> void:
 
 func ledge_ahead() -> Array:
 	# [height of the top, way onto it] when both hands hold something with a top he can get onto
-	var mid := Vector3.ZERO
+	var mid := Vector3.ZERO; var n := 0
 	for h in hands.values():
+		if h.mode != "hold" and want_hand[h.side]: continue      # reaching for it but missed: the other one will do
 		if h.mode != "hold" or not is_instance_valid(h.body) or not heavy(h.body): return []
-		mid += (h.body.global_transform * h.local) / 2.0
+		mid += h.body.global_transform * h.local; n += 1
+	if n == 0: return []
+	mid /= n
 	var d := flat(mid - motor.global_position)
 	if d.length() < 0.06: d = Basis(Vector3.UP, facing).z
 	d = d.normalized()
@@ -636,7 +639,7 @@ func climb(dt: float) -> void:
 	if not grounded and wish.length() > 0.05:
 		var a := wish * swing_push
 		motor.apply_central_force(a * mass * 0.7); bones.Hips.apply_central_force(a * mass * 0.3)
-	if held < 2 or pull < 0.5 or above < 0.28 * reach or wish.length() < 0.2: return
+	if held < 2 and not (want_hand.L and want_hand.R) or pull < 0.5 or above < 0.28 * reach or wish.length() < 0.2: return
 	var top := ledge_ahead()
 	if top.is_empty() or wish.dot(top[1]) < 0.1 or low > top[0] - 0.03 and flat(motor.global_position - grip_mid()).dot(top[1]) > 0.06: return
 	over = true; over_dir = top[1]; over_y = top[0]

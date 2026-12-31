@@ -14,3 +14,7 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 - `python3 dev/make_sounds.py` makes the gun sounds.
 - `./build.sh` builds both versions into `build/` (Linux, with Godot's export templates installed). The version number is `config/version` in `project.godot`.
 - The Mac app has no paid Apple signature, so the first open needs System Settings, Privacy & Security, Open Anyway.
+
+## The browser version
+
+`Shapes.few` is true in a browser: 120 physics steps a second (240 elsewhere), `models/*_lite.scn` (made by `dev/lite.gd`, run it after changing a model), simpler boxes, one shadow map, and `LabRoom.pack()` melts everything that never moves into one mesh per colour. `warm.gd` draws every kind of surface once while he is in the menu, because a browser freezes when a new kind first appears. A new level that brings a new kind of material adds it there. `app.gd keep_up()` lowers the resolution while a tablet can't keep up. Add `few` after `-- app name` to test all this on a computer.

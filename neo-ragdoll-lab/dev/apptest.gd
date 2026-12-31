@@ -12,7 +12,7 @@ func _ready() -> void:
 	var name_ := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shot="): shots = a.substr(5)
-		elif a not in ["app", "touch"] and name_ == "": name_ = a
+		elif a not in ["app", "touch", "few"] and name_ == "": name_ = a
 	call("t_" + name_); plan.sort_custom(func(a, b): return a[0] < b[0])
 	if shots != "": RenderingServer.render_loop_enabled = false
 func at(s: float, f: Variant) -> void: plan.append([s, f]); end = maxf(end, s + 0.1)
@@ -29,7 +29,11 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [shots, n], 0.92); RenderingServer.render_loop_enabled = false; Engine.time_scale = 1.0; set_process(true)
 func t_menu() -> void:
-	at(1.0, "home"); at(1.1, func(): app.show_page("levels")); at(3.0, "levels"); at(3.1, func(): app.show_page("options")); at(4.5, "options")
+	at(1.0, "home"); at(1.1, func(): app.show_page("levels")); at(3.0, "levels"); at(3.1, func(): app.show_page("options")); at(4.5, "options"); at(4.6, func(): app.edit_pad()); at(4.8, "pad"); at(4.9, func():
+		var p: PadEdit = app.pad; var was: Array = TouchPad.spot(app.opt, "Jump", p.size); var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = was[0]; p._gui_input(ev)
+		var mo := InputEventMouseMotion.new(); mo.position = was[0] + Vector2(-300, -200); p._gui_input(mo); ev.pressed = false; p._gui_input(ev); p.bar.value = 130
+		var now: Array = TouchPad.spot(app.opt, "Jump", p.size); check(now[0].distance_to(was[0] + Vector2(-300, -200)) < 1.0 and is_equal_approx(now[1], 130.0), "the jump button moved and grew (%s)" % [now])
+		app.recall(); check(app.opt.pad.has("Jump"), "and it is remembered"); app.opt.pad = {}; app.keep(); app.leave_pad(); check(app.page == "options", "back in the options"))
 func t_wear() -> void:
 	at(0.1, func(): app.show_page("wear"); app.dress(Outfit.full(Outfit.PRESETS[3][1]))); at(2.5, "presets"); at(2.6, func(): app.tab = "Hat"; app.dress({"Hat": "Crown"})); at(4, "hat"); at(4.1, func(): app.tab = "Colour"; app.fill_wardrobe(); app.spin_to = 2.6); at(6, "colour"); at(6.1, func(): app.dress(Outfit.full({})); check(app.cat.worn.is_empty(), "takes it all off"))
 func fall(id: String) -> void:
@@ -47,7 +51,7 @@ func t_card2() -> void:
 	at(8.8, "x")
 func look_from(p: Vector3, to: Vector3, fov: float) -> void: m.cam.fov = fov; m.cam.global_transform = Transform3D(Basis(), p).looking_at(to)
 func t_pad() -> void:
-	at(0.2, func(): app.touchy = true; app.drop_into("playground")); at(8.4, "play"); at(8.5, func(): app.main.touch.fingers[0] = {"what": "stick", "at": Vector2(290, 800), "from": Vector2(230, 860)}; app.main.touch.fingers[1] = {"what": "HandR", "at": Vector2.ZERO, "from": Vector2.ZERO}; app.main.touch.push("HandR", true); app.main.touch.push("WebL", true)); at(9.0, "hold")
+	at(0.2, func(): app.touchy = true; app.drop_into("playground")); at(8.4, "play"); at(8.5, func(): app.main.touch.fingers[0] = {"what": "stick", "at": app.main.touch.middle + Vector2(50, -60), "from": app.main.touch.middle}; app.main.touch.fingers[1] = {"what": "HandR", "at": Vector2.ZERO, "from": Vector2.ZERO}; app.main.touch.push("HandR", true); app.main.touch.push("WebL", true)); at(9.0, "hold")
 # real finger events: buttons must leave the camera alone, and only one finger at a time may turn it
 func finger(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; get_viewport().push_input(e, true)
 func drag(i: int, p: Vector2, by: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p + by; e.relative = by; get_viewport().push_input(e, true)
@@ -62,6 +66,20 @@ func t_fingers() -> void:
 		var b := mid + Vector2(0, 120); finger(3, b, true); was = m.yaw; drag(2, mid + by * 2, -by); drag(3, b, by); check(is_equal_approx(m.yaw - was, one), "of two camera fingers the newest turns it (%.3f)" % (m.yaw - was))
 		finger(3, b + by, false); was = m.yaw; drag(2, mid + by, by); check(is_equal_approx(m.yaw - was, one), "the first one takes over again without a jump (%.3f)" % (m.yaw - was))
 		finger(2, mid + by * 2, false); finger(1, h, false); check(not m.cat.want_hand.R and pad.fingers.is_empty(), "all let go"))
+# what is drawn: the heaviest meshes, how many instances, how many materials
+func count_up(root: Node, what: String) -> void:
+	var by := {}; var n := 0; var all := 0; var mats := {}; var shade := 0
+	for i in root.find_children("*", "GeometryInstance3D", true, false):
+		if not i.is_visible_in_tree(): continue
+		var me: Mesh = i.mesh if i is MeshInstance3D else i.multimesh.mesh if i is MultiMeshInstance3D else null; var k: int = i.multimesh.instance_count if i is MultiMeshInstance3D else 1; n += 1
+		if i.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: shade += 1
+		if me == null: by[i.get_class()] = by.get(i.get_class(), 0) + 1; continue
+		var f := 0; for s in me.get_surface_count(): var a := me.surface_get_arrays(s); f += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] else a[Mesh.ARRAY_VERTEX].size()) / 3
+		var key := "%s %s x%d" % [i.get_parent().name.left(18), me.get_class(), f]; by[key] = by.get(key, 0) + f * k; all += f * k
+	print("COUNT ", what, ": ", n, " things, ", shade, " cast shadows, ", all / 1000, "k triangles")
+	var ks := by.keys(); ks.sort_custom(func(a, b): return by[a] > by[b]); for k in ks.slice(0, 14): print("   ", by[k], "  ", k)
+func t_count() -> void:
+	at(1.0, func(): count_up(app, "menu"); app.drop_into("playground")); at(8.6, func(): count_up(app, "playground"); app.back_to_menu()); at(9.5, func(): app.drop_into("oak")); at(18.0, func(): count_up(app, "oak"))
 func t_fall() -> void: fall("playground")
 func t_falloak() -> void: fall("oak")
 
@@ -69,12 +87,12 @@ func t_falloak() -> void: fall("oak")
 var m: Node3D
 var c: RagCat
 func tick(n := 1) -> void: for i in n: await get_tree().physics_frame
-func wait(s: float) -> void: await tick(roundi(s * 240))
+func wait(s: float) -> void: await tick(roundi(s * Engine.physics_ticks_per_second))
 func face(x: float, z: float, pitch := -0.1) -> void:
 	var d := Vector3(x, 0, z) - c.com; m.yaw = atan2(-d.x, -d.z); m.pitch = pitch
 func hands(on: bool) -> void: c.want_hand.L = on; c.want_hand.R = on
 func go(x: float, z: float, run := false, near := 0.25, most := 8.0, turn := true) -> bool:
-	for i in int(most * 240):
+	for i in int(most * Engine.physics_ticks_per_second):
 		var d := Vector3(x, 0, z) - c.motor.global_position; d.y = 0
 		if d.length() < near: c.wish = Vector3.ZERO; return true
 		c.wish = d.normalized() * clampf(d.length() * 2.0, 0.35, 1.0); c.sprint = run
@@ -93,7 +111,7 @@ func block_to(b: RigidBody3D, to: Vector3) -> bool:
 		if d.length() < 0.42: hands(false); return true
 		d = d.normalized(); var p := b.global_position - d * 1.25; await go(p.x, p.z, false, 0.2, 5.0)
 		face(b.global_position.x, b.global_position.z, -0.45); await wait(0.3); hands(true); await wait(0.25)
-		for i in 240 * 7:
+		for i in Engine.physics_ticks_per_second * 7:
 			var e := to - b.global_position; e.y = 0
 			if e.length() < 0.25: break
 			c.wish = e.normalized() * 0.8; face(b.global_position.x, b.global_position.z, -0.45); await tick()
@@ -111,7 +129,7 @@ func swing(rope_z: float, edge: float, land: float, up: float) -> bool:
 	while c.motor.global_position.z > edge + 0.35: await tick()
 	hands(true); c.jump(); m.pitch = 0.25; var best := 0.0; var t0 := 0.0; var held := false
 	while t0 < 9.0:
-		await tick(); t0 += 1.0 / 240
+		await tick(); t0 += 1.0 / Engine.physics_ticks_per_second
 		if Engine.get_physics_frames() % 60 == 0 and OS.has_environment("TRACE"): print("LOG t %.2f z %.1f y %.1f vz %.1f %s%s" % [t0, c.com.z, c.com.y, c.vel.z, c.hands.L.mode, c.hands.R.mode])
 		if c.hands.L.mode == "hold" or c.hands.R.mode == "hold": held = true
 		if held:
@@ -135,16 +153,26 @@ func five() -> void:
 	var pl: Array = m.room.plates; var bl := []; for s in m.room.spawned: if not s[0].is_in_group("hang"): bl.append(s[0])
 	check(not m.room.doors[2].open, "4 door is shut"); check(await block_to(bl[1], pl[1].global_position), "4 first block"); await wait(0.3); check(pl[1].on and not m.room.doors[2].open, "4 one is not enough")
 	# up on the ledge: jump, grab, pull up
-	await go(3.3, -46.9); face(3.3, -50.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.6); m.pitch = -1.0; await wait(1.6); hands(false); c.wish = Vector3.ZERO; await wait(0.8)
+	for k in 3:
+		if c.motor.global_position.y < 2.0: await go(3.3, -46.9); face(3.3, -50.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.6); m.pitch = -1.0; await wait(1.6); hands(false); c.wish = Vector3.ZERO; await wait(0.8)
 	check(c.motor.global_position.y > 2.0, "4 up on the ledge (%.1f)" % c.motor.global_position.y); var b: RigidBody3D = bl[2]
 	c.wish = Vector3.ZERO; var p := b.global_position + Vector3(1.0, 0, 0.55); await go(p.x, p.z, false, 0.25, 3.0); print("LOG him ", c.com, " block ", b.global_position)
 	face(b.global_position.x - 1.0, b.global_position.z, -0.4); hands(true)
-	for i in 240 * 5:
+	for i in Engine.physics_ticks_per_second * 5:
 		c.wish = Vector3(-1, 0, 0); await tick()
 		if b.global_position.y < 1.6: break
 	hands(false); await wait(1.2); check(b.global_position.y < 1.2, "4 the block is down (%s)" % b.global_position)
 	if c.motor.global_position.y > 1.6: await go(1.0, -50.0, false, 0.4, 3.0)
 	check(await block_to(b, pl[2].global_position), "4 second block"); await wait(1.3); check(m.room.doors[2].up > 0.9, "4 the last door opens"); await go(0, -56.5); await go(0, -61.8); await wait(0.3); check(m.room.done and app.page == "end", "the end (%.1f s)" % m.room.clock)
+func t_ledge() -> void: # how often, and how fast, he gets up on the ledge
+	await garden(4); var n := 0
+	for k in 6:
+		c.place(Vector3(3.3, 0.6, -46.9), PI); await wait(0.5); face(3.3, -50.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.45 + 0.06 * k); m.pitch = -1.0; var t0 := 0.0; var line := ""
+		while t0 < 3.0 and not (c.grounded and c.motor.global_position.y > 2.0):
+			await wait(0.1); t0 += 0.1
+			if roundi(t0 * 10) % 4 == 0: line += " %.2f%s%s" % [c.motor.global_position.y, c.hands.L.mode.left(1), c.hands.R.mode.left(1)]
+		hands(false); c.wish = Vector3.ZERO; await wait(0.6); print("LOG ", k, " up ", c.motor.global_position.y > 2.0, " after %.1f" % t0, line); n += int(c.motor.global_position.y > 2.0)
+	check(n >= 5, "gets up on the ledge %d times out of 6" % n); finish()
 func finish() -> void: print("done, %d bad" % bad); get_tree().quit(1 if bad else 0)
 func t_oak1() -> void: await garden(0); await one(); await two(); finish()
 func t_oak3() -> void: await garden(2); await three(); finish()

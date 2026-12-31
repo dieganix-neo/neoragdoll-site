@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 8.1
+NEO RAGDOLL LAB, version 8.2
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -20,6 +20,7 @@ THE SKY GARDEN
 
 ON AN IPAD
   Left thumb walks (push all the way to run). Drag anywhere else to look round.
+  Move the buttons and change their size in Options, or from the pause button.
   Buttons never turn the camera: use another finger for that. Hold Hand to reach
   and grab, tap it to punch. Hold Web to stay on it, and Pull winds it in.
 

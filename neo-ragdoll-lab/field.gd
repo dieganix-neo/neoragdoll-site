@@ -33,10 +33,10 @@ vec3 turf(vec2 p){ float a = nn(p * 0.16) * 0.6 + nn(p * 0.5) * 0.4; return mix(
 """
 
 func shader(code: String) -> ShaderMaterial:
-	var s := Shader.new(); s.code = code; var m := ShaderMaterial.new(); m.shader = s; return m
+	var m := ShaderMaterial.new(); m.shader = Warm.code(code); return m
 
 func _ready() -> void:
-	nz.seed = 11; nz.frequency = 0.028; nz.fractal_octaves = 3
+	few = few or Shapes.few; nz.seed = 11; nz.frequency = 0.028; nz.fractal_octaves = 3
 	add_child(top); add_child(shaft)
 	sky(); ground(); grass(); oak(); far_trees(); door(); dig()
 
@@ -58,7 +58,7 @@ COLOR = c; }""")
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": e.ambient_light_energy = 0.80; e.tonemap_white = 1.6
 	env.environment = e; add_child(env)
 	sun.rotation_degrees = Vector3(-38, 52, 0); sun.light_energy = 0.78 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.92; sun.light_color = Color(1.0, 0.94, 0.82); sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 34.0; sun.shadow_blur = 2.6; sun.light_angular_distance = 0.0; add_child(sun)
+	sun.directional_shadow_max_distance = 34.0; Warm.shade(sun, 20.0); sun.shadow_blur = 2.6; sun.light_angular_distance = 0.0; add_child(sun)
 
 func ground() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -104,7 +104,7 @@ func many(to: Node3D, mesh: Mesh, m: Material, list: Array, shade := true) -> Mu
 func grass() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	var near := []; var mid := []; var lids := [[], []]
-	var n1 := 5200 if few else 11000; var n2 := 4200 if few else 9000
+	var n1 := 3800 if few else 11000; var n2 := 2600 if few else 9000
 	for i in n1 + n2:
 		var r := sqrt(rng.randf()) * 8.5 if i < n1 else 8.5 + 26.0 * pow(rng.randf(), 0.8); var a := rng.randf() * TAU; var x := cos(a) * r; var z := sin(a) * r + (0.6 if i < n1 else 0.0)
 		if Vector2(x - TREE.x, z - TREE.z).length() < 0.62: continue
@@ -117,7 +117,7 @@ func grass() -> void:
 	# flowers
 	for f in [[Color(0.97, 0.97, 0.94), 5, 90], [Color(0.99, 0.80, 0.25), 6, 70], [Color(0.86, 0.52, 0.74), 7, 40]]:
 		var list := []
-		for i in int(f[2]):
+		for i in int(f[2]) / (2 if few else 1):
 			var r := 2.6 + 15.0 * pow(rng.randf(), 1.2); var a := rng.randf() * TAU; var x := cos(a) * r; var z := sin(a) * r
 			list.append(Transform3D(Basis(Vector3.UP, a * 7.0).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25)), Vector3(x, high(x, z), z)))
 		many(top, flower(f[0], f[1]), null, list, false)
@@ -168,7 +168,7 @@ func oak() -> void:
 			var b: Vector3 = q[4 + s]; var e := (d + Vector3(rng.randf_range(-1, 1), rng.randf_range(0.0, 0.9), rng.randf_range(-1, 1))).normalized(); var r2 := [b]; var w2 := [0.085]
 			for k in 4: b += e * 0.42; e = (e + Vector3(0, 0.12, 0)).normalized(); r2.append(b); w2.append(0.085 - 0.018 * (k + 1))
 			Shapes.put(t, Shapes.tube(r2, w2, 8), m); tips.append(b)
-	crown(t, tips, Vector3(0, 4.9, -0.1), 900 if few else 2100, 1.02, 17)
+	crown(t, tips, Vector3(0, 4.9, -0.1), 760 if few else 2100, 1.02, 17)
 
 # leaf cards on lumps around the branch ends, lit as if the whole crown were one soft ball
 func crown(t: Node3D, tips: Array, mid: Vector3, n: int, card: float, sd: int) -> MultiMeshInstance3D:
