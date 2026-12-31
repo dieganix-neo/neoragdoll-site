@@ -1,5 +1,5 @@
 # Fingers instead of keys: a stick under the left thumb, buttons under the right one, and the rest of the glass turns the camera.
-# A finger that holds a button turns the camera too, so he can reach and aim with one thumb.
+# A finger on a button never turns the camera. Of several camera fingers only the newest does, so they can't pull against each other.
 class_name TouchPad
 extends Control
 
@@ -7,6 +7,7 @@ var main: Node3D
 var stick := Vector2.ZERO
 var jumping := false
 var fingers := {}             # finger -> {"what": name, "at": place, "from": place}
+var looker := -1              # the finger that turns the camera
 var keys := {}                # name -> [middle, radius]
 var on := false
 const R := 92.0
@@ -42,15 +43,19 @@ func _input(ev: InputEvent) -> void:
 			if what == "look" and p.x < size.x * 0.42 and p.y > size.y * 0.30:
 				what = "stick"
 				for f in fingers.values(): if f.what == "stick": what = "look"
-			fingers[ev.index] = {"what": what, "at": p, "from": p if p.distance_to(home()) > 150.0 else home()}; push(what, true)
-		elif fingers.has(ev.index): var f: Dictionary = fingers[ev.index]; fingers.erase(ev.index); push(f.what, false)
+			fingers.erase(ev.index); fingers[ev.index] = {"what": what, "at": p, "from": p if p.distance_to(home()) > 150.0 else home()}; push(what, true); pick()
+		elif fingers.has(ev.index): var f: Dictionary = fingers[ev.index]; fingers.erase(ev.index); push(f.what, false); pick()
 	elif fingers.has(ev.index):
-		var f: Dictionary = fingers[ev.index]; f.at = here(ev.position)
-		if f.what != "stick" and f.what != "Pause":
+		var f: Dictionary = fingers[ev.index]; var d: Vector2 = here(ev.position) - f.at; f.at += d
+		if ev.index == looker:
 			var s: float = 0.0050 * main.hud.sens * 1100.0 / maxf(size.y, 1.0)
-			var d: Vector2 = here(ev.position) - here(ev.position - ev.relative)
 			main.yaw = wrapf(main.yaw - d.x * s, -PI, PI); main.pitch = clampf(main.pitch - d.y * s, -1.40, 1.35)
 	get_viewport().set_input_as_handled()
+
+# the camera finger that came last (a dictionary keeps the order they came in)
+func pick() -> void:
+	looker = -1
+	for i in fingers: if fingers[i].what == "look": looker = i
 
 func push(what: String, down: bool) -> void:
 	match what:
@@ -63,7 +68,7 @@ func push(what: String, down: bool) -> void:
 
 func let_go() -> void:
 	for f in fingers.values(): push(f.what, false) if f.what != "Pause" else null
-	fingers.clear(); stick = Vector2.ZERO; jumping = false
+	fingers.clear(); looker = -1; stick = Vector2.ZERO; jumping = false
 
 func _process(_dt: float) -> void:
 	visible = main.app.touchy and main.live and not main.hud.panel.visible

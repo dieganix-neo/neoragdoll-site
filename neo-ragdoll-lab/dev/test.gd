@@ -142,7 +142,7 @@ func t_show(c): # pictures: a rocket going off among the others
 	act(0, func(): c.place(Vector3(-5.0, 0, 10.3), 0.0); main.hud.visible = false); act(0, view(190, -10, 3.0)); act(.3, func(): main.arm("rocket")); act(1.2, hand(c, "R", true)); act(1.3, hand(c, "R", false)); end = 3
 func t_show2(c): act(0, func(): main.hud.visible = false; c.place(Vector3(6.0, 0, 15.5), PI / 2); spy = Vector3(7.2, 1.5, 11.0)); end = 3.4
 func t_clean(c): # hitting somebody who doesn't hit back must not hurt or wobble the one who hits: standing punches, then running ones
-	var worst := [0.0, 0.0, 0]
+	seed(8); var worst := [0.0, 0.0, 0]
 	act(0, func(): c.place(Vector3(-8.5, 0, 14.0), 0.0); for i in 4: main.fewer())
 	act(.05, func(): c.got_hit.connect(func(_b): worst[0] = maxf(worst[0], c.shock); print("  ME ", c.last_blow)); foe(0).got_hit.connect(func(_b): worst[1] = maxf(worst[1], foe(0).shock); worst[2] += 1)); act(0, view(180, 2))
 	act(.1, func(): main.others[0].home = Vector3(-8.5, 0, 14.9); foe(0).place(Vector3(-8.5, 0, 14.9), PI))

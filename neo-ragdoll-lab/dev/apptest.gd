@@ -48,6 +48,20 @@ func t_card2() -> void:
 func look_from(p: Vector3, to: Vector3, fov: float) -> void: m.cam.fov = fov; m.cam.global_transform = Transform3D(Basis(), p).looking_at(to)
 func t_pad() -> void:
 	at(0.2, func(): app.touchy = true; app.drop_into("playground")); at(8.4, "play"); at(8.5, func(): app.main.touch.fingers[0] = {"what": "stick", "at": Vector2(290, 800), "from": Vector2(230, 860)}; app.main.touch.fingers[1] = {"what": "HandR", "at": Vector2.ZERO, "from": Vector2.ZERO}; app.main.touch.push("HandR", true); app.main.touch.push("WebL", true)); at(9.0, "hold")
+# real finger events: buttons must leave the camera alone, and only one finger at a time may turn it
+func finger(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; get_viewport().push_input(e, true)
+func drag(i: int, p: Vector2, by: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p + by; e.relative = by; get_viewport().push_input(e, true)
+func t_fingers() -> void:
+	at(0.2, func(): app.touchy = true; app.drop_into("playground")); at(8.4, func():
+		m = app.main; var pad: TouchPad = m.touch; pad.layout(); var mid := Vector2(pad.size.x * 0.6, pad.size.y * 0.35); var by := Vector2(40, 0); var was: float = m.yaw
+		for n in ["HandL", "HandR", "Jump", "WebL", "WebR"]:
+			var k: Vector2 = pad.keys[n][0]; was = m.yaw; finger(1, k, true); drag(1, k, by); check(is_equal_approx(m.yaw, was), "holding %s leaves the camera alone (%.3f)" % [n, m.yaw - was]); finger(1, k + by, false)
+		was = m.yaw; finger(2, mid, true); drag(2, mid, by); var one: float = m.yaw - was; check(absf(one) > 0.05, "one finger turns it (%.3f)" % one)
+		var h: Vector2 = pad.keys.HandR[0]; finger(1, h, true); check(m.cat.want_hand.R, "the hand is held"); was = m.yaw
+		drag(1, h, -by); drag(2, mid + by, by); check(is_equal_approx(m.yaw - was, one), "a held button does not fight the camera finger (%.3f)" % (m.yaw - was))
+		var b := mid + Vector2(0, 120); finger(3, b, true); was = m.yaw; drag(2, mid + by * 2, -by); drag(3, b, by); check(is_equal_approx(m.yaw - was, one), "of two camera fingers the newest turns it (%.3f)" % (m.yaw - was))
+		finger(3, b + by, false); was = m.yaw; drag(2, mid + by, by); check(is_equal_approx(m.yaw - was, one), "the first one takes over again without a jump (%.3f)" % (m.yaw - was))
+		finger(2, mid + by * 2, false); finger(1, h, false); check(not m.cat.want_hand.R and pad.fingers.is_empty(), "all let go"))
 func t_fall() -> void: fall("playground")
 func t_falloak() -> void: fall("oak")
 
