@@ -62,6 +62,7 @@ func set_up() -> void:
 	room = OakRoom.new() if level == "oak" else LabRoom.new(); room.gently = true; add_child(room)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()
+	await room.pack()
 	if level == "playground": await crowd()
 	add_child(cam); cam.fov = 65; cam.near = 0.05; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build(); hud.visible = false
@@ -141,7 +142,7 @@ func light() -> void:
 	e.ssao_enabled = true; e.ssao_radius = 0.6; e.ssao_intensity = 1.6
 	env.environment = e; add_child(env)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.80 if soft else 0.95; s.light_color = Color(1, 0.96, 0.9)
-	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; s.shadow_blur = 1.4; s.light_angular_distance = 0.6
+	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; Warm.shade(s, 24.0); s.shadow_blur = 1.4; s.light_angular_distance = 0.6
 	add_child(s)
 
 func look() -> Vector3:

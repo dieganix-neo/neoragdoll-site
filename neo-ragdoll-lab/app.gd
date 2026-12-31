@@ -8,7 +8,7 @@ var field: Field
 var cat: RagCat
 var lean := Lean.new()
 var look := {}
-var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "fine": 1}
+var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "fine": 1, "pad": {}}
 var touchy := false
 var sounds: LabSounds
 var cam := Camera3D.new()
@@ -27,7 +27,7 @@ var spin_to := 0.0
 var hatch: Node3D
 var shade: ColorRect
 var tester: Node
-var seen_level := false
+var warm: Warm
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -35,7 +35,10 @@ func _ready() -> void:
 		var m: Node3D = load("res://main.gd").new(); m.name = "Main"; add_child(m); return
 	touchy = DisplayServer.is_touchscreen_available() and (OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")) or "touch" in args
 	recall()
-	if OS.has_feature("web"): Engine.max_physics_steps_per_frame = 8
+	if OS.has_feature("web") or "few" in args:
+		# half as many physics steps, simpler meshes, one shadow map: a tablet has no more than that to give
+		Shapes.few = true; Engine.physics_ticks_per_second = 120; Engine.max_physics_steps_per_frame = 4
+		warm = Warm.new(); add_child(warm)
 	sounds = LabSounds.new(); add_child(sounds)
 	add_child(cam); cam.near = 0.05; cam.far = 600.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	lean.name = "Lean"; add_child(lean)
@@ -54,11 +57,20 @@ func keep() -> void:
 	if f: f.store_string(JSON.stringify(opt))
 
 # how many dots are drawn. A tablet or Retina screen has far more than the game needs.
+var ease := 1.0               # goes down while the picture can't keep up, so it stays smooth on any tablet
+var slow_t := 0.0
+var frames := 0
+func keep_up(dt: float) -> void:
+	if opt.fine or not Shapes.few or dt > 0.5: return
+	slow_t += dt; frames += 1
+	if slow_t < 1.5: return
+	var fps := frames / slow_t; slow_t = 0.0; frames = 0
+	if fps < 50.0 and ease > 0.55: ease = maxf(0.55, ease * clampf(fps / 56.0, 0.75, 0.93)); quality()
 func quality() -> void:
-	var h := maxf(1.0, get_window().size.y); var lines := 1440.0 if opt.fine else 900.0
-	get_viewport().scaling_3d_scale = clampf(lines / h, 0.4, 1.0)
+	var h := maxf(1.0, get_window().size.y); var lines := 1440.0 if opt.fine else 900.0 * ease
+	get_viewport().scaling_3d_scale = clampf(lines / h, 0.25, 1.0)
 	get_viewport().msaa_3d = Viewport.MSAA_4X if opt.fine else Viewport.MSAA_2X
-	RenderingServer.directional_shadow_atlas_set_size(4096 if opt.fine else 2048, true)
+	RenderingServer.directional_shadow_atlas_set_size(4096 if opt.fine else 2048 if ease > 0.8 else 1024, true)
 
 # ---------------------------------------------------------------- the meadow
 func to_menu() -> void:
@@ -95,45 +107,46 @@ func build_ui() -> void:
 	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
 	ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(ui)
 	shade = ColorRect.new(); shade.color = Color(0, 0, 0, 0); shade.set_anchors_preset(Control.PRESET_FULL_RECT); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(shade)
-	# --- home: three plain buttons, left middle
-	var home := new_page("home"); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); home.add_child(v)
+	# --- home: three plain bars, left middle. The first is white until another one is pointed at.
+	var home := new_page("home"); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); home.add_child(v); var bars := []
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 110); v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	for b in [["Play", "levels"], ["Customise", "wear"], ["Options", "options"]]: var q := Look.plain(b[0], show_page.bind(b[1]), 34, 330); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(q)
-	# --- levels: a row of pictures that slides sideways
-	var lv := new_page("levels"); back_button(lv)
-	var row := LevelRow.new(); row.name = "Row"; lv.add_child(row); row.set_anchors_preset(Control.PRESET_CENTER_LEFT); row.anchor_right = 1.0; row.offset_left = 0; row.offset_right = 0; row.offset_top = -270; row.offset_bottom = 270
+	for b in [["Play", "levels"], ["Customise", "wear"], ["Options", "options"]]:
+		var q := Look.plain(b[0], show_page.bind(b[1]), 56 if bars.is_empty() else 40, 540, bars.is_empty()); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; q.custom_minimum_size.y = 104 if bars.is_empty() else 74; v.add_child(q); bars.append(q)
+	for k in [1, 2]: bars[k].mouse_entered.connect(func(): Look.paint(bars[0], touchy)); bars[k].mouse_exited.connect(func(): Look.paint(bars[0], true))
+	# --- levels
+	var lv := new_page("levels"); var row := LevelRow.new(); row.name = "Row"; lv.add_child(row)
 	for l in LEVELS: row.add_card(l[0], l[1], l[2], best_text(l[0]))
-	row.picked.connect(drop_into)
+	row.picked.connect(drop_into); row.back.connect(show_page.bind("home"))
 	# --- wardrobe
 	var w := new_page("wear"); back_button(w)
 	# --- options
-	var o := new_page("options"); back_button(o); var p := panel(o, 620); p.add_child(Look.text("Options", 40, Look.INK, 700))
+	var o := new_page("options"); back_button(o); var p := panel(o, 620); p.add_child(Look.text("Options", 50))
 	bar(p, "Sound", 0.0, 1.0, "sound", func(x): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, x))))
 	bar(p, "Look speed", 0.2, 3.0, "look", func(_x): pass); bar(p, "Touch button size", 0.7, 1.4, "buttons", func(_x): pass)
+	p.add_child(Look.plain("Move and resize the touch buttons", edit_pad, 27))
 	choice(p, "Graphics", ["Fast", "Best"], opt.fine, func(i): opt.fine = i; keep(); quality())
 	if not OS.has_feature("web"): choice(p, "Window", ["Window", "Full screen"], 1 if get_window().mode == Window.MODE_FULLSCREEN else 0, func(i): get_window().mode = Window.MODE_FULLSCREEN if i else Window.MODE_WINDOWED); p.add_child(Look.plain("Quit the game", func(): get_tree().quit(), 24))
+	pad = PadEdit.new(); pad.app = self; new_page("pad").add_child(pad); pad.build()
 	# --- the end of a level
 	var e := new_page("end"); var c := panel(e, 560); c.alignment = BoxContainer.ALIGNMENT_CENTER
-	var big := Look.text("", 46, Look.INK, 700); big.name = "Big"; big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(big); var sm := Look.text("", 26, Color(Look.INK, 0.7)); sm.name = "Small"; sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(sm)
+	var big := Look.text("", 50); big.name = "Big"; big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(big); var sm := Look.text("", 26, Look.INK); sm.name = "Small"; sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(sm)
 	c.add_child(Look.plain("Play again", again, 28, 0, true)); c.add_child(Look.plain("Main menu", back_to_menu, 28))
 
 func new_page(n: String) -> Control:
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_PASS; c.visible = false; ui.add_child(c); pages[n] = c; return c
 func back_button(to: Control) -> void:
-	var b := Look.plain("Back", func(): show_page("home"), 26); b.position = Vector2(48, 44); to.add_child(b)
+	var b := Look.plain("Back", func(): show_page("home"), 36, 220); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.position = Vector2(48, 44); to.add_child(b)
 func panel(to: Control, wide: float) -> VBoxContainer:
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Look.box(Color(1, 1, 1, 0.94), 22, 44, 38)); p.set_anchors_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; p.custom_minimum_size.x = wide; to.add_child(p)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Look.box(Look.PANEL, 44, 34)); p.set_anchors_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; p.custom_minimum_size.x = wide; to.add_child(p)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 20); p.add_child(v); return v
 func bar(to: Control, t: String, lo: float, hi: float, key: String, f: Callable) -> void:
 	var r := HBoxContainer.new(); to.add_child(r); var l := Look.text(t, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var n := Look.text("%d%%" % roundi(opt[key] * 100), 24, Color(Look.INK, 0.6)); r.add_child(n)
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.05; s.value = opt[key]; s.custom_minimum_size.y = 40; s.focus_mode = Control.FOCUS_NONE; to.add_child(s)
-	var line := Look.box(Color(Look.INK, 0.16), 6, 0, 5); var full := Look.box(Look.INK, 6, 0, 5); s.add_theme_stylebox_override("slider", line); s.add_theme_stylebox_override("grabber_area", full); s.add_theme_stylebox_override("grabber_area_highlight", full)
-	var knob := dot(36, Look.INK); s.add_theme_icon_override("grabber", knob); s.add_theme_icon_override("grabber_highlight", knob)
+	slider_look(s, Look.INK)
 	s.value_changed.connect(func(x): opt[key] = x; n.text = "%d%%" % roundi(x * 100); f.call(x); keep())
-static func dot(px: int, c: Color) -> ImageTexture:
-	var im := Image.create(px, px, false, Image.FORMAT_RGBA8)
-	for y in px: for x in px: im.set_pixel(x, y, Color(c, clampf(px / 2.0 - Vector2(x - px / 2.0 + 0.5, y - px / 2.0 + 0.5).length(), 0, 1)))
-	return ImageTexture.create_from_image(im)
+static func slider_look(s: HSlider, c: Color) -> void:
+	var line := Look.box(Color(c, 0.28), 0, 4); var full := Look.box(c, 0, 4); s.add_theme_stylebox_override("slider", line); s.add_theme_stylebox_override("grabber_area", full); s.add_theme_stylebox_override("grabber_area_highlight", full)
+	var im := Image.create(26, 44, false, Image.FORMAT_RGBA8); im.fill(c); var knob := ImageTexture.create_from_image(im); s.add_theme_icon_override("grabber", knob); s.add_theme_icon_override("grabber_highlight", knob)
 func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> void:
 	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); to.add_child(r); var l := Look.text(t, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var all := []
 	for i in names.size():
@@ -143,12 +156,18 @@ func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> void:
 			f.call(i))
 
 func show_page(n: String) -> void:
-	page = n
+	page = n; shade.color = Look.DIM if n in ["levels", "pad"] else Color(0, 0, 0, 0)
 	for k in pages: pages[k].visible = k == n
 	if n in ["home", "wear", "levels", "options"]: goal_eye = place_eye("home" if n == "options" else n)
 	if n == "wear": spin_to = 0.0; fill_wardrobe()
 	else: spin_to = 0.0
 	if n == "levels": for l in LEVELS: pages.levels.get_node("Row").best(l[0], best_text(l[0]))
+
+# the button editor, from Options or from the pause panel in a level
+var pad: PadEdit
+var from_play := false
+func edit_pad() -> void: from_play = mode == "play"; show_page("pad"); pad.pick(pad.sel)
+func leave_pad() -> void: keep(); show_page("" if from_play else "options")
 
 func best_text(id: String) -> String:
 	return "Best time " + clock(opt.best[id]) if opt.best.has(id) else ""
@@ -162,13 +181,12 @@ func fill_wardrobe() -> void:
 	if old:
 		if old.has_meta("tab") and old.get_meta("tab") == tab: kept = old.get_meta("scroll").scroll_vertical
 		old.name = "Old"; old.queue_free()
-	var p := PanelContainer.new(); p.name = "Box"; p.add_theme_stylebox_override("panel", Look.box(Color(1, 1, 1, 0.94), 22, 30, 28)); w.add_child(p)
+	var p := PanelContainer.new(); p.name = "Box"; p.add_theme_stylebox_override("panel", Look.box(Look.PANEL, 28, 26)); w.add_child(p)
 	p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 0.0; p.anchor_bottom = 1.0; p.offset_left = -700; p.offset_right = -44; p.offset_top = 44; p.offset_bottom = -44
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); p.add_child(v)
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 6); v.add_child(tabs)
 	for t in ["Presets", "Colour"] + Outfit.SLOTS:
-		var b := Look.plain(t, func(): tab = t; fill_wardrobe(), 21, 0, t == tab); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(b)
-		for s in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = b.get_theme_stylebox(s); x.content_margin_left = 8; x.content_margin_right = 8; x.content_margin_top = 13; x.content_margin_bottom = 13; if t != tab and s == "normal": x.bg_color = Color(Look.INK, 0.06)
+		var b := Look.plain(t, func(): tab = t; fill_wardrobe(), 21, 0, t == tab); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; Look.paint(b, t == tab, 6, 12); tabs.add_child(b)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); p.set_meta("tab", tab); p.set_meta("scroll", sc)
 	var g := GridContainer.new(); g.columns = 3; g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12)
 	if tab == "Presets":
@@ -177,7 +195,7 @@ func fill_wardrobe() -> void:
 	elif tab == "Colour":
 		var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 16); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(c)
 		c.add_child(Look.text("Who", 24)); var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); c.add_child(r)
-		for x in [["White guy", "doll"], ["Neo", "neo"]]: var b := Look.plain(x[0], dress.bind({"who": x[1]}), 24, 0, look.who == x[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b); if look.who != x[1]: b.get_theme_stylebox("normal").bg_color = Color(Look.INK, 0.06)
+		for x in [["White guy", "doll"], ["Neo", "neo"]]: var b := Look.plain(x[0], dress.bind({"who": x[1]}), 24, 0, look.who == x[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
 		if look.who == "doll": c.add_child(Look.text("Body", 24)); dots(c, "colour")
 		c.add_child(Look.text("Clothes", 24)); dots(c, "accent")
 	else:
@@ -193,8 +211,8 @@ func same(o: Dictionary) -> bool:
 func tile(g: Control, t: String, pic: String, sel: bool, f: Callable) -> void:
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(0, 214); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.pressed.connect(f); b.mouse_filter = Control.MOUSE_FILTER_PASS; g.add_child(b)
 	for s in ["normal", "hover", "pressed"]:
-		var x := Look.box(Color(Look.INK, 0.05 if s == "normal" else 0.11), 16)
-		if sel: x.set_border_width_all(4); x.border_color = Look.INK
+		var x := Look.box(Color(1, 1, 1, 0.30 if s == "normal" else 0.55))
+		if sel: x.bg_color = Color.WHITE; x.set_border_width_all(6); x.border_color = Color.BLACK
 		b.add_theme_stylebox_override(s, x)
 	var path := "res://art/wear/%s.png" % pic.replace(" ", "_")
 	if ResourceLoader.exists(path): var i := TextureRect.new(); i.texture = load(path); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.set_anchors_preset(Control.PRESET_FULL_RECT); i.offset_bottom = -42; i.offset_top = 6; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(i)
@@ -204,7 +222,7 @@ func dots(to: Control, key: String) -> void:
 	var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 22); g.add_theme_constant_override("v_separation", 16); to.add_child(g)
 	for i in Outfit.COLOURS.size():
 		var b := Button.new(); b.custom_minimum_size = Vector2(88, 88); b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(dress.bind({key: i})); g.add_child(b)
-		for s in ["normal", "hover", "pressed"]: var x := Look.box(Outfit.COLOURS[i], 44); x.set_border_width_all(6 if int(look[key]) == i else 2); x.border_color = Look.INK if int(look[key]) == i else Color(Look.INK, 0.18); b.add_theme_stylebox_override(s, x)
+		for s in ["normal", "hover", "pressed"]: var x := Look.box(Outfit.COLOURS[i]); x.set_border_width_all(6 if int(look[key]) == i else 2); x.border_color = Look.INK if int(look[key]) == i else Color(Look.INK, 0.18); b.add_theme_stylebox_override(s, x)
 
 # whichever he uses last decides: fingers bring up the touch buttons, a key or a mouse puts them away
 func _input(ev: InputEvent) -> void:
@@ -242,6 +260,7 @@ func drop_into(id: String) -> void:
 	var up := Vector3.ZERO
 	var spot := Vector3(0, 13.0, 3) if id == "oak" else Vector3(0, 15.0, 3)
 	up = spot + Vector3.UP * Field.DEEP
+	main.visible = false
 	field.position = up; lean.base = up; cat.hold_pose(lean.place_at(), lean.pose())
 	for n in cat.order: cat.bones[n].reset_physics_interpolation()
 	cat.motor.reset_physics_interpolation()
@@ -268,6 +287,8 @@ func _physics_process(dt: float) -> void:
 			b.linear_velocity.y = maxf(b.linear_velocity.y, -CAP); var off: Vector3 = b.global_position - mid; off.y = 0; b.apply_central_force(-off * b.mass * 5.0 - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 0.8)
 		cat.bones.Chest.apply_torque(Vector3(1.0, 0.25, 0.3) * (14.0 if cat.bones.Chest.angular_velocity.length() < 2.6 else 0.0))
 		# the level isn't there yet: the shaft just goes on
+		if field.top.visible and cat.com.y < up.y - 7.0 and cam.global_position.y < up.y - 1.0: field.top.visible = false
+		if cat.com.y < up.y - Field.DEEP + 11.0 and main.ready_: main.visible = true
 		if not main.ready_ and cat.com.y - (up.y - Field.DEEP) < 16.0: lift(Field.PERIOD)
 		elif cat.com.y < up.y - Field.DEEP - 0.6: leave()
 	elif cat.com.y < 2.2 and cat.vel.length() < 2.5 or down_t > 0.0:
@@ -283,7 +304,7 @@ func lift(by: float) -> void:
 # out of the shaft into the level: the meadow is gone, only a hole in the sky is left, and it closes
 func leave() -> void:
 	eye.origin.y = minf(eye.origin.y, field.position.y - Field.DEEP - 0.4)
-	out = true; var at := field.position + Vector3.DOWN * Field.DEEP; field.queue_free(); field = null; main.light(); quality()
+	out = true; var at := field.position + Vector3.DOWN * Field.DEEP; field.queue_free(); field = null; main.visible = true; main.light(); quality()
 	hatch = Node3D.new(); add_child(hatch); hatch.position = at; var h := Field.HALF
 	for s in 4: Shapes.put(hatch, Shapes.box(h * 2 + 0.6, 0.5, 0.3), Shapes.flat(Field.SOIL), Basis(Vector3.UP, s * PI / 2) * Vector3(0, 0.25, h + 0.15), Vector3(0, s * 90, 0))
 	Shapes.put(hatch, Shapes.box(h * 2 + 0.7, 0.10, h * 2 + 0.7), Shapes.flat(Color(0.33, 0.55, 0.22)), Vector3(0, 0.55, 0)); Shapes.put(hatch, Shapes.box(h * 2, 0.02, h * 2, 0.0), Shapes.flat(Color(0.05, 0.035, 0.03)), Vector3(0, 0.46, 0))
@@ -293,6 +314,7 @@ func land() -> void:
 	mode = "play"; cat.tumbling = false; cat.facing = PI if absf(wrapf(cat.facing - PI, -PI, PI)) < 9.0 else cat.facing; main.take_over(cam.global_transform)
 
 func _process(dt: float) -> void:
+	keep_up(dt)
 	if mode == "play" or cam == null or field == null and mode == "menu" or cat == null: return
 	if mode == "menu":
 		eye = eye.interpolate_with(goal_eye, 1 - exp(-dt * 3.2)); cam.global_transform = eye; cam.fov = lerpf(cam.fov, goal_fov, 1 - exp(-dt * 4)); spin = lerpf(spin, spin_to, 1 - exp(-dt * 8)); lean.spin = spin

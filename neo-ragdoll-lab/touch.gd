@@ -10,23 +10,28 @@ var fingers := {}             # finger -> {"what": name, "at": place, "from": pl
 var looker := -1              # the finger that turns the camera
 var keys := {}                # name -> [middle, radius]
 var on := false
-const R := 92.0
+var R := 92.0
+var middle := Vector2.ZERO
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 
-func layout() -> void:
-	var k: float = main.app.opt.buttons; var w := size.x; var h := size.y; var m := 34.0 * k; var r := R * k * 0.80; var g := r * 2.0 + 20.0 * k
-	keys.clear()
-	var x := w - m - r; var y := h - m - r - 16.0 * k
-	keys["Jump"] = [Vector2(x - r * 0.1, y - r * 0.1), r * 1.18]
-	keys["HandR"] = [Vector2(x - g * 1.12, y + r * 0.05), r]; keys["HandL"] = [Vector2(x - g * 2.12, y + r * 0.05), r]
-	if main.room.webs:
-		keys["WebR"] = [Vector2(x, y - g * 1.24), r]; keys["WebL"] = [Vector2(x - g * 1.0, y - g * 1.08), r]
-		if main.on_web(): keys["Pull"] = [Vector2(x - g * 2.0, y - g * 1.08), r * 0.8]
-	keys["Pause"] = [Vector2(w - m - 34 * k, m + 34 * k), 38.0 * k]
+# where everything is: [from this corner, right, down, half its size]. A thumb's reach from the lower corners, not down on the edge.
+const PLAN := {"Stick": [0, 235, -260, 105], "Jump": [1, -165, -190, 96], "HandR": [1, -350, -170, 76], "HandL": [1, -516, -170, 76], "WebR": [1, -145, -376, 76], "WebL": [1, -311, -376, 76], "Pull": [1, -468, -350, 62], "Pause": [2, -70, 66, 40]}
+# opt.pad holds what he moved himself: name -> [right, down, half its size], from the same corner
+static func spot(opt: Dictionary, n: String, box: Vector2) -> Array:
+	var p: Array = PLAN[n]; var k: float = opt.buttons; var own: Array = opt.pad.get(n, [])
+	var from := Vector2(0.0 if p[0] == 0 else box.x, 0.0 if p[0] == 2 else box.y)
+	if own.size() == 3: return [(from + Vector2(own[0], own[1])).clamp(Vector2.ONE * 40.0, box - Vector2.ONE * 40.0), float(own[2]) * k]
+	var up := 0.0 if p[0] == 2 else maxf(0.0, box.y - 1080.0) * 0.40      # an iPad is taller: his thumbs are further up
+	return [from + Vector2(p[1], p[2]) * k - Vector2(0, up), p[3] * k]
+static func shown(webs: bool, reeling := true) -> Array: return ["HandL", "HandR", "Jump"] + (["WebL", "WebR"] if webs else []) + (["Pull"] if webs and reeling else []) + ["Pause"]
 
-func home() -> Vector2: var k: float = main.app.opt.buttons; return Vector2(200.0 * k, size.y - 210.0 * k)
+func layout() -> void:
+	keys.clear()
+	for n in shown(main.room.webs, main.on_web()): keys[n] = spot(main.app.opt, n, size)
+	var st := spot(main.app.opt, "Stick", size); middle = st[0]; R = st[1] * 0.88
+func home() -> Vector2: return middle
 func here(p: Vector2) -> Vector2: return get_global_transform_with_canvas().affine_inverse() * p
 
 func _input(ev: InputEvent) -> void:
@@ -36,11 +41,11 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var p := here(ev.position)
 		if ev.pressed:
-			layout(); var what := "look"; var best := 1.25
+			layout(); var what := "look"; var best := 1.12
 			for n in keys:
-				var d: float = p.distance_to(keys[n][0]) / keys[n][1]
+				var o: Vector2 = (p - keys[n][0]).abs(); var d: float = maxf(o.x, o.y) / keys[n][1]
 				if d < best: best = d; what = n
-			if what == "look" and p.x < size.x * 0.42 and p.y > size.y * 0.30:
+			if what == "look" and (p.distance_to(middle) < R * 2.6 or middle.x < size.x * 0.5 and p.x < size.x * 0.42 and p.y > size.y * 0.30):
 				what = "stick"
 				for f in fingers.values(): if f.what == "stick": what = "look"
 			fingers.erase(ev.index); fingers[ev.index] = {"what": what, "at": p, "from": p if p.distance_to(home()) > 150.0 else home()}; push(what, true); pick()
@@ -78,30 +83,31 @@ func _process(_dt: float) -> void:
 	layout(); stick = Vector2.ZERO
 	for f in fingers.values():
 		if f.what == "stick":
-			var d: Vector2 = (f.at - f.from) / (R * main.app.opt.buttons); stick = d.limit_length(1.0)
-			if d.length() > 1.0: f.from = f.at - d.normalized() * R * main.app.opt.buttons
+			var d: Vector2 = (f.at - f.from) / R; stick = d.limit_length(1.0)
+			if d.length() > 1.0: f.from = f.at - d.normalized() * R
 		if f.what == "Pull": main.cat.reel = maxf(main.cat.reel, 0.5)
 	queue_redraw()
 
 func _draw() -> void:
-	var k: float = main.app.opt.buttons; var held := {}; var from := home(); var at := from
+	var held := {}; var from := home(); var at := from
 	for f in fingers.values():
 		held[f.what] = true
-		if f.what == "stick": from = f.from; at = f.from + stick * R * k
-	draw_circle(from, R * k * 1.15, Color(0.06, 0.09, 0.14, 0.26), true, -1, true); draw_arc(from, R * k * 1.15, 0, TAU, 64, Color(1, 1, 1, 0.45), 3.0, true); draw_circle(at, R * k * 0.48, Color(1, 1, 1, 0.85 if held.has("stick") else 0.6), true, -1, true)
+		if f.what == "stick": from = f.from; at = f.from + stick * R
+	stick_at(self, from, at, R, held.has("stick"))
 	for n: String in keys:
-		var c: Vector2 = keys[n][0]; var r: float = keys[n][1]; var d := held.has(n)
-		var ring := Color.WHITE
-		if n in ["WebL", "WebR"]: ring = AimMarks.PAINT[n.right(1)]
-		draw_circle(c, r, Color(1, 1, 1, 0.88) if d else Color(0.06, 0.09, 0.14, 0.42), true, -1, true); draw_arc(c, r, 0, TAU, 56, Color(ring, 0.95 if n.begins_with("Web") else 0.55), 4.0 if n.begins_with("Web") else 2.5, true)
-		var ink := Look.INK if d else Color.WHITE
-		if n == "Pause":
-			for s: float in [-1.0, 1.0]: draw_rect(Rect2(c + Vector2(s * 8 * k - 4 * k, -13 * k), Vector2(8, 26) * k), ink)
-			continue
-		var word: String = n; var small := ""
-		if n.begins_with("Web"): word = "Fire" if main.cat.hands[n.right(1)].gun else "Web"; small = "left" if n.ends_with("L") else "right"
-		elif n.begins_with("Hand"): word = "Hand"; small = "left" if n.ends_with("L") else "right"
-		say(word, c + Vector2(0, -r * 0.10 if small != "" else 0.0), int(r * 0.40), ink); if small != "": say(small, c + Vector2(0, r * 0.32), int(r * 0.27), Color(ink, 0.75))
+		var word := "Fire" if n.begins_with("Web") and main.cat.hands[n.right(1)].gun else ""
+		square(self, n, keys[n][0], keys[n][1], held.has(n), word)
 
-func say(t: String, at: Vector2, px: int, c: Color) -> void:
-	var f := Look.font(600); var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px); draw_string(f, at + Vector2(-w.x / 2, f.get_ascent(px) - w.y / 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+static func stick_at(c: Control, from: Vector2, at: Vector2, r: float, on: bool) -> void:
+	c.draw_circle(from, r * 1.15, Color(0.50, 0.52, 0.56, 0.42), true, -1, true); c.draw_circle(at, r * 0.50, Color.WHITE if on else Color(0.88, 0.89, 0.91, 0.80), true, -1, true)
+static func square(c: Control, n: String, at: Vector2, r: float, on: bool, word := "") -> void:
+	var box := Rect2(at - Vector2.ONE * r, Vector2.ONE * r * 2.0); c.draw_rect(box, Color.WHITE if on else Color(0.66, 0.68, 0.71, 0.70))
+	if n.begins_with("Web"): c.draw_rect(Rect2(box.position + Vector2(0, r * 1.84), Vector2(r * 2.0, r * 0.16)), AimMarks.PAINT[n.right(1)])
+	if n == "Pause":
+		for s: float in [-1.0, 1.0]: c.draw_rect(Rect2(at + Vector2(s * r * 0.24 - r * 0.11, -r * 0.40), Vector2(r * 0.22, r * 0.80)), Look.INK)
+		return
+	var small := "" if n in ["Jump", "Pull"] else "LEFT" if n.ends_with("L") else "RIGHT"
+	if word == "": word = n.trim_suffix("L").trim_suffix("R") if small != "" else n
+	say(c, word.to_upper(), at + Vector2(0, -r * 0.16 if small != "" else 0.0), int(r * 0.46)); if small != "": say(c, small, at + Vector2(0, r * 0.36), int(r * 0.30))
+static func say(c: Control, t: String, at: Vector2, px: int) -> void:
+	var f := Look.font(); var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px); c.draw_string(f, at + Vector2(-w.x / 2, f.get_ascent(px) - w.y / 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.INK)

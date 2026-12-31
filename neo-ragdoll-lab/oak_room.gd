@@ -31,7 +31,7 @@ func click(at: Vector3) -> void: noise.emit(at, 0.9, "grab")
 func slide(at: Vector3) -> void: noise.emit(at, 0.5, "swing")
 
 func stone() -> void:
-	shader = Shader.new(); shader.code = """shader_type spatial;
+	shader = Warm.code("""shader_type spatial;
 uniform vec4 tint : source_color = vec4(1.0); uniform float grid = 1.0; uniform float rough = 0.9;
 varying vec3 wp; varying vec3 wn;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
@@ -39,7 +39,7 @@ float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mi
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL,0.0)).xyz); }
 void fragment(){ vec3 a = abs(wn); bool flat_ = a.y > 0.6; vec2 p = flat_ ? wp.xz : (a.x > a.z ? wp.zy : wp.xy); vec2 s = flat_ ? vec2(1.2, 1.2) : vec2(1.0, 0.5);
 vec2 q = p / s; q.x += flat_ ? 0.0 : 0.5 * mod(floor(q.y), 2.0); vec2 c = floor(q); vec2 e = (0.5 - abs(fract(q) - 0.5)) * s; vec2 w = fwidth(p) * 1.2; float d = min(smoothstep(0.004, 0.018 + w.x, e.x), smoothstep(0.004, 0.018 + w.y, e.y)); float far = clamp(1.0 - max(w.x, w.y) * 6.0, 0.0, 1.0);
-ALBEDO = tint.rgb * mix(1.0, mix(0.66, 0.93 + 0.13 * h(c), d), grid * far) * (0.94 + 0.10 * n(p * 5.0)); ROUGHNESS = rough; SPECULAR = 0.2; }"""
+ALBEDO = tint.rgb * mix(1.0, mix(0.66, 0.93 + 0.13 * h(c), d), grid * far) * (0.94 + 0.10 * n(p * 5.0)); ROUGHNESS = rough; SPECULAR = 0.2; }""")
 
 func wall(at: Vector3, size: Vector3, green := true) -> void:
 	fixed("box", at, size, STONE)

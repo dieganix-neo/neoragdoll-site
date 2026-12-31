@@ -3,10 +3,10 @@ class_name RoundBox
 extends RefCounted
 static var cache := {}
 static func make(size: Vector3, r: float) -> Mesh:
-	var k := "%s%f" % [size, r]
+	var n := 1 if Shapes.few else 3
+	var k := "%s%f%d" % [size, r, n]
 	if cache.has(k): return cache[k]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 3
 	var pts: Array[float] = []
 	for i in n + 1: pts.append(-1.0 + float(i) / n)      # corner part, -1..0
 	for face in 6:

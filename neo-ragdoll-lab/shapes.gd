@@ -1,6 +1,7 @@
 # Small mesh maker: turned shapes, tubes along a line, and everything of one colour in one mesh.
 class_name Shapes
 extends RefCounted
+static var few := false        # a browser: fewer corners on everything
 
 # profile: points (distance from the axis, height), bottom to top. Smooth unless two points are the same.
 static func lathe(profile: Array, seg := 28, squash := Vector2.ONE) -> ArrayMesh:
@@ -46,6 +47,7 @@ static func put(to: Node3D, mesh: Mesh, m: Material, at := Vector3.ZERO, rot := 
 	mi.transform = Transform3D(Basis.from_euler(rot * PI / 180.0).scaled_local(size), at); to.add_child(mi); return mi
 
 static func ball(r: float, seg := 24) -> SphereMesh:
+	if few: seg = clampi(seg, 6, 14)
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = seg; s.rings = seg / 2; return s
 static func box(x: float, y: float, z: float, r := 0.012) -> Mesh: return RoundBox.make(Vector3(x, y, z), minf(r, minf(x, minf(y, z)) * 0.45))
 static func can(r1: float, r2: float, h: float, seg := 28) -> CylinderMesh:

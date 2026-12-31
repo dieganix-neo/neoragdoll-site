@@ -27,8 +27,7 @@ func click(_at: Vector3) -> void: pass
 func slide(_at: Vector3) -> void: pass
 
 func _ready() -> void:
-	shader = Shader.new()
-	shader.code = """shader_type spatial;
+	shader = Warm.code("""shader_type spatial;
 uniform vec4 tint : source_color = vec4(1.0); uniform float grid = 1.0; uniform float rough = 0.85;
 varying vec3 wp; varying vec3 wn;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL,0.0)).xyz); }
@@ -36,7 +35,7 @@ float ln(vec2 p, float w){ vec2 d = fwidth(p); vec2 g = abs(fract(p - 0.5) - 0.5
 void fragment(){ vec3 n = abs(wn); vec2 p = n.y > 0.6 ? wp.xz : (n.x > n.z ? wp.zy : wp.xy);
 float l = max(ln(p, 0.006) * 0.5, ln(p * 0.25, 0.004)) * grid;
 float ck = mod(floor(p.x * 0.25) + floor(p.y * 0.25), 2.0) * 0.035 * grid;
-ALBEDO = mix(tint.rgb * (1.0 - ck), tint.rgb * 0.62, l); ROUGHNESS = rough; SPECULAR = 0.3; }"""
+ALBEDO = mix(tint.rgb * (1.0 - ck), tint.rgb * 0.62, l); ROUGHNESS = rough; SPECULAR = 0.3; }""")
 	if not gently: build()
 
 func mat(c: Color, grid := 0.0, rough := 0.8) -> Material:
@@ -50,6 +49,23 @@ func mat(c: Color, grid := 0.0, rough := 0.8) -> Material:
 			var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic_specular = 0.35; mats[k] = m
 	return mats[k]
 
+# everything that never moves, one mesh for each colour: a tablet draws ten things instead of three hundred
+func pack() -> void:
+	if not Shapes.few: return
+	var by := {}; var old := []; var back := global_transform.affine_inverse()
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var p := mi.get_parent(); var stays := mi.visible and mi.material_override != null and mi.mesh != null
+		while p != self and stays:
+			stays = p.get_class() in ["Node3D", "StaticBody3D"] and not (p is Gadgets.Press or p is Gadgets.Plate or p is Gun); p = p.get_parent()
+		if not stays: continue
+		var k := [mi.material_override, mi.cast_shadow]
+		if not by.has(k): by[k] = SurfaceTool.new(); by[k].begin(Mesh.PRIMITIVE_TRIANGLES)
+		by[k].append_from(mi.mesh, 0, back * mi.global_transform); old.append(mi)
+	await breathe()
+	for k in by:
+		var one := MeshInstance3D.new(); one.mesh = by[k].commit(); one.material_override = k[0]; one.cast_shadow = k[1]; add_child(one); await breathe()
+	for mi in old: mi.queue_free()
+
 func fric(f: float, bounce := 0.0) -> PhysicsMaterial:
 	var p := PhysicsMaterial.new(); p.friction = f; p.bounce = bounce; return p
 
@@ -62,10 +78,10 @@ func part(body: Node3D, kind: String, size: Vector3, m: Material, at := Vector3.
 			var me := RoundBox.make(size, minf(0.035, size[size.min_axis_index()] * 0.2)); mi.mesh = me
 			var s := BoxShape3D.new(); s.size = size; cs.shape = s
 		"ball":
-			var me := SphereMesh.new(); me.radius = size.x; me.height = size.x * 2; mi.mesh = me
+			var me := SphereMesh.new(); me.radius = size.x; me.height = size.x * 2; me.radial_segments = 24 if Shapes.few else 64; me.rings = 12 if Shapes.few else 32; mi.mesh = me
 			var s := SphereShape3D.new(); s.radius = size.x; cs.shape = s
 		"can":
-			var me := CylinderMesh.new(); me.top_radius = size.x; me.bottom_radius = size.x; me.height = size.y; me.radial_segments = 40; mi.mesh = me
+			var me := CylinderMesh.new(); me.top_radius = size.x; me.bottom_radius = size.x; me.height = size.y; me.radial_segments = 20 if Shapes.few else 40; me.rings = 0; mi.mesh = me
 			var s := CylinderShape3D.new(); s.radius = size.x; s.height = size.y; cs.shape = s
 	mi.material_override = m
 	mi.transform = Transform3D(rot, at); cs.transform = mi.transform
