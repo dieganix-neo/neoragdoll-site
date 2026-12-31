@@ -46,8 +46,8 @@ func build() -> void:
 	for c in ["yellow", "red", "white", "blue"]: order.add(button(Vector3(places[c], 1.6, -72.4), paint[c]))
 	# --- 6. two scales, five blocks: all of them are needed
 	hall(-73.0, -88.0, 0.6); await breathe()
-	for e in [[-2.7, 45.0], [2.7, 55.0]]:
-		var sc := plate(Vector3(e[0], 0.6, -83.2), 2.3, e[1]); fixed("box", Vector3(e[0], 3.0, -87.36), Vector3(2.5, 0.9, 0.08), Color(0.24, 0.26, 0.30), Vector3.ZERO, 1.0, 0.0); tag(self, "0 / %d kg" % e[1], Vector3(e[0], 3.0, -87.3), Vector3.ZERO, 0.0056); sc.sign_ = get_child(-1)
+	for e in [[-3.0, 45.0], [3.0, 55.0]]:
+		var sc := plate(Vector3(e[0], 0.6, -83.4), 3.0, e[1]); fixed("box", Vector3(e[0], 3.0, -87.36), Vector3(2.5, 0.9, 0.08), Color(0.24, 0.26, 0.30), Vector3.ZERO, 1.0, 0.0); tag(self, "0 / %d kg" % e[1], Vector3(e[0], 3.0, -87.3), Vector3.ZERO, 0.0056); sc.sign_ = get_child(-1)
 	for i in 5: weights.append(weight(Vector3(-3.4 + 1.7 * i, 0.6, -76.6 - 0.5 * (i % 2)), [15, 30, 10, 25, 20][i], [Color(0.55, 0.78, 0.60), Color(0.90, 0.45, 0.38), Color(0.97, 0.86, 0.50), Color(0.93, 0.62, 0.34), Color(0.50, 0.70, 0.86)][i]))
 	await breathe()
 	# --- 7. seven seconds: over the wall takes too long, so open the short way first

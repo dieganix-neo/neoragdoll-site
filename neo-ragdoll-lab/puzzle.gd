@@ -96,11 +96,11 @@ func hall(z1: float, z2: float, y: float, half := 5.0, high := 4.6, green := tru
 	for s: float in [-1.0, 1.0]: wall(Vector3(s * (half + 0.3), y + high / 2, mid), Vector3(0.6, high, absf(z1 - z2)), green)
 	return gate(z2 + 0.3, y, half, high)
 
-func block(at: Vector3) -> RigidBody3D:
-	var b := loose("box", at + Vector3.UP * 0.36, Vector3.ONE * 0.72, 18, Color(0.93, 0.70, 0.34), 0.5)
-	var m := Shapes.flat(Color(0.62, 0.42, 0.20), 0.8)
+func block(at: Vector3, w := 0.72) -> RigidBody3D:
+	var b := loose("box", at + Vector3.UP * w / 2, Vector3.ONE * w, 18, Color(0.93, 0.70, 0.34), 0.5)
+	var m := Shapes.flat(Color(0.62, 0.42, 0.20), 0.8); var off := w / 2 - 0.03
 	for i in 12:
-		var ax := i / 4; var s := Vector3(0.09, 0.09, 0.09); s[ax] = 0.745; var o := Vector3.ZERO; o[(ax + 1) % 3] = 0.33 * (1 if i % 2 else -1); o[(ax + 2) % 3] = 0.33 * (1 if i % 4 > 1 else -1)
+		var ax := i / 4; var s := Vector3(0.09, 0.09, 0.09); s[ax] = w + 0.025; var o := Vector3.ZERO; o[(ax + 1) % 3] = off * (1 if i % 2 else -1); o[(ax + 2) % 3] = off * (1 if i % 4 > 1 else -1)
 		Shapes.put(b, Shapes.box(s.x, s.y, s.z, 0.02), m, o)
 	return b
 

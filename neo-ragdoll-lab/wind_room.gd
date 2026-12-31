@@ -52,7 +52,7 @@ func build() -> void:
 	# --- 5. every block on the plate makes the wind stronger. The third one waits on a shelf.
 	island(-53.4, -67.2, 8.0, 5.6); for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 13.4, -60.3), Vector3(0.6, 10.8, 13.8), false)
 	strong = fan(Vector3(0, 8.0, -64.7), 1.5, 2.2, false); fixed("box", Vector3(-3.45, 12.85, -62.9), Vector3(3.1, 0.3, 6.8), stone_c); fixed("box", Vector3(-3.45, 13.02, -62.9), Vector3(3.2, 0.06, 6.9), trim_c, Vector3.ZERO, 1.0, 0.0)
-	plate(Vector3(2.9, 8.0, -57.6), 2.3); for q in [Vector3(-3.2, 8.0, -56.4), Vector3(-1.2, 8.0, -58.0), Vector3(-3.1, 13.05, -61.0)]: threes.append(block(q))
+	plate(Vector3(3.0, 8.0, -57.6), 3.0); for q in [Vector3(-3.2, 8.0, -56.4), Vector3(-1.2, 8.0, -58.0), Vector3(-3.1, 13.05, -61.0)]: threes.append(block(q))
 	await breathe()
 	# --- 6. the fans take turns
 	fixed("box", Vector3(0, 11.4, -69.8), Vector3(11.2, 10.0, 5.2), stone_c); fixed("box", Vector3(0, 16.34, -67.18), Vector3(11.3, 0.14, 0.12), trim_c, Vector3.ZERO, 1.0, 0.0); lump(Vector3(0, 6.4, -69.8), 5.6, 4.0); swap_at(Vector3(2.4, 16.4, -70.6))

@@ -48,7 +48,7 @@ func build() -> void:
 	shutter = Gadgets.Door.new(); shutter.room = self; shutter.size = Vector3(0.12, 1.1, 1.1); shutter.position = Vector3(4.55, 0.56, -37.6); shutter.lift_ = 1.15; add_child(shutter); Shapes.put(shutter, Shapes.box(0.12, 1.1, 1.1, 0.02), Shapes.flat(trim_c, 0.5)); await breathe()
 	# --- 4. half mirrors, and an eye that has to sleep
 	hall(-42.0, -58.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(-4.6, 0, -46.5), Vector3.RIGHT); mirror(Vector3(-2.2, 0, -46.5), 0, true); mirror(Vector3(-2.2, 0, -53.0), 1); mirror(Vector3(2.6, 0, -46.5), 0, true)
-	eye(Vector3(-4.93, 0, -53.0), L_); eye(Vector3(2.6, 0, -57.33), 0.0); eye(Vector3(4.93, 0, -46.5), R_, true); eye(Vector3(4.93, 0, -53.0), R_, true); blocks.append(block(Vector3(-0.2, 0, -55.4))); await breathe()
+	eye(Vector3(-4.93, 0, -53.0), L_); eye(Vector3(2.6, 0, -57.33), 0.0); eye(Vector3(4.93, 0, -46.5), R_, true); eye(Vector3(4.93, 0, -53.0), R_, true); blocks.append(block(Vector3(-0.2, 0, -55.4), 1.1)); await breathe()
 	# --- 5. seven mirrors, three eyes. One way of 128 is right (looked for with a small program).
 	hall(-58.0, -80.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(-4.75, 0, -62.5), Vector3.RIGHT)
 	for q in [[0, 0, 0, 1], [1, 1, 1, 1], [1, 2, 1, 0], [2, 0, 0, 0], [2, 1, 0, 0], [0, 1, 1, 0], [2, 2, 0, 0]]: mirror(Vector3([-3.2, 0.0, 3.2][q[0]], 0, -62.5 - 5.8 * q[1]), q[2], q[3] == 1)

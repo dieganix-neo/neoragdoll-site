@@ -120,7 +120,7 @@ func build() -> void:
 	for i in 6:
 		for k in 3:
 			var g := Gadgets.Glass.new(); g.room = self; g.position = Vector3((k - 1) * 1.6, 11.94, -99.0 - 2.0 * i); g.size = Vector3(1.6, 0.12, 2.0); add_child(g); panes.append(g)
-	for s: float in [-2.45, 2.45]: fixed("box", Vector3(s, 11.9, -104.0), Vector3(0.10, 0.2, 12.0), trim_c, Vector3.ZERO, 1.0, 0.0)
+	for s: float in [-2.45, 2.45]: fixed("box", Vector3(s, 12.02, -104.0), Vector3(0.10, 0.5, 12.0), trim_c, Vector3.ZERO, 1.0, 0.0)
 	await breathe(); ground(-110.0, -121.0, 12.0, 5.6); for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 15.5, -115.6), Vector3(0.6, 7.0, 10.8), false)
 	gate(-120.7, 12.0, 5.0, 7.0); roof(-110.6, -121.0, 19.0); switch(Vector3(3.4, 12.0, -119.4)); plate(Vector3(-2.4, 12.0, -116.0)).need = 80.0; await breathe()
 	# --- the end
