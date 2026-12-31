@@ -2,7 +2,7 @@
 # With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
 extends Node3D
 
-const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
 const CAP := 17.0             # metres a second he falls at most
 var field: Field
 var cat: RagCat
@@ -127,10 +127,15 @@ func build_ui() -> void:
 	choice(p, "Graphics", ["Fast", "Best"], opt.fine, func(i): opt.fine = i; keep(); quality())
 	if not OS.has_feature("web"): choice(p, "Window", ["Window", "Full screen"], 1 if get_window().mode == Window.MODE_FULLSCREEN else 0, func(i): get_window().mode = Window.MODE_FULLSCREEN if i else Window.MODE_WINDOWED); p.add_child(Look.plain("Quit the game", func(): get_tree().quit(), 24))
 	pad = PadEdit.new(); pad.app = self; new_page("pad").add_child(pad); pad.build()
-	# --- the end of a level
-	var e := new_page("end"); var c := panel(e, 560); c.alignment = BoxContainer.ALIGNMENT_CENTER
-	var big := Look.text("", 50); big.name = "Big"; big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(big); var sm := Look.text("", 26, Look.INK); sm.name = "Small"; sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(sm)
-	c.add_child(Look.plain("Play again", again, 28, 0, true)); c.add_child(Look.plain("Main menu", back_to_menu, 28))
+	# --- the end of a level: words above, three bars below, him in between
+	var e := new_page("end"); var big := Look.text("LEVEL CLEAR", 120, Color.WHITE, 800); big.name = "Big"; end_line(e, big, 0.0, 44); var sm := Look.text("", 46, Look.INK, 600); sm.name = "Small"; sm.add_theme_stylebox_override("normal", Look.box(Color.WHITE, 26, 4)); end_line(e, sm, 0.0, 204)
+	big.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55)); big.add_theme_constant_override("shadow_offset_x", 0); big.add_theme_constant_override("shadow_offset_y", 7); big.add_theme_constant_override("shadow_outline_size", 14)
+	var bars_ := HBoxContainer.new(); bars_.name = "Bars"; bars_.add_theme_constant_override("separation", 16); end_line(e, bars_, 1.0, -150)
+	for b in [["Next level", next_level, true], ["Play again", again, false], ["Main menu", back_to_menu, false]]: var q := Look.plain(b[0], b[1], 34, 300, b[2]); q.custom_minimum_size.y = 84; q.name = b[0].replace(" ", ""); bars_.add_child(q)
+
+# centred on the page, so many dots from the top (0) or the bottom (1)
+func end_line(to: Control, c: Control, edge: float, y: float) -> void:
+	c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = edge; c.anchor_bottom = edge; c.offset_top = y; c.offset_bottom = y; c.grow_horizontal = Control.GROW_DIRECTION_BOTH; c.resized.connect(func(): c.pivot_offset = c.size / 2); to.add_child(c)
 
 func new_page(n: String) -> Control:
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_PASS; c.visible = false; ui.add_child(c); pages[n] = c; return c
@@ -244,15 +249,37 @@ func _unhandled_input(ev: InputEvent) -> void:
 # ---------------------------------------------------------------- the fall
 func again() -> void:
 	# from the end of a level: straight to the start of the same one
-	show_page(""); main.reset(); main.live = true; if not touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	end_over(); show_page(""); main.reset(); main.live = true; main.hud.visible = true; if not touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func back_to_menu() -> void: to_menu()
+func back_to_menu() -> void: end_over(); to_menu()
+
+func next_level() -> void:
+	# through the meadow and its trapdoor again
+	var n: String = NEXT.get(level, ""); back_to_menu()
+	if n != "": await get_tree().process_frame; await get_tree().process_frame; drop_into(n)
+
+const NEXT := {"oak": "wind", "wind": "moon"}
+var finish: Finish
+var end_t := 0.0
+var end_time := 0.0
+var end_better := false
+func end_over() -> void:
+	if finish: finish.stop(); finish.queue_free(); finish = null
 
 func won(seconds: float) -> void:
-	var first: bool = not opt.best.has(level); var better: bool = first or seconds < opt.best[level]
-	if better: opt.best[level] = seconds; keep()
-	main.live = false; main.calm(); cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; show_page("end")
-	var c: Control = pages.end.get_child(0).get_child(0); c.get_node("Big").text = "You made it"; c.get_node("Small").text = "Time " + clock(seconds) + ("" if first else "  New best" if better else "  Best " + clock(opt.best[level]))
+	var first: bool = not opt.best.has(level); end_better = first or seconds < opt.best[level]
+	if end_better: opt.best[level] = seconds; keep()
+	main.live = false; main.calm(); main.hud.visible = false; cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; end_time = seconds; end_t = 0.0; show_page("end")
+	pages.end.get_node("Bars/Nextlevel").visible = NEXT.has(level); Look.paint(pages.end.get_node("Bars/Playagain"), not NEXT.has(level)); finish = Finish.new(); add_child(finish); finish.start(self); end_look()
+
+# the words fall in from close by, the time counts up, the bars come last
+func end_look() -> void:
+	var p: Control = pages.end; var big: Label = p.get_node("Big"); var sm: Label = p.get_node("Small"); var bars: Control = p.get_node("Bars"); var t := finish.t if finish else 9.0
+	var k := clampf((t - 0.75) / 0.2, 0.0, 1.0); big.modulate.a = k; big.scale = Vector2.ONE * (lerpf(3.2, 1.0, k * k) if k < 1.0 else 1.0 + 0.07 * exp(-(t - 0.95) * 7.0) * cos((t - 0.95) * 26.0)); big.rotation = 0.10 * (1.0 - k)
+	var n := clampf((t - 1.0) / 0.45, 0.0, 1.0); sm.visible = n > 0.0; var old: float = opt.best.get(level, end_time)
+	sm.text = clock(end_time * n) + ("" if n < 1.0 else "   NEW BEST" if end_better else "   BEST " + clock(old)); var hit := exp(-maxf(0.0, t - 1.45) * 9.0) if t > 1.45 else 0.0; sm.scale = Vector2.ONE * (1.0 + 0.35 * hit)
+	var b := smoothstep(1.9, 2.25, t); bars.modulate.a = b; bars.offset_top = -150.0 + 90.0 * (1.0 - b); bars.offset_bottom = bars.offset_top; bars.visible = b > 0.0
+	shade.color = Color(1, 1, 1, 0.55 * exp(-t * 7.0))
 
 func drop_into(id: String) -> void:
 	if mode != "menu": return
@@ -318,6 +345,7 @@ func land() -> void:
 
 func _process(dt: float) -> void:
 	keep_up(dt)
+	if finish: end_look()
 	if mode == "play" or cam == null or field == null and mode == "menu" or cat == null: return
 	if mode == "menu":
 		eye = eye.interpolate_with(goal_eye, 1 - exp(-dt * 3.2)); cam.global_transform = eye; cam.fov = lerpf(cam.fov, goal_fov, 1 - exp(-dt * 4)); spin = lerpf(spin, spin_to, 1 - exp(-dt * 8)); lean.spin = spin

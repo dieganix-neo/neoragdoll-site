@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 9.0
+NEO RAGDOLL LAB, version 10.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -17,6 +17,16 @@ THE SKY GARDEN
   Find your way to the last door. There are no webs here: the mouse buttons are
   his hands, the same as Q and E. Fall off and you start again where you were.
   The blocks come back too. Your best time is on the level's picture.
+  Reach the star to win. Next level takes you straight on to the next puzzle.
+
+THE WINDWORKS
+  Wind from the fans carries you, and blocks as well. Steer while you float.
+  Some fans only turn when there is weight on a plate.
+
+MOON BASE
+  Push a switch with a hand and everything gets light. Push again: heavy.
+  Light, you jump over houses and shove 150 kg about. But a plate only feels
+  what is heavy, and light things rise.
 
 TRUCKS
   Two trucks side by side on a motorway. Fight on the roofs, jump across, hide

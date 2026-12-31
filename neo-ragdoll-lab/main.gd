@@ -46,7 +46,7 @@ func _ready() -> void:
 func spawn(who: String, at: Vector3, face: float) -> void:
 	var old := cat
 	cat = RagCat.new(); cat.model = who; (app if app else self).add_child(cat); cat.setup(at, face)
-	if app: cat.swing_push = 6.0 if level == "oak" else 3.0; app.cat = cat; app.look.who = who; Outfit.wear(cat, app.look)
+	if app: cat.swing_push = 6.0 if level in PUZZLES else 3.0; app.cat = cat; app.look.who = who; Outfit.wear(cat, app.look)
 	if sounds: cat.thud.connect(sounds.play)
 	if old:
 		cat.muscle = old.muscle; cat.balance = old.balance; cat.punch_power = old.punch_power
@@ -55,13 +55,14 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 			if h.gun: var g: Gun = h.gun; g.let_go(); g.take(cat, cat.hands[h.side])
 		old.queue_free()
 
+const PUZZLES := ["oak", "wind", "moon"]
 const RING := Vector3(-5.5, 0, 14.5)
 const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
 const GIGA := 3.0             # times the size of everybody else
 # the same room inside the game: built in small bites, so the fall stays smooth
 func set_up() -> void:
-	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level == "oak" else 3.0
-	room = OakRoom.new() if level == "oak" else TruckRoom.new() if level == "trucks" else LabRoom.new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
+	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level in PUZZLES else 3.0
+	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "trucks": TruckRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()
 	await room.pack()
@@ -78,7 +79,7 @@ func take_over(view: Transform3D) -> void:
 	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.34 if room.chase else -0.18
 	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
 	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.say(OakRoom.HINTS[0] if level == "oak" else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
+	hud.say(room.hints[0] if level in PUZZLES else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
 
 func crowd() -> void:
 	for e in [["target", -3.0, -2.2], ["target", -3.0, 0.4], ["fighter", 0.0, 2.0], ["fighter", 2.6, 0.6], ["bully", -1.4, 3.2]]:
