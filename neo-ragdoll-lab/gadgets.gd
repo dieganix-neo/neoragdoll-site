@@ -119,21 +119,22 @@ void fragment(){ ALBEDO = vec3(1.0); ALPHA = a * 0.85 * (1.0 - abs(UV.x * 2.0 - 
 		elif not loud and hum.playing: hum.stop()
 		hum.volume_db = linear_to_db(maxf(0.001, power * 0.5))
 	# how the air pushes something at `at`, moving at `v`: INF when it is not in the column
-	func push(at: Vector3, v: Vector3) -> float:
+	func push(at: Vector3, v: Vector3, more := 0.1) -> float:
 		var o := at - global_position
-		if absf(o.x) > half + 0.1 or absf(o.z) > half + 0.1 or o.y < -0.3 or o.y > high + 1.5: return INF
+		if absf(o.x) > half + more or absf(o.z) > half + more or o.y < -0.3 or o.y > high + 1.5: return INF
 		return (room.pull + clampf((6.0 * clampf((high - o.y) / 1.5, -1.0, 1.0) - v.y) * 5.0, -9.0, 13.0)) * power
-	func _physics_process(_dt: float) -> void:
+	var t := 0.0
+	func _physics_process(dt: float) -> void:
+		t += dt
 		if power < 0.05: return
 		for s in room.spawned:
-			var b: RigidBody3D = s[0]; var a := push(b.global_position, b.linear_velocity)
-			if a != INF: b.sleeping = false; b.apply_central_force(Vector3.UP * a * b.mass - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 1.5 - (b.global_position - global_position) * Vector3(1, 0, 1) * b.mass * 5.0)
+			var b: RigidBody3D = s[0]; var a := push(b.global_position, b.linear_velocity, 0.1 if b.global_position.y - global_position.y < 0.7 else 0.6)      # what flies stays in the wind
+			if a != INF: b.sleeping = false; b.apply_central_force(Vector3.UP * a * b.mass - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 3.0 - (b.global_position - global_position) * Vector3(1, 0, 1) * b.mass * 14.0)
 		if room.game == null or room.game.cat == null or room.game.cat.puppet: return
 		var c: RagCat = room.game.cat; var a := push(c.motor.global_position, c.vel)
 		if a == INF: return
 		c.push_all(Vector3.UP * a); c.fly_t = 0.0      # (carried: he lands softer, as after a web)
 		# the wind plays with his arms and head
-		var t := Time.get_ticks_msec() * 0.001
 		for n in ["LowerArm_L", "LowerArm_R", "Head"]: (c.bones[n] as RigidBody3D).apply_central_force(Vector3(sin(t * 7.0 + n.length()), 1.6, cos(t * 6.0 + n.unicode_at(n.length() - 1))) * 5.0 * power)
 
 # a platform that floats up when things weigh little, and sinks back when they weigh a lot
