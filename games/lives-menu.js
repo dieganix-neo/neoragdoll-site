@@ -1,11 +1,11 @@
 // The menus of Nine Lives: the main menu, who plays, the online rooms, and the shop between the waves.
-import { CATS, head, small } from '/games/tower-art.js?v=20261230032022';
-import { CAPES } from '/games/tower-cape.js?v=20261230032022';
-import { GUNS, gunPrice, gunAt, TOP_GUN, BUILDS, buildPrice, PERKS, perkPrice, TOP_PERK, lifePrice, TOP_LIVES, VERSION } from '/games/lives-rules.js?v=20261230032022';
-import { repairPrice } from '/games/lives-sim.js?v=20261230032022';
-import { gun, built, barrel, icon } from '/games/lives-art.js?v=20261230032022';
-import { hands as pads, pad } from '/gamepad.js?v=20261230032022';
-import { makeNet } from '/rooms-net.js?v=20261230032022';
+import { CATS, head, small } from '/games/tower-art.js?v=20261231011420';
+import { CAPES } from '/games/tower-cape.js?v=20261231011420';
+import { GUNS, gunPrice, gunAt, TOP_GUN, BUILDS, buildPrice, PERKS, perkPrice, TOP_PERK, lifePrice, TOP_LIVES, VERSION } from '/games/lives-rules.js?v=20261231011420';
+import { repairPrice } from '/games/lives-sim.js?v=20261231011420';
+import { gun, built, barrel, icon } from '/games/lives-art.js?v=20261231011420';
+import { hands as pads, pad } from '/gamepad.js?v=20261231011420';
+import { makeNet } from '/rooms-net.js?v=20261231011420';
 
 const urls = new Map(), url = (key, make) => { let u = urls.get(key); if (!u) urls.set(key, u = make()); return u; };
 const picture = (src, cls = 'pix') => { const i = new Image(); i.src = src; i.className = cls; i.alt = ''; i.draggable = false; return i; };

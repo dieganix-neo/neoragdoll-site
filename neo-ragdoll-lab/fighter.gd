@@ -30,7 +30,7 @@ func on_hit(from: RagCat) -> void:
 
 func go_home() -> void:
 	angry = false; wait = 0.6; press = 0.0; back_t = 0.0; gone_t = 0.0
-	cat.process_mode = Node.PROCESS_MODE_INHERIT; cat.visible = true
+	cat.sleep(false); cat.process_mode = Node.PROCESS_MODE_INHERIT; cat.visible = true
 	cat.want_hand.L = false; cat.want_hand.R = false; cat.place(home, home_yaw)
 
 # the map has no walls: never step, or dodge, over the edge. (A punch can still send him there.)
@@ -53,6 +53,12 @@ func _physics_process(dt: float) -> void:
 		gone_t -= dt
 		if gone_t <= 0.0: go_home()
 		return
+	# on a tablet or in a browser: whoever is far off and has nothing to do takes a rest
+	if main.thrifty and main.cat:
+		var far: float = cat.com.distance_to(main.cat.com)
+		if cat.asleep and far < 7.0 * cat.sv: cat.sleep(false)
+		elif not cat.asleep and far > 8.5 * cat.sv and not angry and cat.state == RagCat.STAND and cat.grounded and cat.vel.length() < 0.15 and not main.cat.webbed(): cat.sleep(true)
+		if cat.asleep: return
 	mind(dt); careful()
 
 func mind(dt: float) -> void:

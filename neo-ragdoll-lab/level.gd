@@ -7,6 +7,24 @@ var guns := {}
 var wrecker: RigidBody3D
 var mats := {}
 var shader: Shader
+# what makes this level different from another one
+signal noise(at: Vector3, power: float, kind: String)
+signal hint(text: String)
+signal won(seconds: float)
+var title := "Playground"
+var webs := true              # the two web buttons work
+var soft := false             # even light from the sky
+var gently := false           # build it bit by bit, while he is still falling
+var start := Vector3(0, 0, 3)
+var drop := Vector3(0, 15.0, 3)  # where the shaft lets him out
+var fall_y := -14.0           # below this he fell out of the map
+var sky := [Color(0.30, 0.62, 0.80), Color(0.74, 0.90, 0.95), Color(0.5, 0.66, 0.72)]
+func breathe() -> void:
+	if gently: await get_tree().process_frame
+func spot() -> Vector3: return start
+func track(_at: Vector3, _stands: bool) -> void: pass
+func click(_at: Vector3) -> void: pass
+func slide(_at: Vector3) -> void: pass
 
 func _ready() -> void:
 	shader = Shader.new()
@@ -19,7 +37,7 @@ void fragment(){ vec3 n = abs(wn); vec2 p = n.y > 0.6 ? wp.xz : (n.x > n.z ? wp.
 float l = max(ln(p, 0.006) * 0.5, ln(p * 0.25, 0.004)) * grid;
 float ck = mod(floor(p.x * 0.25) + floor(p.y * 0.25), 2.0) * 0.035 * grid;
 ALBEDO = mix(tint.rgb * (1.0 - ck), tint.rgb * 0.62, l); ROUGHNESS = rough; SPECULAR = 0.3; }"""
-	build()
+	if not gently: build()
 
 func mat(c: Color, grid := 0.0, rough := 0.8) -> Material:
 	var k := "%s%f%f" % [c, grid, rough]
@@ -123,9 +141,12 @@ func build() -> void:
 	for i in 88:
 		for e in [[Vector3(-21.75 + i * 0.5, 0.002, 21.8), 0], [Vector3(-21.75 + i * 0.5, 0.002, -21.8), 0], [Vector3(21.8, 0.002, -21.75 + i * 0.5), 1], [Vector3(-21.8, 0.002, -21.75 + i * 0.5), 1]]:
 			if i % 2 == 0: part(self, "box", Vector3(0.5, 0.012, 0.4) if e[1] == 0 else Vector3(0.4, 0.012, 0.5), mat(coral), e[0], Basis(), false)
+	await breathe()
 	guns_and_ball(slate, coral)
+	await breathe()
 	pillars([teal, sun, coral, lilac, mint])
 
+	await breathe()
 	# --- things to drag
 	sign_at("DRAG AND CARRY", Vector3(-5, 2.1, -5.2))
 	crate(Vector3(-7.4, 0, -4), 0.45, 5, mint)
@@ -137,6 +158,7 @@ func build() -> void:
 	loose("box", Vector3(-6, 0.09, -1.9), Vector3(1.9, 0.12, 0.32), 8, Color(0.76, 0.56, 0.36))
 	loose("can", Vector3(-3.9, 0.45, -1.8), Vector3(0.3, 0.9, 0), 18, teal)
 
+	await breathe()
 	# --- punching
 	sign_at("PUNCH", Vector3(5, 3.55, -5.2))
 	var beam := fixed("box", Vector3(5, 3.1, -4.6), Vector3(5.2, 0.18, 0.18), slate)
@@ -148,18 +170,21 @@ func build() -> void:
 		bag.position = Vector3(d[0], 3.0 - 1.5 - 0.55, -4.6); add_child(bag); watch(bag)
 		bag.add_collision_exception_with(last)
 		pin(last, bag, Vector3(d[0], 1.5, -4.6))
+	await breathe()
 	# wobble dummy: heavy round bottom, always gets back up
 	var dum := RigidBody3D.new(); dum.mass = 14; dum.collision_layer = 1 | 8; dum.collision_mask = 1 | 4
 	part(dum, "ball", Vector3(0.32, 0, 0), mat(slate), Vector3(0, 0.32, 0)); part(dum, "can", Vector3(0.2, 0.75, 0), mat(mint), Vector3(0, 0.85, 0)); part(dum, "ball", Vector3(0.24, 0, 0), mat(mint), Vector3(0, 1.32, 0))
 	part(dum, "ball", Vector3(0.035, 0, 0), mat(INK), Vector3(-0.08, 1.38, 0.22), Basis(), false); part(dum, "ball", Vector3(0.035, 0, 0), mat(INK), Vector3(0.08, 1.38, 0.22), Basis(), false)
 	dum.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; dum.center_of_mass = Vector3(0, 0.12, 0); dum.angular_damp = 1.0; dum.inertia = Vector3(2.2, 0.8, 2.2)
 	dum.position = Vector3(6.7, 0, -3.2); add_child(dum); watch(dum)
+	await breathe()
 	# box wall
 	for y in 4:
 		for x in 4: loose("box", Vector3(9.3 + x * 0.52 + (y % 2) * 0.26, 0.21 + y * 0.405, -4.4), Vector3(0.5, 0.4, 0.4), 3, [mint, sun, coral, teal][(x + y) % 4])
 	# dominoes
 	for i in 14: loose("box", Vector3(3.2 + i * 0.42, 0.46, -0.6), Vector3(0.12, 0.9, 0.45), 3, Color.from_hsv(0.48 + i * 0.03, 0.5, 0.88))
 
+	await breathe()
 	# --- climbing and hanging
 	sign_at("CLIMB AND HANG", Vector3(-12, 3.6, -13.9))
 	fixed("box", Vector3(-15, 0.55, -11), Vector3(3, 1.1, 3), teal)
@@ -169,6 +194,7 @@ func build() -> void:
 	for z in [-8.1, -6.3]:
 		fixed("box", Vector3(-13.25, 2.15, z), Vector3(5.0, 0.1, 0.1), slate, Vector3.ZERO, 0.9, 0.0)
 		for x in [-15.7, -10.8]: fixed("box", Vector3(x, 1.05, z), Vector3(0.12, 2.2, 0.12), slate, Vector3.ZERO, 0.9, 0.0)
+	await breathe()
 	# rope over a drop
 	var arm := fixed("box", Vector3(0, 4.6, -13), Vector3(3.4, 0.2, 0.2), slate)
 	fixed("box", Vector3(-1.7, 2.3, -13), Vector3(0.2, 4.7, 0.2), slate); fixed("box", Vector3(1.7, 2.3, -13), Vector3(0.2, 4.7, 0.2), slate)
@@ -176,6 +202,7 @@ func build() -> void:
 	part(knot, "ball", Vector3(0.12, 0, 0), mat(coral), Vector3(0, -0.17, 0))
 	sign_at("SWING", Vector3(0, 5.1, -13))
 
+	await breathe()
 	# --- feet
 	sign_at("STAIRS AND SLOPES", Vector3(12, 3.6, -14.6))
 	# the steps are drawn as steps but feel like a slope, so his feet don't catch on every edge
@@ -191,18 +218,22 @@ func build() -> void:
 	fixed("box", Vector3(12, 0.6, -13.3), Vector3(8.6, 1.2, 2.2), white)
 	fixed("box", Vector3(12, 0.56, -9.95), Vector3(2.4, 0.2, 4.72), mint, Vector3(14.7, 0, 0))
 	fixed("box", Vector3(15, 0.54, -10.7), Vector3(2.4, 0.2, 3.3), coral, Vector3(21.5, 0, 0))
+	await breathe()
 	# bumpy ground
 	var rng := RandomNumberGenerator.new(); rng.seed = 4
 	for x in 7:
 		for z in 7: fixed("box", Vector3(14 + x * 0.62, rng.randf_range(-0.22, -0.12), -1 + z * 0.62), Vector3(0.6, 0.5, 0.6), Color(0.72, 0.80, 0.70), Vector3(rng.randf_range(-7, 7), 0, rng.randf_range(-7, 7)))
 	sign_at("BUMPS", Vector3(15.9, 1.6, -1.8))
+	await breathe()
 	# ice
 	fixed("box", Vector3(14.5, 0.01, 9), Vector3(8, 0.04, 6), Color(0.70, 0.90, 1.0), Vector3.ZERO, 0.03, 0.4)
 	sign_at("ICE", Vector3(14.5, 1.5, 5.6))
 	loose("box", Vector3(15.5, 0.33, 9), Vector3(0.6, 0.6, 0.6), 25, slate, 0.05)
 
+	await breathe()
 	# --- moving things
 	sign_at("MOVING STUFF", Vector3(-13, 2.2, 3.2))
+	await breathe()
 	# seesaw
 	var base := fixed("can", Vector3(-15, 0.22, 6), Vector3(0.22, 1.2, 0), slate, Vector3(90, 0, 0), 0.9, 0.0)
 	var plank := loose("box", Vector3(-15, 0.50, 6), Vector3(4.2, 0.1, 1.0), 14, sun, 0.9)
@@ -215,6 +246,7 @@ func build() -> void:
 	part(door, "ball", Vector3(0.05, 0, 0), mat(INK), Vector3(0.5, -0.1, 0.08)); part(door, "ball", Vector3(0.05, 0, 0), mat(INK), Vector3(0.5, -0.1, -0.08))
 	door.angular_damp = 0.8; door.add_collision_exception_with(post)
 	hj = HingeJoint3D.new(); add_child(hj); hj.position = Vector3(-10.49, 1.08, 5); hj.rotation_degrees = Vector3(90, 0, 0); hj.node_a = hj.get_path_to(post); hj.node_b = hj.get_path_to(door)
+	await breathe()
 	# cart
 	var cart := RigidBody3D.new(); cart.mass = 16; cart.collision_layer = 1 | 8; cart.collision_mask = 1 | 4; cart.physics_material_override = fric(0.9)
 	part(cart, "box", Vector3(1.1, 0.1, 1.7), mat(teal)); part(cart, "box", Vector3(1.1, 0.07, 0.07), mat(INK), Vector3(0, 0.75, 0.82))
@@ -226,6 +258,7 @@ func build() -> void:
 			part(wh, "can", Vector3(0.17, 0.08, 0), mat(INK), Vector3.ZERO, Basis(Vector3.BACK, PI / 2)); part(wh, "can", Vector3(0.08, 0.09, 0), mat(sun), Vector3.ZERO, Basis(Vector3.BACK, PI / 2), false)
 			wh.position = cart.position + Vector3(x, -0.11, z); add_child(wh); watch(wh); wh.add_collision_exception_with(cart)
 			hj = HingeJoint3D.new(); add_child(hj); hj.position = wh.position; hj.rotation_degrees = Vector3(0, 90, 0); hj.node_a = hj.get_path_to(cart); hj.node_b = hj.get_path_to(wh)
+	await breathe()
 	# tower to knock down
 	for y in 7: loose("box", Vector3(3.5, 0.2 + y * 0.405, 9), Vector3(0.7 - y * 0.05, 0.4, 0.7 - y * 0.05), 5.0 - y * 0.5, Color.from_hsv(0.02 + y * 0.03, 0.55, 0.95))
 	for i in 6: loose("ball", Vector3(6.5 + i * 0.6, 0.25, 8.5 + (i % 2) * 0.7), Vector3(0.22, 0, 0), 1.5, [mint, sun, coral, teal, lilac, white][i], 0.8, Vector3.ZERO, 0.6)

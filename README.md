@@ -144,6 +144,10 @@ Tests: `node --test flight/flight.test.mjs`.
 
 Tests: `node --import ./marrow-lane/test-paths.mjs --test marrow-lane/marrow-lane.test.mjs`.
 
+## Ragdoll Lab
+
+`/tools/ragdoll-lab` is the Godot game of `neo-ragdoll-lab/` in the browser. `ragdoll-lab/` is built, don't edit it: change `neo-ragdoll-lab/` (its README says how) and run `neo-ragdoll-lab/web/make.sh`.
+
 ## Online rooms
 
 People meet in the Flight Simulator and in Tower of the Caped Cat through a small server of its own, `rooms.neoragdoll.co.uk`; the code is in `rooms-server/`. It keeps the list of rooms and passes messages on, stores nothing, and knows nothing about flying, so another game can use it too.

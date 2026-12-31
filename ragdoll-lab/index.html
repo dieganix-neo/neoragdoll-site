@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2f6d22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ragdoll Lab · All Apps · NEO</title>
+<meta name="description" content="A physics game with a soft white guy made of real muscles. Dress him up, drop through a trapdoor, swing on webs in the playground or find the last door in the Sky Garden. Works on iPad.">
+<link rel="canonical" href="https://neoragdoll.co.uk/tools/ragdoll-lab">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="Ragdoll Lab · All Apps · NEO">
+<meta property="og:description" content="A physics game with a soft white guy made of real muscles. Dress him up and drop through the trapdoor.">
+<meta property="og:url" content="https://neoragdoll.co.uk/tools/ragdoll-lab">
+<meta property="og:image" content="https://neoragdoll.co.uk/ragdoll-lab/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script>if(window.name==='neo-os'&&window.top!==window)document.documentElement.classList.add('in-os')</script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#24541b;font:600 17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none}
+#wait{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#7db9dc 0,#c4dfe8 52%,#4c9a2f 52.2%,#235c17 100%);transition:opacity .6s}
+#wait.gone{opacity:0;pointer-events:none}
+#wait div{width:min(340px,70vw);text-align:center;background:#fff;color:#1a212b;border-radius:18px;padding:26px 28px;box-sizing:border-box}
+#wait h1{margin:0 0 4px;font-size:26px;font-weight:700}
+#wait p{margin:0 0 18px;opacity:.7}
+#bar{height:8px;border-radius:4px;background:#1a212b22;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#1a212b;border-radius:4px;transition:width .25s}
+#wait.bad #bar{display:none}#wait.bad p{margin:0;opacity:1}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Ragdoll Lab, the game"></canvas>
+<div id="wait"><div><h1>Ragdoll Lab</h1><p id="say" role="status">Loading</p><div id="bar"><i></i></div></div></div>
+<script src="/ragdoll-lab/index.js?v=000f382469"></script>
+<script>
+(() => {
+  const V = '000f382469', wait = document.getElementById('wait'), say = document.getElementById('say'), fill = document.querySelector('#bar i'), canvas = document.getElementById('canvas');
+  const fail = t => { wait.classList.remove('gone'); wait.classList.add('bad'); say.textContent = t; };
+  // the engine is bigger than the host allows for one file, so it is stored packed and opened here
+  const real = window.fetch.bind(window);
+  window.fetch = async (u, o) => {
+    const s = String(u && u.url || u);
+    if (/index\.wasm/.test(s)) {
+      const r = await real('/ragdoll-lab/index.wasm.gz?v=824fd47a62');
+      if (!r.ok) return r;
+      return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': 'application/wasm', 'content-length': '32012415' } });
+    }
+    if (/index\.pck/.test(s)) return real('/ragdoll-lab/index.pck?v=' + V);
+    return real(u, o);
+  };
+  if (typeof DecompressionStream === 'undefined') return fail('This browser is too old for the game. Please update it.');
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) return fail('This browser can\'t run the game: ' + missing.map(x => x.split('\n')[0]).join(', '));
+
+  const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: '/ragdoll-lab/index', fileSizes: { '/ragdoll-lab/index.pck': 6335000, '/ragdoll-lab/index.wasm': 32012415 }, focusCanvas: true, gdextensionLibs: [], canvas, serviceWorker: '', ensureCrossOriginIsolationHeaders: false });
+  engine.startGame({ onProgress: (now, all) => { if (all > 0) { const k = Math.min(1, now / all); fill.style.width = (k * 100).toFixed(1) + '%'; if (k > .995) say.textContent = 'Growing the grass'; } } })
+    .then(() => { wait.classList.add('gone'); setTimeout(() => wait.remove(), 700); canvas.focus(); })
+    .catch(e => fail('It did not start. Reload the page to try again. (' + (e && e.message || e) + ')'));
+  addEventListener('contextmenu', e => e.preventDefault());
+  for (const n of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(n, e => e.preventDefault(), { passive: false });
+  addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  addEventListener('pointerdown', () => canvas.focus());
+})();
+</script>
+</body>
+</html>

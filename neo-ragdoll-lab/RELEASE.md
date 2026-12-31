@@ -1,4 +1,4 @@
-An active ragdoll sandbox: punch, grab, climb, shoot, and knock people out with real physics.
+An active ragdoll game: dress him up, drop through the trapdoor, then swing and fight in the playground or find the last door in the Sky Garden. Also in the browser: https://neoragdoll.co.uk/tools/ragdoll-lab
 
 - **Windows:** unzip and open `NEO Ragdoll Lab.exe`. If Windows warns you, click More info, then Run anyway.
 - **Mac (Apple chips and Intel):** unzip and open `NEO Ragdoll Lab`. The first time, macOS blocks it: open System Settings, Privacy & Security, scroll down and click Open Anyway.

@@ -105,6 +105,7 @@ func step(dt: float) -> void:
 	elif free: body.sleeping = false; body.apply_force(-f, tip - body.global_position)
 
 func stick(r: Dictionary) -> void:
+	if r.collider.has_meta("who"): (r.collider.get_meta("who") as RagCat).sleep(false)
 	stuck = true; t = 0.0; tip = r.position; body = r.collider
 	local = body.global_transform.affine_inverse() * tip
 	rest = maxf(SHORT, who.palm(hand).distance_to(tip) * 0.96)

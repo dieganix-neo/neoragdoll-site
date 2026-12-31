@@ -24,6 +24,7 @@
     xray: `ssssssssssss skkkkskkkkks skcckskkkkks skcckskkyyks ssssssskyyks skkkkksskkks skkkkkskkkks skgkkkskrrks skggkksrrrks skggkkskrkks skkkkkskkkks ssssssssssss`,
     world: `............ .....gg..... ...gggggg... .ggggggdggg. gggdgggggggg nngggggggsss nnnngggsssss nnnnnnssssss nnknnnssskss .nnnnnsssss. ...nnnsss... .....ns.....`,
     marrow: `...kkkkkk... ..kkkkkkkk.. ...yyyyyy... ..kkkkkkkk.. ..kkrrrrkk.. ..krrwwrrk.. ..krrwwrrk.. ..kkrrrrkk.. ..kkkkkkkk.. ....ssss.... ..bbbyybbb.. .bbbbyybbbb.`,
+    ragdoll: `....wwww.... ...wwwwww... ...wwwwww... ....wwww.... ..wwwwwwww.. .ww.wwww.ww. .ww.wwww.ww. .w..wwww..w. ....wwww.... ....w..w.... gggww..wwggg dddddddddddd`,
     flight: `............ .....ww..... .....ww..... ....bbww.... ....wwww.... ..rwwwwwwr.. rrwwwwwwwwrr rwwwwwwwwwwr .....ww..... .....ww..... ....rwwr.... ...rr..rr...`,
     type: `............ ............ ssssssssssss skykskskskss ssssssssssss sskskskyksks ssssssssssss skskskskskss ssssssssssss sskyyyyyykss ssssssssssss ............`,
     notes: `............ ..yyyyyyyy.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnnnny.. ..yyyyyyyy.. ..ynnnyyyy.. ..yyyyyooo.. ..yyyyyoo... ..yyyyyo.... ............`,
@@ -222,6 +223,16 @@
       for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const d = 1 + i * i * .28, x = mid + s * (14 + i * 11 + d), H = 14 + i * 7; box(c, s > 0 ? x : x - 9, floor - H, 9, H, off ? '#0e1110' : i % 2 ? '#39402f' : '#454c39'); box(c, s > 0 ? x : x - 9, floor - H * .55, 9, Math.max(2, H * .12), off ? '#180a0b' : '#6e1a1e'); }
       box(c, 0, floor, w, h - floor, off ? '#0b0d0c' : '#1d211d'); for (let i = 0; i < 12; i++) box(c, mid + 8 + i * 9, floor + i * 3, 10, 2, off ? '#2a230a' : '#b08a1e');
       if (!off) { const z = [1, 1.7, 3][near], H = Math.round(26 * z), x = mid - Math.round(4 * z), y = floor + Math.round(6 * z) - H, u = Math.max(1, Math.round(z)); c.globalAlpha = .16; box(c, x - 14 * z, y - 8 * z, 36 * z, 26 * z, glow); box(c, x - 7 * z, y - 4 * z, 22 * z, 16 * z, glow); c.globalAlpha = 1; box(c, x, y, 8 * z, 7 * z, '#14161a'); box(c, x - z, y - 2 * z, 10 * z, 2 * z, '#1c2030'); box(c, x + 2 * z, y + 1.5 * z, 4 * z, 4 * z, lamp); box(c, x + 3 * z, y + 2 * z, 2 * u, 2 * u, '#ffffff'); box(c, x - z, y + 8 * z, 10 * z, 15 * z, '#1c2030'); box(c, x - 3 * z, y + 9 * z, 2 * z, 13 * z, '#161a28'); box(c, x + 9 * z, y + 9 * z, 2 * z, 13 * z, '#161a28'); box(c, x + 3.5 * z, y + 10 * z, u, u, '#c8a048'); box(c, x + 3.5 * z, y + 14 * z, u, u, '#c8a048'); }
+    },
+    ragdoll(c, t, w, h) {
+      // The white guy by his oak. Now and then the meadow opens and he is gone, and a new one drops in from above.
+      const g = Math.round(h * .74), p = t % 9, open = p > 5 && p < 7.4, x = Math.round(w * .56), man = (y, up) => { box(c, x - 6, y - 38, 12, 12, '#f4f6ff'); box(c, x - 8, y - 26, 16, 16, '#f4f6ff'); box(c, x - 8, y - 10, 6, 10, '#dfe4f2'); box(c, x + 2, y - 10, 6, 10, '#dfe4f2'); for (const s of [-1, 1]) box(c, s > 0 ? x + 8 : x - 12, up ? y - 38 : y - 26, 4, 14, '#dfe4f2'); };
+      box(c, 0, 0, w, h, '#8cc4ea'); for (let i = 0; i < 3; i++) { const q = Math.round((w + 60) - (t * (5 + i * 2) + i * 83) % (w + 100)); box(c, q, 8 + i * 10, 28, 6, '#f4f6ff'); box(c, q + 6, 4 + i * 10, 14, 4, '#f4f6ff'); }
+      for (let i = 0; i < w / 2; i++) { const H = Math.round(14 + 8 * Math.sin(i * .07) + 4 * Math.sin(i * .16 + 1)); box(c, i * 2, g - H, 2, H, '#4f9a45'); }
+      box(c, 0, g, w, h - g, '#357a34'); for (let i = 0; i < w / 6; i++) box(c, i * 6 + (Math.sin(t * 1.6 + i * .4) > .3 ? 2 : 0), g - 4, 2, 4, '#4fae4a');
+      box(c, x + 14, 0, 16, g + 2, '#6b4429'); box(c, x + 18, 0, 2, g, '#54331d'); box(c, x + 25, 10, 2, g - 10, '#54331d'); box(c, x - 14, 0, 74, 14, '#2f7d43'); box(c, x - 6, 14, 20, 4, '#2f7d43'); box(c, x + 34, 14, 22, 5, '#4fae4a'); box(c, x - 4, 2, 20, 4, '#4fae4a');
+      if (open) { box(c, x - 18, g, 32, h - g, '#2a1a10'); box(c, x - 18, g, 3, 14, '#4fae4a'); box(c, x + 11, g, 3, 14, '#4fae4a'); const f = (p - 5) * (p - 5) * 160; if (f < h) { c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); man(g + f, true); c.restore(); } }
+      else if (p >= 7.4) man(Math.min(g, g - 60 + (p - 7.4) * (p - 7.4) * 260), p < 7.95); else man(g, false);
     },
     flight(c, t, w, h) {
       // A small plane over the islands: sea, a snowy volcano, clouds, and a ring now and then.
@@ -633,6 +644,7 @@
     'marrow-open': { art: 'marrow', note: 'A PS1 horror game', live() {
       const s = read('neo-marrow'); if (s?.ends?.length) return { text: `${s.ends.length} of 2 endings found` }; if (s?.save) return { text: 'Your game is saved' };
     } },
+    'ragdoll-open': { art: 'ragdoll', note: 'Mind the trapdoor' },
     'flight-open': { art: 'flight', note: 'Ragdoll Islands', live() {
       const s = read('neo-flight');
       if (s?.bestAt && Date.now() - s.bestAt < DAY) return { text: 'New best flight', glow: 'gold' };

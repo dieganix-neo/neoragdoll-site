@@ -1,0 +1,309 @@
+# The game around the levels: meadow, menu, wardrobe, options, and the fall into a level.
+# With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
+extends Node3D
+
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"]]
+const CAP := 17.0             # metres a second he falls at most
+var field: Field
+var cat: RagCat
+var lean := Lean.new()
+var look := {}
+var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "fine": 1}
+var touchy := false
+var sounds: LabSounds
+var cam := Camera3D.new()
+var main: Node3D
+var ui: Control
+var pages := {}
+var page := ""
+var mode := "menu"            # menu, fall, play
+var fall_t := 0.0
+var level := ""
+var eye := Transform3D()
+var goal_eye := Transform3D()
+var goal_fov := 38.0
+var spin := 0.0               # wardrobe: he turns with your finger
+var spin_to := 0.0
+var hatch: Node3D
+var shade: ColorRect
+var tester: Node
+var seen_level := false
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty() and args[0] != "app":
+		var m: Node3D = load("res://main.gd").new(); m.name = "Main"; add_child(m); return
+	touchy = DisplayServer.is_touchscreen_available() and (OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")) or "touch" in args
+	recall()
+	if OS.has_feature("web"): Engine.max_physics_steps_per_frame = 8
+	sounds = LabSounds.new(); add_child(sounds)
+	add_child(cam); cam.near = 0.05; cam.far = 600.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	lean.name = "Lean"; add_child(lean)
+	look = Outfit.load_saved(); build_ui(); to_menu()
+	quality(); get_window().size_changed.connect(quality)
+	if args.size() > 1: tester = load("res://dev/apptest.gd").new(); tester.app = self; add_child(tester)
+
+# ---------------------------------------------------------------- what it remembers
+func recall() -> void:
+	var f := FileAccess.open("user://game.json", FileAccess.READ); var o: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	if o is Dictionary: opt.merge(o, true)
+	else: opt.fine = 0 if OS.has_feature("web") else 1
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, opt.sound)))
+func keep() -> void:
+	var f := FileAccess.open("user://game.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(opt))
+
+# how many dots are drawn. A tablet or Retina screen has far more than the game needs.
+func quality() -> void:
+	var h := maxf(1.0, get_window().size.y); var lines := 1440.0 if opt.fine else 900.0
+	get_viewport().scaling_3d_scale = clampf(lines / h, 0.4, 1.0)
+	get_viewport().msaa_3d = Viewport.MSAA_4X if opt.fine else Viewport.MSAA_2X
+	RenderingServer.directional_shadow_atlas_set_size(4096 if opt.fine else 2048, true)
+
+# ---------------------------------------------------------------- the meadow
+func to_menu() -> void:
+	mode = "menu"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Engine.time_scale = 1.0
+	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8)
+	if main: main.queue_free(); main = null
+	if field: field.queue_free()
+	field = Field.new(); field.few = not opt.fine; add_child(field)
+	new_cat(); lean.base = Vector3.ZERO; goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0
+	show_page("home")
+
+func new_cat() -> void:
+	if cat: cat.queue_free()
+	cat = RagCat.new(); cat.model = look.who; add_child(cat); cat.setup(Vector3.ZERO, 0.0); cat.set_puppet(true); lean.cat = cat; cat.thud.connect(sounds.play)
+	Outfit.wear(cat, look); cat.hold_pose(lean.place_at(), lean.pose())
+	for n in cat.order: cat.bones[n].reset_physics_interpolation()
+
+func dress(change: Dictionary) -> void:
+	var who: String = look.who; look.merge(change, true); Outfit.save(look)
+	if look.who != who: new_cat()
+	else: Outfit.wear(cat, look)
+	fill_wardrobe()
+
+func place_eye(p: String) -> Transform3D:
+	var tall := float(get_viewport().get_visible_rect().size.y) / maxf(1.0, get_viewport().get_visible_rect().size.x)
+	var back := 1.0 + maxf(0.0, tall - 0.5625) * 0.9
+	var e := [Vector3(3.0, 1.05, 4.0), Vector3(-0.95, 1.38, -1.35)]
+	if p == "wear": e = [Vector3(0.75, 1.02, 2.05), Vector3(0.62, 0.80, -1.45)]
+	if p == "levels": e = [Vector3(3.6, 1.7, 5.2), Vector3(-0.4, 1.0, -1.35)]
+	return Transform3D(Basis(), e[1] + (e[0] - e[1]) * back).looking_at(e[1])
+
+# ---------------------------------------------------------------- pages
+func build_ui() -> void:
+	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
+	ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(ui)
+	shade = ColorRect.new(); shade.color = Color(0, 0, 0, 0); shade.set_anchors_preset(Control.PRESET_FULL_RECT); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(shade)
+	# --- home: three plain buttons, left middle
+	var home := new_page("home"); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); home.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 110); v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	for b in [["Play", "levels"], ["Customise", "wear"], ["Options", "options"]]: var q := Look.plain(b[0], show_page.bind(b[1]), 34, 330); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(q)
+	# --- levels: a row of pictures that slides sideways
+	var lv := new_page("levels"); back_button(lv)
+	var row := LevelRow.new(); row.name = "Row"; lv.add_child(row); row.set_anchors_preset(Control.PRESET_CENTER_LEFT); row.anchor_right = 1.0; row.offset_left = 0; row.offset_right = 0; row.offset_top = -270; row.offset_bottom = 270
+	for l in LEVELS: row.add_card(l[0], l[1], l[2], best_text(l[0]))
+	row.picked.connect(drop_into)
+	# --- wardrobe
+	var w := new_page("wear"); back_button(w)
+	# --- options
+	var o := new_page("options"); back_button(o); var p := panel(o, 620); p.add_child(Look.text("Options", 40, Look.INK, 700))
+	bar(p, "Sound", 0.0, 1.0, "sound", func(x): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, x))))
+	bar(p, "Look speed", 0.2, 3.0, "look", func(_x): pass); bar(p, "Touch button size", 0.7, 1.4, "buttons", func(_x): pass)
+	choice(p, "Graphics", ["Fast", "Best"], opt.fine, func(i): opt.fine = i; keep(); quality())
+	if not OS.has_feature("web"): choice(p, "Window", ["Window", "Full screen"], 1 if get_window().mode == Window.MODE_FULLSCREEN else 0, func(i): get_window().mode = Window.MODE_FULLSCREEN if i else Window.MODE_WINDOWED); p.add_child(Look.plain("Quit the game", func(): get_tree().quit(), 24))
+	# --- the end of a level
+	var e := new_page("end"); var c := panel(e, 560); c.alignment = BoxContainer.ALIGNMENT_CENTER
+	var big := Look.text("", 46, Look.INK, 700); big.name = "Big"; big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(big); var sm := Look.text("", 26, Color(Look.INK, 0.7)); sm.name = "Small"; sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(sm)
+	c.add_child(Look.plain("Play again", again, 28, 0, true)); c.add_child(Look.plain("Main menu", back_to_menu, 28))
+
+func new_page(n: String) -> Control:
+	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_PASS; c.visible = false; ui.add_child(c); pages[n] = c; return c
+func back_button(to: Control) -> void:
+	var b := Look.plain("Back", func(): show_page("home"), 26); b.position = Vector2(48, 44); to.add_child(b)
+func panel(to: Control, wide: float) -> VBoxContainer:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Look.box(Color(1, 1, 1, 0.94), 22, 44, 38)); p.set_anchors_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; p.custom_minimum_size.x = wide; to.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 20); p.add_child(v); return v
+func bar(to: Control, t: String, lo: float, hi: float, key: String, f: Callable) -> void:
+	var r := HBoxContainer.new(); to.add_child(r); var l := Look.text(t, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var n := Look.text("%d%%" % roundi(opt[key] * 100), 24, Color(Look.INK, 0.6)); r.add_child(n)
+	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.05; s.value = opt[key]; s.custom_minimum_size.y = 40; s.focus_mode = Control.FOCUS_NONE; to.add_child(s)
+	var line := Look.box(Color(Look.INK, 0.16), 6, 0, 5); var full := Look.box(Look.INK, 6, 0, 5); s.add_theme_stylebox_override("slider", line); s.add_theme_stylebox_override("grabber_area", full); s.add_theme_stylebox_override("grabber_area_highlight", full)
+	var knob := dot(36, Look.INK); s.add_theme_icon_override("grabber", knob); s.add_theme_icon_override("grabber_highlight", knob)
+	s.value_changed.connect(func(x): opt[key] = x; n.text = "%d%%" % roundi(x * 100); f.call(x); keep())
+static func dot(px: int, c: Color) -> ImageTexture:
+	var im := Image.create(px, px, false, Image.FORMAT_RGBA8)
+	for y in px: for x in px: im.set_pixel(x, y, Color(c, clampf(px / 2.0 - Vector2(x - px / 2.0 + 0.5, y - px / 2.0 + 0.5).length(), 0, 1)))
+	return ImageTexture.create_from_image(im)
+func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> void:
+	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); to.add_child(r); var l := Look.text(t, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var all := []
+	for i in names.size():
+		var b := Look.plain(names[i], func(): pass, 22, 0, i == at); r.add_child(b); all.append(b)
+		b.pressed.connect(func():
+			for k in all.size(): Look.paint(all[k], k == i)
+			f.call(i))
+
+func show_page(n: String) -> void:
+	page = n
+	for k in pages: pages[k].visible = k == n
+	if n in ["home", "wear", "levels", "options"]: goal_eye = place_eye("home" if n == "options" else n)
+	if n == "wear": spin_to = 0.0; fill_wardrobe()
+	else: spin_to = 0.0
+	if n == "levels": for l in LEVELS: pages.levels.get_node("Row").best(l[0], best_text(l[0]))
+
+func best_text(id: String) -> String:
+	return "Best time " + clock(opt.best[id]) if opt.best.has(id) else ""
+static func clock(s: float) -> String: return "%d:%04.1f" % [int(s) / 60, fmod(s, 60.0)]
+
+# ---------------------------------------------------------------- wardrobe
+var tab := "Presets"
+func fill_wardrobe() -> void:
+	if page != "wear": return
+	var w: Control = pages.wear; var old := w.get_node_or_null("Box"); var kept := 0
+	if old:
+		if old.has_meta("tab") and old.get_meta("tab") == tab: kept = old.get_meta("scroll").scroll_vertical
+		old.name = "Old"; old.queue_free()
+	var p := PanelContainer.new(); p.name = "Box"; p.add_theme_stylebox_override("panel", Look.box(Color(1, 1, 1, 0.94), 22, 30, 28)); w.add_child(p)
+	p.anchor_left = 1.0; p.anchor_right = 1.0; p.anchor_top = 0.0; p.anchor_bottom = 1.0; p.offset_left = -700; p.offset_right = -44; p.offset_top = 44; p.offset_bottom = -44
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); p.add_child(v)
+	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 6); v.add_child(tabs)
+	for t in ["Presets", "Colour"] + Outfit.SLOTS:
+		var b := Look.plain(t, func(): tab = t; fill_wardrobe(), 21, 0, t == tab); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(b)
+		for s in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = b.get_theme_stylebox(s); x.content_margin_left = 8; x.content_margin_right = 8; x.content_margin_top = 13; x.content_margin_bottom = 13; if t != tab and s == "normal": x.bg_color = Color(Look.INK, 0.06)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); p.set_meta("tab", tab); p.set_meta("scroll", sc)
+	var g := GridContainer.new(); g.columns = 3; g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12)
+	if tab == "Presets":
+		sc.add_child(g)
+		for x in Outfit.PRESETS: tile(g, x[0], "preset_" + x[0], same(Outfit.full(x[1])), dress.bind(Outfit.full(x[1])))
+	elif tab == "Colour":
+		var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 16); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(c)
+		c.add_child(Look.text("Who", 24)); var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); c.add_child(r)
+		for x in [["White guy", "doll"], ["Neo", "neo"]]: var b := Look.plain(x[0], dress.bind({"who": x[1]}), 24, 0, look.who == x[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b); if look.who != x[1]: b.get_theme_stylebox("normal").bg_color = Color(Look.INK, 0.06)
+		if look.who == "doll": c.add_child(Look.text("Body", 24)); dots(c, "colour")
+		c.add_child(Look.text("Clothes", 24)); dots(c, "accent")
+	else:
+		sc.add_child(g)
+		for x in Outfit.PIECES[tab]: tile(g, x, tab + "_" + x, look[tab] == x, dress.bind({tab: x}))
+		if tab == "Face" and look.who == "neo": v.add_child(Look.text("Neo keeps his own shades on.", 21, Color(Look.INK, 0.6)))
+	if kept > 0: await get_tree().process_frame; if is_instance_valid(sc): sc.scroll_vertical = kept
+
+func same(o: Dictionary) -> bool:
+	for k in Outfit.PLAIN: if str(o[k]) != str(look[k]) and not (k == "accent" and o.hash() == Outfit.full({}).hash()): return false
+	return true
+
+func tile(g: Control, t: String, pic: String, sel: bool, f: Callable) -> void:
+	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(0, 214); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.pressed.connect(f); b.mouse_filter = Control.MOUSE_FILTER_PASS; g.add_child(b)
+	for s in ["normal", "hover", "pressed"]:
+		var x := Look.box(Color(Look.INK, 0.05 if s == "normal" else 0.11), 16)
+		if sel: x.set_border_width_all(4); x.border_color = Look.INK
+		b.add_theme_stylebox_override(s, x)
+	var path := "res://art/wear/%s.png" % pic.replace(" ", "_")
+	if ResourceLoader.exists(path): var i := TextureRect.new(); i.texture = load(path); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.set_anchors_preset(Control.PRESET_FULL_RECT); i.offset_bottom = -42; i.offset_top = 6; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(i)
+	var l := Look.text(t, 21); l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -42; l.offset_bottom = -10; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l)
+
+func dots(to: Control, key: String) -> void:
+	var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 22); g.add_theme_constant_override("v_separation", 16); to.add_child(g)
+	for i in Outfit.COLOURS.size():
+		var b := Button.new(); b.custom_minimum_size = Vector2(88, 88); b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(dress.bind({key: i})); g.add_child(b)
+		for s in ["normal", "hover", "pressed"]: var x := Look.box(Outfit.COLOURS[i], 44); x.set_border_width_all(6 if int(look[key]) == i else 2); x.border_color = Look.INK if int(look[key]) == i else Color(Look.INK, 0.18); b.add_theme_stylebox_override(s, x)
+
+# whichever he uses last decides: fingers bring up the touch buttons, a key or a mouse puts them away
+func _input(ev: InputEvent) -> void:
+	var was := touchy
+	if ev is InputEventScreenTouch: touchy = true
+	elif ev is InputEventKey or ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION: touchy = false
+	if was != touchy and main and main.hud: main.hud.keys_help(not touchy)
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if mode != "menu": return
+	if ev is InputEventMouseMotion:
+		var s := get_viewport().get_visible_rect().size; lean.look = Vector2((ev.position.x / s.x - 0.62) * 2.0, (0.45 - ev.position.y / s.y) * 2.0).limit_length(1.0)
+		if page == "wear" and ev.button_mask & MOUSE_BUTTON_MASK_LEFT: spin_to += ev.relative.x * 0.008
+	elif ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_ESCAPE and page != "home": show_page("home")
+
+# ---------------------------------------------------------------- the fall
+func again() -> void:
+	# from the end of a level: straight to the start of the same one
+	show_page(""); main.reset(); main.live = true; if not touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func back_to_menu() -> void: to_menu()
+
+func won(seconds: float) -> void:
+	var first: bool = not opt.best.has(level); var better: bool = first or seconds < opt.best[level]
+	if better: opt.best[level] = seconds; keep()
+	main.live = false; main.calm(); cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; show_page("end")
+	var c: Control = pages.end.get_child(0).get_child(0); c.get_node("Big").text = "You made it"; c.get_node("Small").text = "Time " + clock(seconds) + ("" if first else "  New best" if better else "  Best " + clock(opt.best[level]))
+
+func drop_into(id: String) -> void:
+	if mode != "menu": return
+	mode = "fall"; level = id; fall_t = 0.0; show_page(""); spin_to = 0.0
+	# the level goes at the origin; the meadow moves so that its shaft ends right above the landing place
+	main = load("res://main.gd").new(); main.app = self; main.level = id; add_child(main)
+	field.reveal(); cam.global_transform = eye
+	var up := Vector3.ZERO
+	var spot := Vector3(0, 13.0, 3) if id == "oak" else Vector3(0, 15.0, 3)
+	up = spot + Vector3.UP * Field.DEEP
+	field.position = up; lean.base = up; cat.hold_pose(lean.place_at(), lean.pose())
+	for n in cat.order: cat.bones[n].reset_physics_interpolation()
+	cat.motor.reset_physics_interpolation()
+	eye.origin += up; goal_eye = eye; cam.global_transform = eye
+	main.set_up()
+
+func bump(on: bool) -> void:
+	for n in cat.order: cat.bones[n].linear_velocity += Vector3(0, 0, 0.9) if on else Vector3.ZERO
+
+var let_go := false
+var out := false
+var down_t := 0.0
+func _physics_process(dt: float) -> void:
+	if mode != "fall": return
+	fall_t += dt; var up := field.position if is_instance_valid(field) and field else Vector3.ZERO
+	var mid := Vector3(0, 0, 3)
+	if fall_t < 0.55: let_go = false; out = false; down_t = 0.0; return
+	if not let_go:
+		let_go = true; cat.set_puppet(false); cat.tumble(); bump(true); cat.com = cat.motor.global_position; sounds.play(cat.com, 1.0, "swing"); sounds.play(cat.com, 0.8, "grab"); return
+	if not out:
+		field.swing(minf(1.0, pow((fall_t - 0.55) / 0.34, 1.6)))
+		for b in cat.bones.values() + [cat.motor]:
+			# air under him, and a nudge back to the middle of the shaft
+			b.linear_velocity.y = maxf(b.linear_velocity.y, -CAP); var off: Vector3 = b.global_position - mid; off.y = 0; b.apply_central_force(-off * b.mass * 5.0 - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 0.8)
+		cat.bones.Chest.apply_torque(Vector3(1.0, 0.25, 0.3) * (14.0 if cat.bones.Chest.angular_velocity.length() < 2.6 else 0.0))
+		# the level isn't there yet: the shaft just goes on
+		if not main.ready_ and cat.com.y - (up.y - Field.DEEP) < 16.0: lift(Field.PERIOD)
+		elif cat.com.y < up.y - Field.DEEP - 0.6: leave()
+	elif cat.com.y < 2.2 and cat.vel.length() < 2.5 or down_t > 0.0:
+		down_t += dt
+		if cat.tumbling and down_t > 0.25: cat.tumbling = false; cat.down_for = 0.2; cat.shock = 0.0
+		if cat.state == RagCat.STAND and down_t > 0.5 or down_t > 4.0: land()
+
+func lift(by: float) -> void:
+	for b in cat.bones.values() + [cat.motor]: b.global_position += Vector3.UP * by; b.reset_physics_interpolation()
+	eye.origin.y += by; cam.global_position.y += by
+	for w in cat.worn: if w is Cape: w.shift(by)
+
+# out of the shaft into the level: the meadow is gone, only a hole in the sky is left, and it closes
+func leave() -> void:
+	eye.origin.y = minf(eye.origin.y, field.position.y - Field.DEEP - 0.4)
+	out = true; var at := field.position + Vector3.DOWN * Field.DEEP; field.queue_free(); field = null; main.light(); quality()
+	hatch = Node3D.new(); add_child(hatch); hatch.position = at; var h := Field.HALF
+	for s in 4: Shapes.put(hatch, Shapes.box(h * 2 + 0.6, 0.5, 0.3), Shapes.flat(Field.SOIL), Basis(Vector3.UP, s * PI / 2) * Vector3(0, 0.25, h + 0.15), Vector3(0, s * 90, 0))
+	Shapes.put(hatch, Shapes.box(h * 2 + 0.7, 0.10, h * 2 + 0.7), Shapes.flat(Color(0.33, 0.55, 0.22)), Vector3(0, 0.55, 0)); Shapes.put(hatch, Shapes.box(h * 2, 0.02, h * 2, 0.0), Shapes.flat(Color(0.05, 0.035, 0.03)), Vector3(0, 0.46, 0))
+	var t := hatch.create_tween(); t.tween_interval(1.4); t.tween_property(hatch, "scale", Vector3.ONE * 0.001, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK); t.tween_callback(hatch.queue_free)
+
+func land() -> void:
+	mode = "play"; cat.tumbling = false; cat.facing = PI if absf(wrapf(cat.facing - PI, -PI, PI)) < 9.0 else cat.facing; main.take_over(cam.global_transform)
+
+func _process(dt: float) -> void:
+	if mode == "play" or cam == null or field == null and mode == "menu" or cat == null: return
+	if mode == "menu":
+		eye = eye.interpolate_with(goal_eye, 1 - exp(-dt * 3.2)); cam.global_transform = eye; cam.fov = lerpf(cam.fov, goal_fov, 1 - exp(-dt * 4)); spin = lerpf(spin, spin_to, 1 - exp(-dt * 8)); lean.spin = spin
+		return
+	# falling: from the meadow to right above him, looking down past him
+	var c: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin
+	var k := 1 - exp(-dt * (2.0 + 6.0 * clampf(fall_t - 0.7, 0.0, 1.0)))
+	if fall_t < 0.75: eye = eye.interpolate_with(eye.looking_at(c), 1 - exp(-dt * 5)); cam.global_transform = eye; return
+	var want: Transform3D
+	if not out: want = Transform3D(Basis(), Vector3(0.55, c.y + 3.0, 3.0 + 0.95)); want = want.looking_at(c + Vector3(0, -1.2, 0), Vector3.FORWARD)
+	else: want = Transform3D(Basis(), Vector3(0.0, maxf(c.y + 1.2, 1.7), 3.0 + 4.6)); want = want.looking_at(c + Vector3.UP * 0.2)
+	if fall_t < 1.6 or out: eye = eye.interpolate_with(want, k if not out else 1 - exp(-dt * 4.5))
+	else: eye = want if eye.origin.distance_to(want.origin) < 0.5 else eye.interpolate_with(want, 1 - exp(-dt * 16))
+	cam.global_transform = eye; cam.fov = lerpf(cam.fov, 78.0 if not out else 65.0, 1 - exp(-dt * 3))
