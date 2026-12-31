@@ -48,6 +48,13 @@ func wall(at: Vector3, size: Vector3, green := true) -> void:
 func turf(at: Vector3, x: float, z: float, thick: float) -> void:
 	for i in int(x * z * thick): tufts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.15)), at + Vector3(rng.randf_range(-x, x) / 2, 0, rng.randf_range(-z, z) / 2)))
 var rng := RandomNumberGenerator.new()
+# all of the grass, in strips across the level, so that the far ones need not be drawn
+func grow() -> void:
+	var by := {}
+	for t: Transform3D in tufts: var k := floori(t.origin.z / 18.0); if not by.has(k): by[k] = []
+	for t: Transform3D in tufts: by[floori(t.origin.z / 18.0)].append(t)
+	var blade := Field.tuft(6, 0.155, 0.075, 0.0085, 1)
+	for k in by: var mi := kit.many(self, blade, kit.blade_mat(), by[k], false); mi.set_meta("z", k * 18.0 + 9.0)
 
 # a slab of the garden, hanging in the sky: stone on top, rock under it
 func island(z1: float, z2: float, y: float, half: float) -> void:
@@ -70,14 +77,30 @@ func gate(z: float, y: float, half: float, high := 4.6) -> Gadgets.Door:
 	for q: float in [-0.75, 0.75]: Shapes.put(d, Shapes.box(1.8, 0.16, 0.20, 0.02), Shapes.flat(Color(0.28, 0.31, 0.38), 0.5), Vector3(0, q, 0))
 	return d
 
-func plate(at: Vector3) -> Gadgets.Plate:
-	var p := Gadgets.Plate.new(); p.room = self; p.position = at; add_child(p); plates.append(p); return p
+func plate(at: Vector3, wide := 1.16, exact := 0.0) -> Gadgets.Plate:
+	var p := Gadgets.Plate.new(); p.room = self; p.position = at; p.wide = wide; p.exact = exact; add_child(p); plates.append(p); return p
 
-func block(at: Vector3) -> RigidBody3D:
-	var b := loose("box", at + Vector3.UP * 0.36, Vector3.ONE * 0.72, 18, Color(0.93, 0.70, 0.34), 0.5)
-	var m := Shapes.flat(Color(0.62, 0.42, 0.20), 0.8)
+func button(at: Vector3, c := Color(0.95, 0.30, 0.26), secs := 0.0) -> Gadgets.Press:
+	var p := Gadgets.Press.new(); p.room = self; p.own = c; p.secs = secs; p.careful = secs > 0.0; p.position = at; add_child(p); buttons.append(p); return p
+var buttons: Array[Gadgets.Press] = []
+
+# a block with its weight on it
+func weight(at: Vector3, kg: int, c: Color) -> RigidBody3D:
+	var s := 0.44 + kg * 0.009; var b := loose("box", at + Vector3.UP * s / 2, Vector3.ONE * s, kg, c, 0.5)
+	for i in 4: tag(b, "%d" % kg, Basis(Vector3.UP, PI / 2 * i) * Vector3(0, 0, s / 2 + 0.004), Vector3(0, 90 * i, 0), 0.0036)
+	tag(b, "%d" % kg, Vector3(0, s / 2 + 0.004, 0), Vector3(-90, 0, 0), 0.0036); return b
+
+# a room: floor, two side walls, and a gate at the far end
+func hall(z1: float, z2: float, y: float, half := 5.0, high := 4.6, green := true) -> Gadgets.Door:
+	island(z1, z2, y, half + 0.6); var mid := (z1 + z2) / 2
+	for s: float in [-1.0, 1.0]: wall(Vector3(s * (half + 0.3), y + high / 2, mid), Vector3(0.6, high, absf(z1 - z2)), green)
+	return gate(z2 + 0.3, y, half, high)
+
+func block(at: Vector3, w := 0.72) -> RigidBody3D:
+	var b := loose("box", at + Vector3.UP * w / 2, Vector3.ONE * w, 18, Color(0.93, 0.70, 0.34), 0.5)
+	var m := Shapes.flat(Color(0.62, 0.42, 0.20), 0.8); var off := w / 2 - 0.03
 	for i in 12:
-		var ax := i / 4; var s := Vector3(0.09, 0.09, 0.09); s[ax] = 0.745; var o := Vector3.ZERO; o[(ax + 1) % 3] = 0.33 * (1 if i % 2 else -1); o[(ax + 2) % 3] = 0.33 * (1 if i % 4 > 1 else -1)
+		var ax := i / 4; var s := Vector3(0.09, 0.09, 0.09); s[ax] = w + 0.025; var o := Vector3.ZERO; o[(ax + 1) % 3] = off * (1 if i % 2 else -1); o[(ax + 2) % 3] = off * (1 if i % 4 > 1 else -1)
 		Shapes.put(b, Shapes.box(s.x, s.y, s.z, 0.02), m, o)
 	return b
 
@@ -118,11 +141,19 @@ func finish_at(at: Vector3, size: Vector3) -> void:
 func _exit_tree() -> void: kit.free()
 func wire() -> void: pass     # what opens what
 
+# a tablet draws only the things of the rooms around him
+var sight := 46.0
+func near(z: float) -> void:
+	for k in get_children():
+		if k.has_meta("z"): var mid: float = k.get_meta("z"); k.visible = mid < z + 26.0 and mid > z - sight - 9.0; continue
+		if k is RigidBody3D or k is AnimatableBody3D or k is Gadgets.Press or k is Gadgets.Plate or k is Gadgets.Fan or k is Gadgets.Mirror or k is Gadgets.Eye or k is Gadgets.Glass: var at: float = k.global_position.z; k.visible = at < z + 22.0 and at > z - sight
+
 # the walls keep nobody's block: one that is gone comes back
 func _physics_process(dt: float) -> void:
 	if star == null: return
 	if not done: clock += dt
 	fresh -= dt; wire()
+	if Shapes.few and Engine.get_physics_frames() % 30 == 7 and game and game.cat: near(game.cat.com.z)
 	if Engine.get_physics_frames() % 30 == 0:
 		for s in spawned:
 			var b: RigidBody3D = s[0]
@@ -136,4 +167,5 @@ func track(at: Vector3, stands: bool) -> void:
 	if r != reached: reached = r; hint.emit(hints[r])
 
 func reset() -> void:
-	super(); reached = 0; clock = 0.0; done = false; fresh = 0.5; if star: star.back()
+	super(); for b in buttons: b.back()
+	reached = 0; clock = 0.0; done = false; fresh = 0.5; if star: star.back()
