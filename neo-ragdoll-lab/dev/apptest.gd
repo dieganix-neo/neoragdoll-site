@@ -72,6 +72,15 @@ func t_fingers() -> void:
 		var b := mid + Vector2(0, 120); finger(3, b, true); was = m.yaw; drag(2, mid + by * 2, -by); drag(3, b, by); check(is_equal_approx(m.yaw - was, one), "of two camera fingers the newest turns it (%.3f)" % (m.yaw - was))
 		finger(3, b + by, false); was = m.yaw; drag(2, mid + by, by); check(is_equal_approx(m.yaw - was, one), "the first one takes over again without a jump (%.3f)" % (m.yaw - was))
 		finger(2, mid + by * 2, false); finger(1, h, false); check(not m.cat.want_hand.R and pad.fingers.is_empty(), "all let go"))
+func t_keys() -> void: # real keys and mouse buttons
+	at(0.2, func(): app.drop_into("playground")); at(8.4, func():
+		m = app.main; c = app.cat; m.loose_mouse = true
+		for k in [["L", MOUSE_BUTTON_LEFT, KEY_Q], ["R", MOUSE_BUTTON_RIGHT, KEY_E]]:
+			var b := InputEventMouseButton.new(); b.button_index = k[1]; b.position = Vector2(400, 300); var q := InputEventKey.new(); q.physical_keycode = k[2]
+			b.pressed = true; m._unhandled_input(b); check(c.want_hand[k[0]] and not c.want_web[k[0]], "%s mouse button: hand" % k[0]); b.pressed = false; m._unhandled_input(b); check(not c.want_hand[k[0]], "and let go")
+			q.pressed = true; m._unhandled_input(q); check(c.want_web[k[0]] and not c.want_hand[k[0]], "%s key: web" % k[0]); q.pressed = false; m._unhandled_input(q); check(not c.want_web[k[0]], "and let go")
+		m.arm("pistol"))
+	at(9.4, func(): var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_RIGHT; b.pressed = true; m._unhandled_input(b); check(c.hands.R.gun != null and c.want_hand.R, "with a gun the mouse button fires"); b.pressed = false; m._unhandled_input(b))
 # what is drawn: the heaviest meshes, how many instances, how many materials
 func count_up(root: Node, what: String) -> void:
 	var by := {}; var n := 0; var all := 0; var mats := {}; var shade := 0

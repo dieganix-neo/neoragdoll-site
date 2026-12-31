@@ -164,17 +164,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if ev.pressed and not hud.panel.visible: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; click_t = 0.6
 			return
 		match ev.button_index:
-			MOUSE_BUTTON_LEFT: web("L", ev.pressed)
-			MOUSE_BUTTON_RIGHT: web("R", ev.pressed)
+			MOUSE_BUTTON_LEFT: cat.want_hand.L = ev.pressed      # punch, or hold to reach and grab; with a gun: fire
+			MOUSE_BUTTON_RIGHT: cat.want_hand.R = ev.pressed
 			MOUSE_BUTTON_WHEEL_UP: if ev.pressed: wheel(maxf(ev.factor, 0.1) if ev.factor > 0.0 else 1.0)
 			MOUSE_BUTTON_WHEEL_DOWN: if ev.pressed: wheel(-maxf(ev.factor, 0.1) if ev.factor > 0.0 else -1.0)
 	# two fingers or a pinch on a trackpad: camera distance
 	elif ev is InputEventPanGesture and on_web(): wheel(-ev.delta.y * 0.25)
 	elif ev is InputEventPanGesture: want_dist = clampf(want_dist * (1.0 + ev.delta.y * 0.02), 1.6, 9.0)
 	elif ev is InputEventMagnifyGesture: want_dist = clampf(want_dist / maxf(ev.factor, 0.5), 1.6, 9.0)
-	# Q and E: punch, or hold to reach and grab
+	# Q and E: a web from that hand, as long as the key is down
 	elif ev is InputEventKey and ev.physical_keycode in [KEY_Q, KEY_E] and not ev.echo:
-		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): cat.want_hand["L" if ev.physical_keycode == KEY_Q else "R"] = ev.pressed
+		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): web("L" if ev.physical_keycode == KEY_Q else "R", ev.pressed)
 	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.meta_pressed:
 		# Command shortcuts belong to the Mac, not to the game
 		if ev.physical_keycode == KEY_F: full_screen()
@@ -217,7 +217,7 @@ func full_screen() -> void:
 func fit() -> void:
 	get_viewport().scaling_3d_scale = clampf(1440.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
 
-# the two buttons shoot webs. A hand with a gun in it fires the gun.
+# Q and E (triggers on a controller) shoot webs. A hand with a gun in it fires the gun.
 func web(side: String, on: bool) -> void:
 	if not room.webs: cat.want_hand[side] = on; return
 	if on and cat.hands[side].gun: cat.want_hand[side] = true; return
