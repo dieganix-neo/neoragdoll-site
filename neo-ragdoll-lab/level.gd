@@ -16,6 +16,7 @@ var game: Node3D             # main.gd
 var hop := false              # fighters may jump over gaps
 var chase := false            # the camera hangs behind and above, a bit stiff
 var title := "Playground"
+var pull := 9.8                # gravity right now
 var webs := true              # the two web buttons work
 var soft := false             # even light from the sky
 var gently := false           # build it bit by bit, while he is still falling
@@ -62,17 +63,23 @@ func pack() -> void:
 	if not Shapes.few: return
 	var by := {}; var old := []; var back := global_transform.affine_inverse()
 	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		var p := mi.get_parent(); var stays := mi.visible and mi.material_override != null and mi.mesh != null
+		var p := mi.get_parent(); var stays := mi.visible and not mi.is_in_group("moves") and mi.material_override != null and mi.mesh != null
 		while p != self and stays:
-			stays = p.get_class() in ["Node3D", "StaticBody3D"] and not (p is Gadgets.Press or p is Gadgets.Plate or p is Gun); p = p.get_parent()
+			stays = p.get_class() in ["Node3D", "StaticBody3D"] and not p.is_in_group("moves") and not (p is Gadgets.Press or p is Gadgets.Plate or p is Gun); p = p.get_parent()
 		if not stays: continue
-		var k := [mi.material_override, mi.cast_shadow]
-		if not by.has(k): by[k] = SurfaceTool.new(); by[k].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var k := [kind(mi.material_override), mi.cast_shadow]
+		if not by.has(k): by[k] = SurfaceTool.new(); by[k].begin(Mesh.PRIMITIVE_TRIANGLES); by[k].set_meta("m", mi.material_override)
 		by[k].append_from(mi.mesh, 0, back * mi.global_transform); old.append(mi)
 	await breathe()
 	for k in by:
-		var one := MeshInstance3D.new(); one.mesh = by[k].commit(); one.material_override = k[0]; one.cast_shadow = k[1]; add_child(one); await breathe()
+		var one := MeshInstance3D.new(); one.mesh = by[k].commit(); one.material_override = by[k].get_meta("m"); one.cast_shadow = k[1]; add_child(one); await breathe()
 	for mi in old: mi.queue_free()
+
+# two paints that look the same count as one
+func kind(m: Material) -> Variant:
+	var s := m as StandardMaterial3D
+	if s == null or s.albedo_texture: return m
+	return [s.albedo_color, s.roughness, s.metallic, s.metallic_specular, s.emission_enabled, s.emission, s.emission_energy_multiplier, s.transparency, s.shading_mode, s.cull_mode]
 
 func fric(f: float, bounce := 0.0) -> PhysicsMaterial:
 	var p := PhysicsMaterial.new(); p.friction = f; p.bounce = bounce; return p
