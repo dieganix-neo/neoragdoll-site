@@ -11,6 +11,10 @@ var shader: Shader
 signal noise(at: Vector3, power: float, kind: String)
 signal hint(text: String)
 signal won(seconds: float)
+signal ridden(seconds: float)
+var game: Node3D             # main.gd
+var hop := false              # fighters may jump over gaps
+var chase := false            # the camera hangs behind and above, a bit stiff
 var title := "Playground"
 var webs := true              # the two web buttons work
 var soft := false             # even light from the sky
@@ -23,6 +27,10 @@ func breathe() -> void:
 	if gently: await get_tree().process_frame
 func spot() -> Vector3: return start
 func track(_at: Vector3, _stands: bool) -> void: pass
+func lost(p: Vector3) -> bool: return p.y < fall_y
+func thrown() -> String: return "You fell out of the map"
+func status() -> String: return ""
+func light_up(_e: Environment, _s: DirectionalLight3D) -> void: pass
 func click(_at: Vector3) -> void: pass
 func slide(_at: Vector3) -> void: pass
 

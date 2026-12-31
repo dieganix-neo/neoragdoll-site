@@ -13,6 +13,8 @@ var live := true              # false while he is still in the menu or falling
 var ready_ := false
 var from_cam := Transform3D() # the last picture of the fall; the camera glides from there to its own place
 var glide := 0.0
+var heading := Vector3.FORWARD
+var stiff := Vector2.ZERO     # where the chasing camera looks right now: yaw, pitch
 var touch: TouchPad
 var loose_mouse := false      # a browser that won't catch the mouse (iPad): just use its movement
 var click_t := -1.0
@@ -59,11 +61,13 @@ const GIGA := 3.0             # times the size of everybody else
 # the same room inside the game: built in small bites, so the fall stays smooth
 func set_up() -> void:
 	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level == "oak" else 3.0
-	room = OakRoom.new() if level == "oak" else LabRoom.new(); room.gently = true; add_child(room)
+	room = OakRoom.new() if level == "oak" else TruckRoom.new() if level == "trucks" else LabRoom.new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()
 	await room.pack()
 	if level == "playground": await crowd()
+	if level == "trucks":
+		for e in [["fighter", Vector3(0, 0, -1.6), 0.0], ["bully", Vector3(4.6, 0, 3.2), PI], ["fighter", Vector3(4.6, 0, -0.6), PI]]: add_other(e[0], e[1], e[2]); await room.breathe()
 	add_child(cam); cam.fov = 65; cam.near = 0.05; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build(); hud.visible = false
 	touch = TouchPad.new(); touch.main = self; hud.add_child(touch); hud.move_child(touch, 1)
@@ -71,10 +75,10 @@ func set_up() -> void:
 
 # he is on his feet: over to the player
 func take_over(view: Transform3D) -> void:
-	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.18
+	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.34 if room.chase else -0.18
 	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
 	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.say(OakRoom.HINTS[0] if level == "oak" else "Turn around for the sparring mat", 5.0)
+	hud.say(OakRoom.HINTS[0] if level == "oak" else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
 
 func crowd() -> void:
 	for e in [["target", -3.0, -2.2], ["target", -3.0, 0.4], ["fighter", 0.0, 2.0], ["fighter", 2.6, 0.6], ["bully", -1.4, 3.2]]:
@@ -143,6 +147,7 @@ func light() -> void:
 	env.environment = e; add_child(env)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.80 if soft else 0.95; s.light_color = Color(1, 0.96, 0.9)
 	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; Warm.shade(s, 24.0); s.shadow_blur = 1.4; s.light_angular_distance = 0.6
+	if room: room.light_up(e, s)
 	add_child(s)
 
 func look() -> Vector3:
@@ -228,6 +233,7 @@ func calm() -> void:
 	for d in [cat.want_hand, cat.want_web]: d.L = false; d.R = false
 
 var bump := {"L": false, "R": false}
+var held := Vector3.INF
 var pad := {"L": false, "R": false}
 func controls(dt: float) -> void:
 	var v := Vector2.ZERO
@@ -275,10 +281,14 @@ func _process(dt: float) -> void:
 		if click_t <= 0.0 and OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: loose_mouse = true
 	if played: controls(real)
 	cat.aim = look()
+	if room.chase:
+		# he faces the way he goes, the camera only looks on
+		if cat.wish.length() > 0.1: heading = cat.wish.normalized()
+		cat.aim = (heading * cos(pitch + 0.34) + Vector3.UP * sin(pitch + 0.34)).normalized()
 	room.track(cat.com, cat.grounded and cat.state == RagCat.STAND)
-	if cat.com.y < room.fall_y:
+	if room.lost(cat.com):
 		for h in cat.hands.values(): if h.gun: h.gun.go_home()
-		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say("You fell out of the map" if level == "playground" else "Try again")
+		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.34 if room.chase else -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say(room.thrown())
 	cat.ghost.visible = rigs > 0
 	cat.ghost_shift = Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0) if rigs == 2 else Vector3.ZERO
 	var at: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin + Vector3.UP * 0.32
@@ -294,6 +304,10 @@ func _process(dt: float) -> void:
 	cam.fov = lerpf(cam.fov, 65.0 + 14.0 * smoothstep(8.0, 20.0, cat.vel.length()), 1 - exp(-dt * 4))
 	cam.global_position = from + (to - from) * (hit[0] if hit.size() > 0 else 1.0)
 	cam.global_basis = Basis.from_euler(Vector3(pitch, yaw, 0))
+	if room.chase:
+		yaw = clampf(yaw, -1.25, 1.25); stiff = stiff.lerp(Vector2(yaw, pitch), 1 - exp(-real * 7.0)); var mid := Vector3(lerpf(focus.x, 2.3, 0.35), maxf(focus.y, 0.4), focus.z)
+		var want := mid + Basis(Vector3.UP, stiff.x * 0.8) * Vector3(0, 1.75 - (stiff.y + 0.34) * 2.2, 5.0)
+		held = want if held.distance_to(want) > 12.0 else held.lerp(want, 1 - exp(-real * 4.0)); cam.global_transform = Transform3D(Basis.from_euler(Vector3(stiff.y, stiff.x, 0)), held + Vector3(0, 0.012 * sin(Time.get_ticks_msec() * 0.041), 0))
 	if glide > 0.0: glide = maxf(0.0, glide - real * 1.1); cam.global_transform = cam.global_transform.interpolate_with(from_cam, smoothstep(0.0, 1.0, glide))
 	# what the dot is on, past the character himself
 	var a := cam.global_position + dir * (cam.global_position.distance_to(focus) + 0.35)

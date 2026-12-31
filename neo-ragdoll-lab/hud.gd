@@ -31,6 +31,7 @@ func build() -> void:
 	marks = AimMarks.new(); marks.set_anchors_preset(Control.PRESET_FULL_RECT); marks.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(marks)
 	tip = text("", 24); tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 70); tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tip.add_theme_stylebox_override("normal", Look.box(Color(0.10, 0.105, 0.12, 0.62), 22, 8)); root.add_child(tip)
+	time = text("", 34); time.add_theme_stylebox_override("normal", Look.box(Color(0.10, 0.105, 0.12, 0.62), 22, 6)); time.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 30); time.grow_horizontal = Control.GROW_DIRECTION_BOTH; time.visible = false; root.add_child(time)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", box(Color(0.15, 0.16, 0.18, 0.88), 16, 26)); root.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 28); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); v.custom_minimum_size.x = 380; panel.add_child(v)
@@ -75,6 +76,7 @@ func toggle() -> void:
 	was_caught = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible or main.app and main.app.touchy else Input.MOUSE_MODE_CAPTURED
 
+var time: Label
 func say(t: String, long := 2.2) -> void: tip.text = t; tip_t = long
 
 func _process(dt: float) -> void:
@@ -83,5 +85,6 @@ func _process(dt: float) -> void:
 		var c := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		if was_caught and not c and not panel.visible: toggle()
 		was_caught = c
+	if main.room.status() != "": time.visible = true; time.text = main.room.status()
 	tip_t -= dt / maxf(Engine.time_scale, 0.01); tip.modulate.a = clampf(tip_t * 2, 0, 1)
 	if panel and panel.visible: fps.text = "%d frames a second, %d physics steps a second" % [Engine.get_frames_per_second(), Engine.physics_ticks_per_second]
