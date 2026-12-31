@@ -6,7 +6,7 @@ extends PuzzleRoom
 var press: Gadgets.Press
 
 func _init() -> void:
-	super(); sky = [Color(0.22, 0.50, 0.80), Color(0.78, 0.90, 0.95), Color(0.88, 0.93, 0.96)]; title = "The Sky Garden"
+	super(); sight = 32.0; sky = [Color(0.22, 0.50, 0.80), Color(0.78, 0.90, 0.95), Color(0.88, 0.93, 0.96)]; title = "The Sky Garden"
 	spots = [[99.0, Vector3(0, 0, 3)], [-8.2, Vector3(0, 0, -8.9)], [-20.3, Vector3(0, 0, -21.0)], [-33.6, Vector3(0, -0.6, -34.6)], [-46.6, Vector3(0, 0.6, -47.8)], [-59.4, Vector3(0, 0.6, -60.4)], [-73.6, Vector3(0, 0.6, -74.8)], [-88.6, Vector3(0, 0.6, -89.8)]]
 	hints = ["Push the red button with your hand", "The plate needs something heavy on it", "Jump, grab the rope, swing across", "One more rope, then pull yourself up", "Two plates, two blocks", "Four buttons, one right order. The flowers know it", "Both scales have to be exactly right", "That door does not stay open for long"]
 
@@ -69,7 +69,7 @@ func build() -> void:
 		var at := Vector3(p[0], p[1], p[2]); var r: float = p[3]
 		Shapes.put(self, Shapes.lathe([Vector2(0.0, -1.25), Vector2(0.2, -0.95), Vector2(0.45, -0.5), Vector2(0.85, -0.12), Vector2(1.0, 0.0)], 10), Shapes.flat(Color(0.55, 0.50, 0.46), 0.95), at, Vector3.ZERO, Vector3.ONE * r); Shapes.put(self, Shapes.lathe([Vector2(1.0, -0.02), Vector2(1.03, 0.03), Vector2(0.8, 0.09), Vector2(0, 0.13)], 26), Shapes.flat(Color(0.33, 0.55, 0.22), 0.95), at, Vector3.ZERO, Vector3.ONE * r); tree(at + Vector3(0.3, 0.12 * r, 0), r * 0.42)
 	await breathe(); clouds()
-	kit.many(self, Field.tuft(6, 0.155, 0.075, 0.0085, 1), kit.blade_mat(), tufts, false)
+	grow()
 
 var order := Gadgets.Order.new()
 var weights: Array[RigidBody3D] = []

@@ -74,6 +74,19 @@ func pack() -> void:
 	for k in by:
 		var one := MeshInstance3D.new(); one.mesh = by[k].commit(); one.material_override = by[k].get_meta("m"); one.cast_shadow = k[1]; add_child(one); await breathe()
 	for mi in old: mi.queue_free()
+	# what does move: the pieces of one thing that look the same become one piece
+	var left := {}
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mi.is_queued_for_deletion() or mi in old or not mi.visible or mi.is_in_group("moves") or mi.material_override == null or mi.mesh == null or mi.get_parent() == self or mi.get_parent() is Gun or mi.get_child_count() > 0: continue
+		var k := [mi.get_parent(), kind(mi.material_override), mi.cast_shadow]; if not left.has(k): left[k] = []
+		left[k].append(mi)
+	var n := 0
+	for k in left:
+		if left[k].size() < 2: continue
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for mi in left[k]: st.append_from(mi.mesh, 0, mi.transform); mi.queue_free()
+		var one := MeshInstance3D.new(); one.mesh = st.commit(); one.material_override = left[k][0].material_override; one.cast_shadow = k[2]; k[0].add_child(one); n += 1
+		if n % 4 == 0: await breathe()
 
 # two paints that look the same count as one
 func kind(m: Material) -> Variant:

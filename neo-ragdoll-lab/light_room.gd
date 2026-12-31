@@ -12,7 +12,7 @@ var shutter: Gadgets.Door
 const H := 0.45               # the light runs at this height
 
 func _init() -> void:
-	super(); fall_y = -9.0; sky = [Color(0.05, 0.09, 0.20), Color(0.46, 0.34, 0.46), Color(0.20, 0.17, 0.28)]; title = "The Light Temple"
+	super(); sight = 32.0; fall_y = -9.0; sky = [Color(0.05, 0.09, 0.20), Color(0.46, 0.34, 0.46), Color(0.20, 0.17, 0.28)]; title = "The Light Temple"
 	stone_c = Color(0.36, 0.44, 0.50); trim_c = Color(0.74, 0.58, 0.30); rock_c = Color(0.28, 0.32, 0.38); wood_c = Color(0.42, 0.27, 0.19)
 	spots = [[99.0, Vector3(0, 0, 3)], [-9.6, Vector3(0, 0, -10.6)], [-24.6, Vector3(0, 0, -25.4)], [-42.6, Vector3(0, 0, -43.4)], [-58.6, Vector3(0, 0, -59.4)]]
 	hints = ["Turn the mirror, wake the eye", "Something is in the way", "First things first", "Glass lets half the light through. The red eye must stay asleep", "Three eyes at once"]

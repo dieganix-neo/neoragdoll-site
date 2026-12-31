@@ -71,7 +71,7 @@ func build() -> void:
 	island(-124.0, -132.6, 16.0, 3.6); turf(Vector3(0, 16.0, -129.2), 6.6, 5.6, 14.0); for s: float in [-1.0, 1.0]: tree(Vector3(s * 2.7, 16.0, -131.4), 1.0)
 	finish_at(Vector3(0, 17.0, -128.0), Vector3(4, 2, 3)); await breathe()
 	for p in [[-24, -2, -12, 1.5, 0.8], [26, 0, -30, 1.9, -0.7], [-28, 5, -50, 2.0, 0.6], [24, 9, -72, 1.9, -0.6], [-25, 10, -92, 2.0, 0.6], [23, 12, -112, 1.8, -0.4], [-14, 13, -150, 2.2, 0.1]]: mill(Vector3(p[0], p[1], p[2]), p[3], p[4]); await breathe()
-	clouds(); kit.many(self, Field.tuft(6, 0.155, 0.075, 0.0085, 1), kit.blade_mat(), tufts, false)
+	clouds(); grow()
 
 # rock hanging under a tower
 func lump(at: Vector3, half: float, long: float) -> void:

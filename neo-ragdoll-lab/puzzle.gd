@@ -48,6 +48,13 @@ func wall(at: Vector3, size: Vector3, green := true) -> void:
 func turf(at: Vector3, x: float, z: float, thick: float) -> void:
 	for i in int(x * z * thick): tufts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.15)), at + Vector3(rng.randf_range(-x, x) / 2, 0, rng.randf_range(-z, z) / 2)))
 var rng := RandomNumberGenerator.new()
+# all of the grass, in strips across the level, so that the far ones need not be drawn
+func grow() -> void:
+	var by := {}
+	for t: Transform3D in tufts: var k := floori(t.origin.z / 18.0); if not by.has(k): by[k] = []
+	for t: Transform3D in tufts: by[floori(t.origin.z / 18.0)].append(t)
+	var blade := Field.tuft(6, 0.155, 0.075, 0.0085, 1)
+	for k in by: var mi := kit.many(self, blade, kit.blade_mat(), by[k], false); mi.set_meta("z", k * 18.0 + 9.0)
 
 # a slab of the garden, hanging in the sky: stone on top, rock under it
 func island(z1: float, z2: float, y: float, half: float) -> void:
@@ -134,11 +141,19 @@ func finish_at(at: Vector3, size: Vector3) -> void:
 func _exit_tree() -> void: kit.free()
 func wire() -> void: pass     # what opens what
 
+# a tablet draws only the things of the rooms around him
+var sight := 46.0
+func near(z: float) -> void:
+	for k in get_children():
+		if k.has_meta("z"): var mid: float = k.get_meta("z"); k.visible = mid < z + 26.0 and mid > z - sight - 9.0; continue
+		if k is RigidBody3D or k is AnimatableBody3D or k is Gadgets.Press or k is Gadgets.Plate or k is Gadgets.Fan or k is Gadgets.Mirror or k is Gadgets.Eye or k is Gadgets.Glass: var at: float = k.global_position.z; k.visible = at < z + 22.0 and at > z - sight
+
 # the walls keep nobody's block: one that is gone comes back
 func _physics_process(dt: float) -> void:
 	if star == null: return
 	if not done: clock += dt
 	fresh -= dt; wire()
+	if Shapes.few and Engine.get_physics_frames() % 30 == 7 and game and game.cat: near(game.cat.com.z)
 	if Engine.get_physics_frames() % 30 == 0:
 		for s in spawned:
 			var b: RigidBody3D = s[0]
