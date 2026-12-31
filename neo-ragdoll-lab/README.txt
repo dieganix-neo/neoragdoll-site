@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 10.0
+NEO RAGDOLL LAB, version 10.1
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -14,8 +14,8 @@ THE MENU
   Tab or Esc in a level brings up Main menu.
 
 THE SKY GARDEN
-  Find your way to the last door. There are no webs here: the mouse buttons are
-  his hands, the same as Q and E. Fall off and you start again where you were.
+  Find your way to the last door. There are no webs here: Q and E are
+  his hands too, the same as the mouse buttons. Fall off and you start again where you were.
   The blocks come back too. Your best time is on the level's picture.
   Reach the star to win. Next level takes you straight on to the next puzzle.
 
@@ -43,11 +43,11 @@ ON AN IPAD
 CONTROLS (Playground)
   WASD            walk                Shift        run
   Space           jump                Mouse        look, and aim the arms up or down
-  Left click      shoot a web from the left hand, hold to stay on it
-  Right click     the same from the right hand
+  Left click      punch with the left hand. Hold: reach out and grab
+  Right click     the same for the right hand
+  Q               shoot a web from the left hand, hold to stay on it
+  E               the same from the right hand
   Mouse wheel     on a web: reel it in or let it out. Otherwise: camera distance
-  Q               punch with the left hand. Hold: reach out and grab
-  E               the same for the right hand
   Look up while holding something                  lift it over your head
   C               change character (white character or Neo)
   T               show the hidden rig and ball (off, inside, beside)
@@ -76,8 +76,8 @@ GUNS
   2  shotgun       nine pellets, strong up close
   3  rocket        throws everything near it, you too if you are close
   The keys put the gun in the right hand: right click fires, the same key
-  puts it away, X drops it. Or take one from the rack with either hand (hold Q
-  or E on it): that side's mouse button then fires. One in each hand works.
+  puts it away, X drops it. Or take one from the rack with either hand (hold
+  its mouse button on it): the same button then fires. One in each hand works.
   Controller: left, up and right on the D-pad are the guns, down drops them.
 
 WEBS
@@ -91,10 +91,10 @@ WEBS
   A faint one means there is nothing to hit there. A gun pulled all the way lands in that hand.
 
 CLIMBING
-  1. Look up, jump, and hold Q and E so both hands glue to the edge.
+  1. Look up, jump, and hold both mouse buttons so his hands glue to the edge.
   2. Look down. His arms pull towards his waist and lift him.
      (Holding Space pulls too, without looking down.)
-  3. Hold W to roll over the edge, then let go of Q and E.
+  3. Hold W to roll over the edge, then let go of the mouse buttons.
   Hanging: WASD swings him. Let go at the top of a swing to fly off.
   Along a ledge: look a little to the side, let go with one hand, grab
   again further on, then do the same with the other hand.
