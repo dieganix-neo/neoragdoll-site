@@ -444,7 +444,7 @@ func t_light() -> void:
 	await cheer(); check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(m.room.mirrors.all(func(q): return q.state == q.first) and not m.room.doors[0].open, "again: the mirrors are back"); finish()
 func t_cardlight() -> void:
 	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("light")); at(8.2, func():
-		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; for q in [[8, 1], [9, 0], [10, 1], [11, 1], [12, 0], [13, 0], [14, 1]]: m.room.mirrors[q[0]].state = q[1]
+		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; for q in [[8, 1], [9, 1], [10, 0], [11, 1], [12, 1], [13, 1], [14, 0]]: m.room.mirrors[q[0]].state = q[1]
 		c.place(Vector3(1.5, 0, -64.6), PI - 0.6); c.want_hand.R = true; c.aim = Vector3(0.5, -0.2, -1).normalized(); look_from(Vector3(-3.6, 4.2, -59.4), Vector3(0.6, -0.2, -69.0), 62))
 	at(9.4, "x")
 func t_countlight() -> void: at(0.5, func(): app.drop_into("light")); at(8.6, func(): count_up(app, "light"))
