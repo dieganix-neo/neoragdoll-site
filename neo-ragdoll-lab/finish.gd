@@ -31,6 +31,10 @@ func confetti(at: Vector3, way: Vector3, n: int, fast: float, spread: float) -> 
 	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(0.8, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
 	var q := QuadMesh.new(); q.size = Vector2(0.075, 0.12); q.material = paper(); q.center_offset = Vector3(0.03, 0, 0); p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(p); p.global_position = at; p.emitting = true
 
+# he comes in running: without this he could sail over the end while he jumps for joy
+func _physics_process(_dt: float) -> void:
+	if is_instance_valid(cat) and t < 5.0: cat.push_all(-Vector3(cat.vel.x, 0, cat.vel.z) * 5.0)
+
 func _process(dt: float) -> void:
 	if not is_instance_valid(cat) or not is_instance_valid(cam): return
 	var real := dt / maxf(Engine.time_scale, 0.001); t += real

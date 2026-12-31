@@ -249,11 +249,14 @@ class Mirror extends Node3D:
 	var top := Node3D.new()
 	var press := Press.new()
 	const HIGH := 0.45
+	static func stuff(clear: bool) -> StandardMaterial3D:
+		var g := StandardMaterial3D.new(); g.albedo_color = Color(0.80, 0.90, 0.98) if not clear else Color(0.62, 0.86, 1.0, 0.45); g.roughness = 0.12; g.metallic_specular = 0.9
+		if clear: g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		return g
 	func _ready() -> void:
 		add_to_group("mirror_"); var dark := Shapes.flat(Color(0.20, 0.23, 0.30), 0.6); var gold := Shapes.flat(Color(0.93, 0.70, 0.28), 0.4)
 		Shapes.put(self, Shapes.can(0.58, 0.54, 0.10, 32), dark, Vector3(0, 0.05, 0)); top.add_to_group("moves"); add_child(top); top.position.y = HIGH
-		var glass := StandardMaterial3D.new(); glass.albedo_color = Color(0.80, 0.90, 0.98) if not half else Color(0.62, 0.86, 1.0, 0.45); glass.roughness = 0.12; glass.metallic_specular = 0.9
-		if half: glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var glass := stuff(half)
 		Shapes.put(top, Shapes.box(0.92, 0.56, 0.05, 0.0), glass); for y: float in [-0.30, 0.30]: Shapes.put(top, Shapes.box(1.0, 0.07, 0.10, 0.01), gold, Vector3(0, y, 0))
 		for x: float in [-0.48, 0.48]: Shapes.put(top, Shapes.box(0.07, 0.62, 0.10, 0.01), gold, Vector3(x, 0, 0))
 		var b := StaticBody3D.new(); b.collision_layer = 1; b.set_meta("mirror", self); b.add_to_group("no_grab"); var cs := CollisionShape3D.new(); var c := CylinderShape3D.new(); c.radius = 0.42; c.height = 0.86; cs.shape = c; b.add_child(cs); b.position.y = 0.43; add_child(b)

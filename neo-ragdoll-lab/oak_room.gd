@@ -38,7 +38,7 @@ func build() -> void:
 	# --- 5. four buttons. Count the flowers: one yellow, two red, three white, four blue
 	hall(-59.0, -73.0, 0.6); await breathe()
 	var paint := {"yellow": Color(1.0, 0.80, 0.18), "red": Color(0.93, 0.28, 0.26), "white": Color(0.96, 0.96, 0.93), "blue": Color(0.28, 0.52, 0.95)}
-	for e in [["yellow", -3.7, -70.6, 1], ["red", 3.7, -62.2, 2], ["white", 3.7, -67.6, 3], ["blue", -3.7, -64.6, 4]]:
+	for e in [["yellow", -3.7, -68.6, 1], ["red", 3.7, -62.2, 2], ["white", 3.7, -67.6, 3], ["blue", -3.7, -63.4, 4]]:
 		bed(Vector3(e[1], 0.6, e[2]), 1.8)
 		for i in e[3]: var o := Vector3((i % 2 - 0.5) * 0.9, 0, (i / 2 - 0.5) * 0.9) if e[3] > 1 else Vector3.ZERO; big_flower(Vector3(e[1], 1.0, e[2]) + o, paint[e[0]], 0.75 + 0.12 * ((i * 7) % 3))
 		await breathe()

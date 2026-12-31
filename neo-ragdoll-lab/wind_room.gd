@@ -52,7 +52,7 @@ func build() -> void:
 	# --- 5. every block on the plate makes the wind stronger. The third one waits on a shelf.
 	island(-53.4, -67.2, 8.0, 5.6); for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 13.4, -60.3), Vector3(0.6, 10.8, 13.8), false)
 	strong = fan(Vector3(0, 8.0, -64.7), 1.5, 2.2, false); fixed("box", Vector3(-3.45, 12.85, -62.9), Vector3(3.1, 0.3, 6.8), stone_c); fixed("box", Vector3(-3.45, 13.02, -62.9), Vector3(3.2, 0.06, 6.9), trim_c, Vector3.ZERO, 1.0, 0.0)
-	plate(Vector3(2.9, 8.0, -57.6), 2.3); for q in [Vector3(-3.2, 8.0, -56.4), Vector3(-1.2, 8.0, -58.0), Vector3(-3.7, 13.05, -61.0)]: threes.append(block(q))
+	plate(Vector3(2.9, 8.0, -57.6), 2.3); for q in [Vector3(-3.2, 8.0, -56.4), Vector3(-1.2, 8.0, -58.0), Vector3(-3.1, 13.05, -61.0)]: threes.append(block(q))
 	await breathe()
 	# --- 6. the fans take turns
 	fixed("box", Vector3(0, 11.4, -69.8), Vector3(11.2, 10.0, 5.2), stone_c); fixed("box", Vector3(0, 16.34, -67.18), Vector3(11.3, 0.14, 0.12), trim_c, Vector3.ZERO, 1.0, 0.0); lump(Vector3(0, 6.4, -69.8), 5.6, 4.0); swap_at(Vector3(2.4, 16.4, -70.6))
@@ -64,8 +64,8 @@ func build() -> void:
 	last_ = [fan(Vector3(-2.7, 16.0, -114.4), 1.1, 6.0, false), fan(Vector3(2.7, 16.0, -119.6), 1.1, 6.0, false)]
 	for q: Array in [[-2.7, -114.4], [2.7, -119.6]]:
 		var o2 := fixed("box", Vector3(q[0], 20.95, q[1]), Vector3(1.7, 0.3, 1.7), trim_c, Vector3.ZERO, 1.0, 0.0); o2.collision_layer = 1; var a2 := fixed("box", Vector3(signf(q[0]) * 4.3, 20.95, q[1]), Vector3(1.6, 0.22, 0.4), trim_c, Vector3.ZERO, 1.0, 0.0); a2.collision_layer = 1; plate(Vector3(q[0], 20.8, q[1])).rotation.x = PI
-	fixed("box", Vector3(-3.3, 18.85, -118.6), Vector3(3.4, 0.3, 5.0), stone_c); fixed("box", Vector3(-3.3, 19.02, -118.6), Vector3(3.5, 0.06, 5.1), trim_c, Vector3.ZERO, 1.0, 0.0)
-	plate(Vector3(2.7, 16.0, -112.2)); for q in [Vector3(3.6, 16.0, -109.0), Vector3(-3.4, 16.0, -109.4), Vector3(-3.0, 19.05, -119.4)]: finals.append(block(q))
+	fixed("box", Vector3(-3.3, 18.85, -118.45), Vector3(3.4, 0.3, 5.7), stone_c); fixed("box", Vector3(-3.3, 19.02, -118.45), Vector3(3.5, 0.06, 5.8), trim_c, Vector3.ZERO, 1.0, 0.0)
+	plate(Vector3(2.7, 16.0, -112.2)); for q in [Vector3(3.6, 16.0, -109.0), Vector3(-3.4, 16.0, -109.4), Vector3(-2.7, 19.05, -119.4)]: finals.append(block(q))
 	await breathe()
 	# --- the end
 	island(-124.0, -132.6, 16.0, 3.6); turf(Vector3(0, 16.0, -129.2), 6.6, 5.6, 14.0); for s: float in [-1.0, 1.0]: tree(Vector3(s * 2.7, 16.0, -131.4), 1.0)
@@ -94,7 +94,7 @@ func wire() -> void:
 	fans[1].on = plates[0].on; doors[0].open = plates[1].on
 	# 5: by the number of blocks. He himself is worth nothing here.
 	var n := 0; for b in plates[2].feel.get_overlapping_bodies(): n += int(b in threes)
-	strong.on = n > 0; strong.goal = [2.2, 2.2, 6.0, 9.6][n]
+	strong.on = n > 0; strong.goal = [2.2, 2.2, 6.0, 10.6][n]
 	# 6: first and last one way, the middle one the other
 	turns[0].on = orange; turns[1].on = not orange; turns[2].on = orange
 	last_[0].on = plates[5].on; last_[1].on = plates[3].on; doors[1].open = plates[4].on

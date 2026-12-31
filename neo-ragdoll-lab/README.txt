@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 10.1
+NEO RAGDOLL LAB, version 11.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -18,15 +18,22 @@ THE SKY GARDEN
   his hands too, the same as the mouse buttons. Fall off and you start again where you were.
   The blocks come back too. Your best time is on the level's picture.
   Reach the star to win. Next level takes you straight on to the next puzzle.
+  Eight rooms. When a room has buttons in different colours, look around first.
 
 THE WINDWORKS
   Wind from the fans carries you, and blocks as well. Steer while you float.
-  Some fans only turn when there is weight on a plate.
+  Some fans only turn when there is weight on a plate, and more weight can
+  mean more wind.
 
 MOON BASE
   Push a switch with a hand and everything gets light. Push again: heavy.
   Light, you jump over houses and shove 150 kg about. But a plate only feels
-  what is heavy, and light things rise.
+  what is heavy, and light things rise. Glass breaks under anything heavy.
+
+THE LIGHT TEMPLE
+  Push the button beside a mirror to turn it. Green eyes want the light, red
+  ones have to stay asleep. Blocks stop the light, and so do you. Blue glass
+  sends half of it on and turns the other half.
 
 TRUCKS
   Two trucks side by side on a motorway. Fight on the roofs, jump across, hide

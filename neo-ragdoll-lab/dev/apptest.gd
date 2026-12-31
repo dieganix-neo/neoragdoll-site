@@ -150,13 +150,13 @@ func block_to(b: RigidBody3D, to: Vector3) -> bool:
 	# behind the block as seen from the plate, hold it, walk
 	for k in 4:
 		var d := to - b.global_position; d.y = 0
-		if b.global_position.y > to.y + 1.0: return true      # the wind has it
+		if b.global_position.y > to.y + 1.0 or b.global_position.y < to.y - 1.5: hands(false); return true      # the wind has it, or it fell off a shelf
 		if d.length() < 0.42: hands(false); return true
 		d = d.normalized(); var p := b.global_position - d * 1.25; await go(p.x, p.z, false, 0.2, 5.0)
 		face(b.global_position.x, b.global_position.z, -0.45); await wait(0.3); hands(true); await wait(0.25)
 		for i in Engine.physics_ticks_per_second * 7:
 			var e := to - b.global_position; e.y = 0
-			if e.length() < 0.25 or b.global_position.y > to.y + 1.0: break
+			if e.length() < 0.25 or b.global_position.y > to.y + 1.0 or b.global_position.y < to.y - 1.5: break
 			c.wish = e.normalized() * 0.8; face(b.global_position.x, b.global_position.z, -0.45); await tick()
 		c.wish = Vector3.ZERO; hands(false); await wait(0.4)
 		if OS.has_environment("TRACE"): print("LOG block ", b.global_position, " to ", to, " him ", c.com)
@@ -207,7 +207,7 @@ func five() -> void:
 		if b.global_position.y < 1.6: break
 	hands(false); await wait(1.2); check(b.global_position.y < 1.2, "4 the block is down (%s)" % b.global_position)
 	if c.motor.global_position.y > 1.6: await go(1.0, -50.0, false, 0.4, 3.0)
-	check(await block_to(b, pl[2].global_position), "4 second block"); await wait(1.3); check(m.room.doors[2].up > 0.9, "4 the last door opens"); await go(0, -56.5); await go(0, -61.8); await wait(0.3); check(m.room.done and app.page == "end", "the end (%.1f s)" % m.room.clock)
+	check(await block_to(b, pl[2].global_position), "4 second block"); await wait(1.3); check(m.room.doors[2].up > 0.9, "4 the last door opens"); await go(0, -56.5); check(await go(0, -60.4), "4 through")
 func t_ledge() -> void: # how often, and how fast, he gets up on the ledge
 	await garden(4); var n := 0
 	for k in 6:
@@ -238,7 +238,7 @@ func wind(room: int) -> void:
 			c.jump(); await wait(0.6); await hover(-28.4); await cross(-35.0, 6.6); await hover(-35.0); await cross(-40.6, 6.6); c.wish = Vector3.ZERO; await wait(1.0); check(c.com.z < -39.0 and c.com.y > 8.0 and c.state != RagCat.LIMP, "3 across both winds (%s)" % c.com)
 		3:
 			check(not r.doors[0].open, "4 door is shut"); var b: RigidBody3D = r.spawned[1][0]; var f: Vector3 = r.fans[4].global_position; var v := float(OS.get_environment("VARY")); check(await block_to(b, f + Vector3(0.3 + 0.35 * sin(v), 0, 0.3 + 0.35 * cos(v * 1.7))), "4 the wind takes the block"); hands(false); await go(0.8, -46.5); await wait(2.5)
-			check(b.global_position.y > 10.4, "4 the block floats up (%.1f)" % b.global_position.y); check(r.doors[0].up > 0.9, "4 the door opens"); await go(0, -51.0); await go(0, -57.0); await wait(0.3); await cheer()
+			check(b.global_position.y > 10.4, "4 the block floats up (%.1f)" % b.global_position.y); check(r.doors[0].up > 0.9, "4 the door opens"); await go(0, -51.0); check(await go(0, -54.8), "4 through")
 func hover(z: float) -> void:
 	for i in Engine.physics_ticks_per_second * 3: c.wish = Vector3(clampf(-c.com.x, -1, 1), 0, clampf(z + 0.4 - c.com.z - c.vel.z * 0.3, -1, 1)); c.sprint = false; await tick()
 	print("LOG hover ", c.com)
@@ -270,7 +270,7 @@ func moon(room: int) -> void:
 		3:
 			if not r.light_: r.set_light(true); await wait(3.0)
 			check(r.lift.position.y > 11.0, "4 the lift is up there"); await go(0, -52.0); await flip(r.switches[3]); await wait(4.0); check(r.lift.position.y < 4.1, "4 heavy: it comes down (%.1f)" % r.lift.position.y)
-			await go(1.05, -56.0); await flip(r.switches[4]); await wait(5.0); check(c.com.y > 12.0, "4 light: it takes him up (%s)" % c.com); await go(-0.6, -58.0); await go(-0.6, -61.0); await go(0, -65.0); await wait(0.3); await cheer()
+			await go(1.05, -56.0); await flip(r.switches[4]); await wait(5.0); check(c.com.y > 12.0, "4 light: it takes him up (%s)" % c.com); await go(-0.6, -58.0); await go(-0.6, -61.0); check(await go(0, -62.6), "4 off the lift")
 func leap_to(z: float) -> void:
 	c.wish = Vector3(0, 0, -1); c.sprint = true; await wait(0.25); var edge := -25.2 if z > -40.0 else -37.0
 	while c.motor.global_position.z > edge: await tick()
@@ -279,10 +279,13 @@ func leap_to(z: float) -> void:
 	c.wish = Vector3.ZERO; await wait(0.8)
 func t_wind() -> void: # all of it, then the bar to the next level
 	await garden(0, "wind"); for k in 4: await wind(k)
+	for k in [4, 5, 6]: await wind_late(k)
+	await cheer()
 	app.next_level(); await wait(1.0); check(app.level == "moon" and app.mode == "fall" and app.finish == null, "on to the next level"); finish()
 func t_moon() -> void:
 	await garden(0, "moon"); for k in 4: await moon(k)
-	check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(not m.room.light_ and m.live and m.hud.visible and c.com.z > 2.0, "again, and heavy"); app.back_to_menu(); await wait(0.3); check(is_equal_approx(PhysicsServer3D.area_get_param(app.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY), 9.8), "gravity is back in the menu"); finish()
+	for k in [4, 5]: await moon_late(k)
+	await cheer(); check(app.pages.end.get_node("Bars/Nextlevel").visible, "one more after this"); app.again(); await wait(0.5); check(not m.room.light_ and m.live and m.hud.visible and c.com.z > 2.0, "again, and heavy"); app.back_to_menu(); await wait(0.3); check(is_equal_approx(PhysicsServer3D.area_get_param(app.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY), 9.8), "gravity is back in the menu"); finish()
 func t_windn() -> void:
 	await garden(int(OS.get_environment("ROOM")), "wind"); for f in m.room.fans: f.t = float(OS.get_environment("VARY"))      # the same wind, a moment later
 	await wind(int(OS.get_environment("ROOM"))); finish()
@@ -319,5 +322,129 @@ func t_oak4() -> void: await garden(3); await four(); finish()
 func t_oak5() -> void: await garden(4); await five(); finish()
 func t_oakall() -> void:
 	await garden(0); await one(); await two(); await three(); await four(); await five()
+	for k in [5, 6, 7]: await oak_late(k)
 	await cheer(); app.again(); await wait(0.5); check(c.com.z > 2.0 and not m.room.doors[0].open and m.live, "again from the start"); finish()
 func t_countwind() -> void: at(0.5, func(): app.drop_into("wind")); at(8.6, func(): count_up(app, "wind"))
+# pictures of the rooms that came later: [he stands here, camera, looks at]
+func snaps(id: String, l: Array) -> void:
+	at(0.1, func(): app.dress(Outfit.full({})); app.drop_into(id)); var t0 := 9.0
+	for i in l.size():
+		var v: Array = l[i]
+		at(t0, func(): m = app.main; c = app.cat; m.set_process(false); m.played = false; m.live = false; m.hud.visible = false; c.place(v[0], PI); look_from(v[1], v[2], 66))
+		at(t0 + 0.8, "n%d" % i); t0 += 1.0
+func t_newoak() -> void: snaps("oak", [[Vector3(0, 0.6, -60.4), Vector3(0, 4.4, -59.6), Vector3(0, 0.6, -69)], [Vector3(0, 0.6, -74.8), Vector3(-3.6, 4.6, -73.8), Vector3(0.6, 1.0, -83)], [Vector3(0, 0.6, -90), Vector3(-3.8, 4.8, -89.0), Vector3(0.8, 1.2, -100)], [Vector3(0, 0.6, -104), Vector3(3.8, 4.8, -102.4), Vector3(-0.6, 0.8, -113)], [Vector3(0, 0.6, -115), Vector3(9, 14, -100), Vector3(0, 0, -112)]])
+func t_newwind() -> void: snaps("wind", [[Vector3(0, 8, -54.8), Vector3(3.8, 13.6, -53.6), Vector3(-1, 10.5, -64)], [Vector3(0, 16.4, -68.6), Vector3(3.6, 20.4, -65.6), Vector3(0, 14.5, -80)], [Vector3(1, 16.4, -82), Vector3(9, 23, -76), Vector3(0, 12, -100)], [Vector3(0, 16, -108.5), Vector3(0, 21.6, -106.6), Vector3(0, 18.6, -117)], [Vector3(0, 16, -125), Vector3(5, 20, -121), Vector3(0, 16.5, -129)]])
+func t_newmoon() -> void: snaps("moon", [[Vector3(0, 12, -61.6), Vector3(3.8, 16.4, -60.8), Vector3(-0.6, 12.6, -74)], [Vector3(0, 12, -83.6), Vector3(-3.6, 16.6, -82.8), Vector3(1.4, 12.4, -90)], [Vector3(0, 12, -92.4), Vector3(4.6, 16.8, -90.4), Vector3(-1, 11.5, -104)], [Vector3(0, 12, -111), Vector3(3.6, 16.6, -110), Vector3(-0.8, 12, -120)], [Vector3(0, 12, -122.5), Vector3(5, 16, -118), Vector3(0, 13, -127)]])
+func t_newlight() -> void: snaps("light", [[Vector3(0, 0, 3), Vector3(-3.6, 3.8, 5.4), Vector3(0.8, 0.4, -6)], [Vector3(0, 0, -10.6), Vector3(-3.4, 4.0, -9.8), Vector3(0.8, 0.4, -20)], [Vector3(0, 0, -25.4), Vector3(-3.8, 4.2, -24.6), Vector3(0.8, 0.4, -36)], [Vector3(0, 0, -43.4), Vector3(0, 4.3, -42.5), Vector3(0, 0, -53)], [Vector3(0, 0, -59.4), Vector3(0, 4.4, -58.5), Vector3(0, 0, -71)], [Vector3(0, 0, -81), Vector3(3, 3.4, -80.6), Vector3(0, 0.6, -85)]])
+
+# ------------------------------------------- the later rooms, solved by the robot, and the shortcuts that must not work
+func press(p: Gadgets.Press) -> void: # reaches for a wall button, whatever way it looks
+	var at: Vector3 = p.global_position; var out: Vector3 = p.global_basis.z; out.y = 0; out = out.normalized(); var got := [false]; p.pressed.connect(func(): got[0] = true)
+	for k in 3:
+		var f := at + out * 1.1; await go(f.x, f.z, false, 0.15, 6.0); var t := at - out * 2.0; face(t.x, t.z, (at.y - c.com.y - 0.9) * 0.4 - 0.12); await wait(0.3); c.want_hand.R = true; c.wish = -out * 0.5
+		for i in Engine.physics_ticks_per_second: if not got[0]: await tick()
+		c.want_hand.R = false; c.wish = out * 0.7; await wait(0.3); c.wish = Vector3.ZERO; await wait(0.15)
+		if got[0]: return
+	check(false, "pressed the button at %s (he is at %s)" % [at, c.com])
+func through(z: float, n: String) -> void: await wait(1.0); await go(0, z + 2.6); check(await go(0, z - 1.6), "%s through the door (%s)" % [n, c.com])
+func oak_late(n: int) -> void:
+	var r: OakRoom = m.room
+	match n:
+		5:
+			for i in [0, 2, 1, 3]: await press(r.order.keys[i])
+			check(not r.order.open and not r.order.keys[0].on, "5 a wrong order goes back"); await wait(0.6)
+			for i in 4: await press(r.order.keys[i])
+			check(r.order.open, "5 one, two, three, four"); await through(-72.7, "5")
+		6:
+			var a: Vector3 = r.plates[3].global_position; var b: Vector3 = r.plates[4].global_position
+			check(not r.doors[4].open, "6 shut"); await go(a.x, a.z); await wait(0.4); check(r.plates[3].kilos == 0.0, "6 he does not count")
+			# 30+15 = 45, 25+20+10 = 55. weights: 15 30 10 25 20
+			for q in [[1, a, -0.5, -0.5], [0, a, 0.5, 0.4], [3, b, -0.5, -0.5], [4, b, 0.55, -0.4], [2, b, 0.1, 0.6]]: check(await block_to(r.weights[q[0]], q[1] + Vector3(q[2], 0, q[3])), "6 block %d" % r.weights[q[0]].mass)
+			await wait(0.6); check(r.plates[3].on and r.plates[4].on, "6 both scales (%d, %d)" % [r.plates[3].kilos, r.plates[4].kilos]); await through(-87.7, "6")
+		7:
+			await over(); check(c.com.z < -101.4, "7 over the wall (%s)" % c.com); await go(3.3, -104.0); var b: RigidBody3D = r.spawned.filter(func(q): return not q[0].is_in_group("hang"))[-1][0]; check(await block_to(b, r.plates[5].global_position), "7 the block holds the short way open"); await wait(1.0); check(r.short.up > 0.9, "7 it is open")
+			await go(0.5, -104.5); await go(3.3, -103.0); await go(3.3, -99.0); await press(r.timer); check(r.timer.on, "7 the clock runs"); await go(3.3, -99.0, true, 0.5); await go(3.2, -103.0, true, 0.6); await go(0.6, -110.5, true, 0.6); await go(0, -112.4, true, 0.4); check(await go(0, -115.0, true, 0.5, 4.0), "7 in time (%s, %.1f s left)" % [c.com, r.timer.left]); await go(0, -117.0); await wait(0.4)
+func over() -> void: # up on the low part of the wall, and down behind it
+	for k in 4:
+		if c.motor.global_position.y < 1.9: await go(-2.9, -98.6); face(-2.9, -103.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.6); m.pitch = -1.0; await wait(1.4); hands(false); await wait(0.5)
+	await go(-2.9, -103.4, false, 0.3, 4.0); await wait(0.4)
+func t_oakn() -> void: var n := int(OS.get_environment("ROOM")); await garden(n); await oak_late(n); finish()
+func t_oakslow() -> void: # the long way must take longer than the door stays open
+	await garden(7); var r: OakRoom = m.room; await press(r.timer); await over(); await go(0.6, -110.5, true, 0.6); await go(0, -112.4, true, 0.4); check(not await go(0, -115.0, true, 0.5, 3.0) , "over the wall is too slow (%s)" % c.com); finish()
+
+func wind_late(n: int) -> void:
+	var r: WindRoom = m.room
+	match n:
+		4:
+			var pl: Vector3 = r.plates[2].global_position; await go(pl.x, pl.z); await wait(0.5); check(not r.strong.on, "5 he alone does not start it"); await go(0, -56.0)
+			check(await block_to(r.threes[1], pl + Vector3(-0.5, 0, -0.5)), "5 first block"); await wait(1.2); check(r.strong.on and r.strong.high < 2.5, "5 a weak wind"); await go(-1.0, -54.6); await go(-4.4, -54.9); await go(-4.4, -56.2); check(await block_to(r.threes[0], pl + Vector3(0.5, 0, -0.4)), "5 second block"); await wait(1.8); check(absf(r.strong.high - 6.0) < 0.1, "5 stronger")
+			await go(0, -61.5); await go(0, -64.7, false, 0.3); await hover(-65.2)
+			check(c.com.y > 13.4, "5 up to the shelf (%.1f)" % c.com.y); await go(-2.6, -64.6, false, 0.4, 5.0); await wait(0.6); check(c.com.y > 13.2, "5 on it (%s)" % c.com)
+			var b: RigidBody3D = r.threes[2]; await block_to(b, Vector3(-0.9, 13.4, b.global_position.z)); c.wish = Vector3.ZERO; await wait(1.5); check(b.global_position.y < 9.0, "5 the third block is down (%s)" % b.global_position)
+			if c.com.y > 12.0: await go(-0.5, -59.0, false, 0.4, 5.0); await wait(1.0)
+			check(await block_to(b, pl + Vector3(0.1, 0, 0.6)), "5 third block"); await wait(1.8); check(absf(r.strong.high - 10.6) < 0.1, "5 a storm"); await go(0, -61.5); await go(0, -64.7, false, 0.3); await hover(-65.2); check(await go(0, -68.6, false, 0.5, 6.0) and c.com.y > 16.8, "5 out (%s)" % c.com); await wait(0.6)
+		5:
+			check(not r.turns[0].on, "6 the first fan stands still"); await press(r.swaps[0]); check(r.turns[0].on and not r.turns[1].on, "6 now the first one runs"); await sail(-72.0, -76.4, -82.4); await press(r.swaps[1]); check(r.turns[1].on and not r.turns[2].on, "6 the middle one"); await sail(-85.9, -89.8, -95.8); await press(r.swaps[2]); check(r.turns[2].on, "6 the last one"); await sail(-99.3, -103.2, -108.6); check(c.com.z < -107.2 and c.com.y > 16.2, "6 across (%s)" % c.com)
+		6:
+			var a: Vector3 = r.plates[3].global_position; var pl: Vector3 = r.plates[5].global_position; var b: Vector3 = r.plates[4].global_position
+			await go(0, -109.5); check(await block_to(r.finals[0], pl), "7 a block for the first fan"); await wait(0.8); check(r.last_[0].on, "7 it runs"); await go(0, -110.5); check(await block_to(r.finals[1], Vector3(a.x + 0.2, 16.4, a.z + 0.2)), "7 the second goes up"); await wait(2.5); check(r.plates[3].on and r.last_[1].on, "7 and starts the second fan"); check(not r.doors[1].open, "7 but the door needs one more")
+			await go(-0.7, -114.6); print("LOG fan ", r.last_[0].on, r.last_[0].power, " him ", c.com, c.state); await go(-1.2, -112.6); await go(-3.0, -113.0); await go(-3.0, -115.1, false, 0.2, 2.0); await wait(1.5); print("LOG him ", c.com, " block ", r.finals[1].global_position); check(c.com.y > 19.0, "7 up on the shelf way (%.1f)" % c.com.y); await go(-3.0, -117.6, false, 0.3, 5.0); await wait(0.5); check(c.com.y > 19.2 and c.com.z < -116.0, "7 on the shelf (%s)" % c.com)
+			var q: RigidBody3D = r.finals[2]; await go(-4.5, -117.4, false, 0.3, 4.0); await go(-4.4, -119.3, false, 0.3, 4.0); await block_to(q, Vector3(-0.7, 19.4, q.global_position.z)); c.wish = Vector3.ZERO; await wait(1.5)
+			if c.com.y > 18.0: await go(0.0, -117.0, false, 0.4, 5.0); await wait(1.0)
+			if q.global_position.y < 18.0: check(await block_to(q, Vector3(b.x - 0.2, 16.4, b.z + 0.2)), "7 the third goes up"); await wait(2.6)
+			check(r.doors[1].up > 0.9, "7 the door (%s)" % q.global_position); await through(-123.7, "7"); await go(0, -128.4); await wait(0.3)
+func sail(edge: float, mid: float, land: float) -> void:
+	await wait(1.2); c.wish = Vector3(0, 0, -1); c.sprint = true; await go(0, edge + 1.6, false, 0.3); c.wish = Vector3(0, 0, -1); c.sprint = true
+	while c.motor.global_position.z > edge + 0.3: c.sprint = false; await tick()
+	c.jump(); await wait(0.5); await hover(mid); await cross(land, 5.0); c.wish = Vector3.ZERO; await wait(1.0); check(c.com.z < land + 1.0 and c.com.y > 15.9, "6 over the gap (%s)" % c.com)
+func t_windl() -> void: var n := int(OS.get_environment("ROOM")); await garden(n if n < 6 else 8, "wind"); await wind_late(n); finish()
+
+func weigh(p: Gadgets.Press, light: bool) -> void:
+	await wait(0.3); if m.room.light_ != light: await flip(p)
+	check(m.room.light_ == light, "it is " + ("light" if light else "heavy"))
+func moon_late(n: int) -> void:
+	var r: MoonRoom = m.room
+	match n:
+		4:
+			await weigh(r.switches[5], false)
+			var b: RigidBody3D = r.weights[1]; var pl: Vector3 = r.plates[1].global_position; await wait(2.0); check(r.floaty.global_position.y < 13.0, "5 the balloon lies there")
+			await weigh(r.switches[5], true); await wait(2.5); check(r.floaty.global_position.y > 14.0, "5 light: up it goes (%.1f)" % r.floaty.global_position.y); check(not r.plates[2].on, "5 but in the wrong place"); await weigh(r.switches[5], false); await wait(2.0)
+			await go(1.0, -68.0); await go(4.2, -70.6); check(await block_to(r.floaty, Vector3(-2.7, 12, -77.0)), "5 the balloon under the plate"); await go(0, -70.0); await weigh(r.switches[5], true); await go(0, -68.0); check(await block_to(b, pl), "5 the weight on its plate"); await wait(1.5); check(r.plates[2].on and r.doors[2].open and not r.doors[1].open, "5 light: only the second door is open (balloon %s)" % r.floaty.global_position); await go(0, -70.0)
+			await weigh(r.switches[5], false); await wait(1.4); check(r.doors[1].open and not r.doors[2].open, "5 heavy: only the first one"); await go(0, -79.0); check(await go(0, -84.0), "5 between the doors"); await weigh(r.switches[6], true); await wait(3.2); check(r.doors[2].up > 0.9, "5 light again: the second one"); await through(-89.7, "5")
+		5:
+			await weigh(r.switches[7], true)
+			var b: RigidBody3D = r.weights[2]; var pl: Vector3 = r.plates[3].global_position; await block_to(b, Vector3(-1.6, 12, -112.0)); check(await block_to(b, pl), "6 on the plate"); check(r.panes.all(func(g): return g.gone <= 0.0), "6 the glass holds"); check(not r.doors[3].open, "6 light: shut"); await go(1.0, -114.0); await weigh(r.switches[8], false); await wait(1.4); check(r.doors[3].up > 0.9, "6 heavy: open (%s)" % b.global_position); await through(-120.7, "6"); await go(0, -126.0); print("LOG him ", c.com, c.wish, m.room.done, c.vel); await wait(0.3); print("LOG him ", c.com, c.wish)
+func t_moonl() -> void:
+	var n := int(OS.get_environment("ROOM")); await garden(n, "moon"); await moon_late(n)
+	if n == 5: await cheer()
+	finish()
+func t_moonglass() -> void: await garden(5, "moon"); await go(0, -97.0); await go(0, -101.0, false, 0.3, 4.0); await wait(1.5); check(c.com.y < 11.5 or c.com.z > -98.0, "heavy: the glass breaks (%s)" % c.com); await wait(4.0); check(m.room.panes.all(func(g): return g.gone <= 0.0), "and it mends"); finish()
+
+func bend(i: int) -> void: # the button beside a mirror
+	var r: LightRoom = m.room; var was: int = r.mirrors[i].state; var f: Vector3 = r.mirrors[i].press.global_position; var lane := f.x + 1.3 if f.x < 1.5 else f.x - 2.3; await go(lane, c.com.z, false, 0.3, 4.0); await go(lane, f.z + 1.4, false, 0.3, 8.0); await press(r.mirrors[i].press); check(r.mirrors[i].state != was, "mirror %d turns" % i)
+func light(n: int) -> void:
+	var r: LightRoom = m.room; await wait(0.3)
+	match n:
+		0: check(not r.doors[0].open, "1 shut"); await bend(0); await wait(1.4); check(r.eyes[0].on, "1 the eye is awake"); await through(-8.7, "1")
+		1: await bend(1); await bend(2); await wait(0.5); check(not r.eyes[1].on, "2 the block is in the way"); check(await block_to(r.blocks[0], Vector3(-1.4, 0, -17.4)), "2 out of the way"); await wait(1.4); check(r.eyes[1].on, "2 the eye"); await through(-23.7, "2")
+		2:
+			await bend(3); await wait(1.5); check(r.eyes[2].on != r.eyes[3].on or not r.eyes[3].on, "3 only one at a time"); print("LOG eyes ", r.eyes[2].on, r.eyes[3].on); 
+			if not r.eyes[2].on: await bend(4); await wait(1.2)
+			check(r.eyes[2].on and r.cell.open, "3 the cell opens"); await go(2.9, -28.9); await go(2.6, -31.6); await go(2.4, -33.8); await go(3.9, -34.2, false, 0.3, 2.0); check(await block_to(r.blocks[1], Vector3(3.5, 0, -28.6)), "3 the block comes out"); await go(3.6, -26.6); await go(4.4, -27.4); await block_to(r.blocks[1], Vector3(-3.4, 0, -29.6)); await go(-3.4, -28.0); check(await block_to(r.blocks[1], r.plates[0].global_position), "3 on the plate"); await wait(1.0); check(r.shutter.open and not r.doors[2].open, "3 the shutter is up"); await bend(4); await wait(1.4); check(r.eyes[3].on, "3 the second eye"); await through(-41.7, "3")
+		3:
+			check(not r.doors[3].open, "4 shut"); await bend(5); await bend(6); await bend(7); await wait(1.0); check(r.eyes[4].on and r.eyes[5].on and r.eyes[6].on and not r.doors[3].open, "4 both green ones, but red is awake too"); await go(0.0, -49.0); await go(-1.4, -56.4); check(await block_to(r.blocks[2], Vector3(0.0, 0, -49.4)) and await block_to(r.blocks[2], Vector3(3.95, 0, -49.4)) and await block_to(r.blocks[2], Vector3(3.95, 0, -46.5)), "4 the block shades it"); await wait(1.4); check(r.doors[3].up > 0.9, "4 open"); print("LOG hands ", c.hands.L.mode, c.hands.R.mode, " him ", c.com, " block ", r.blocks[2].global_position, r.blocks[2].linear_velocity); await go(1.2, -45.2); await go(0.6, -50.0); await wait(1.0); print("LOG eyes ", r.eyes.slice(4, 8).map(func(e): return e.on), " block ", r.blocks[2].global_position); await through(-57.7, "4")
+		4:
+			var want := [1, 0, 1, 1, 0, 0, 1]; check(not r.doors[4].open, "5 shut")
+			for i in 7: if r.mirrors[8 + i].state != want[i]: await bend(8 + i)
+			await wait(1.5); check(r.doors[4].open, "5 three eyes (%s)" % [r.eyes.slice(8).map(func(e): return e.on)]); await through(-79.7, "5"); await go(0, -85.0); await wait(0.3)
+func t_lightn() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "light"); await light(n); finish()
+func t_falllight() -> void: fall("light")
+func t_light() -> void:
+	await garden(0, "light"); for k in 5: await light(k)
+	await cheer(); check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(m.room.mirrors.all(func(q): return q.state == q.first) and not m.room.doors[0].open, "again: the mirrors are back"); finish()
+func t_cardlight() -> void:
+	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("light")); at(8.2, func():
+		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; for q in [[8, 1], [9, 0], [10, 1], [11, 1], [12, 0], [13, 0], [14, 1]]: m.room.mirrors[q[0]].state = q[1]
+		c.place(Vector3(1.5, 0, -64.6), PI - 0.6); c.want_hand.R = true; c.aim = Vector3(0.5, -0.2, -1).normalized(); look_from(Vector3(-3.6, 4.2, -59.4), Vector3(0.6, -0.2, -69.0), 62))
+	at(9.4, "x")
+func t_countlight() -> void: at(0.5, func(): app.drop_into("light")); at(8.6, func(): count_up(app, "light"))

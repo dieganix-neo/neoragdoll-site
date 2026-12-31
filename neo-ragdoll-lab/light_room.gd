@@ -38,20 +38,20 @@ func build() -> void:
 	stone(); rng.seed = 12
 	# --- 1. one mirror
 	hall(7.6, -9.0, 0.0, 5.0, 4.6, false); wall(Vector3(0, 2.3, 7.3), Vector3(10.0, 4.6, 0.6), false); await breathe()
-	lamp(Vector3(-4.6, 0, -3.5), Vector3.RIGHT); mirror(Vector3(3.0, 0, -3.5), 1); eye(Vector3(3.0, 0, -8.33), 0.0); fire(Vector3(-4.2, 0, 5.9)); fire(Vector3(4.2, 0, 5.9)); await breathe()
+	lamp(Vector3(-4.6, 0, -3.5), Vector3.RIGHT); mirror(Vector3(3.0, 0, -3.5), 0); eye(Vector3(3.0, 0, -8.33), 0.0); fire(Vector3(-4.2, 0, 5.9)); fire(Vector3(4.2, 0, 5.9)); await breathe()
 	# --- 2. two mirrors and a block
 	hall(-9.0, -24.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(-4.6, 0, -13.5), Vector3.RIGHT); mirror(Vector3(3.0, 0, -13.5), 0); mirror(Vector3(3.0, 0, -20.0), 1); eye(Vector3(-4.93, 0, -20.0), L_); blocks.append(block(Vector3(-1.4, 0, -20.0))); await breathe()
 	# --- 3. the cell: its block opens the shutter, but it needs the light first
-	hall(-24.0, -42.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(4.6, 0, -28.0), Vector3.LEFT); mirror(Vector3(-2.0, 0, -28.0), 0); mirror(Vector3(-2.0, 0, -37.6), 0); eye(Vector3(-4.93, 0, -37.6), L_); eye(Vector3(4.93, 0, -37.6), R_)
+	hall(-24.0, -42.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(4.6, 0, -28.0), Vector3.LEFT); mirror(Vector3(-2.0, 0, -28.0), 1); mirror(Vector3(-2.0, 0, -37.6), 1); eye(Vector3(-4.93, 0, -37.6), L_); eye(Vector3(4.93, 0, -37.6), R_)
 	wall(Vector3(1.3, 2.3, -33.0), Vector3(0.6, 4.6, 5.2), false); wall(Vector3(3.3, 2.3, -35.3), Vector3(3.4, 4.6, 0.6), false); wall(Vector3(3.3, 3.55, -30.7), Vector3(3.4, 2.1, 0.6), false); wall(Vector3(1.98, 1.25, -30.7), Vector3(0.76, 2.5, 0.6), false); wall(Vector3(4.6, 1.25, -30.7), Vector3(0.8, 2.5, 0.6), false)
-	cell = small_door(Vector3(3.28, 0, -30.7)); cell.lift_ = 0.80; blocks.append(block(Vector3(3.6, 0, -33.6))); plate(Vector3(-3.4, 0, -32.6)); await breathe()
+	cell = small_door(Vector3(3.28, 0, -30.7)); cell.lift_ = 0.80; blocks.append(block(Vector3(3.9, 0, -32.9))); plate(Vector3(-3.4, 0, -32.6)); await breathe()
 	shutter = Gadgets.Door.new(); shutter.room = self; shutter.size = Vector3(0.12, 1.1, 1.1); shutter.position = Vector3(4.55, 0.56, -37.6); shutter.lift_ = 1.15; add_child(shutter); Shapes.put(shutter, Shapes.box(0.12, 1.1, 1.1, 0.02), Shapes.flat(trim_c, 0.5)); await breathe()
 	# --- 4. half mirrors, and an eye that has to sleep
 	hall(-42.0, -58.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(-4.6, 0, -46.5), Vector3.RIGHT); mirror(Vector3(-2.2, 0, -46.5), 0, true); mirror(Vector3(-2.2, 0, -53.0), 1); mirror(Vector3(2.6, 0, -46.5), 0, true)
-	eye(Vector3(-4.93, 0, -53.0), L_); eye(Vector3(2.6, 0, -57.33), 0.0); eye(Vector3(4.93, 0, -46.5), R_, true); eye(Vector3(4.93, 0, -53.0), R_, true); blocks.append(block(Vector3(-3.8, 0, -56.0))); await breathe()
+	eye(Vector3(-4.93, 0, -53.0), L_); eye(Vector3(2.6, 0, -57.33), 0.0); eye(Vector3(4.93, 0, -46.5), R_, true); eye(Vector3(4.93, 0, -53.0), R_, true); blocks.append(block(Vector3(-0.2, 0, -55.4))); await breathe()
 	# --- 5. seven mirrors, three eyes. One way of 128 is right (looked for with a small program).
 	hall(-58.0, -80.0, 0.0, 5.0, 4.6, false); await breathe(); lamp(Vector3(-4.75, 0, -62.5), Vector3.RIGHT)
-	for q in [[0, 0, 1, 1], [1, 1, 0, 1], [1, 2, 1, 0], [2, 0, 1, 0], [2, 1, 0, 0], [0, 1, 0, 0], [2, 2, 1, 0]]: mirror(Vector3([-3.2, 0.0, 3.2][q[0]], 0, -62.5 - 5.8 * q[1]), q[2], q[3] == 1)
+	for q in [[0, 0, 0, 1], [1, 1, 1, 1], [1, 2, 1, 0], [2, 0, 0, 0], [2, 1, 0, 0], [0, 1, 1, 0], [2, 2, 0, 0]]: mirror(Vector3([-3.2, 0.0, 3.2][q[0]], 0, -62.5 - 5.8 * q[1]), q[2], q[3] == 1)
 	eye(Vector3(-4.93, 0, -68.3), L_); eye(Vector3(-3.2, 0, -79.33), 0.0); eye(Vector3(3.2, 0, -79.33), 0.0); await breathe()
 	# --- the end
 	island(-80.0, -90.0, 0.0, 4.0); for s: float in [-1.0, 1.0]: fire(Vector3(s * 3.0, 0, -82.0)); fire(Vector3(s * 3.0, 0, -88.4))
@@ -65,4 +65,6 @@ func build() -> void:
 func wire() -> void:
 	doors[0].open = eyes[0].on; doors[1].open = eyes[1].on; cell.open = eyes[2].on; shutter.open = plates[0].on; doors[2].open = eyes[3].on
 	doors[3].open = eyes[4].on and eyes[5].on and not eyes[6].on and not eyes[7].on; doors[4].open = eyes[8].on and eyes[9].on and eyes[10].on
-func reset() -> void: super(); for m in mirrors: m.back()
+func reset() -> void:
+	super(); for m in mirrors: m.back()
+	for e in eyes: e.lit = 0.0

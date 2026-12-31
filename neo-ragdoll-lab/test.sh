@@ -4,7 +4,7 @@ cd "$(dirname "$0")"; G=${GODOT:-godot}; D=$(mktemp -d)
 T=${*:-"walk run jump climb climb3 swing drag40 punch swap beat mob chaos wreck pistol shotgun rocket edge idle pickup clean giga gigafight gigashot web webhang webpull webgiga reel"}
 printf '%s\n' $T | xargs -P 3 -I{} sh -c "timeout 100 $G --headless --fixed-fps 60 --path . -- {} log=2 > $D/{} 2>&1 || echo 'did not finish' >> $D/{}"
 # the game around it: menu, wardrobe, the fall, and the Sky Garden played from start to end
-A=; [ $# -eq 0 ] && A="menu wear keys fingers fall leap oakall wind moon fallwind trucks brawl falltrucks fall:few falloak:few leap:few ledge:few oakall:few wind:few moon:few fallmoon:few trucks:few"
+A=; [ $# -eq 0 ] && A="menu wear keys fingers fall leap oakall wind moon light oakslow moonglass fallwind falllight trucks brawl falltrucks fall:few falloak:few leap:few ledge:few oakall:few wind:few moon:few light:few fallmoon:few trucks:few"
 printf '%s\n' $A | xargs -r -P 3 -I{} sh -c "timeout 100 $G --headless --fixed-fps 60 --path . -- app \$(echo {} | tr : ' ') > $D/app_{} 2>&1 || echo 'did not finish' >> $D/app_{}"
 bad=0
 for t in $A; do

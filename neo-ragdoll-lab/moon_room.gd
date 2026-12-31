@@ -142,7 +142,7 @@ func _process(dt: float) -> void: if earth: earth.rotate_y(dt * 0.02)
 var floaty: RigidBody3D
 var panes: Array = []
 func balloon(at: Vector3) -> RigidBody3D:
-	var b := loose("box", at + Vector3.UP * 0.4, Vector3.ONE * 0.8, 10, Color(0.36, 0.72, 0.98), 0.6); b.linear_damp = 0.4; b.angular_damp = 2.0
+	var b := loose("box", at + Vector3.UP * 0.4, Vector3.ONE * 0.8, 10, Color(0.36, 0.72, 0.98), 0.6); b.linear_damp = 0.4; b.angular_damp = 2.0; b.can_sleep = false
 	for y: float in [-0.36, 0.36]: Shapes.put(b, Shapes.box(0.83, 0.07, 0.83, 0.02), Shapes.flat(Color(0.92, 0.94, 0.97), 0.5), Vector3(0, y, 0))
 	Shapes.put(b, Shapes.can(0.04, 0.2, 0.2, 16), Shapes.flat(Color(0.92, 0.94, 0.97), 0.5), Vector3(0, 0, 0)); for i in 4: var d := Basis(Vector3.UP, PI / 2 * i); Shapes.put(b, Shapes.box(0.08, 0.34, 0.02, 0.0), glow(Color.WHITE, 0.6), d * Vector3(0, -0.02, 0.405), Vector3(0, 90 * i, 0)); for s: float in [-1.0, 1.0]: Shapes.put(b, Shapes.box(0.07, 0.24, 0.02, 0.0), glow(Color.WHITE, 0.6), d * Vector3(s * 0.08, 0.09, 0.405), Vector3(0, 90 * i, s * 45))
 	return b
