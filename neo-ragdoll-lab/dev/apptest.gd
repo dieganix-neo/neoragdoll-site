@@ -150,12 +150,13 @@ func block_to(b: RigidBody3D, to: Vector3) -> bool:
 	# behind the block as seen from the plate, hold it, walk
 	for k in 4:
 		var d := to - b.global_position; d.y = 0
+		if b.global_position.y > to.y + 1.0: return true      # the wind has it
 		if d.length() < 0.42: hands(false); return true
 		d = d.normalized(); var p := b.global_position - d * 1.25; await go(p.x, p.z, false, 0.2, 5.0)
 		face(b.global_position.x, b.global_position.z, -0.45); await wait(0.3); hands(true); await wait(0.25)
 		for i in Engine.physics_ticks_per_second * 7:
 			var e := to - b.global_position; e.y = 0
-			if e.length() < 0.25: break
+			if e.length() < 0.25 or b.global_position.y > to.y + 1.0: break
 			c.wish = e.normalized() * 0.8; face(b.global_position.x, b.global_position.z, -0.45); await tick()
 		c.wish = Vector3.ZERO; hands(false); await wait(0.4)
 		if OS.has_environment("TRACE"): print("LOG block ", b.global_position, " to ", to, " him ", c.com)
@@ -236,7 +237,7 @@ func wind(room: int) -> void:
 			while c.motor.global_position.z > -24.4: await tick()
 			c.jump(); await wait(0.6); await hover(-28.4); await cross(-35.0, 6.6); await hover(-35.0); await cross(-40.6, 6.6); c.wish = Vector3.ZERO; await wait(1.0); check(c.com.z < -39.0 and c.com.y > 8.0 and c.state != RagCat.LIMP, "3 across both winds (%s)" % c.com)
 		3:
-			check(not r.doors[0].open, "4 door is shut"); var b: RigidBody3D = r.spawned[1][0]; var f: Vector3 = r.fans[4].global_position; await block_to(b, f + Vector3(0.3, 0, 0.3)); hands(false); await go(0.8, -46.5); await wait(2.5)
+			check(not r.doors[0].open, "4 door is shut"); var b: RigidBody3D = r.spawned[1][0]; var f: Vector3 = r.fans[4].global_position; var v := float(OS.get_environment("VARY")); check(await block_to(b, f + Vector3(0.3 + 0.35 * sin(v), 0, 0.3 + 0.35 * cos(v * 1.7))), "4 the wind takes the block"); hands(false); await go(0.8, -46.5); await wait(2.5)
 			check(b.global_position.y > 10.4, "4 the block floats up (%.1f)" % b.global_position.y); check(r.doors[0].up > 0.9, "4 the door opens"); await go(0, -51.0); await go(0, -57.0); await wait(0.3); await cheer()
 func hover(z: float) -> void:
 	for i in Engine.physics_ticks_per_second * 3: c.wish = Vector3(clampf(-c.com.x, -1, 1), 0, clampf(z + 0.4 - c.com.z - c.vel.z * 0.3, -1, 1)); c.sprint = false; await tick()
@@ -282,7 +283,9 @@ func t_wind() -> void: # all of it, then the bar to the next level
 func t_moon() -> void:
 	await garden(0, "moon"); for k in 4: await moon(k)
 	check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(not m.room.light_ and m.live and m.hud.visible and c.com.z > 2.0, "again, and heavy"); app.back_to_menu(); await wait(0.3); check(is_equal_approx(PhysicsServer3D.area_get_param(app.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY), 9.8), "gravity is back in the menu"); finish()
-func t_windn() -> void: await garden(int(OS.get_environment("ROOM")), "wind"); await wind(int(OS.get_environment("ROOM"))); finish()
+func t_windn() -> void:
+	await garden(int(OS.get_environment("ROOM")), "wind"); for f in m.room.fans: f.t = float(OS.get_environment("VARY"))      # the same wind, a moment later
+	await wind(int(OS.get_environment("ROOM"))); finish()
 func t_moonn() -> void: await garden(int(OS.get_environment("ROOM")), "moon"); await moon(int(OS.get_environment("ROOM"))); finish()
 func t_fallwind() -> void: fall("wind")
 func t_fallmoon() -> void: fall("moon")
