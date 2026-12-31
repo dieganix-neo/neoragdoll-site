@@ -1,9 +1,9 @@
 // One place to fly: the ground, what stands on it, lamps and clouds. islands.js fills it in.
-import * as S from '/flight/shaders.js?v=20261230032022';
-import { THINGS } from '/flight/models.js?v=20261230032022';
-import { NEAR } from '/flight/scenery.js?v=20261230032022';
-import { clamp, mix, dot } from '/flight/gfx.js?v=20261230032022';
-import { seeded } from '/flight/land.js?v=20261230032022';
+import * as S from '/flight/shaders.js?v=20261231011420';
+import { THINGS } from '/flight/models.js?v=20261231011420';
+import { NEAR } from '/flight/scenery.js?v=20261231011420';
+import { clamp, mix, dot } from '/flight/gfx.js?v=20261231011420';
+import { seeded } from '/flight/land.js?v=20261231011420';
 
 // By the detail level: how far small things reach, and to where trees are drawn in full
 const REACH = [0, 700, 1500, 2000], FULL = [0, 0, 150, 240], TREES = { pine: 'pineFine', oak: 'oakFine' }, MID = { pine: 'pineMid', oak: 'oakMid' }, FAR = { pine: 'farPine', oak: 'farOak' };

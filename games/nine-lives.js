@@ -2,16 +2,16 @@
 // This file draws the world and ties the rest together: lives-rules.js (numbers and the park), lives-sim.js (what happens),
 // lives-net.js (what goes over the line), lives-hands.js (keys, fingers, controllers), lives-menu.js (menus and the shop),
 // lives-art.js (pictures) and lives-sound.js. Neo and Creed are the ones of Caped Cat (tower-art.js, tower-cape.js).
-import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261230032022';
-import * as T from '/games/tower-art.js?v=20261230032022';
-import { makeCape } from '/games/tower-cape.js?v=20261230032022';
-import * as A from '/games/lives-art.js?v=20261230032022';
-import { S, WIDE, HIGH, PROPS, LAMPS, GUNS, gunAt, BUILDS, buildAt, ZOMBIES, bossOf, GIFTS } from '/games/lives-rules.js?v=20261230032022';
-import * as sim from '/games/lives-sim.js?v=20261230032022';
-import * as wire from '/games/lives-net.js?v=20261230032022';
-import { sound } from '/games/lives-sound.js?v=20261230032022';
-import { hands } from '/games/lives-hands.js?v=20261230032022';
-import { menus } from '/games/lives-menu.js?v=20261230032022';
+import { box, text, clamp, lerp, INK, GOLD } from '/games/kit.js?v=20261231011420';
+import * as T from '/games/tower-art.js?v=20261231011420';
+import { makeCape } from '/games/tower-cape.js?v=20261231011420';
+import * as A from '/games/lives-art.js?v=20261231011420';
+import { S, WIDE, HIGH, PROPS, LAMPS, GUNS, gunAt, BUILDS, buildAt, ZOMBIES, bossOf, GIFTS } from '/games/lives-rules.js?v=20261231011420';
+import * as sim from '/games/lives-sim.js?v=20261231011420';
+import * as wire from '/games/lives-net.js?v=20261231011420';
+import { sound } from '/games/lives-sound.js?v=20261231011420';
+import { hands } from '/games/lives-hands.js?v=20261231011420';
+import { menus } from '/games/lives-menu.js?v=20261231011420';
 
 const { STEP } = sim, rand = (a, b) => a + Math.random() * (b - a), sign = v => v < 0 ? -1 : 1, near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
 const KEY = 'neo-nine-lives', CAPES = ['red', 'teal', 'gold', 'purple'];

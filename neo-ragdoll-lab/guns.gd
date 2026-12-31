@@ -171,7 +171,7 @@ static func boom(r: LabRoom, at: Vector3, by: RagCat, size := 4.2) -> void:
 		if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(at, mid, 16)).is_empty(): continue
 		var dir := ((mid - at).normalized() + Vector3.UP * 0.45).normalized()
 		if o.has_meta("who"):
-			var who: RagCat = o.get_meta("who")
+			var who: RagCat = o.get_meta("who"); who.sleep(false)
 			# the ball that carries him is found through his hips
 			if o == who.bones.Hips: who.motor.apply_central_impulse(dir * who.MOTOR_KG * 11.0 * near / who.s3 * who.sv)
 			o.apply_central_impulse(dir * o.mass * 11.0 * near / who.s3 * who.sv)

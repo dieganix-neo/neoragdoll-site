@@ -1,10 +1,14 @@
 # NEO Ragdoll Lab
 
-An active ragdoll sandbox for Windows and Mac, made in Godot 4.8 with Jolt physics. Controls and how the physics works: [README.txt](README.txt).
+An active ragdoll game for the browser (iPad too), Windows and Mac, made in Godot 4.8 with Jolt physics. Controls and how the physics works: [README.txt](README.txt).
 
 GitHub Actions builds and tests every change. On `main` it replaces both downloads in the [`neo-ragdoll-lab` release](https://github.com/dieganix-neo/neoragdoll-site/releases/tag/neo-ragdoll-lab).
 
 - `cat.gd` the physical character, `anim.gd` the hidden animated skeleton it chases, `fighter.gd` the mind of the others, `guns.gd` guns and explosions, `web.gd` the webs, `marks.gd` the aim rings, `fx.gd` flashes and smoke, `level.gd` the room, `main.gd` input, camera and spawning, `hud.gd` the text and settings.
+- `app.gd` is the game around the levels: menu, wardrobe, options, the fall. `field.gd` the meadow, oak, trapdoor and shaft, `lean.gd` how he waits, `outfit.gd` and `cape.gd` what he wears, `shapes.gd` the mesh maker, `look.gd` buttons, `level_row.gd` the level pictures, `touch.gd` the touch buttons.
+- A level is a `LabRoom` (`level.gd`) that builds itself in `build()`, with `await breathe()` between pieces so it can load while he falls. The Sky Garden is `oak_room.gd` with the buttons, plates and doors of `gadgets.gd`. A new one needs an entry in `LEVELS` (`app.gd`), a line in `main.gd` `set_up`, and `art/level_ID.jpg`.
+- `web/make.sh` builds the website version into `../ragdoll-lab` (commit the result). It needs the template `web_nothreads_release.zip`. The engine is over Cloudflare's 25 MB for one file, so it is stored packed and `web/index.html` opens it. In a browser, characters far away sleep (`thrifty`).
+- Tests of the game itself: `godot --headless --fixed-fps 60 --path . -- app oakall`, names in `dev/apptest.gd`. `oakall` plays the Sky Garden from start to end. The little pictures in the wardrobe come from `dev/pics.gd`, the leaves from `dev/make_leaves.py`.
 - Scripted tests: `godot --headless --fixed-fps 60 --path . -- climb3 who=neo`. The names are the `t_...` functions in `dev/test.gd`. Add `shot=/tmp/x every=.5` without `--headless` for pictures.
 - `python3 dev/make_doll.py` builds the white character, `python3 dev/make_doll.py neo` builds Neo from the same body (needs torch, scipy, scikit-image).
 - `python3 dev/make_sounds.py` makes the gun sounds.

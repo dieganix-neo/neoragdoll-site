@@ -2,9 +2,9 @@
 // Coins, stats and weapon levels are for both cats; what each of them wears and holds is his own (`creed`).
 // Progress is kept on this device. The game also lives at cat.neoragdoll.co.uk, and a page can't read what
 // another address keeps, so the small part (coins and what was bought) is copied in a cookie both can see.
-import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261230032022';
-import { CAPES } from '/games/tower-cape.js?v=20261230032022';
-import { ARMOUR, CATS, head, paint, weapon, turned } from '/games/tower-art.js?v=20261230032022';
+import { STATS, TOP_STAT, TOP_WEAPON, statPrice, WEAPONS, weaponPrice, weaponDamage, CARDS, deal } from '/games/tower-rules.js?v=20261231011420';
+import { CAPES } from '/games/tower-cape.js?v=20261231011420';
+import { ARMOUR, CATS, head, paint, weapon, turned } from '/games/tower-art.js?v=20261231011420';
 
 const KEY = 'neo-caped-cat', FRESH = () => ({ at: 0, coins: 0, stats: {}, levels: { sword: 1, bow: 1 }, main: 'sword', side: 'bow', cape: 'red', capes: ['red', 'teal'], armour: 'none', armours: ['none'], best: 0, duoBest: 0, runs: 0, kills: 0, who: 'neo', creed: { main: 'sword', side: 'bow', cape: 'teal', armour: 'none' } });
 let saved;

@@ -12,6 +12,7 @@
     'worldmap-open': ['world-map', 'minecraft server chat 3d players mobs'],
     'krillion-open': ['krillion', 'game rarest answer quiz'],
     'marrow-open': ['marrow-lane', 'horror game scary tube station london underground ps1 signalman train'],
+    'ragdoll-open': ['ragdoll-lab', 'game physics active ragdoll playground sandbox puzzle web swing white guy neo'],
     'flight-open': ['flight-simulator', 'game plane fly pilot jet airport islands'],
     'flappy-open': ['flappy-cat', 'game bird ragdoll arcade'],
     'games-open': ['', 'mini game blocks snake 2048 minesweeper deep miner play arcade'],

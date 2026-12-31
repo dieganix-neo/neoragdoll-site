@@ -7,17 +7,27 @@ var focus := Vector3(0, 0.9, 3)
 var hud: LabHud
 var sounds: LabSounds
 var played := true
+var app: Node                 # the game around it (app.gd); null when the tests run this scene alone
+var level := "playground"
+var live := true              # false while he is still in the menu or falling
+var ready_ := false
+var from_cam := Transform3D() # the last picture of the fall; the camera glides from there to its own place
+var glide := 0.0
+var touch: TouchPad
+var loose_mouse := false      # a browser that won't catch the mouse (iPad): just use its movement
+var click_t := -1.0
 var test: Node
 var others: Array[Fighter] = []
 var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
 var slow := false
+var thrifty := OS.has_feature("web")
 
 func _ready() -> void:
+	if app: return
 	var args := OS.get_cmdline_user_args()
 	played = args.is_empty()
-	light()
 	if OS.get_name() == "macOS": fit(); get_window().size_changed.connect(fit)
-	room = LabRoom.new(); add_child(room)
+	room = LabRoom.new(); add_child(room); light()
 	var who := "doll"
 	for a in args: if a.begins_with("who="): who = a.substr(4)
 	spawn(who, Vector3(0, 0, 3), PI)
@@ -33,7 +43,8 @@ func _ready() -> void:
 
 func spawn(who: String, at: Vector3, face: float) -> void:
 	var old := cat
-	cat = RagCat.new(); cat.model = who; add_child(cat); cat.setup(at, face)
+	cat = RagCat.new(); cat.model = who; (app if app else self).add_child(cat); cat.setup(at, face)
+	if app: cat.swing_push = 6.0 if level == "oak" else 3.0; app.cat = cat; app.look.who = who; Outfit.wear(cat, app.look)
 	if sounds: cat.thud.connect(sounds.play)
 	if old:
 		cat.muscle = old.muscle; cat.balance = old.balance; cat.punch_power = old.punch_power
@@ -45,10 +56,30 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 const RING := Vector3(-5.5, 0, 14.5)
 const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
 const GIGA := 3.0             # times the size of everybody else
+# the same room inside the game: built in small bites, so the fall stays smooth
+func set_up() -> void:
+	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level == "oak" else 3.0
+	room = OakRoom.new() if level == "oak" else LabRoom.new(); room.gently = true; add_child(room)
+	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
+	await room.breathe(); await room.build()
+	if level == "playground": await crowd()
+	add_child(cam); cam.fov = 65; cam.near = 0.05; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build(); hud.visible = false
+	touch = TouchPad.new(); touch.main = self; hud.add_child(touch); hud.move_child(touch, 1)
+	ready_ = true
+
+# he is on his feet: over to the player
+func take_over(view: Transform3D) -> void:
+	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.18
+	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
+	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	hud.say(OakRoom.HINTS[0] if level == "oak" else "Turn around for the sparring mat", 5.0)
+
 func crowd() -> void:
 	for e in [["target", -3.0, -2.2], ["target", -3.0, 0.4], ["fighter", 0.0, 2.0], ["fighter", 2.6, 0.6], ["bully", -1.4, 3.2]]:
 		add_other(e[0], RING + Vector3(e[1], 0, e[2]), PI)
-	add_other("target", Vector3(-13.0, 0, 13.0), PI, GIGA); add_other("fighter", Vector3(-17.0, 0, 15.0), PI, GIGA)
+		await room.breathe()
+	add_other("target", Vector3(-13.0, 0, 13.0), PI, GIGA); await room.breathe(); add_other("fighter", Vector3(-17.0, 0, 15.0), PI, GIGA)
 
 func add_other(kind: String, at: Vector3, face: float, size := 1.0) -> Fighter:
 	var c := RagCat.new(); c.npc = true; c.size = size; c.tint = PAINT[kind]; add_child(c); c.setup(at, face); c.punch_power = 0.8
@@ -96,16 +127,20 @@ func swap() -> void:
 	hud.say("Neo" if who == "neo" else "White character")
 
 func light() -> void:
+	# in a browser the sky's light would paint every shadow blue
+	var soft := room != null and (room.soft or RenderingServer.get_current_rendering_method() == "gl_compatibility")
 	var env := WorldEnvironment.new(); var e := Environment.new()
 	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.30, 0.62, 0.80); sm.sky_horizon_color = Color(0.74, 0.90, 0.95)
-	sm.ground_bottom_color = Color(0.5, 0.66, 0.72); sm.ground_horizon_color = Color(0.74, 0.90, 0.95); sm.sun_angle_max = 1.0
+	var paint: Array = room.sky if room else LabRoom.new().sky
+	sm.sky_top_color = paint[0]; sm.sky_horizon_color = paint[1]
+	sm.ground_bottom_color = paint[2]; sm.ground_horizon_color = paint[1]; sm.sun_angle_max = 1.0
 	sky.sky_material = sm; e.sky = sky; e.background_mode = Environment.BG_SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 0.6
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 1.4
+	if soft: e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.72, 0.80, 0.92); e.ambient_light_energy = 0.55; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.ssao_enabled = true; e.ssao_radius = 0.6; e.ssao_intensity = 1.6
 	env.environment = e; add_child(env)
-	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.95; s.light_color = Color(1, 0.96, 0.9)
+	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.80 if soft else 0.95; s.light_color = Color(1, 0.96, 0.9)
 	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; s.shadow_blur = 1.4; s.light_angular_distance = 0.6
 	add_child(s)
 
@@ -113,13 +148,13 @@ func look() -> Vector3:
 	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not played: return
-	var caught := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if not played or not live or ev.device == InputEvent.DEVICE_ID_EMULATION: return
+	var caught := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or loose_mouse and not hud.panel.visible
 	if ev is InputEventMouseMotion and caught:
 		yaw = wrapf(yaw - ev.relative.x * 0.0024 * hud.sens, -PI, PI); pitch = clampf(pitch - ev.relative.y * 0.0024 * hud.sens, -1.40, 1.35)
 	elif ev is InputEventMouseButton:
 		if not caught:
-			if ev.pressed and not hud.panel.visible: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if ev.pressed and not hud.panel.visible: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; click_t = 0.6
 			return
 		match ev.button_index:
 			MOUSE_BUTTON_LEFT: web("L", ev.pressed)
@@ -137,6 +172,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		# Command shortcuts belong to the Mac, not to the game
 		if ev.physical_keycode == KEY_F: full_screen()
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		if level != "playground" and ev.physical_keycode in [KEY_N, KEY_M, KEY_B, KEY_1, KEY_2, KEY_3, KEY_X, KEY_T]: return
 		match ev.physical_keycode:
 			KEY_SPACE: cat.jump()
 			KEY_C: swap()
@@ -161,9 +197,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			JOY_BUTTON_B: cat.knock_out()
 			JOY_BUTTON_BACK: reset()
 			JOY_BUTTON_X: swap()
-			JOY_BUTTON_DPAD_LEFT: arm("pistol")
-			JOY_BUTTON_DPAD_UP: arm("shotgun")
-			JOY_BUTTON_DPAD_RIGHT: arm("rocket")
+			JOY_BUTTON_START: hud.toggle()
+			JOY_BUTTON_DPAD_LEFT: if level == "playground": arm("pistol")
+			JOY_BUTTON_DPAD_UP: if level == "playground": arm("shotgun")
+			JOY_BUTTON_DPAD_RIGHT: if level == "playground": arm("rocket")
 			JOY_BUTTON_DPAD_DOWN: disarm()
 
 func full_screen() -> void:
@@ -175,6 +212,7 @@ func fit() -> void:
 
 # the two buttons shoot webs. A hand with a gun in it fires the gun.
 func web(side: String, on: bool) -> void:
+	if not room.webs: cat.want_hand[side] = on; return
 	if on and cat.hands[side].gun: cat.want_hand[side] = true; return
 	cat.want_web[side] = on
 	if not on and cat.hands[side].gun: cat.want_hand[side] = false
@@ -196,6 +234,7 @@ func controls(dt: float) -> void:
 		v = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
 	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if st.length() > 0.2: v = st
+	if touch and touch.stick.length() > 0.12: st = touch.stick; v = st
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.15:
 		yaw -= rs.x * 3.0 * dt; pitch = clampf(pitch - rs.y * 2.2 * dt, -1.40, 1.35)
@@ -213,14 +252,14 @@ func controls(dt: float) -> void:
 		cat.sprint = true; v = v.normalized() * fast / RagCat.RUN
 	cat.wish = Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
 	if on_web() and Input.is_joy_button_pressed(0, JOY_BUTTON_A): cat.reel = maxf(cat.reel, 0.4)
-	cat.want_jump = not hud.panel.visible and (Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
+	cat.want_jump = not hud.panel.visible and (touch != null and touch.jumping or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
 
 func set_slow(on: bool) -> void:
 	slow = on; Engine.time_scale = 0.25 if on else 1.0
 	hud.say("Slow motion on" if on else "Slow motion off")
 
 func reset() -> void:
-	room.reset(); cat.place(Vector3(0, 0, 3), PI); yaw = 0.0
+	room.reset(); cat.place(room.start, PI); yaw = 0.0
 	for f in others: f.go_home()
 
 func _notification(what: int) -> void:
@@ -228,12 +267,17 @@ func _notification(what: int) -> void:
 		calm()
 
 func _process(dt: float) -> void:
+	if not live or cat == null or cat.bones.is_empty(): return
 	var real := dt / maxf(Engine.time_scale, 0.01)
+	if click_t > 0.0:
+		click_t -= real
+		if click_t <= 0.0 and OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: loose_mouse = true
 	if played: controls(real)
 	cat.aim = look()
-	if cat.com.y < -14:
+	room.track(cat.com, cat.grounded and cat.state == RagCat.STAND)
+	if cat.com.y < room.fall_y:
 		for h in cat.hands.values(): if h.gun: h.gun.go_home()
-		cat.place(Vector3(0, 0, 3), PI); yaw = 0.0; pitch = -0.18; focus = Vector3(0, 0.9, 3); hud.say("You fell out of the map")
+		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say("You fell out of the map" if level == "playground" else "Try again")
 	cat.ghost.visible = rigs > 0
 	cat.ghost_shift = Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0) if rigs == 2 else Vector3.ZERO
 	var at: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin + Vector3.UP * 0.32
@@ -249,8 +293,9 @@ func _process(dt: float) -> void:
 	cam.fov = lerpf(cam.fov, 65.0 + 14.0 * smoothstep(8.0, 20.0, cat.vel.length()), 1 - exp(-dt * 4))
 	cam.global_position = from + (to - from) * (hit[0] if hit.size() > 0 else 1.0)
 	cam.global_basis = Basis.from_euler(Vector3(pitch, yaw, 0))
+	if glide > 0.0: glide = maxf(0.0, glide - real * 1.1); cam.global_transform = cam.global_transform.interpolate_with(from_cam, smoothstep(0.0, 1.0, glide))
 	# what the dot is on, past the character himself
 	var a := cam.global_position + dir * (cam.global_position.distance_to(focus) + 0.35)
 	var see := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * 120.0, 1 | 4, cat.self_rids))
 	cat.aim_point = see.position if not see.is_empty() else a + dir * 120.0
-	hud.marks.show_for(cat, cam)
+	hud.marks.visible = room.webs; hud.marks.show_for(cat, cam)

@@ -49,6 +49,11 @@ var hold_limp := false
 var model := "doll"           # doll or neo
 var npc := false              # nobody plays him: a Fighter does (fighter.gd)
 var tint := Color.WHITE
+var worn: Array[Node] = []    # hat, glasses and so on (outfit.gd)
+var puppet := false           # stands in the menu: no physics, the pose is set by hand
+var asleep := false           # far away from everything: costs nothing until somebody comes near
+var swing_push := 3.0         # how hard he can swing himself on a rope
+var tumbling := false         # falling down the shaft
 var guard := false            # fists up, eyes on the other one
 var turn_to := INF
 # Nobody has health. Every blow is an energy in joules; what the body part passes on to his head is `shock`.
@@ -343,7 +348,7 @@ ALBEDO = mix(vec3(0.95,0.22,0.02), vec3(1.0,0.5,0.05), s); ALPHA = 0.5 + 0.45 * 
 # ---------------------------------------------------------------- one physics tick
 
 func _physics_process(dt: float) -> void:
-	if bones.is_empty(): return
+	if bones.is_empty() or puppet or asleep: return
 	var real := dt
 	dt /= sv          # his own clock
 	hurt_t += dt
@@ -363,6 +368,27 @@ func _physics_process(dt: float) -> void:
 	leap()
 	for h in hands.values(): hand_force(h, dt)
 	last_vel = vel
+
+func still(on: bool) -> void:
+	for b in bones.values() + [motor]:
+		b.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC; b.freeze = on
+		if not on: b.linear_velocity = Vector3.ZERO; b.angular_velocity = Vector3.ZERO; b.sleeping = false
+
+func set_puppet(on: bool) -> void: puppet = on; still(on)
+func sleep(on: bool) -> void:
+	if on != asleep: asleep = on; still(on)
+
+# puts every part where the pose says, hips at that place
+func hold_pose(hips: Transform3D, pose: Dictionary) -> void:
+	var glob := {}
+	for n in order:
+		var pa: String = info[n].parent; var own: Quaternion = pose.get(n, Quaternion.IDENTITY)
+		glob[n] = Transform3D(hips.basis * Basis(own), hips.origin) if pa == "" else (glob[pa] as Transform3D) * Transform3D(Basis(own), (rest[n] as Vector3) - rest[pa])
+		bones[n].global_transform = glob[n]
+	motor.global_position = hips.origin + Vector3.DOWN * pin
+
+# down the shaft he goes, head over heels, until he hits something
+func tumble() -> void: tumbling = true; set_state(LIMP); down_for = 99.0
 
 func gravity() -> float: return PhysicsServer3D.area_get_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY)
 
@@ -457,7 +483,7 @@ func think(dt: float) -> void:
 	if hold_limp and state != LIMP: set_state(LIMP)
 	# knocked out: balance and movement drop to nothing, that's all it takes
 	var goal := 1.0
-	if state == LIMP: goal = 0.02
+	if state == LIMP: goal = 0.10 if tumbling else 0.02
 	elif hurt_t < 0.16: goal = 0.45       # a blow loosens him for a moment
 	elif state == RISE: goal = smoothstep(0.0, 0.7, state_t)
 	elif shock > 30.0: goal = lerpf(1.0, 0.62, clampf((shock - 30.0) / 70.0, 0.0, 1.0))      # groggy
@@ -608,7 +634,7 @@ func climb(dt: float) -> void:
 	above /= held
 	# forward force on the hips and the ball: swings him when he hangs
 	if not grounded and wish.length() > 0.05:
-		var a := wish * 3.0
+		var a := wish * swing_push
 		motor.apply_central_force(a * mass * 0.7); bones.Hips.apply_central_force(a * mass * 0.3)
 	if held < 2 or pull < 0.5 or above < 0.28 * reach or wish.length() < 0.2: return
 	var top := ledge_ahead()
@@ -982,6 +1008,8 @@ func holding(o: Object) -> bool:
 
 # push: what it does to the part it hits (zero when the physics already did it). joule: how much energy went in.
 func blow(part: RigidBody3D, at: Vector3, push: Vector3, joule: float, by: RagCat, carry := 0.6) -> void:
+	if asleep: sleep(false)
+	if tumbling: return
 	var n := String(part.name)
 	var add := joule * harm(n) / (size * size)      # a giga one shrugs off what would floor you
 	last_blow = "%s %.0f J, shock %.0f + %.0f%s" % [n, joule, shock, add, " push" if push != Vector3.ZERO else ""]
@@ -1075,6 +1103,7 @@ func drop(h: Hand) -> void:
 	h.mode = "rest"; h.t = 0.0
 
 func place(at: Vector3, yaw := 0.0) -> void:
+	tumbling = false
 	for h in hands.values():
 		if h.mode == "hold": drop(h)
 		if h.web: cut(h)

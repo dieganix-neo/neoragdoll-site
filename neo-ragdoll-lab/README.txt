@@ -1,11 +1,29 @@
-NEO RAGDOLL LAB, version 7.1
+NEO RAGDOLL LAB, version 8.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
          says it can't check the app. Open System Settings, Privacy & Security,
          scroll down and click Open Anyway. Works on Apple chips and Intel.
+BROWSER  The same game runs at neoragdoll.co.uk/tools/ragdoll-lab, on iPad too.
 
-CONTROLS
+THE MENU
+  Play        pick a level. The grass opens under him and he drops into it.
+  Customise   ready-made looks, colours, hats, glasses, scarves, capes and more.
+              Drag beside him to turn him round.
+  Options     sound, look speed, touch button size, graphics.
+  Tab or Esc in a level brings up Main menu.
+
+THE SKY GARDEN
+  Find your way to the last door. There are no webs here: the mouse buttons are
+  his hands, the same as Q and E. Fall off and you start again where you were.
+  The blocks come back too. Your best time is on the level's picture.
+
+ON AN IPAD
+  Left thumb walks (push all the way to run). Drag anywhere else to look round.
+  A thumb that holds a button turns the camera too. Hold Hand to reach and grab,
+  tap it to punch. Hold Web to stay on it, and Pull winds it in.
+
+CONTROLS (Playground)
   WASD            walk                Shift        run
   Space           jump                Mouse        look, and aim the arms up or down
   Left click      shoot a web from the left hand, hold to stay on it

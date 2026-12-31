@@ -10,6 +10,7 @@ var fps: Label
 var tip_t := 0.0
 var sens := 1.0
 var sliders: Array = []
+var was_caught := false
 
 func box(c: Color, r := 14, pad := 18) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_content_margin_all(pad); return s
@@ -18,11 +19,13 @@ func text(t: String, size := 18, c := Color.WHITE) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); return l
 
 func build() -> void:
-	var f := SystemFont.new(); f.font_names = ["Segoe UI Semibold", "Segoe UI", "Helvetica Neue", "Inter", "DejaVu Sans"]
+	var f := Look.font(600)
 	var th := Theme.new(); th.default_font = f
 	var root := Control.new(); root.theme = th; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	var hp := PanelContainer.new(); hp.add_theme_stylebox_override("panel", box(Color(0.06, 0.09, 0.14, 0.62), 12, 14)); hp.position = Vector2(24, 24); hp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hp)
 	help = text("Left / right click   shoot a web, hold to swing\nMouse wheel   reel the web in or out\nQ / E   punch, hold to reach and grab\nLook up or down   his arms reach where you look\nWASD   walk     Shift   run     Space   jump\nClimb   grab the edge, look down, then hold W\nHanging   WASD   swing\n1 2 3   pistol, shotgun, rockets     X   drop\nN   add a fighter     M   add a giga one     B   remove one\nF   go limp     G   slow motion     R   reset\nT   show the hidden rig     C   change character\nTab   test settings", 17, Color(1, 1, 1, 0.92)); help.add_theme_constant_override("line_spacing", 5); hp.add_child(help)
+	if main.level != "playground": help.text = "Q / E or the mouse buttons   hold to reach, grab and push\nWASD   walk     Shift   run     Space   jump\nClimb   grab the edge, look down, then hold W\nOn a rope   WASD   swing\nR   start again     Esc   pause"
+	helpbox = hp; keys_help(not (main.app and main.app.touchy))
 	dot = Panel.new(); var ds := box(Color(1, 1, 1, 0.75), 4, 0); ds.border_color = Color(0, 0, 0, 0.35); ds.set_border_width_all(1); dot.add_theme_stylebox_override("panel", ds); dot.size = Vector2(7, 7)
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(dot)
 	marks = AimMarks.new(); marks.set_anchors_preset(Control.PRESET_FULL_RECT); marks.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(marks)
@@ -31,18 +34,27 @@ func build() -> void:
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", box(Color(0.06, 0.09, 0.14, 0.9), 16, 24)); root.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 28); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); v.custom_minimum_size.x = 380; panel.add_child(v)
-	v.add_child(text("Test settings", 28))
+	v.add_child(text("Test settings" if main.level == "playground" else "Paused", 28))
+	if main.app:
+		var go := HBoxContainer.new(); go.add_theme_constant_override("separation", 10); v.add_child(go)
+		button(go, "Resume", toggle); button(go, "Main menu", func(): main.app.back_to_menu())
 	slide(v, "Muscle strength", 0.05, 2.5, 1.0, func(x): main.cat.muscle = x)
 	slide(v, "Balance", 0.0, 1.5, 1.0, func(x): main.cat.balance = x)
 	slide(v, "Punch power", 0.2, 6.0, 1.0, func(x): main.cat.punch_power = x)
 	slide(v, "Gravity", 0.0, 2.0, 1.0, func(x): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8 * x))
-	slide(v, "Mouse speed", 0.2, 3.0, 1.0, func(x): sens = x)
+	slide(v, "Look speed" if main.app else "Mouse speed", 0.2, 3.0, main.app.opt.look if main.app else 1.0, func(x):
+		sens = x
+		if main.app: main.app.opt.look = x; main.app.keep())
+	if main.app: sens = main.app.opt.look
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); v.add_child(row)
 	button(row, "Defaults", func(): for s in sliders: s[0].value = s[1])
-	button(row, "Reset room", func(): main.reset())
-	button(row, "Quit", func(): get_tree().quit())
+	button(row, "Reset room" if main.level == "playground" else "Start again", func(): main.reset())
+	if not OS.has_feature("web"): button(row, "Quit", func(): get_tree().quit())
 	fps = text("", 15, Color(1, 1, 1, 0.6)); v.add_child(fps)
 	panel.visible = false
+
+func keys_help(on: bool) -> void: helpbox.visible = on
+var helpbox: Control
 
 func slide(v: Control, name_: String, lo: float, hi: float, at: float, f: Callable) -> void:
 	var r := HBoxContainer.new(); v.add_child(r)
@@ -60,10 +72,16 @@ func button(r: Control, t: String, f: Callable) -> void:
 func toggle() -> void:
 	panel.visible = not panel.visible
 	main.calm()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
+	was_caught = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible or main.app and main.app.touchy else Input.MOUSE_MODE_CAPTURED
 
-func say(t: String) -> void: tip.text = t; tip_t = 2.2
+func say(t: String, long := 2.2) -> void: tip.text = t; tip_t = long
 
 func _process(dt: float) -> void:
+	# in a browser Escape only lets go of the mouse: treat that as a pause
+	if OS.has_feature("web") and main.live:
+		var c := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if was_caught and not c and not panel.visible: toggle()
+		was_caught = c
 	tip_t -= dt / maxf(Engine.time_scale, 0.01); tip.modulate.a = clampf(tip_t * 2, 0, 1)
 	if panel and panel.visible: fps.text = "%d frames a second, %d physics steps a second" % [Engine.get_frames_per_second(), Engine.physics_ticks_per_second]

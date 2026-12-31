@@ -1,5 +1,5 @@
 // The Signalman: what he sees and hears, where he goes, and the colour of his lamp. No browser needed, so the tests can run him.
-import { reach, down, slide, sees, floorAt, cellOf, doors, doorMiddle, beat, zoneAt } from '/marrow-lane/map.js?v=20261230032022';
+import { reach, down, slide, sees, floorAt, cellOf, doors, doorMiddle, beat, zoneAt } from '/marrow-lane/map.js?v=20261231011420';
 export const LEVELS = {
   easy: { name: 'Quiet night', hunt: 2.9, walk: 1.1, sight: .72, hear: .65, search: 6, rest: 50 },
   normal: { name: 'Night shift', hunt: 3.4, walk: 1.3, sight: 1, hear: 1, search: 9, rest: 32 },
