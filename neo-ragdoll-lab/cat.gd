@@ -511,6 +511,7 @@ func roll(_dt: float) -> void:
 	if state != STAND or over:
 		if state != STAND: motor.angular_damp = 4.0
 		return
+	if board: return      # (it does the driving)
 	# pushing a crate: the ball must not roll up its side
 	if hop_t > 0.6 and motor.linear_velocity.y > 0.05 and ground_n.y > 0.97 and not hanging():
 		for h: Hand in hands.values():
@@ -693,6 +694,7 @@ func pose_rig(dt: float) -> void:
 	for h: Hand in hands.values():
 		if h.mark != Vector3.INF and h.mode in ["wind", "strike"]: var to := flat(h.mark - com); want = atan2(to.x, to.z)
 	if over: want = atan2(over_dir.x, over_dir.z)
+	if board: want = board.way + PI / 2
 	var hips_yaw := atan2(bones.Hips.global_basis.z.x, bones.Hips.global_basis.z.z)
 	if state == LIMP: facing = hips_yaw; want = facing
 	var diff := wrapf(want - facing, -PI, PI)
@@ -705,6 +707,7 @@ func pose_rig(dt: float) -> void:
 	var sp := mv.length() / sv
 	var dir := Basis(Vector3.UP, -facing) * mv.normalized() if sp > 0.25 else Vector3.BACK
 	if wish.length() < 0.05: sp = maxf(0.0, sp - 0.3)
+	if board: sp = 0.0
 	# in the air the knees tuck up, and stretch out again just before the floor
 	var tuck := 0.0
 	if air_t > 0.05 and not hanging():
@@ -714,7 +717,7 @@ func pose_rig(dt: float) -> void:
 	elif hanging(): tuck = 0.2 + 0.5 * pull * minf(1.0, wish.length())
 	anim.air = lerpf(anim.air, tuck, 1 - exp(-dt * 16))
 	anim.curl = lerpf(anim.curl, 1.0 if state == RISE and state_t < 0.3 or over else 0.0, 1 - exp(-dt * 12))
-	anim.crouch = lerpf(anim.crouch, 0.0, 1 - exp(-dt * 10))
+	anim.crouch = lerpf(anim.crouch, 0.55 if board else 0.0, 1 - exp(-dt * 10))
 	anim.update(dt, sp if air_t < 0.1 else 0.0, dir, turn if absf(diff) > 0.12 and grounded else 0.0)
 	var look := Basis(Vector3.UP, -facing) * aim
 	var ly := clampf(atan2(look.x, look.z), -1.0, 1.0) if look.z > -0.3 else 0.0
@@ -863,10 +866,12 @@ func hand_step(h: Hand, dt: float) -> void:
 # AIM ASSIST, a light one. A fist goes for the nearest head, a hand for the button, block, rope or edge that is right there,
 # but only for what he is looking at anyway, and only within arm's reach.
 var helped := true
+var board: Frost.Board      # his feet are in a snowboard
 func seek(h: Hand) -> void:
 	if npc or not helped or state != STAND or h.mode in ["rest", "hold", "gun", "web"] or hanging(): h.mark = Vector3.INF; return
 	if h.mode == "strike" and h.mark != Vector3.INF: return        # the fist is on its way
 	if h.mode == "reach" and Engine.get_physics_frames() % 4 != 0: return
+	if board and h.mode == "reach" and aim.y < -0.3: h.mark = board.global_transform * Vector3(0, 0.06, clampf((board.global_transform.affine_inverse() * shoulder(h)).z * 1.4, -0.6, 0.6)); return
 	h.mark = Vector3.INF; h.foe = false; var from := shoulder(h); var best := 1.0
 	var look := flat(aim).normalized()
 	if h.mode != "reach":
@@ -1128,14 +1133,19 @@ func try_grab(h: Hand, body: RigidBody3D) -> void:
 		if top != Vector3.INF and top.y > (r.point as Vector3).y + 0.05:
 			h.near += get_physics_process_delta_time()
 			if h.near < 0.18: return
+	if board and aim.y < -0.3: return      # down there he only wants the board
 	h.near = 0.0
+	glue(h, o, r.point)
+
+func glue(h: Hand, o: PhysicsBody3D, at: Vector3) -> void:
+	var body: RigidBody3D = bones["Hand_" + h.side]
 	h.body = o
-	h.local = o.global_transform.affine_inverse() * (r.point as Vector3)
+	h.local = o.global_transform.affine_inverse() * at
 	for part in ["Hand_", "LowerArm_"]: (o as PhysicsBody3D).add_collision_exception_with(bones[part + h.side])
 	# glue: the spot is locked, turning around it is stiffly damped, and it has no breaking point
 	var j := Generic6DOFJoint3D.new()
 	add_child(j)
-	j.global_position = r.point
+	j.global_position = at
 	for k in 3:
 		var fl: Callable = [j.set_flag_x, j.set_flag_y, j.set_flag_z][k]
 		var pr: Callable = [j.set_param_x, j.set_param_y, j.set_param_z][k]
@@ -1145,7 +1155,7 @@ func try_grab(h: Hand, body: RigidBody3D) -> void:
 	j.node_a = j.get_path_to(body); j.node_b = j.get_path_to(o)
 	h.joint = j; h.mode = "hold"; h.t = 0.0
 	if o is RigidBody3D: o.sleeping = false
-	thud.emit(r.point, 0.5, "grab")
+	thud.emit(at, 0.5, "grab")
 
 func cut(h: Hand) -> void:
 	if h.web: h.web.queue_free()

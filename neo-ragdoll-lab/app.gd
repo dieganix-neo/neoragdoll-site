@@ -2,7 +2,7 @@
 # With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
 extends Node3D
 
-const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["snow", "Frostbite Peak", "Melt the ice, ride the snowboard"], ["echo", "The Echo", "Record yourself, and help yourself"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
 const CAP := 17.0             # metres a second he falls at most
 var field: Field
 var cat: RagCat
@@ -258,7 +258,7 @@ func next_level() -> void:
 	var n: String = NEXT.get(level, ""); back_to_menu()
 	if n != "": await get_tree().process_frame; await get_tree().process_frame; drop_into(n)
 
-const NEXT := {"oak": "wind", "wind": "moon", "moon": "light"}
+const NEXT := {"oak": "wind", "wind": "moon", "moon": "light", "light": "snow", "snow": "echo"}
 var finish: Finish
 var end_t := 0.0
 var end_time := 0.0

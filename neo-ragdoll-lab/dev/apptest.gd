@@ -462,15 +462,157 @@ func light(n: int) -> void:
 		4:
 			var want := [1, 0, 1, 1, 0, 0, 1]; check(not r.doors[4].open, "5 shut")
 			for i in 7: if r.mirrors[8 + i].state != want[i]: await bend(8 + i)
-			await wait(1.5); check(r.doors[4].open, "5 three eyes (%s)" % [r.eyes.slice(8).map(func(e): return e.on)]); await through(-79.7, "5"); await go(0, -85.0); await wait(0.3)
+			await wait(1.5); check(r.doors[4].open, "5 three eyes (%s)" % [r.eyes.slice(8).map(func(e): return e.on)]); await through(-79.7, "5")
+		5:
+			check(not r.doors[5].open, "6 shut"); await bend(15); await bend(16); await bend(17); await wait(1.2); check(not r.eyes[12].on and not r.eyes[11].on, "6 the mirrors alone do not do it"); await go(-3.0, -86.4)
+			check(await settle([[r.blocks[3], r.plates[1].global_position, r.plates[1].global_position]], 0.5), "6 the block on the plate"); await wait(1.6); check(r.eyes[11].on and r.eyes[12].on and not r.eyes[13].on, "6 both eyes (%s)" % [r.eyes.slice(11).map(func(e): return e.on)]); await go(-2.8, c.com.z, false, 0.3, 4.0); await go(-2.8, -93.5); await through(-95.7, "6"); await go(0, -100.0); await wait(0.3)
 func t_lightn() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "light"); await light(n); finish()
 func t_falllight() -> void: fall("light")
 func t_light() -> void:
-	await garden(0, "light"); for k in 5: await light(k)
-	await cheer(); check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(m.room.mirrors.all(func(q): return q.state == q.first) and not m.room.doors[0].open, "again: the mirrors are back"); finish()
+	await garden(0, "light"); for k in 6: await light(k)
+	await cheer(); check(app.pages.end.get_node("Bars/Nextlevel").visible, "the snow is next"); app.again(); await wait(0.5); check(m.room.mirrors.all(func(q): return q.state == q.first) and not m.room.doors[0].open, "again: the mirrors are back"); finish()
 func t_cardlight() -> void:
 	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("light")); at(8.2, func():
 		m = app.main; c = app.cat; m.hud.visible = false; m.set_process(false); m.played = false; for q in [[8, 1], [9, 1], [10, 0], [11, 1], [12, 1], [13, 1], [14, 0]]: m.room.mirrors[q[0]].state = q[1]
 		c.place(Vector3(1.5, 0, -64.6), PI - 0.6); c.want_hand.R = true; c.aim = Vector3(0.5, -0.2, -1).normalized(); look_from(Vector3(-3.6, 4.2, -59.4), Vector3(0.6, -0.2, -69.0), 62))
 	at(9.4, "x")
 func t_countlight() -> void: at(0.5, func(): app.drop_into("light")); at(8.6, func(): count_up(app, "light"))
+
+# ---- Frostbite Peak
+func snow(n: int) -> void:
+	var r: SnowRoom = m.room
+	match n:
+		0:
+			check(not await go(0, -9.6, false, 0.3, 4.0), "1 the ice is in the way"); await fetch(r.torches[0]); await go(0, -7.2, false, 0.3); await wait(4.0); check(r.ices[0].left <= 0.0, "1 the torch melts it (%.2f)" % r.ices[0].left); hands(false); check(await go(0, -10.4), "1 through")
+		1:
+			await glide(r.boards[0], -50.0); check(c.com.y > -8.0 and c.com.z < -49.0, "2 over the gap (%s)" % c.com); c.wish = Vector3(0, 0, 1); await wait(2.0); c.wish = Vector3.ZERO; check(c.board != null and c.flat(c.vel).length() < 2.6 and c.com.y > -8.0, "2 and he stops (%s)" % c.com)
+		2:
+			var b: Frost.Board = r.boards[0]; if c.board == null: c.place(Vector3(0, -7.5, -51.0), PI); b.global_transform = Transform3D(Basis(), Vector3(0, -7.55, -51.0)); b.reset_physics_interpolation(); await wait(0.5)
+			check(c.board == b, "3 he is on it"); m.pitch = -1.15; await wait(0.3); c.want_hand.R = true; await wait(1.6); check(c.board == null, "3 pulled off (%.2f)" % b.tug); check(c.hands.R.body == b, "3 and in his hand (%s)" % c.hands.R.mode); m.pitch = -0.3
+			var pl: Vector3 = r.plates[0].global_position; await go(pl.x - 0.2, pl.z + 0.6, false, 0.3); hands(false); await wait(0.6)
+			if not r.plates[0].on: await block_to(b, pl)
+			await go(0, -60.0); await wait(1.2); check(r.plates[0].on and r.doors[1].up > 0.9, "3 it holds the door open (%s)" % b.global_position); await through(-65.6, "3")
+		3:
+			var pl: Vector3 = r.plates[1].global_position; check(await block_to(r.cube, pl), "4 the ice on the plate"); await wait(1.2); check(r.cell.up > 0.9 and r.doors[2].up > 0.9, "4 both doors are open"); await go(3.3, -70.4); await settle([[r.cube, pl, pl]], 0.6); await go(0.0, -70.4, false, 0.4); await go(3.3, -70.2); await go(3.3, -73.6); await fetch(r.torches[1]); await go(3.3, -73.6, false, 0.3); await go(3.3, -70.2); await go(-3.8, -70.6); await go(-4.0, -78.6); await go(0, -81.3, false, 0.35)
+			check(r.cube.left > 0.9 and r.doors[2].open, "4 the ice is still whole (%.2f)" % r.cube.left); await wait(4.0); check(r.ices[1].left <= 0.0, "4 the ice behind the door (%.2f)" % r.ices[1].left); hands(false); await through(-83.6, "4")
+		4:
+			await fetch(r.torches[2], 0.0, -1.0); await go(3.4, -86.0); await go(3.4, -88.4); await wait(0.8); await go(3.4, -93.0); await go(2.0, -94.4, false, 0.25); c.jump(); await go(0.3, -94.4, false, 0.3, 3.0); check(c.com.y > -9.95, "5 on the raft (%s)" % c.com); await go(0, -93.5, false, 0.2, 3.0); face(0, -90, -0.3)
+			var t0 := 0.0
+			while r.basin.left > 0.0 and t0 < 30.0: await tick(); t0 += 1.0 / Engine.physics_ticks_per_second; c.wish = Vector3(0, 0, clampf(-93.3 - c.com.z, -1, 1) * 0.5)
+			check(r.basin.left <= 0.0, "5 the ice is gone (%.1f s)" % t0); print("LOG tip ", r.torches[2].heat(), " ice ", r.basin.left, " him ", c.com); m.pitch = 0.0; t0 = 0.0
+			while (r.deep < 2.4 or r.raft.position.z > -96.2) and t0 < 20.0: await tick(); t0 += 1.0 / Engine.physics_ticks_per_second; var d := r.raft.position - c.motor.global_position; c.wish = Vector3(d.x, 0, d.z - 0.3).limit_length(1.0)
+			check(r.torches[2].lit and c.com.y > -7.6, "5 up, and the torch is dry (%s)" % c.com); await go(0, -100.6, true, 0.3); await wait(4.0); check(r.ices[2].left <= 0.0, "5 the last ice (%.2f)" % r.ices[2].left); await go(0, -103.6)
+			check(c.com.z < -102.5, "5 through")
+		5:
+			var t := r.torches[2]; if t.global_position.z > -100.0: t.global_transform = Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3(1.0, -7.45, -104.4)); t.reset_physics_interpolation(); await wait(0.3); await fetch(t)
+			await go(1.4, -106.2, false, 0.2); face(0, -106.4, -0.3); await wait(4.5); check(r.ices[4].left <= 0.0, "6 the board is free (%.2f)" % r.ices[4].left); hands(false); await wait(0.3); await glide(r.boards[1], -184.0, [[-148.0, 0.0], [-154.0, 0.1]]); check(c.com.z < -184.0 and c.com.y > -26.5, "6 down the mountain (%s)" % c.com); c.wish = Vector3(0, 0, 1); await wait(2.5)
+			if not r.done: await go(0, -202.0)
+func glide(b: Frost.Board, z: float, _l := []) -> void:
+	await go(b.global_position.x + 0.05, b.global_position.z + 1.2, false, 0.2); c.wish = Vector3(0, 0, -1); c.sprint = false; var t0 := 0.0
+	while c.board == null and t0 < 3.0: await tick(); t0 += 1.0 / Engine.physics_ticks_per_second
+	check(c.board == b, "his feet click in"); t0 = 0.0; var fast := 0.0; var out := 0
+	while c.com.z > z and t0 < 25.0 and c.board != null:
+		await tick(); t0 += 1.0 / Engine.physics_ticks_per_second; fast = maxf(fast, c.flat(c.vel).length()); c.wish = Vector3(clampf(-c.com.x * 0.5 - c.vel.x * 0.2, -0.6, 0.6), 0, -1).normalized()
+		out += 1
+		if out % int(Engine.physics_ticks_per_second * 0.5) == 0: print("LOG ride ", c.com.snapped(Vector3.ONE * 0.1), " v ", c.vel.snapped(Vector3.ONE * 0.1), " ", c.grounded, " st ", c.state)
+	print("LOG fastest ", fast, " in ", t0, " s, board ", c.board != null)
+func fetch(t: RigidBody3D, dx := 0.0, dz := 1.0) -> void: # from that side of it
+	for k in 3:
+		var p := t.global_position; await go(p.x + dx, p.z + dz, false, 0.15, 5.0); face(p.x, p.z, -0.55); await wait(0.3); c.want_hand.R = true; await wait(0.5)
+		if c.hands.R.mode != "hold": c.wish = Vector3(-dx, 0, -dz) * 0.4; await wait(0.7); c.wish = Vector3.ZERO
+		if c.hands.R.body == t: break
+		print("LOG hand ", c.hands.R.mode, " ", c.hands.R.body, " palm ", c.palm(c.hands.R), " torch ", p, " him ", c.com); hands(false); await wait(0.3)
+	check(c.hands.R.body == t, "he has the torch"); m.pitch = 0.0; await wait(0.4)
+func t_snown() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "snow"); await snow(n); finish()
+func t_viewsnow() -> void: views("snow", [[Vector3(0, 0, 0), Vector3(3.4, 3.4, 6.2), Vector3(-1, 1.2, -6)], [Vector3(-1.2, 0, -12.6), Vector3(3.0, 2.6, -10.2), Vector3(-0.4, -0.6, -16)], [Vector3(0, -7.6, -52), Vector3(-3.6, -3.4, -46), Vector3(0.6, -6.6, -60)], [Vector3(0, -7.6, -68), Vector3(-3.6, -3.4, -64.6), Vector3(0.8, -6.6, -76)], [Vector3(0, -7.6, -84), Vector3(-3.4, -3.6, -82.6), Vector3(0.5, -9, -94)], [Vector3(-1.4, -7.6, -105), Vector3(3.0, -5.0, -103.2), Vector3(-0.2, -8, -109)], [Vector3(0, -17, -151), Vector3(4.5, -12, -143.0), Vector3(0, -21, -165)]])
+func t_cardsnow() -> void:
+	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("snow")); at(8.2, func(): m = app.main; c = app.cat; m.hud.visible = false; c.place(Vector3(0.0, 0.1, -12.8), PI); c.wish = Vector3(0, 0, -1))
+	set_process(true); at(8.3, func(): m.played = false)
+	at(12.2, func(): m.set_process(false); look_from(c.com + Vector3(2.4, 0.5, -3.4), c.com + Vector3(-0.4, 0.1, 1.0), 62)); at(12.25, "x"); at(12.9, func(): look_from(c.com + Vector3(2.6, 0.2, -3.0), c.com + Vector3(-0.3, 0.2, 1.0), 62)); at(12.95, "y")
+
+func t_snow() -> void: # all of it in one go
+	await garden(0, "snow"); for k in 6: await snow(k)
+	await cheer(); app.again(); await wait(0.5); check(c.board == null and m.room.ices.all(func(q): return q.left == 1.0) and m.room.torches.all(func(q): return q.lit), "again: the ice is back"); finish()
+func t_fallsnow() -> void: fall("snow")
+func t_gapsnow() -> void: # without the board nobody gets over the gap
+	await garden(1, "snow"); await go(2.0, -14.0); c.sprint = true; c.wish = Vector3(0, 0, -1)
+	while c.motor.global_position.z > -39.2: await tick()
+	c.jump(); hands(true); await wait(0.9); m.pitch = -1.0; await wait(2.0); hands(false); c.wish = Vector3.ZERO; await wait(1.0); check(c.com.z > -40.5, "the gap is too wide on foot (%s)" % c.com); finish()
+
+# ---- The Echo
+func rec(d: Echo.Desk) -> void:
+	for k in 3:
+		await press_at(d.rec); if d.echo.mode == "record": return
+	check(false, "recording")
+func press_at(p: Gadgets.Press) -> void: await press(p)
+func echo(n: int) -> void:
+	var r: EchoRoom = m.room
+	match n:
+		0:
+			var pl: Vector3 = r.plates[0].global_position; await go(pl.x, pl.z); await wait(1.0); check(r.doors[0].up > 0.9, "1 the plate opens it"); await go(0, -7.4, true); check(not await go(0, -10.0, true, 0.3, 2.0), "1 but he is not quick enough (%.1f)" % r.doors[0].up)
+			await go(0.6, -2.0); await go(-0.6, 1.5); await rec(r.desks[0]); await go(pl.x, pl.z); while r.desks[0].echo.mode == "record": await tick()
+			await go(0, -6.6); await wait(5.0); check(r.plates[0].on, "1 the echo holds the plate (%s)" % r.desks[0].echo.mode); await through(-9.0, "1")
+		1:
+			var a: Vector3 = r.plates[1].global_position; var b: Vector3 = r.plates[2].global_position; await rec(r.desks[1]); await go(-1.4, -14.5); await go(a.x, a.z); while r.desks[1].echo.mode == "record": await tick()
+			await go(0, -15.5); await wait(4.0); check(r.cell.up > 0.9 and not r.doors[1].open, "2 the blue one opens the cell"); await rec(r.desks[2]); await go(1.4, -14.8); await go(3.3, -16.0); await go(b.x, b.z); while r.desks[2].echo.mode == "record": await tick()
+			await go(3.3, -16.0); await go(0, -16.0); await go(0, -22.0); await wait(4.5); check(r.doors[1].up > 0.9, "2 both on their plates"); await through(-25.0, "2")
+		2:
+			var d := r.desks[3]; await go(2.4, -27.0); await rec(d); await go(-0.6, -30.0); await go(-2.2, -32.3); while d.echo.mode == "record": await tick()
+			await go(-2.4, -30.2); while d.echo.mode != "stay": await tick()
+			await wait(0.3); check(d.echo.post.collision_layer == 17, "3 the echo stands there (%s)" % d.echo.post.global_position)
+			await leg_up(d.echo, Vector3(0, 0, -1), 3.1)
+			check(c.motor.global_position.y > 3.1, "3 up on the ledge (%s)" % c.com); await go(0, -36.5); check(await go(0, -40.4), "3 through")
+		3:
+			var d := r.desks[4]; await rec(d); await go(1.5, -43.3); await go(1.6, -46.0); await go(3.9, -50.6); while d.echo.t < 7.2: await tick()
+			face(7.0, -50.6, -0.25); c.want_hand.R = true; c.wish = Vector3(0.5, 0, 0); await wait(1.0); hands(false); c.wish = Vector3.ZERO; while d.echo.mode == "record": await tick()
+			for p in r.pair: p.pressed.connect(func(): print("LOG pushed ", p.position.x, " at ", d.echo.t, " ", d.echo.mode))
+			check(not r.both, "4 one is not enough"); print("LOG a ", d.echo.t); await go(-3.0, -50.6, true, 0.5); print("LOG b ", d.echo.t, " near ", d.echo.takes.map(func(q): return (q[3][1] as Vector3).distance_to(r.pair[1].cap.global_position)).min(), " out ", d.echo.takes[-20][2]); while d.echo.t < 7.2: await tick()
+			face(-7.0, -50.6, -0.25); c.want_hand.R = true; c.wish = Vector3(-0.5, 0, 0); await wait(0.9); hands(false); c.wish = Vector3.ZERO; check(r.both, "4 both at once"); await go(0, -50.0); await through(-55.0, "4")
+		4:
+			var a: Vector3 = r.plates[3].global_position; var b: Vector3 = r.plates[4].global_position; var d := r.desks[5]; await go(-0.9, -57.4); await rec(d); await go(-3.3, -57.6); await go(a.x, a.z); while d.echo.t < 10.5: await tick()
+			await go(b.x, b.z); while d.echo.mode == "record": await tick()
+			await go(-1.6, -68.0); await go(-0.6, -62.0, true, 0.4); await go(0.4, -60.8, true, 0.4); await go(3.3, -60.4, true, 0.4); while r.lock_a.up < 0.85 and d.echo.t < 12.0: await tick()
+			await go(3.3, -65.0); check(c.com.z < -63.0, "5 in the lock (%s)" % c.com); await go(3.3, -69.6); while r.cell_b.up < 0.9 and d.echo.t < 25.0: await tick()
+			check(await go(3.3, -72.8), "5 and out of it"); await go(0, -72.9); await go(0, -76.4); check(c.com.z < -75.5, "5 through")
+		5:
+			var p: Array = [5, 6, 7].map(func(i): return r.plates[i].global_position); var b: RigidBody3D = r.spawned[0][0]
+			await rec(r.desks[6]); await go(-0.9, -81.0); await go(-0.9, -84.2); await go(-1.85, -85.0, false, 0.15); while r.desks[6].echo.mode == "record": await tick()
+			await go(-0.6, -85.6); while r.desks[6].echo.mode != "stay": await tick()
+			await wait(0.3); var e: Vector3 = r.desks[6].echo.post.global_position; print("LOG echo ", e)
+			await leg_up(r.desks[6].echo, Vector3(-1, 0, 0), 6.15)
+			check(c.motor.global_position.y > 6.15, "6 up to the block (%s)" % c.com)
+			for k in 4:
+				if b.global_position.y < 5.4: break
+				if c.motor.global_position.y < 6.15: await leg_up(r.desks[6].echo, Vector3(-1, 0, 0), 6.15)
+				await go(b.global_position.x + 0.85, b.global_position.z, false, 0.12, 2.0); face(b.global_position.x, b.global_position.z, -0.4); c.wish = Vector3(-0.4, 0, 0); hands(true); await wait(0.5)      # takes hold, and off the ledge with it
+				for i in Engine.physics_ticks_per_second * 4:
+					c.wish = Vector3(1, 0, 0); await tick()
+					if b.global_position.y < 5.4: break
+				hands(false); c.wish = Vector3.ZERO; await wait(0.5)
+			await wait(1.0); check(b.global_position.y < 4.0, "6 the block is down (%s)" % b.global_position); await go(0.6, c.com.z, false, 0.4, 3.0); check(await settle([[b, p[1], p[1]]], 0.6), "6 the block on its plate"); await go(1.4, -84.0); await go(0, -77.4)
+			for q in [[6, 0, -0.6], [7, 2, 0.6]]:
+				await go(q[2], -77.6); await rec(r.desks[q[0]]); await go(0.1, -80.6); await go(0.9, -87.0); await go(p[q[1]].x, -88.6); await go(p[q[1]].x, p[q[1]].z); while r.desks[q[0]].echo.mode == "record": await tick()
+				await go(p[q[1]].x, -88.0); await go(0.9, -87.0)
+			await wait(8.0); check(r.doors[5].up > 0.9, "6 all three (%s)" % [[5, 6, 7].map(func(i): return r.plates[i].on)]); await go(1.5, -89.0); await go(1.5, -92.4); await through(-95.0, "6"); await go(0, -99.0); await wait(0.3)
+func t_echo() -> void:
+	await garden(0, "echo"); for k in 6: await echo(k)
+	await cheer(); check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(m.room.echoes.all(func(e): return e.mode == "empty"), "again: the echoes are gone"); finish()
+func grab_up(way: Vector3, k: int) -> void: # a jump at the wall, hands up, and pull
+	var q := c.com + way * 6.0; face(q.x, q.z, 0.9); await wait(0.3); c.wish = way * 0.5; c.jump(); await wait(0.15 + 0.08 * k); hands(true); c.wish = way; await wait(0.5); m.pitch = -1.0; await wait(1.9); hands(false); c.wish = Vector3.ZERO; await wait(0.6)
+func leg_up(e: Echo, way: Vector3, top: float) -> void: # onto the echo's head, and from there up the wall
+	var p: Vector3 = e.post.global_position; var low := p.y
+	for k in 8:
+		if c.motor.global_position.y > top: return
+		if c.com.y < low + 1.0:
+			var s := p - way * 1.5; await go(s.x, s.z, false, 0.2, 5.0); face(p.x, p.z, 0.0); await wait(0.3); c.wish = way; c.jump(); await wait(0.1); hands(true); await wait(0.5); m.pitch = -1.0
+			for i in Engine.physics_ticks_per_second: c.wish = ((p - c.motor.global_position) * Vector3(1, 0, 1) * 3.0).limit_length(1.0); await tick()
+			hands(false); await go(p.x, p.z, false, 0.1, 1.5); await wait(0.3)
+		print("LOG on ", c.com, " echo ", p)
+		if c.com.y > low + 1.2: await grab_up(way, 1 + k % 3)
+func t_noecho() -> void: # alone the ledge stays out of reach
+	await garden(2, "echo")
+	for k in 4: await go(-3.5, -30.2); await go(-3.5, -32.3, false, 0.25, 2.0); await grab_up(Vector3(0, 0, -1), k); check(c.motor.global_position.y < 2.5, "no way up without the echo (%s)" % c.com)
+	finish()
+func t_fallecho() -> void: fall("echo")
+func t_echon() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "echo"); await echo(n); finish()
+func t_viewecho() -> void: views("echo", [[Vector3(0, 0, 3), Vector3(3.4, 3.4, 6.2), Vector3(-1, 1.0, -5)], [Vector3(0, 0, -11.5), Vector3(-3.6, 3.4, -9.8), Vector3(0.6, 0.6, -19)], [Vector3(0, 0, -28), Vector3(-3.4, 3.4, -25.6), Vector3(0.4, 1.6, -35)], [Vector3(0, 3.2, -42.5), Vector3(3.4, 7.0, -40), Vector3(-0.4, 4.0, -50)], [Vector3(0, 3.4, -57), Vector3(-3.6, 7.4, -55.8), Vector3(0.6, 3.6, -66)], [Vector3(0, 3.4, -78), Vector3(3.6, 7.4, -76), Vector3(-0.6, 4.0, -88)]])

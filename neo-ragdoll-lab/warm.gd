@@ -25,9 +25,9 @@ func _ready() -> void:
 	var plain := StandardMaterial3D.new(); plain.metallic_specular = 0.35
 	var shiny := StandardMaterial3D.new(); shiny.emission_enabled = true
 	var kit := oak.kit; kit.few = true
-	for m: Material in [oak.mat(Color.WHITE, 1.0), Shapes.flat(Color.WHITE), plain, glow, shiny, kit.bark(), lab.mat(Color.WHITE, 1.0), Fx.paint(Color(1, 1, 1, 0.5)), Fx.paint(Color(1, 1, 1, 0.5), true), kit.soil(), base.mat(Color.WHITE, 1.0), Gadgets.Fan.stuff(), Gadgets.Glass.stuff(), Gadgets.Mirror.stuff(true), Gadgets.Lamp.stuff(true), Gadgets.Lamp.stuff(false), MoonRoom.earth_mat(), MoonRoom.star_mat()]:
+	for m: Material in [oak.mat(Color.WHITE, 1.0), Shapes.flat(Color.WHITE), plain, glow, shiny, kit.bark(), lab.mat(Color.WHITE, 1.0), Fx.paint(Color(1, 1, 1, 0.5)), Fx.paint(Color(1, 1, 1, 0.5), true), kit.soil(), base.mat(Color.WHITE, 1.0), Gadgets.Fan.stuff(), Gadgets.Glass.stuff(), Frost.ice_mat(), Echo.stuff(Color.WHITE), Gadgets.Mirror.stuff(true), Gadgets.Lamp.stuff(true), Gadgets.Lamp.stuff(false), MoonRoom.earth_mat(), MoonRoom.star_mat()]:
 		var mi := MeshInstance3D.new(); mi.mesh = Shapes.box(1, 1, 1); mi.material_override = m; todo.append(mi)
-	for m: Material in [Shapes.flat(Color.WHITE), shiny, kit.blade_mat(), Finish.paper(), MoonRoom.star_mat()]: todo.append(many(Shapes.box(1, 1, 1), m))
+	for m: Material in [Shapes.flat(Color.WHITE), shiny, kit.blade_mat(), Finish.paper(), MoonRoom.star_mat(), SnowRoom.flake_mat()]: todo.append(many(Shapes.box(1, 1, 1), m))
 	var cloud := Shapes.flat(Color.WHITE); cloud.emission_enabled = true; cloud.cull_mode = BaseMaterial3D.CULL_BACK; todo.append(many(Shapes.ball(1.0), cloud))
 	var l := Label3D.new(); l.text = "A"; l.shaded = false; l.double_sided = false; l.outline_size = 0; todo.append(l)
 	# the shaft has the meadow's haze, which makes different programs: a second small world
@@ -35,8 +35,8 @@ func _ready() -> void:
 	var c2 := Camera3D.new(); c2.position = Vector3(0, 0, 4); mist.add_child(c2); c2.make_current(); kit.env = WorldEnvironment.new(); kit.sun = DirectionalLight3D.new(); kit.sky()
 	for k in [kit.env, kit.sun]: kit.remove_child(k); mist.add_child(k)
 	var road: Material = TruckRoom.materials()[0]; var rm := many(Shapes.box(1, 1, 1), road); rm.set_meta("mist", 1); todo.append(rm)
-	for m: Material in [road, kit.soil(), Shapes.flat(Color.WHITE), glow, shiny, plain, oak.mat(Color.WHITE, 1.0), base.mat(Color.WHITE, 1.0), lab.mat(Color.WHITE, 1.0), Gadgets.Fan.stuff(), Gadgets.Glass.stuff(), Gadgets.Mirror.stuff(true), Gadgets.Lamp.stuff(true), Gadgets.Lamp.stuff(false), MoonRoom.earth_mat(), Fx.paint(Color(1, 1, 1, 0.5))]: var mi := MeshInstance3D.new(); mi.mesh = Shapes.box(1, 1, 1); mi.material_override = m; mi.set_meta("mist", 1); todo.push_front(mi)
-	for m: Material in [Shapes.flat(Color.WHITE), glow, MoonRoom.star_mat(), kit.blade_mat()]: var mi := many(Shapes.box(1, 1, 1), m); mi.set_meta("mist", 1); todo.push_front(mi)
+	for m: Material in [road, kit.soil(), Shapes.flat(Color.WHITE), glow, shiny, plain, oak.mat(Color.WHITE, 1.0), base.mat(Color.WHITE, 1.0), lab.mat(Color.WHITE, 1.0), Gadgets.Fan.stuff(), Gadgets.Glass.stuff(), Frost.ice_mat(), Echo.stuff(Color.WHITE), Gadgets.Mirror.stuff(true), Gadgets.Lamp.stuff(true), Gadgets.Lamp.stuff(false), MoonRoom.earth_mat(), Fx.paint(Color(1, 1, 1, 0.5))]: var mi := MeshInstance3D.new(); mi.mesh = Shapes.box(1, 1, 1); mi.material_override = m; mi.set_meta("mist", 1); todo.push_front(mi)
+	for m: Material in [Shapes.flat(Color.WHITE), glow, MoonRoom.star_mat(), SnowRoom.flake_mat(), kit.blade_mat()]: var mi := many(Shapes.box(1, 1, 1), m); mi.set_meta("mist", 1); todo.push_front(mi)
 	kit.free(); oak.kit = null; oak.queue_free(); lab.queue_free(); base.queue_free()
 func many(me: Mesh, m: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; return mi
