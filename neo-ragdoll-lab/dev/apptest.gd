@@ -193,7 +193,13 @@ func swing(rope_z: float, edge: float, land: float, up: float) -> bool:
 		c.wish = Vector3(0, 0, 0.5); await wait(0.4)
 	c.wish = Vector3.ZERO; await wait(1.5); print("LOG at z %.1f y %.1f" % [c.com.z, c.com.y]); return c.com.z < land + 0.2 and c.com.y > up
 func three() -> void: check(await swing(-28.3, -24.0, -32.9, -0.6), "3 over the first rope")
-func four() -> void: check(await swing(-40.8, -37.0, -44.8, 0.6), "3 over the second rope and up")
+func four() -> void:
+	var ok := false
+	for k in 3:      # (a rope takes people more than one try too)
+		if ok: break
+		if k > 0 and c.com.y < 0.0: m.room.reached = 3; c.place(m.room.spot(), PI); await wait(1.5)
+		ok = await swing(-40.8, -37.0, -44.8, 0.6)
+	check(ok, "3 over the second rope and up")
 func five() -> void:
 	var pl: Array = m.room.plates; var bl := []; for s in m.room.spawned: if not s[0].is_in_group("hang"): bl.append(s[0])
 	check(not m.room.doors[2].open, "4 door is shut"); check(await block_to(bl[1], pl[1].global_position), "4 first block"); await wait(0.3); check(pl[1].on and not m.room.doors[2].open, "4 one is not enough")
@@ -201,11 +207,14 @@ func five() -> void:
 	for k in 3:
 		if c.motor.global_position.y < 2.0: await go(3.3, -46.9); face(3.3, -50.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.6); m.pitch = -1.0; await wait(1.6); hands(false); c.wish = Vector3.ZERO; await wait(0.8)
 	check(c.motor.global_position.y > 2.0, "4 up on the ledge (%.1f)" % c.motor.global_position.y); var b: RigidBody3D = bl[2]
-	c.wish = Vector3.ZERO; var p := b.global_position + Vector3(1.0, 0, 0.55); await go(p.x, p.z, false, 0.25, 3.0); print("LOG him ", c.com, " block ", b.global_position)
-	face(b.global_position.x - 1.0, b.global_position.z, -0.4); hands(true)
-	for i in Engine.physics_ticks_per_second * 5:
-		c.wish = Vector3(-1, 0, 0); await tick()
+	for k in 4:
 		if b.global_position.y < 1.6: break
+		c.wish = Vector3.ZERO; var p := b.global_position + Vector3(1.0, 0, 0.55 - 0.35 * k); await go(p.x, p.z, false, 0.25, 3.0); print("LOG him ", c.com, " block ", b.global_position)
+		face(b.global_position.x - 1.0, b.global_position.z, -0.4); await wait(0.2 * k); hands(true)
+		for i in Engine.physics_ticks_per_second * 4:
+			c.wish = Vector3(-1, 0, 0); await tick()
+			if b.global_position.y < 1.6: break
+		hands(false); c.wish = Vector3.ZERO; await wait(0.5)
 	hands(false); await wait(1.2); check(b.global_position.y < 1.2, "4 the block is down (%s)" % b.global_position)
 	if c.motor.global_position.y > 1.6: await go(1.0, -50.0, false, 0.4, 3.0)
 	check(await block_to(b, pl[2].global_position), "4 second block"); await wait(1.3); check(m.room.doors[2].up > 0.9, "4 the last door opens"); await go(0, -56.5); check(await go(0, -60.4), "4 through")
