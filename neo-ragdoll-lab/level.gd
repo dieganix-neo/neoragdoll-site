@@ -31,6 +31,9 @@ var view := Vector3(0, 7.0, 12.0)
 var turn := 0.0
 func out(c: RagCat) -> bool: return lost(c.com)
 func go() -> void: pass       # the round begins
+# online: where the moving parts are, as the host has it, and taking that over (so many seconds later)
+func news() -> Array: return []
+func hear(_a: Array, _late: float) -> void: pass
 func flee(_c: RagCat) -> Vector3: return Vector3.ZERO      # something is coming: this way is safer. Straight down: lie down
 func breathe() -> void:
 	if gently: await get_tree().process_frame

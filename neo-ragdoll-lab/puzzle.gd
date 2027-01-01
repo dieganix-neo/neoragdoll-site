@@ -170,7 +170,10 @@ func _physics_process(dt: float) -> void:
 		for s in spawned:
 			var b: RigidBody3D = s[0]
 			if b.global_position.y < fall_y + 1.0 and not b.is_in_group("hang"): b.linear_velocity = Vector3.ZERO; b.angular_velocity = Vector3.ZERO; b.transform = s[1]; b.reset_physics_interpolation()
-	if not done and fresh <= 0.0 and goal.has_overlapping_bodies(): done = true; star.burst(); won.emit(clock)
+	if not done and fresh <= 0.0 and goal.get_overlapping_bodies().any(func(b): return not b.has_meta("who") or b.get_meta("who").far == null):
+		done = true; star.burst()
+		if game and game.link: game.link.tell(["w", snappedf(clock, 0.01)])
+		won.emit(clock)
 
 # called with where he stands: remembers the furthest place he got to
 func track(at: Vector3, stands: bool) -> void:

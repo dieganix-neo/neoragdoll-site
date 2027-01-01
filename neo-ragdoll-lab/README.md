@@ -22,6 +22,14 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 ## Two players on one computer (15.1)
 `seat.gd` is player two: own controller, camera, aim marks and tip. Outside a fight two SubViewports share the world and the root viewport draws no 3D; at the end of a level `one(true)` goes back to one picture. `app.two` is {device, look}, `app.p1` the controller that player one's menus were last moved with (-1 keyboard), `main.mine` the controller player one listens to. Rooms must loop over `game.players()` or ask `game.closest(p)`, never only `game.cat`. Tests: `two`, `twofight`, `twooak`. Real controllers were not tried.
 
+## Online (16.0)
+Up to four people in a room with a code, through the rooms server the site's other online games use (`../rooms-server`, unchanged). `net.gd` is the line and the room, `link.gd` one level played together, `far.gd` somebody who is played on another computer.
+- Everybody's own character runs on his own computer and never waits for the line. Twenty times a second each computer sends its bodies (88 bytes each: place, speed, 17 turns) and what happened. The others are whole ragdolls with weight, steered to where the news says they are by now.
+- A blow is decided by whoever throws it and felt by whoever it hits: `blow()` on a far one sends it over. Who is held is tied to the hand of the other one's body on his own computer too. Loose things belong to whoever touched them last.
+- The lead (the host) looks after the computer players, the moving parts of a stage (`news()` and `hear()` in the rooms) and the rounds; everybody says himself when he falls off. Away for 3 seconds: the next one leads. Away for 6: out of the level.
+- New puzzle parts must work the same on every computer: buttons are sent (`Press.push`), everything else follows from the bodies. Never ask for `game.cat` only.
+- Tests: `dev/net.sh TEST PEOPLE DELAY` starts the server here and so many copies of the game: `netpuzzle` (also measures how late the others are seen), `netfight` (LEVEL=roof, ring, trucks), `netdoors`, `netdrop` (WHO=host or join loses the line), `netlevel` (LEVEL=wind, moon, light, snow, echo). Needs `npm i ws` in /tmp/rs. Measured 2027-01-01: with 80 ms on the line the others are seen 20 to 50 ms late, with 150 ms about 50 ms.
+
 ## The browser version
 
 `Shapes.few` is true in a browser: 120 physics steps a second (240 elsewhere), `models/*_lite.scn` (made by `dev/lite.gd`, run it after changing a model), simpler boxes, one shadow map, and `LabRoom.pack()` melts everything that never moves into one mesh per colour. `warm.gd` draws every kind of surface once while he is in the menu, because a browser freezes when a new kind first appears. A new level that brings a new kind of material adds it there. `app.gd keep_up()` lowers the resolution while a tablet can't keep up. Add `few` after `-- app name` to test all this on a computer.

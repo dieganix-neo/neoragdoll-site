@@ -57,6 +57,7 @@ var model := "doll"           # doll or neo
 var npc := false              # nobody plays him: a Fighter does (fighter.gd)
 var tint := Color.WHITE
 var worn: Array[Node] = []    # hat, glasses and so on (outfit.gd)
+var far: Far                  # played on another computer (far.gd)
 var puppet := false           # stands in the menu: no physics, the pose is set by hand
 var asleep := false           # far away from everything: costs nothing until somebody comes near
 var swing_push := 3.0         # how hard he can swing himself on a rope
@@ -367,6 +368,7 @@ ALBEDO = mix(vec3(0.95,0.22,0.02), vec3(1.0,0.5,0.05), s); ALPHA = 0.5 + 0.45 * 
 
 func _physics_process(dt: float) -> void:
 	if bones.is_empty() or puppet or asleep: return
+	if far: far.step(dt); return
 	var real := dt
 	dt /= sv          # his own clock
 	hurt_t += dt
@@ -498,6 +500,7 @@ func set_state(s: int) -> void:
 	state = s; state_t = 0.0; tilt_t = 0.0
 
 func knock_out() -> void:
+	if far: return
 	if state != LIMP:
 		set_state(LIMP)
 		# knees go, and whatever way he was moving is the way he falls
@@ -1084,6 +1087,7 @@ func knocks(dt: float) -> void:
 			var kg := 1e5; var by: RagCat = null
 			if o is RigidBody3D and o.has_meta("who"):
 				by = o.get_meta("who"); kg = behind(o.name) * by.s3
+				if by.far and (by.moves.act != "" or by.hitting(o.name)): continue      # his blows come from his own computer
 				# whoever brings the speed does the hitting: only what the other one brings hurts him, never his own fist or run
 				speed = minf(speed, (st.get_contact_collider_velocity_at_position(i) - motor.linear_velocity).dot(st.get_contact_local_normal(i)))
 				speed = minf(speed, by.push_speed(st.get_contact_local_normal(i)) + by.swing_speed(o, st.get_contact_local_normal(i)))
@@ -1117,6 +1121,7 @@ func holding(o: Object) -> bool:
 
 # push: what it does to the part it hits (zero when the physics already did it). joule: how much energy went in.
 func blow(part: RigidBody3D, at: Vector3, push: Vector3, joule: float, by: RagCat, carry := 0.6) -> void:
+	if far: far.blown(part, at, push, joule, by, carry); return
 	if asleep: sleep(false)
 	if tumbling: return
 	var n := String(part.name)

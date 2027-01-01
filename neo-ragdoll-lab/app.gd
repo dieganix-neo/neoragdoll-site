@@ -75,6 +75,8 @@ func to_menu() -> void:
 	if main: main.queue_free(); main = null
 	if field: field.queue_free()
 	gfx.set_few(gfx.web or gfx.grade <= 1); field = Field.new(); add_child(field); quality()
+	link = null; for n in mates: mates[n].queue_free()
+	mates.clear()
 	line.clear(); gone2(); new_cat(); goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0; page = "home"
 	show_page("home")
 
@@ -114,7 +116,7 @@ func build_ui() -> void:
 		var q := Look.plain(b[0], show_page.bind(b[1]), 56 if bars.is_empty() else 40, 540, bars.is_empty()); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; q.custom_minimum_size.y = 104 if bars.is_empty() else 74; v.add_child(q); bars.append(q)
 	for k in [1, 2]: bars[k].mouse_entered.connect(func(): Look.paint(bars[0], touchy)); bars[k].mouse_exited.connect(func(): Look.paint(bars[0], true))
 	# --- play: everything on one screen
-	var pp := PlayPage.new(); pp.app = self; new_page("play").add_child(pp); pp.build(); pp.start.connect(drop_into); pp.back.connect(show_page.bind("home")); play_ = pp
+	var pp := PlayPage.new(); pp.app = self; new_page("play").add_child(pp); pp.build(); pp.start.connect(drop_into); pp.back.connect(func(): go_online(false); show_page("home")); play_ = pp
 	# --- wardrobe
 	var w := new_page("wear"); back_button(w)
 	# --- options
@@ -161,6 +163,50 @@ func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> Label
 	return l
 
 var play_: PlayPage
+
+# ---------------------------------------------------------------- online: the line, and the others in the row
+var net: Net
+var link: Link                 # only while a level is played together
+var mates := {}                # number -> RagCat standing in the row
+func go_online(on: bool) -> void:
+	if on:
+		if two: two = null; gone2()
+		if net == null:
+			net = Net.new(); add_child(net); net.changed.connect(room_changed); net.started.connect(net_start); net.told.connect(func(x): play_.note(x))
+		net.open(slim(look))
+	elif net: net.close(); net.queue_free(); net = null; row_of_mates()
+# only what differs from the plain one: the server takes 200 letters
+static func slim(l: Dictionary) -> Dictionary:
+	var d := {}
+	for k in Outfit.PLAIN: if str(l[k]) != str(Outfit.PLAIN[k]): d[k] = l[k]
+	return d
+func room_changed() -> void:
+	if net.on and play_.word.contains("onnection"): play_.word = ""
+	if mode == "menu": row_of_mates(); play_.show_()
+	elif link and net.on and net.room == null: to_room()
+func row_of_mates() -> void:
+	var l := {}
+	if net and page == "play": for p in net.others(): if l.size() < Net.MOST - 1: l[int(p.id)] = p
+	for n in mates.keys(): if not l.has(n): line.leave(mates[n]); mates[n].queue_free(); mates.erase(n)
+	for n in l:
+		if mates.has(n): continue
+		var o := Link.dye(Outfit.clean(l[n].get("look", {})), net.people().map(func(p): return int(p.id)).find(n)); var c := RagCat.new(); c.model = o.who; c.npc = true; add_child(c); c.setup(Lineup.ROW * (3.4 + 0.8 * mates.size()), -1.9); Outfit.wear(c, o); c.thud.connect(sounds.play); line.add(c); mates[n] = c; sounds.play(cat.com, 0.6, "pop")
+func net_start(m: Dictionary) -> void:
+	var l: Array = m.get("racers", []).map(func(x): return int(x)); var i: Dictionary = m.info if m.get("info") is Dictionary else {}; var id := str(i.get("stage", ""))
+	if not net.id in l or not (id in PlayPage.stages("Puzzle") or id in PlayPage.stages("Fight")) or id == "random": return
+	l = l.slice(0, Net.MOST); if not net.id in l: return
+	if mode != "menu": end_over(); to_menu(); await get_tree().process_frame; await get_tree().process_frame
+	if page != "play": show_page("play")
+	link = Link.new(); link.net = net; link.seats = l; drop_into(id, clampi(int(i.get("wins", 3)), 1, 9) if str(i.get("mode")) == "Fight" else 0)
+# the host starts a level for everybody in the room
+func net_go(stage: String, mode_: String, to_wins: int) -> void:
+	if net.people().size() < 2: play_.note("Nobody else is in the room yet"); return
+	net.send("end"); net.send("set", {"info": {"mode": mode_, "wins": to_wins, "stage": stage}}); net.send("go", {"wait": 1000})
+func to_room() -> void: end_over(); to_menu(); show_page("play")
+func leave_match() -> void:
+	if link.boss(): net.say({"e": [["q"]]}); net.send("end")
+	else: net.say({"e": [["l"]]})
+	to_room()
 func level_info(id: String) -> Array:
 	for l in LEVELS: if l[0] == id: return l
 	return LEVELS[0]
@@ -183,6 +229,7 @@ func walk_up() -> void:
 	if cat.puppet: cat.set_puppet(false); cat.place(Field.HOME + Vector3(0.25, 0, -0.75), 0.9)
 	line.add(cat); p1 = nav.who if nav.on and nav.who >= 0 else -1
 	if two: come_in(3.4)
+	row_of_mates()
 # player two walks in from the right; the row makes room by itself
 func come_in(from: float) -> void:
 	gone2(); cat2 = RagCat.new(); cat2.model = "doll"; cat2.npc = false; add_child(cat2); cat2.setup(Lineup.ROW * from, -1.9); Outfit.wear(cat2, look2()); cat2.thud.connect(sounds.play); line.add(cat2)
@@ -273,7 +320,7 @@ func dots(to: Control, key: String) -> void:
 
 # whichever he uses last decides: fingers bring up the touch buttons, a key or a mouse puts them away
 func _input(ev: InputEvent) -> void:
-	if ev is InputEventJoypadButton and ev.pressed and mode == "menu" and page == "play" and join(ev): get_viewport().set_input_as_handled(); return
+	if ev is InputEventJoypadButton and ev.pressed and mode == "menu" and page == "play" and net == null and join(ev): get_viewport().set_input_as_handled(); return
 	var was := touchy
 	if ev is InputEventScreenTouch: touchy = true
 	elif ev is InputEventKey or ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION: touchy = false
@@ -287,15 +334,25 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_ESCAPE and page != "home": show_page("home")
 
 # ---------------------------------------------------------------- the fall
-func again() -> void:
+func again(told := false) -> void:
+	if told and page != "end": return
+	if link and not told:
+		if not link.boss(): return
+		net.say({"e": [["a"]]})
 	# from the end of a level: straight to the start of the same one
 	end_over(); show_page(""); main.reset(); main.live = true; main.hud.visible = true; if not touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func back_to_menu() -> void: end_over(); to_menu()
+func back_to_menu() -> void:
+	if link: leave_match(); return
+	end_over(); to_menu()
 
 func next_level() -> void:
 	# through the meadow and its trapdoor again
-	var n: String = NEXT.get(level, ""); back_to_menu()
+	var n: String = NEXT.get(level, "")
+	if link:
+		if net.hosts(): net_go(n, "Puzzle", 0)
+		return
+	back_to_menu()
 	if n != "": await get_tree().process_frame; await get_tree().process_frame; drop_into(n)
 
 const NEXT := {"oak": "wind", "wind": "moon", "moon": "light", "light": "snow", "snow": "echo"}
@@ -310,13 +367,15 @@ func won(seconds: float) -> void:
 	var first: bool = not opt.best.has(level); end_better = first or seconds < opt.best[level]
 	if end_better: opt.best[level] = seconds; keep()
 	main.live = false; main.calm(); main.hud.visible = false; cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; end_time = seconds; end_t = 0.0; show_page("end")
-	pages.end.get_node("Bars/Nextlevel").visible = NEXT.has(level); Look.paint(pages.end.get_node("Bars/Playagain"), not NEXT.has(level)); finish = Finish.new(); add_child(finish); finish.start(self); end_look()
+	pages.end.get_node("Bars/Nextlevel").visible = NEXT.has(level) and (link == null or net.hosts()); guest_bars(); Look.paint(pages.end.get_node("Bars/Playagain"), not NEXT.has(level)); finish = Finish.new(); add_child(finish); finish.start(self); end_look()
 
 # the end of a fight: who won, and how often everybody did
 func fight_over(who: String, score: Array, mine: bool) -> void:
 	main.live = false; main.calm(); main.hud.visible = false; cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; end_t = 0.0; show_page("end")
 	fight_word = "YOU WIN" if who == "You" else who.to_upper() + " WINS"; score.sort_custom(func(a, b): return a[1] > b[1]); fight_line = "     ".join(score.map(func(x): return "%s %d" % [String(x[0]).to_upper(), x[1]]))
-	pages.end.get_node("Bars/Nextlevel").visible = false; Look.paint(pages.end.get_node("Bars/Playagain"), true); finish = Finish.new(); add_child(finish); finish.start(self, mine); end_look()
+	pages.end.get_node("Bars/Nextlevel").visible = false; guest_bars(); Look.paint(pages.end.get_node("Bars/Playagain"), true); finish = Finish.new(); add_child(finish); finish.start(self, mine); end_look()
+func guest_bars() -> void: # online only the host goes on
+	pages.end.get_node("Bars/Playagain").visible = link == null or link.boss(); (pages.end.get_node("Bars/Mainmenu") as Button).text = "MAIN MENU" if link == null else "BACK TO THE ROOM"
 var fight_word := ""
 var fight_line := ""
 
@@ -333,9 +392,9 @@ func end_look() -> void:
 func drop_into(id: String, to_wins := 0) -> void:
 	if mode != "menu": return
 	if not line.there(cat) or cat2 and not line.there(cat2): stand_up()
-	mode = "fall"; level = id; wins = to_wins; fall_t = 0.0; show_page(""); spin_to = 0.0; line.clear()
+	mode = "fall"; level = id; wins = to_wins; fall_t = 0.0; show_page(""); spin_to = 0.0; line.clear(); row_of_mates()
 	# the level goes at the origin; the meadow moves so that its shaft ends right above the landing place
-	main = load("res://main.gd").new(); main.app = self; main.level = id; main.wins = to_wins; add_child(main)
+	main = load("res://main.gd").new(); main.app = self; main.level = id; main.wins = to_wins; main.link = link; add_child(main)
 	field.reveal(); cam.global_transform = eye
 	var up := (Vector3(0, 13.0, 3) if id != "playground" else Vector3(0, 15.0, 3)) + Vector3.UP * Field.DEEP
 	main.visible = false
@@ -381,7 +440,9 @@ func _physics_process(dt: float) -> void:
 		if cat.state == RagCat.STAND and down_t > 0.5 or down_t > 4.0: land()
 
 # two come down next to each other, player one on the left
-func side_of(c: RagCat) -> Vector3: return Vector3.ZERO if cat2 == null else Vector3(0.55 if c == cat2 else -0.55, 0, 0)
+func side_of(c: RagCat) -> Vector3:
+	if link: return Vector3(0.75 * (link.seats.find(net.id) - (link.seats.size() - 1) / 2.0), 0, 0)
+	return Vector3.ZERO if cat2 == null else Vector3(0.55 if c == cat2 else -0.55, 0, 0)
 
 func lift(by: float) -> void:
 	shift(Vector3.UP * by); eye.origin.y += by; cam.global_position.y += by

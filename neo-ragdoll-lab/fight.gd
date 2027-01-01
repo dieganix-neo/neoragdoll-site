@@ -21,16 +21,55 @@ var winner := -1
 var alone := 0.0              # only bots left: how long already
 
 func add(c: RagCat, n: String, color: Color, bot: Brawler = null) -> void:
-	c.hurts = true; men.append({"cat": c, "name": n, "color": color, "won": 0, "out": false, "bot": bot}); c.add_to_group("fights")
+	c.hurts = true; men.append({"cat": c, "name": n, "color": color, "won": 0, "out": false, "bot": bot, "peer": 0, "key": 0, "gone": false}); c.add_to_group("fights")
 
 func fill() -> void:
-	yaw = main.room.turn; add(main.cat, "You" if main.seat == null else "Player 1", Color.WHITE if main.seat == null else P1)
+	yaw = main.room.turn
+	if main.link: await fill_online(); return
+	add(main.cat, "You" if main.seat == null else "Player 1", Color.WHITE if main.seat == null else P1)
 	if main.seat: add(main.seat.cat, "Player 2", P2)
 	var k := 0
 	while men.size() < MOST:
 		var n: String = TEAMS[k]; k += 1; var at := spot(men.size()); var c := RagCat.new(); c.npc = true; c.tint = main.PAINT[n]; main.add_child(c); c.setup(at, face(at)); c.punch_power = 0.9
 		var f := Brawler.new(); f.cat = c; f.main = main; f.kind = "bully"; f.home = at; f.fight = self; c.add_child(f); f.setup(); main.others.append(f); c.thud.connect(main.sounds.play)
 		add(c, n.capitalize(), main.PAINT[n], f); await main.room.breathe()
+
+const SEATS := [P1, P2, Color(1.0, 0.80, 0.25), Color(0.72, 0.55, 1.0)]
+# online: the players in the order of their seats, the same on every computer, then computer players that the host looks after
+func fill_online() -> void:
+	var link: Link = main.link
+	for p in link.seats:
+		var c: RagCat = link.cat_of(p, 0); if c == null: continue
+		add(c, link.name_of(p), SEATS[men.size() % 4]); men[-1].peer = p
+	var k := 0
+	while men.size() < MOST:
+		var n: String = TEAMS[k]; k += 1; var at := spot(men.size()); var c := RagCat.new(); c.npc = true; c.tint = main.PAINT[n]; main.add_child(c); c.setup(at, face(at)); c.punch_power = 0.9; c.thud.connect(main.sounds.play)
+		add(c, n.capitalize(), main.PAINT[n]); men[-1].key = k
+		if link.boss(): think_for(c)
+		else: link.far(c, link.host(), k)
+		await main.room.breathe()
+func think_for(c: RagCat) -> void:
+	for m in men:
+		if m.cat != c or m.bot: continue
+		var f := Brawler.new(); f.cat = c; f.main = main; f.kind = "bully"; f.home = c.com; f.fight = self; c.add_child(f); f.setup(); main.others.append(f); m.bot = f; f.fresh()
+func boss() -> bool: return main.link == null or main.link.boss()
+func cpu(m: Dictionary) -> bool: return m.bot != null or m.key > 0
+func tell(d: Dictionary) -> void: if main.link: main.link.tell(["f", d])
+func score() -> Array: return men.map(func(m): return m.won)
+func left_us(p: int) -> void:
+	for m in men: if m.peer == p and m.key == 0: m.gone = true; m.out = true
+# what the host decided, and who fell on his own computer
+func hear(from: int, d: Dictionary) -> void:
+	var i := clampi(int(d.get("i", -1)), -1, men.size() - 1)
+	if d.get("p") == "out":
+		if i >= 0 and not men[i].out and (men[i].peer == from or men[i].key > 0 and from == main.link.host()): out(men[i])
+		return
+	if from != main.link.host(): return
+	if d.get("w") is Array: for k in mini(men.size(), d.w.size()): men[k].won = int(d.w[k])
+	match String(d.get("p", "")):
+		"ready": round_ = int(d.r) - 1; next()
+		"over": if phase != "over": settle(i)
+		"done": winner = maxi(0, i); finish()
 
 func spot(i: int) -> Vector3: return main.room.corners[i % main.room.corners.size()]
 func face(at: Vector3) -> float: var d: Vector3 = main.room.middle - at; return atan2(d.x, d.z)
@@ -39,19 +78,28 @@ func frozen(c: RagCat) -> bool: return phase in ["wait", "ready", "done"] or not
 
 # ---------------------------------------------------------------- rounds
 func begin() -> void:
+	if main.link:
+		phase = "wait"; t = 0.0; bar.shout("Waiting", 9.0)
+		for m in men: if m.cat.far == null: back(m, spot(men.find(m)))
+		return
 	round_ = 1; phase = "ready"; t = 0.0; if main.seat: main.seat.heading = main.seat.heading if main.seat.heading else Vector3.FORWARD
 	bar.shout("Round 1", 1.3); main.heading = main.cat.flat(main.room.middle - main.cat.com).normalized()
 func again() -> void:
 	for m in men: m.won = 0
-	round_ = 0; next()
+	round_ = 0
+	if boss(): next()
+	else: phase = "wait"
 func next() -> void:
 	round_ += 1; phase = "ready"; t = 0.0; alone = 0.0; winner = -1; main.room.reset(); var turn := (round_ - 1) % men.size()
-	for i in men.size(): var m: Dictionary = men[i]; back(m, spot((i + turn) % men.size()))
+	for i in men.size(): if not men[i].gone: back(men[i], spot((i + turn) % men.size()))
+	if main.link and boss(): tell({"p": "ready", "r": round_, "w": score()}); main.link.now()
 	main.heading = Basis(Vector3.UP, main.cat.facing).z; if main.seat: main.seat.heading = Basis(Vector3.UP, main.seat.cat.facing).z
 	bar.shout("Round %d" % round_, 1.3); bar.blink()
 
 func back(m: Dictionary, at: Vector3) -> void:
-	var c: RagCat = m.cat; m.out = false; c.process_mode = Node.PROCESS_MODE_INHERIT; c.visible = true; c.sleep(false)
+	var c: RagCat = m.cat; m.out = false
+	if c.far: c.far.hide(); c.com = at + Vector3.UP * 0.5; return      # the news puts him there
+	c.process_mode = Node.PROCESS_MODE_INHERIT; c.visible = true; c.sleep(false)
 	for k in ["want_kick", "want_duck", "want_lift", "want_sit", "want_jump"]: c.set(k, false)
 	c.want_hand.L = false; c.want_hand.R = false; c.place(at, face(at)); c.com = at + Vector3.UP * 0.5; if m.bot: m.bot.fresh()
 
@@ -60,39 +108,49 @@ func out(m: Dictionary) -> void:
 	for h in c.hands.values(): if h.mode == "hold": c.drop(h)
 	for o in men: for h in o.cat.hands.values(): if h.mode == "hold" and h.body in c.bones.values(): o.cat.drop(h)
 	c.wish = Vector3.ZERO; c.visible = false; c.process_mode = Node.PROCESS_MODE_DISABLED
+	if c.far: c.far.hide()
+	elif main.link: tell({"p": "out", "i": men.find(m)})
 	if phase == "on": bar.news(("%s are out" if m.name == "You" else "%s is out") % m.name)
 
 func left() -> Array: return men.filter(func(m): return not m.out)
 func _physics_process(dt: float) -> void:
+	if phase == "wait" and main.link and boss() and main.link.here:      # everybody has landed, or has had time enough
+		t += dt
+		if t > 0.5 and main.link.all_there() or t > 20.0: round_ = 0; next()
 	if phase in ["wait", "done"]: return
 	t += dt
 	for m in men:
-		if m.out or not main.room.out(m.cat): continue
+		if m.out or m.cat.far or not main.room.out(m.cat): continue
 		if phase == "over" and men.find(m) == winner: back(m, main.room.start)      # he danced over the edge
 		else: out(m)
 	match phase:
 		"ready": if t > 1.5: phase = "on"; t = 0.0; bar.shout("Fight!", 0.7); main.room.go()
 		"on":
-			var l := left(); alone = alone + dt if l.size() > 1 and l.all(func(m): return m.bot != null) else 0.0
+			if not boss(): return
+			var l := left(); alone = alone + dt if l.size() > 1 and l.all(cpu) else 0.0
 			if l.size() <= 1: settle(men.find(l[0]) if l.size() == 1 else -1)
 			elif t > LONGEST or alone > 18.0: settle(-1)
 		"over":
-			if t < 2.6: return
+			if t < 2.6 or not boss(): return
 			if winner >= 0 and men[winner].won >= main.wins: finish()
 			else: next()
 
 func settle(i: int) -> void:
-	phase = "over"; t = 0.0; winner = i; if i >= 0: men[i].won += 1
+	phase = "over"; t = 0.0; winner = i
+	if i >= 0 and boss(): men[i].won += 1
+	if boss(): tell({"p": "over", "i": i, "w": score()})
 	var n: String = men[i].name if i >= 0 else ""
 	bar.shout("Nobody wins" if i < 0 else "You win the round" if n == "You" else "%s wins the round" % n, 2.4)
-	if i >= 0: main.sounds.play(men[i].cat.com, 0.7, "win" if men[i].bot == null else "pop")
+	if i >= 0: main.sounds.play(men[i].cat.com, 0.7, "pop" if cpu(men[i]) else "win")
 
 # seconds are left when only bots are still up: Jump goes on at once
 func skip() -> bool:
-	if phase == "on" and alone > 1.0: settle(men.find(left()[0])); return true
+	if phase == "on" and alone > 1.0 and boss(): settle(men.find(left()[0])); return true
 	return false
 
-func finish() -> void: phase = "done"; main.app.fight_over(men[winner].name, men.map(func(m): return [m.name, m.won]), men[winner].bot == null)
+func finish() -> void:
+	if main.link and boss(): tell({"p": "done", "i": winner, "w": score()})
+	phase = "done"; main.app.fight_over(men[winner].name, men.map(func(m): return [m.name, m.won]), not cpu(men[winner]))
 
 # ---------------------------------------------------------------- the camera: one place for each stage
 func camera(cam: Camera3D, dt: float) -> void:

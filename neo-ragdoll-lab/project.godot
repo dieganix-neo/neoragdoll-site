@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="NEO Ragdoll Lab"
-config/version="15.1"
+config/version="16.0"
 config/project_settings_override="user://graphics.cfg"
 config/icon="res://icon.png"
 run/main_scene="res://app.tscn"

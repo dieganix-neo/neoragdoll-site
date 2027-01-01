@@ -60,6 +60,12 @@ func along() -> Vector3: return Vector3(cos(dir), 0, sin(dir))
 func ideal(s: float) -> Vector3:
 	var a := 0.88 * cos(s * sqrt(RagCat.G / LONG) * 0.94); return HOOK + along() * sin(a) * LONG + Vector3.DOWN * cos(a) * LONG
 func go() -> void: held = false
+func news() -> Array: return [snappedf(t, 0.001), snappedf(dir, 0.001), 1 if held else 0]
+func hear(a: Array, late: float) -> void:
+	if a.size() < 3: return
+	held = int(a[2]) == 1; var now := float(a[0]) + (0.0 if held else late)
+	if absf(now - t) > 0.05 or held: t = now
+	dir = float(a[1]) + (0.0 if held else late * 0.11)
 func reset() -> void: super(); t = 0.0; held = true; dir = randf() * PI; ball.position = ideal(0.0); ball.linear_velocity = Vector3.ZERO; ball.reset_physics_interpolation()
 func _physics_process(dt: float) -> void:
 	if not ball.is_inside_tree(): return

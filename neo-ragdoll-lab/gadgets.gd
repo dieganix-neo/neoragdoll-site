@@ -37,7 +37,7 @@ class Press extends Node3D:
 	func _physics_process(dt: float) -> void:
 		var hand := false
 		if not on or flips or stale:
-			for b in feel.get_overlapping_bodies(): if ("Hand" in b.name or "LowerArm" in b.name) and (not (flips or careful) or b.get_meta("who").hands[str(b.name).right(1)].mode != "rest"): hand = true      # (a switch wants a push, not somebody brushing past)
+			for b in feel.get_overlapping_bodies(): if ("Hand" in b.name or "LowerArm" in b.name) and b.get_meta("who").far == null and (not (flips or careful) or b.get_meta("who").hands[str(b.name).right(1)].mode != "rest"): hand = true      # (a switch wants a push, not somebody brushing past)
 		if (not on or flips) and room is PuzzleRoom: for e in room.echoes: if e.pushes(cap.global_position): hand = true
 		if stale: stale = hand; hand = false
 		if secs > 0.0 and on:
@@ -50,9 +50,14 @@ class Press extends Node3D:
 			into = move_toward(into, 1.0 if hand else 0.0, dt * 7.0); cap.position.z = 0.07 - 0.065 * into; return
 		into = move_toward(into, 1.0 if on or hand else 0.0, dt * 7.0); cap.position.z = 0.07 - 0.065 * into
 		if hand and into >= 0.99:
-			on = true; off_t = 0.0; left = secs
-			if not flips: tint(Color(0.36, 0.80, 0.45))
-			room.click(global_position); pressed.emit()
+			if room.game and room.game.link: room.game.link.press(self)
+			push()
+	# it is in: by a hand here, or by one on another computer
+	func push() -> void:
+		if on and not flips and secs == 0.0: return
+		on = true; off_t = 0.0; left = secs; into = 1.0
+		if not flips: tint(Color(0.36, 0.80, 0.45))
+		room.click(global_position); pressed.emit()
 	func tint(c: Color) -> void: paint.albedo_color = c; paint.emission = c
 	func back() -> void: on = false; into = 0.0; stale = true; paint.emission_energy_multiplier = 0.25; tint(own)
 
