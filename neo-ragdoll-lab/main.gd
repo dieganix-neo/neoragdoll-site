@@ -77,7 +77,7 @@ const GIGA := 3.0             # times the size of everybody else
 # the same room inside the game: built in small bites, so the fall stays smooth
 func set_up() -> void:
 	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level in PUZZLES else 3.0
-	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "light": LightRoom, "snow": SnowRoom, "echo": EchoRoom, "trucks": TruckRoom, "roof": RoofRoom, "ring": RingRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); 
+	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "light": LightRoom, "snow": SnowRoom, "echo": EchoRoom, "trucks": TruckRoom, "roof": RoofRoom, "ring": RingRoom, "boxing": BoxRoom, "subway": SubwayRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); 
 	if wins == 0: room.ridden.connect(app.rode)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()

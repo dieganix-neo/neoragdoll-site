@@ -22,6 +22,13 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 ## Two players on one computer (15.1)
 `seat.gd` is player two: own controller, camera, aim marks and tip. Outside a fight two SubViewports share the world and the root viewport draws no 3D; at the end of a level `one(true)` goes back to one picture. `app.two` is {device, look}, `app.p1` the controller that player one's menus were last moved with (-1 keyboard), `main.mine` the controller player one listens to. Rooms must loop over `game.players()` or ask `game.closest(p)`, never only `game.cat`. Tests: `two`, `twofight`, `twooak`. Real controllers were not tried.
 
+## Stages from his photos (17.0)
+`stage.gd` is what the newer fight stages share: everything that stands still is painted into one mesh (`b`), with plain boxes to bump into (`hard`), `stairs()` that look like steps and feel like a slope, `safe(c, p)` (may a computer player stand there) and `way_up(c)` (he is down somewhere and has to climb back). Measure against the white one: 1.46 m. Colours come out stronger than they are written, so write them pale.
+- `roof_room.gd`: 16 by 11 m, a wall of 0.36 m all around.
+- `box_room.gd`: every rope is one long bar on springs (`soft`: it never hurts), drawn as a line that bends where somebody leans in. Out is whoever touches the floor.
+- `subway_room.gd`: which train comes when follows from the clock and `luck` alone (`plan`, `nose`), so online only those two are sent. Every 8 s, warning 2 s before, from the fifth on both tracks. The near train is half see-through.
+- Tests: `ropes`, `train`, `fightroof`, `fightboxing`, `fightsubway`.
+
 ## Online (16.0)
 Up to four people in a room with a code, through the rooms server the site's other online games use (`../rooms-server`, unchanged). `net.gd` is the line and the room, `link.gd` one level played together, `far.gd` somebody who is played on another computer.
 - Everybody's own character runs on his own computer and never waits for the line. Twenty times a second each computer sends its bodies (88 bytes each: place, speed, 17 turns) and what happened. The others are whole ragdolls with weight, steered to where the news says they are by now.

@@ -1082,7 +1082,7 @@ func knocks(dt: float) -> void:
 			var speed := (st.get_contact_collider_velocity_at_position(i) - st.get_contact_local_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
 			if speed < 1.8: continue
 			var o: Object = st.get_contact_collider_object(i)
-			if o == null or holding(o): continue
+			if o == null or holding(o) or o.has_meta("soft"): continue
 			if o.has_meta("who") and o.get_meta("who") == self: continue       # his own arm brushing past his hip
 			var kg := 1e5; var by: RagCat = null
 			if o is RigidBody3D and o.has_meta("who"):
