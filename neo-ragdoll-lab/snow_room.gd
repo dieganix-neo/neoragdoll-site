@@ -43,7 +43,7 @@ func warmth(at: Transform3D, size: Vector3) -> float:
 		var l := at.affine_inverse() * p; var d := (l - l.clamp(size * -0.5, size * 0.5)).length(); best = maxf(best, 1.0 - smoothstep(0.7, 1.45, d))
 	return best
 func wet(p: Vector3) -> bool: return deep > 0.05 and p.z < POOL[0] and p.z > POOL[1] and absf(p.x) < 5.0 and p.y < FLOOR_ + deep
-func letgo(b: PhysicsBody3D) -> void: for h in game.cat.hands.values(): if h.mode == "hold" and h.body == b: game.cat.drop(h)
+func letgo(b: PhysicsBody3D) -> void: for c: RagCat in game.players(): for h in c.hands.values(): if h.mode == "hold" and h.body == b: c.drop(h)
 func clicked_in() -> void: pass
 
 func fire(at: Vector3) -> void: var f := Frost.Fire.new(); f.room = self; f.position = at; add_child(f); fires.append(f)
@@ -149,8 +149,8 @@ func _physics_process(dt: float) -> void:
 	for s in spawned:
 		var b: RigidBody3D = s[0]
 		if not b.freeze and wet(b.global_position - Vector3.UP * 0.1): b.sleeping = false; b.apply_central_force(Vector3.UP * b.mass * RagCat.G * 1.25 - b.linear_velocity * b.mass * 2.2); b.apply_torque(-b.angular_velocity * 0.4)
-	var c: RagCat = game.cat if game else null
-	if c == null or c.puppet or c.asleep: return
+	if game: for c: RagCat in game.players(): if not c.puppet and not c.asleep: swim(c, top)
+func swim(c: RagCat, top: float) -> void:
 	var m := c.motor.global_position
 	if not wet(m): return
 	# he swims: held up to the chest, slowed down, and off the top he can jump out

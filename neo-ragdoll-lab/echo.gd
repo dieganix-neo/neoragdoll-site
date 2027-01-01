@@ -42,7 +42,8 @@ func dress(c: RagCat) -> void:
 	for k in skel.get_children(): if k is MeshInstance3D: k.material_override = mat_; k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; k.extra_cull_margin = 4.0
 	rest = c.rest; turn = c.rest_basis; names = c.order
 
-func record(c: RagCat) -> void: clear(); dress(c); mode = "record"; t = 0.0
+var who: RagCat
+func record(c: RagCat) -> void: clear(); who = c; dress(c); mode = "record"; t = 0.0
 func finish() -> void:
 	if takes.size() < 4: clear(); return
 	play(); ended.emit()
@@ -53,7 +54,7 @@ func clear() -> void: mode = "empty"; takes.clear(); solid(false); hide(); body.
 func solid(on: bool) -> void: post.collision_layer = (1 | 16) if on else 0
 
 func _physics_process(dt: float) -> void:
-	var c: RagCat = room.game.cat if room.game else null
+	var c: RagCat = who if is_instance_valid(who) else null
 	if c == null or mode == "empty": return
 	t += dt
 	if mode == "record":
@@ -101,7 +102,7 @@ class Desk extends Node3D:
 		echo.room = room; echo.tint = tint; echo.secs = secs; room.add_child(echo); room.echoes.append(echo); echo.ended.connect(func(): room.noise.emit(global_position, 1.0, "light"))
 	func push() -> void:
 		if echo.mode == "record" and echo.t > 0.8: echo.finish()
-		elif echo.mode != "record": echo.record(room.game.cat); room.noise.emit(global_position, 1.0, "good"); room.hint.emit("Recording")
+		elif echo.mode != "record": echo.record(room.game.closest(rec.global_position)); room.noise.emit(global_position, 1.0, "good"); room.hint.emit("Recording")
 	var was := -1
 	func _process(_dt: float) -> void:
 		var n := ceili(echo.secs - echo.t) if echo.mode == "record" else -1

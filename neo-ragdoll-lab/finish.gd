@@ -16,7 +16,7 @@ static func paper() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; return m
 
 func start(a: Node, mine := true) -> void:
-	app = a; cat = app.cat if mine else app.main.fight.men[app.main.fight.winner].cat; cam = app.main.cam; from = cam.global_transform; focus = cat.com; Engine.time_scale = 0.22
+	app = a; cat = app.cat if app.main.fight == null else app.main.fight.men[app.main.fight.winner].cat; cam = app.main.cam; from = cam.global_transform; focus = cat.com; Engine.time_scale = 0.22
 	var d := cam.global_position - cat.com; side = atan2(d.x, d.z)
 	app.sounds.play(cat.com, 1.0, "win" if mine else "pop"); app.sounds.play(cat.com, 0.8, "pop"); buzz(1.0, 0.35)
 	var star: Vector3 = app.main.room.star.global_position if app.main.fight == null else cat.com + Vector3.UP * 1.4; confetti(star, Vector3.UP, 60, 5.0, 180.0); if app.main.fight == null: Fx.blob(self, star, Color(1.0, 0.93, 0.65, 0.9), true, 0.3, 2.2, 0.16)

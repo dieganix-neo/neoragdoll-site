@@ -27,7 +27,7 @@ func setup() -> void:
 
 func on_hit(from: RagCat) -> void:
 	if cat.size < 1.5: wait = maxf(wait, randf_range(0.25, 0.45))
-	if kind != "target" and from == main.cat: angry = true
+	if kind != "target" and from in main.players(): angry = true
 
 func go_home() -> void:
 	angry = false; wait = 0.6; press = 0.0; back_t = 0.0; gone_t = 0.0
@@ -54,7 +54,7 @@ func careful() -> void:
 			cat.wish = Vector3.ZERO; return
 
 # who he is after
-func goal() -> RagCat: return main.cat
+func goal() -> RagCat: return main.closest(cat.com)
 
 func floor_at(d: Vector3) -> bool:
 	var p := cat.motor.global_position + d
@@ -67,15 +67,15 @@ func _physics_process(dt: float) -> void:
 		return
 	# on a tablet or in a browser: whoever is far off and has nothing to do takes a rest
 	if main.thrifty and main.cat:
-		var far: float = cat.com.distance_to(main.cat.com)
+		var far: float = cat.com.distance_to(main.closest(cat.com).com)
 		if cat.asleep and far < 7.0 * cat.sv: cat.sleep(false)
-		elif not cat.asleep and far > 8.5 * cat.sv and not angry and cat.state == RagCat.STAND and cat.grounded and cat.vel.length() < 0.15 and not main.cat.webbed(): cat.sleep(true)
+		elif not cat.asleep and far > 8.5 * cat.sv and not angry and cat.state == RagCat.STAND and cat.grounded and cat.vel.length() < 0.15 and not main.players().any(func(p): return p.webbed()): cat.sleep(true)
 		if cat.asleep: return
 	mind(dt); careful()
 
 func mind(dt: float) -> void:
 	var me: RagCat = cat
-	var foe: RagCat = main.cat
+	var foe: RagCat = goal()
 	if main.room.lost(me.com):
 		main.fell(self); gone_t = 5.0; angry = false
 		me.visible = false; me.wish = Vector3.ZERO; process_mode = Node.PROCESS_MODE_ALWAYS; me.process_mode = Node.PROCESS_MODE_DISABLED

@@ -161,8 +161,9 @@ void fragment(){ ALBEDO = vec3(1.0); ALPHA = a * 0.85 * (1.0 - abs(UV.x * 2.0 - 
 		for s in room.spawned:
 			var b: RigidBody3D = s[0]; var a := push(b.global_position, b.linear_velocity, 0.1 if b.global_position.y - global_position.y < 0.7 else 0.6)      # what flies stays in the wind
 			if a != INF: b.sleeping = false; b.apply_central_force(Vector3.UP * a * b.mass - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 3.0 - (b.global_position - global_position) * Vector3(1, 0, 1) * b.mass * 14.0)
-		if room.game == null or room.game.cat == null or room.game.cat.puppet: return
-		var c: RagCat = room.game.cat; var a := push(c.motor.global_position, c.vel)
+		if room.game: for c: RagCat in room.game.players(): if not c.puppet: lift(c)
+	func lift(c: RagCat) -> void:
+		var a := push(c.motor.global_position, c.vel)
 		if a == INF: return
 		c.push_all(Vector3.UP * a); c.fly_t = 0.0      # (carried: he lands softer, as after a web)
 		# the wind plays with his arms and head

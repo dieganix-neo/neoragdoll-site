@@ -19,6 +19,7 @@ var about := Look.text("", 23, Color(1, 1, 1, 0.82))
 var best := Look.text("", 24, Color.WHITE)
 var go: Button
 var tabs: Array[Button] = []
+var join := Look.text("", 26, Color.WHITE)      # under the row of players
 var g: Dictionary:            # what was chosen last is remembered
 	get: return app.opt.game
 
@@ -44,6 +45,7 @@ func build() -> void:
 	name_.position = Vector2(24, 364); about.position = Vector2(24, 414); frame.add_child(name_); frame.add_child(about)
 	best.anchor_left = 1.0; best.anchor_right = 1.0; best.offset_right = -24; best.offset_top = 374; best.grow_horizontal = Control.GROW_DIRECTION_BEGIN; frame.add_child(best)
 	if not ONLINE: g.net = 0; tabs[1].text = "ONLINE: SOON"; tabs[1].disabled = true; tabs[1].modulate.a = 0.55; tabs[1].add_theme_color_override("font_disabled_color", Look.INK); tabs[1].add_theme_stylebox_override("disabled", Look.box(Look.BAR)); tabs[1].add_theme_font_size_override("font_size", 28)
+	join.add_theme_stylebox_override("normal", Look.box(Color(0.10, 0.105, 0.12, 0.62), 22, 10)); join.anchor_left = 1.0; join.anchor_right = 1.0; join.anchor_top = 1.0; join.anchor_bottom = 1.0; join.offset_right = -60; join.offset_bottom = -44; join.offset_top = -44; join.grow_horizontal = Control.GROW_DIRECTION_BEGIN; join.grow_vertical = Control.GROW_DIRECTION_BEGIN; add_child(join)
 	show_()
 
 func row(n: String, y: float) -> void:
@@ -72,6 +74,7 @@ func show_() -> void:
 	if not g.mode in MODES: g.mode = "Puzzle"
 	g.stage[g.mode] = stage(); var s := stage(); var fight: bool = g.mode == "Fight"
 	for k in 2: Look.paint(tabs[k], k == int(g.net))
+	join.visible = not app.touchy or app.two != null or not Input.get_connected_joypads().is_empty(); join.text = "PLAYER 2: PRESS OPTIONS ON A CONTROLLER" if app.two == null else "PLAYER 2 IS IN     Y: OTHER LOOK     OPTIONS: LEAVE"
 	rows.Mode.value.text = String(g.mode).to_upper(); rows.Wins.value.text = str(int(g.wins)) if fight else "ONLY IN FIGHT"; rows.Wins.bar.modulate.a = 1.0 if fight else 0.45
 	for b in rows.Wins.bar.get_children(): if b is Button: b.disabled = not fight
 	var info: Array = app.level_info(s); rows.Stage.value.text = String(info[1]).to_upper(); rows.Stage.value.add_theme_font_size_override("font_size", 42 if String(info[1]).length() < 16 else 34)

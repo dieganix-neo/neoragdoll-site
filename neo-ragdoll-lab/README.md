@@ -18,6 +18,10 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 ## Fight (15.0)
 `fight.gd` runs rounds, score and the camera, `fight_bar.gd` draws it, `brawler.gd` is the mind of a computer player. A stage is a `LabRoom` with `corners` (starts), `middle`, `view` (where the camera stands), `out(c)` (thrown off), `go()` (the round begins) and `flee(c)` (danger: which way is safer, straight down means lie down): `ring_room.gd`, `roof_room.gd`, `truck_room.gd`. Add it to `PlayPage.stages`, `LEVELS` and `art/level_<id>.jpg` (`app cardring` takes pictures). `app fightring` lets four computer players fight a whole match. The place at (0, 0, 3) must be floor: he lands there.
 
+
+## Two players on one computer (15.1)
+`seat.gd` is player two: own controller, camera, aim marks and tip. Outside a fight two SubViewports share the world and the root viewport draws no 3D; at the end of a level `one(true)` goes back to one picture. `app.two` is {device, look}, `app.p1` the controller that player one's menus were last moved with (-1 keyboard), `main.mine` the controller player one listens to. Rooms must loop over `game.players()` or ask `game.closest(p)`, never only `game.cat`. Tests: `two`, `twofight`, `twooak`. Real controllers were not tried.
+
 ## The browser version
 
 `Shapes.few` is true in a browser: 120 physics steps a second (240 elsewhere), `models/*_lite.scn` (made by `dev/lite.gd`, run it after changing a model), simpler boxes, one shadow map, and `LabRoom.pack()` melts everything that never moves into one mesh per colour. `warm.gd` draws every kind of surface once while he is in the menu, because a browser freezes when a new kind first appears. A new level that brings a new kind of material adds it there. `app.gd keep_up()` lowers the resolution while a tablet can't keep up. Add `few` after `-- app name` to test all this on a computer.
