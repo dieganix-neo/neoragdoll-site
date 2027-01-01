@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 13.0
+NEO RAGDOLL LAB, version 13.1
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -11,6 +11,9 @@ THE MENU
   Customise   ready-made looks, colours, hats, glasses, scarves, capes and more.
               Drag beside him to turn him round.
   Options     sound, look speed, touch button size, graphics.
+              Graphics is on Auto: on a slow computer it turns itself down until
+              the game runs smoothly. Low, Medium and High keep it where you want.
+              A change to or from Low is complete after starting the game again.
   Tab or Esc in a level brings up Main menu.
 
 THE SKY GARDEN

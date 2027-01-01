@@ -8,7 +8,7 @@ var field: Field
 var cat: RagCat
 var lean := Lean.new()
 var look := {}
-var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "fine": 1, "pad": {}}
+var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "pad": {}}
 var touchy := false
 var sounds: LabSounds
 var cam := Camera3D.new()
@@ -28,6 +28,8 @@ var hatch: Node3D
 var shade: ColorRect
 var tester: Node
 var warm: Warm
+var gfx: Gfx
+var gfx_label: Label
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -35,42 +37,28 @@ func _ready() -> void:
 		var m: Node3D = load("res://main.gd").new(); m.name = "Main"; add_child(m); return
 	touchy = DisplayServer.is_touchscreen_available() and (OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")) or "touch" in args
 	recall()
-	if OS.has_feature("web") or "few" in args:
-		# half as many physics steps, simpler meshes, one shadow map: a tablet has no more than that to give
-		Shapes.few = true; Engine.physics_ticks_per_second = 120; Engine.max_physics_steps_per_frame = 4
-		warm = Warm.new(); add_child(warm)
+	gfx = Gfx.new(); gfx.app = self; add_child(gfx); gfx.begin(int(OS.get_environment("GRADE")) if OS.has_environment("GRADE") else 1 if "few" in args else 3 if args.size() > 1 and not gfx.web else -1)
+	if Shapes.few: warm = Warm.new(); add_child(warm)
 	sounds = LabSounds.new(); add_child(sounds)
 	add_child(cam); cam.near = 0.05; cam.far = 600.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	lean.name = "Lean"; add_child(lean)
 	look = Outfit.load_saved(); build_ui(); to_menu()
-	quality(); get_window().size_changed.connect(quality)
+	quality(); get_window().size_changed.connect(quality); gfx.note()
 	if args.size() > 1: tester = load("res://dev/apptest.gd").new(); tester.app = self; add_child(tester)
 
 # ---------------------------------------------------------------- what it remembers
 func recall() -> void:
 	var f := FileAccess.open("user://game.json", FileAccess.READ); var o: Variant = JSON.parse_string(f.get_as_text()) if f else null
 	if o is Dictionary: opt.merge(o, true)
-	else: opt.fine = 0 if OS.has_feature("web") else 1
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, opt.sound)))
 func keep() -> void:
 	var f := FileAccess.open("user://game.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(opt))
 
-# how many dots are drawn. A tablet or Retina screen has far more than the game needs.
-var ease := 1.0               # goes down while the picture can't keep up, so it stays smooth on any tablet
-var slow_t := 0.0
-var frames := 0
-func keep_up(dt: float) -> void:
-	if opt.fine or not Shapes.few or dt > 0.5: return
-	slow_t += dt; frames += 1
-	if slow_t < 1.5: return
-	var fps := frames / slow_t; slow_t = 0.0; frames = 0
-	if fps < 50.0 and ease > 0.55: ease = maxf(0.55, ease * clampf(fps / 56.0, 0.75, 0.93)); quality()
+# how much is drawn: gfx.gd
 func quality() -> void:
-	var h := maxf(1.0, get_window().size.y); var lines := 1440.0 if opt.fine else 900.0 * ease
-	get_viewport().scaling_3d_scale = clampf(lines / h, 0.25, 1.0)
-	get_viewport().msaa_3d = Viewport.MSAA_4X if opt.fine else Viewport.MSAA_2X
-	RenderingServer.directional_shadow_atlas_set_size(4096 if opt.fine else 2048 if ease > 0.8 else 1024, true)
+	gfx.apply()
+	if gfx_label: gfx_label.text = gfx.say()
 
 # ---------------------------------------------------------------- the meadow
 func to_menu() -> void:
@@ -78,7 +66,7 @@ func to_menu() -> void:
 	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G)
 	if main: main.queue_free(); main = null
 	if field: field.queue_free()
-	field = Field.new(); field.few = not opt.fine; add_child(field)
+	gfx.set_few(gfx.web or gfx.grade <= 1); field = Field.new(); add_child(field); quality()
 	new_cat(); lean.base = Vector3.ZERO; goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0
 	show_page("home")
 
@@ -124,7 +112,7 @@ func build_ui() -> void:
 	bar(p, "Sound", 0.0, 1.0, "sound", func(x): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, x))))
 	bar(p, "Look speed", 0.2, 3.0, "look", func(_x): pass); bar(p, "Touch button size", 0.7, 1.4, "buttons", func(_x): pass)
 	p.add_child(Look.plain("Move and resize the touch buttons", edit_pad, 27))
-	choice(p, "Graphics", ["Fast", "Best"], opt.fine, func(i): opt.fine = i; keep(); quality())
+	gfx_label = choice(p, "Graphics", ["Auto", "Low", "Medium", "High"], opt.gfx, gfx.choose)
 	if not OS.has_feature("web"): choice(p, "Window", ["Window", "Full screen"], 1 if get_window().mode == Window.MODE_FULLSCREEN else 0, func(i): get_window().mode = Window.MODE_FULLSCREEN if i else Window.MODE_WINDOWED); p.add_child(Look.plain("Quit the game", func(): get_tree().quit(), 24))
 	pad = PadEdit.new(); pad.app = self; new_page("pad").add_child(pad); pad.build()
 	# --- the end of a level: words above, three bars below, him in between
@@ -152,13 +140,14 @@ func bar(to: Control, t: String, lo: float, hi: float, key: String, f: Callable)
 static func slider_look(s: HSlider, c: Color) -> void:
 	var line := Look.box(Color(c, 0.28), 0, 4); var full := Look.box(c, 0, 4); s.add_theme_stylebox_override("slider", line); s.add_theme_stylebox_override("grabber_area", full); s.add_theme_stylebox_override("grabber_area_highlight", full)
 	var im := Image.create(26, 44, false, Image.FORMAT_RGBA8); im.fill(c); var knob := ImageTexture.create_from_image(im); s.add_theme_icon_override("grabber", knob); s.add_theme_icon_override("grabber_highlight", knob)
-func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> void:
+func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> Label:
 	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); to.add_child(r); var l := Look.text(t, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var all := []
 	for i in names.size():
 		var b := Look.plain(names[i], func(): pass, 22, 0, i == at); r.add_child(b); all.append(b)
 		b.pressed.connect(func():
 			for k in all.size(): Look.paint(all[k], k == i)
 			f.call(i))
+	return l
 
 func show_page(n: String) -> void:
 	page = n; shade.color = Look.DIM if n in ["levels", "pad"] else Color(0, 0, 0, 0)
@@ -166,6 +155,7 @@ func show_page(n: String) -> void:
 	if n in ["home", "wear", "levels", "options"]: goal_eye = place_eye("home" if n == "options" else n)
 	if n == "wear": spin_to = 0.0; fill_wardrobe()
 	else: spin_to = 0.0
+	if n == "options": quality()
 	if n == "levels": for l in LEVELS: pages.levels.get_node("Row").best(l[0], best_text(l[0]))
 
 # the button editor, from Options or from the pause panel in a level
@@ -344,7 +334,6 @@ func land() -> void:
 	mode = "play"; cat.tumbling = false; cat.facing = PI if absf(wrapf(cat.facing - PI, -PI, PI)) < 9.0 else cat.facing; main.take_over(cam.global_transform)
 
 func _process(dt: float) -> void:
-	keep_up(dt)
 	if finish: end_look()
 	if mode == "play" or cam == null or field == null and mode == "menu" or cat == null: return
 	if mode == "menu":

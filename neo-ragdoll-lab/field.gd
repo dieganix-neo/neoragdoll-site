@@ -56,9 +56,9 @@ COLOR = c; }""")
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 1.35; e.ssao_enabled = true; e.ssao_radius = 0.7; e.ssao_intensity = 1.5
 	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_depth_begin = 40.0; e.fog_depth_end = 330.0; e.fog_depth_curve = 1.0; e.fog_density = 0.62; e.fog_light_color = Color(0.62, 0.79, 0.90); e.fog_sky_affect = 0.0
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": e.ambient_light_energy = 0.80; e.tonemap_white = 1.6
-	env.environment = e; add_child(env)
+	env.environment = e; env.add_to_group("air"); add_child(env)
 	sun.rotation_degrees = Vector3(-38, 52, 0); sun.light_energy = 0.78 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.92; sun.light_color = Color(1.0, 0.94, 0.82); sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 34.0; Warm.shade(sun, 20.0); sun.shadow_blur = 2.6; sun.light_angular_distance = 0.0; add_child(sun)
+	sun.directional_shadow_max_distance = 34.0; Warm.shade(sun, 20.0); sun.set_meta("far", 20.0); sun.add_to_group("sun"); sun.shadow_blur = 2.6; sun.light_angular_distance = 0.0; add_child(sun)
 
 func ground() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -112,7 +112,9 @@ func grass() -> void:
 		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(k, k * rng.randf_range(0.8, 1.2), k)), Vector3(x, high(x, z) - 0.01, z))
 		if absf(x) < HALF and absf(z) < HALF: (lids[0] if x < 0 else lids[1]).append(t)
 		else: (near if i < n1 else mid).append(t)
-	many(top, tuft(6, 0.155, 0.075, 0.0075, 1), blade_mat(), near, false); many(top, tuft(6, 0.17, 0.14, 0.013, 2), blade_mat(), mid, false)
+	for g: Node in [many(top, tuft(6, 0.155, 0.075, 0.0075, 1), blade_mat(), near, false), many(top, tuft(6, 0.17, 0.14, 0.013, 2), blade_mat(), mid, false)]:
+		g.add_to_group("blades")
+		if few: g.set_meta("thin", 1)
 	for s in 2: set_meta("lid%d" % s, lids[s])
 	# flowers
 	for f in [[Color(0.97, 0.97, 0.94), 5, 90], [Color(0.99, 0.80, 0.25), 6, 70], [Color(0.86, 0.52, 0.74), 7, 40]]:

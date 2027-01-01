@@ -628,3 +628,42 @@ func t_noecho() -> void: # alone the ledge stays out of reach
 func t_fallecho() -> void: fall("echo")
 func t_echon() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "echo"); await echo(n); finish()
 func t_viewecho() -> void: views("echo", [[Vector3(0, 0, 3), Vector3(3.4, 3.4, 6.2), Vector3(-1, 1.0, -5)], [Vector3(0, 0, -11.5), Vector3(-3.6, 3.4, -9.8), Vector3(0.6, 0.6, -19)], [Vector3(0, 0, -28), Vector3(-3.4, 3.4, -25.6), Vector3(0.4, 1.6, -35)], [Vector3(0, 3.2, -42.5), Vector3(3.4, 7.0, -40), Vector3(-0.4, 4.0, -50)], [Vector3(0, 3.4, -57), Vector3(-3.6, 7.4, -55.8), Vector3(0.6, 3.6, -66)], [Vector3(0, 3.4, -78), Vector3(3.6, 7.4, -76), Vector3(-0.6, 4.0, -88)]])
+# what a level costs: milliseconds of work for one second of play, and what is drawn (LEVEL=snow)
+func t_cost() -> void:
+	var id := OS.get_environment("LEVEL"); var was := [0, 0.0, 0]
+	at(0.3, func(): app.drop_into(id)); at(10.0, func(): was[0] = Time.get_ticks_usec(); was[2] = Engine.get_process_frames())
+	at(20.0, func(): print("COST %s grade %s: %.0f ms work per second, %d draws, %dk triangles" % [id, app.get("grade"), (Time.get_ticks_usec() - was[0]) / 10000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]))
+# the automatic graphics: what it starts with, how it steps down and up, and that the game survives a step in the middle of a level
+func t_auto() -> void:
+	var g: Gfx = app.gfx; var real: Dictionary = app.opt.duplicate(true)
+	check(Gfx.guess(Gfx.CARD, 12, false, false) == 3 and Gfx.guess(Gfx.ONBOARD, 8, false, false) == 1 and Gfx.guess(Gfx.ONBOARD, 8, false, true) == 3 and Gfx.guess(Gfx.CARD, 4, false, false) == 1 and Gfx.guess(Gfx.SOFTWARE, 16, false, false) == 0 and Gfx.guess(0, 4, true, false) == 2, "a fair first guess")
+	for w in [[{"fine": 1}, false, 0], [{"fine": 0}, false, 2], [{"fine": 1}, true, 3], [{"fine": 0}, true, 0], [{}, false, 0], [{"gfx": 1.0, "fine": 1}, false, 1]]: Gfx.settle(w[0], w[1]); check(w[0].gfx == w[2], "old setting kept: %s" % w[0])
+	app.opt.gfx = 0; app.opt.top = 3; app.opt.auto = 3; check(g.grade == 3 and Engine.physics_ticks_per_second == 240, "high to begin with")
+	for i in 9: g.judge(60, 60, 0.2, 0.9)
+	check(g.grade == 3, "fast: nothing changes"); g.judge(40, 60, 0.1, 1); g.judge(60, 60, 0.1, 1); g.judge(40, 60, 0.1, 1); g.judge(40, 60, 0.1, 1); check(g.grade == 3, "a short dip: nothing changes")
+	g.judge(40, 60, 0.1, 1); check(g.grade == 2 and not Shapes.few, "three slow seconds: medium"); check(not get_tree().get_nodes_in_group("air")[0].environment.ssao_enabled, "and the soft corners are off")
+	for i in 60: g.judge(60, 60, 0.1, 0.1)
+	check(g.grade == 2, "it does not go back to what was too much"); app.opt.top = 3
+	for i in 16: g.judge(60, 60, 0.1, 0.1)
+	check(g.grade == 3, "but up again when that is allowed"); for i in 40: g.judge(28, 30, 0.1, 0.9)
+	check(g.grade == 3, "a 30 hertz screen is not a slow computer"); app.opt.gfx = 0
+	at(0.3, func(): app.drop_into("playground")); at(9.0, func():
+		m = app.main; c = app.cat; check(g.grade == 3 and m.others.size() == 7, "playing"); g.judge(20, 60, 0.9, 1); g.judge(20, 60, 0.9, 1)
+		check(g.grade == 1 and Shapes.few and Engine.physics_ticks_per_second == 120 and is_equal_approx(c.rate, 120.0) and m.thrifty, "the processor is too slow: half the physics, at once"); m.played = false; c.wish = Vector3(0, 0, -1))
+	at(10.5, func():
+		check(c.state == RagCat.STAND and c.com.y > 0.3 and c.com.y < 1.2 and c.vel.length() > 1.5, "he still walks (%.2f high, %.1f m/s)" % [c.com.y, c.vel.length()]); c.wish = Vector3.ZERO
+		check(m.others.all(func(f): return f.cat.com.y > 0.3), "and the others stand"); check(m.others.any(func(f): return f.cat.asleep), "the far ones rest")
+		for i in 12: g.judge(20, 60, 0.1, 1)
+		check(g.grade == 0 and g.bare and not get_tree().get_nodes_in_group("sun")[0].shadow_enabled, "all the way down: no shadows"); check(not g.down(), "and no further"))
+	at(11.0, func(): app.back_to_menu()); at(11.5, func(): app.show_page("options"); g.choose(3); check(g.grade == 3 and not Shapes.few and Engine.physics_ticks_per_second == 240 and app.cat.rate == 240.0 and app.page == "options", "High in Options")); at(12.0, "options")
+	at(12.1, func(): g.choose(1); check(g.grade == 1 and Shapes.few, "Low in Options")); at(12.5, func(): app.opt = real; app.keep())
+# a slow computer found out half way through a level: everything turned down there, and the level can still be played to the end
+func t_midway() -> void:
+	await garden(0, OS.get_environment("LEVEL") if OS.has_environment("LEVEL") else "oak"); app.opt.gfx = 0
+	if m.level == "light": await light(0); await light(1)
+	else: await one(); await two()
+	app.gfx.judge(20, 60, 0.9, 1); app.gfx.judge(20, 60, 0.9, 1); await wait(0.5); check(Shapes.few and app.gfx.grade == 1, "turned down in the middle")
+	if m.level == "light": for k in [2, 3, 4, 5]: await light(k)
+	else:
+		await three(); await four(); await five(); for k in [5, 6, 7]: await oak_late(k)
+	await cheer(); finish()
