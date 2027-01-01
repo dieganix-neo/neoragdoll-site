@@ -40,7 +40,8 @@ func careful() -> void:
 	if w.length() < 0.05: return
 	leap_t -= get_physics_process_delta_time()
 	if leap_t > 0.6: return
-	# from truck to truck
+	# from truck to truck, with a run-up
+	if main.room.hop and angry and absf(main.cat.com.x - cat.com.x) > 1.5: cat.sprint = true
 	if main.room.hop and angry and cat.grounded and leap_t <= 0.0 and not floor_at(w.normalized() * 0.7) and absf(main.cat.com.x - cat.com.x) > 1.5:
 		var over := Vector3(signf(main.cat.com.x - cat.com.x), 0, 0)
 		if floor_at(over * 3.2): cat.wish = over; cat.sprint = true; cat.jump(); leap_t = 1.6; return

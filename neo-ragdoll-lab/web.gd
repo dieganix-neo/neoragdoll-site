@@ -82,7 +82,7 @@ func step(dt: float) -> void:
 	# with his feet on the floor he stands firm and all of it goes into the loose thing. In the air both ends move.
 	var firm := free and who.grounded
 	var red := other if firm else who.mass * other / (who.mass + other)
-	var w := sqrt(9.8 / (STRETCH * maxf(rest, 2.0)))
+	var w := sqrt(RagCat.G / (STRETCH * maxf(rest, 2.0)))
 	var v := who.vel
 	var ov := Vector3.ZERO
 	if he: ov = he.vel

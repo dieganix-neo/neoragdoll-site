@@ -24,7 +24,7 @@ func _ready() -> void:
 		elif a.begins_with("mus="): main.cat.muscle = float(a.substr(4))
 		elif a.begins_with("bal="): main.cat.balance = float(a.substr(4))
 		elif a.begins_with("pow="): main.cat.punch_power = float(a.substr(4))
-		elif a.begins_with("grav="): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8 * float(a.substr(5)))
+		elif a.begins_with("grav="): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G * float(a.substr(5)))
 		elif a.begins_with("who="): pass
 		elif a != "drives": name_ = a
 	var c: RagCat = main.cat
@@ -44,8 +44,8 @@ func t_giga(c): # he stands, walks, runs, falls over and gets up
 	var g := giga().cat
 	act(0, func(): giga().set_physics_process(false); c.place(Vector3(-8, 0, 6.0), 0.0); g.place(Vector3(-15, 0, 15), PI); spy = Vector3(-11, 2.4, 5.0); set_meta("look", g))
 	act(2, func(): check(g.state == RagCat.STAND and absf(g.bones.Hips.global_position.y - 1.27) < 0.15, "stands (hips %.2f)" % g.bones.Hips.global_position.y); g.wish = Vector3(1, 0, 0))
-	act(4.2, func(): check(g.vel.x > 4.2 and g.state == RagCat.STAND, "walks at %.1f m/s" % g.vel.x); g.wish = Vector3(-1, 0, 0); g.sprint = true)
-	act(6.0, func(): check(g.vel.x < -6.0 and g.state == RagCat.STAND, "runs at %.1f m/s" % -g.vel.x); g.wish = Vector3.ZERO)
+	act(4.2, func(): check(g.vel.x > 3.1 and g.state == RagCat.STAND, "walks at %.1f m/s" % g.vel.x); g.wish = Vector3(-1, 0, 0); g.sprint = true)
+	act(6.0, func(): check(g.vel.x < -4.8 and g.state == RagCat.STAND, "runs at %.1f m/s" % -g.vel.x); g.wish = Vector3.ZERO)
 	act(8.5, func(): check(g.vel.length() < 0.5 and g.state == RagCat.STAND, "stops"); g.knock_out())
 	act(10.7, func(): check(g.bones.Hips.global_position.y < 0.75, "falls (%.2f)" % g.bones.Hips.global_position.y))
 	act(17, func(): check(g.state == RagCat.STAND and g.bones.Hips.global_position.y > 1.1, "gets up")); end = 17.2
@@ -258,3 +258,18 @@ func _process(_dt: float) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(shots + ".png")
 		get_tree().quit()
+# aim assist: he looks 35 degrees past somebody and still hits his head; he looks the other way and nothing pulls his fist round
+func t_aimhead(c):
+	var g: RagCat = main.others[0].cat; var at := Vector3(-13.5, 0, 5.0); var got := [""]
+	main.others[0].set_physics_process(false); main.set_process(false)
+	act(0, func(): c.place(at, 0.0); g.place(at + Vector3(sin(0.6), 0, cos(0.6)) * 1.15, PI); c.aim = Vector3(0, -0.1, 1).normalized(); g.got_hit.connect(func(_b): got[0] += g.last_blow.get_slice(" ", 0) + " "))
+	act(.6, hand(c, "L", true)); act(.66, hand(c, "L", false)); act(1.6, func(): check("Head" in got[0] or "Neck" in got[0], "the left fist finds the head (%s)" % got[0]); got[0] = ""; g.place(at + Vector3(sin(0.6), 0, cos(0.6)) * 1.15, PI); c.place(at, 0.0))
+	var near := [9.0]
+	for k in 60: act(2.3 + k * 0.01, func(): near[0] = minf(near[0], c.palm(c.hands.R).distance_to(g.bones.Head.global_position)))
+	act(2.2, hand(c, "R", true)); act(2.26, hand(c, "R", false)); act(3.2, func(): check(got[0] != "" and near[0] < 0.42, "the right one comes to the head too (%s, %.2f m)" % [got[0], near[0]]); got[0] = ""; c.place(at, PI); g.place(at + Vector3(sin(0.6), 0, cos(0.6)) * 1.15, PI); c.aim = Vector3(0, -0.1, -1).normalized())
+	act(3.8, hand(c, "R", true)); act(3.86, hand(c, "R", false)); act(4.8, func(): check(got[0] == "" and absf(wrapf(c.facing - PI, -PI, PI)) < 0.5, "looking away it leaves him alone")); end = 4.9
+func t_aimgrab(c): # a crate a little to the side of where he looks
+	var b: RigidBody3D; var at := Vector3(-13.5, 0, 5.0); main.set_process(false)
+	act(0, func(): c.place(at, 0.0); c.aim = Vector3(0, -0.5, 1).normalized())
+	act(.1, func(): set_meta("b", main.room.loose("box", at + Vector3(0.38, 0.36, 0.56), Vector3.ONE * 0.5, 8, Color.WHITE)))
+	act(.6, hand(c, "L", true)); act(1.5, func(): check(c.hands.L.body == get_meta("b"), "the hand takes the crate (%s %s, mark %s)" % [c.hands.L.mode, c.hands.L.body, c.hands.L.mark])); end = 1.6

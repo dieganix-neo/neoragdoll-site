@@ -21,6 +21,7 @@ class Press extends Node3D:
 	var ring: MeshInstance3D
 	signal out
 	func _ready() -> void:
+		add_to_group("press_")
 		Shapes.put(self, Shapes.can(0.38, 0.36, 0.07, 40), Shapes.flat(Color(0.30, 0.33, 0.40)), Vector3(0, 0, 0.035), Vector3(90, 0, 0))
 		cap = AnimatableBody3D.new(); cap.collision_layer = 1 | 16; cap.sync_to_physics = false; add_child(cap)
 		paint = Shapes.flat(own, 0.35); paint.emission_enabled = true; paint.emission = own; paint.emission_energy_multiplier = 0.25
@@ -70,7 +71,7 @@ class Plate extends Node3D:
 	func _physics_process(dt: float) -> void:
 		var kg := 0.0
 		for b in feel.get_overlapping_bodies(): if b is RigidBody3D and (exact == 0.0 or b.name != "Motor"): kg += b.mass
-		var now := kg * room.pull / 9.8 >= need if exact == 0.0 else absf(kg - exact) < 0.5
+		var now := kg * room.pull / RagCat.G >= need if exact == 0.0 else absf(kg - exact) < 0.5
 		if sign_ and kg != kilos: sign_.text = "%d / %d kg" % [roundi(kg), roundi(exact)]
 		kilos = kg
 		if now != on: on = now; room.click(global_position); paint.albedo_color = Color(0.36, 0.80, 0.45) if on else Color(0.95, 0.62, 0.20); paint.emission = paint.albedo_color

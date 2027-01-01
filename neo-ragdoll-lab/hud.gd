@@ -43,7 +43,7 @@ func build() -> void:
 	slide(v, "Muscle strength", 0.05, 2.5, 1.0, func(x): main.cat.muscle = x)
 	slide(v, "Balance", 0.0, 1.5, 1.0, func(x): main.cat.balance = x)
 	slide(v, "Punch power", 0.2, 6.0, 1.0, func(x): main.cat.punch_power = x)
-	slide(v, "Gravity", 0.0, 2.0, 1.0, func(x): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8 * x))
+	slide(v, "Gravity", 0.0, 2.0, 1.0, func(x): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G * x))
 	slide(v, "Look speed" if main.app else "Mouse speed", 0.2, 3.0, main.app.opt.look if main.app else 1.0, func(x):
 		sens = x
 		if main.app: main.app.opt.look = x; main.app.keep())

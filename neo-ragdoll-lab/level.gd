@@ -16,7 +16,7 @@ var game: Node3D             # main.gd
 var hop := false              # fighters may jump over gaps
 var chase := false            # the camera hangs behind and above, a bit stiff
 var title := "Playground"
-var pull := 9.8                # gravity right now
+var pull := RagCat.G                # gravity right now
 var webs := true              # the two web buttons work
 var soft := false             # even light from the sky
 var gently := false           # build it bit by bit, while he is still falling
@@ -342,8 +342,8 @@ func _physics_process(_dt: float) -> void:
 		# energy it should have at 46 degrees; people in the way take some, this gives it back slowly
 		var w := wrecker.angular_velocity.z
 		var up := 1.0 - cos(wrecker.rotation.z)
-		var e := 0.5 * (250.0 * 25.5 + 36.0) * w * w + 250.0 * 9.8 * 5.05 * up
-		if e < 250.0 * 9.8 * 5.05 * 0.305: wrecker.apply_torque(Vector3(0, 0, (signf(w) if absf(w) > 0.02 else 1.0) * 1500.0))
+		var e := 0.5 * (250.0 * 25.5 + 36.0) * w * w + 250.0 * RagCat.G * 5.05 * up
+		if e < 250.0 * RagCat.G * 5.05 * 0.305: wrecker.apply_torque(Vector3(0, 0, (signf(w) if absf(w) > 0.02 else 1.0) * 1500.0))
 	# what falls out of the map stays gone until the room is reset
 	if Engine.get_physics_frames() % 60 == 0:
 		for s in spawned:

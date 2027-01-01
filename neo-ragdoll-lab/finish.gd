@@ -26,7 +26,7 @@ func buzz(k: float, s: float) -> void:
 
 func confetti(at: Vector3, way: Vector3, n: int, fast: float, spread: float) -> void:
 	var p := CPUParticles3D.new(); p.one_shot = true; p.explosiveness = 0.94; p.amount = n; p.lifetime = 4.5; p.direction = way; p.spread = spread; p.initial_velocity_min = fast * 0.45; p.initial_velocity_max = fast
-	var weak: float = app.main.room.pull / 9.8; p.gravity = Vector3(0, -4.2 * maxf(weak, 0.35), 0); p.damping_min = 1.4; p.damping_max = 2.6; p.particle_flag_rotate_y = true; p.angle_min = 0.0; p.angle_max = 360.0; p.angular_velocity_min = -420.0; p.angular_velocity_max = 420.0; p.scale_amount_min = 0.7; p.scale_amount_max = 1.4
+	var weak: float = app.main.room.pull / RagCat.G; p.gravity = Vector3(0, -4.2 * maxf(weak, 0.35), 0); p.damping_min = 1.4; p.damping_max = 2.6; p.particle_flag_rotate_y = true; p.angle_min = 0.0; p.angle_max = 360.0; p.angular_velocity_min = -420.0; p.angular_velocity_max = 420.0; p.scale_amount_min = 0.7; p.scale_amount_max = 1.4
 	var g := Gradient.new(); g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT; g.offsets = [0.0, 0.2, 0.4, 0.6, 0.8]; g.colors = [Color(0.98, 0.30, 0.32), Color(1.0, 0.80, 0.16), Color(0.20, 0.72, 0.98), Color(0.34, 0.85, 0.45), Color(0.98, 0.98, 1.0)]; p.color_initial_ramp = g
 	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(0.8, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
 	var q := QuadMesh.new(); q.size = Vector2(0.075, 0.12); q.material = paper(); q.center_offset = Vector3(0.03, 0, 0); p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(p); p.global_position = at; p.emitting = true

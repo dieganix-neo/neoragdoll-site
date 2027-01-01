@@ -75,7 +75,7 @@ func quality() -> void:
 # ---------------------------------------------------------------- the meadow
 func to_menu() -> void:
 	mode = "menu"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Engine.time_scale = 1.0
-	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8)
+	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G)
 	if main: main.queue_free(); main = null
 	if field: field.queue_free()
 	field = Field.new(); field.few = not opt.fine; add_child(field)
