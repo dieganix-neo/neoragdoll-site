@@ -217,7 +217,7 @@ func _physics_process(dt: float) -> void:
 			gate.get_node("Plate").position = Vector3(APART * side, 1.72, 0.06); gate.position = Vector3(0, 0, -130.0); gate.reset_physics_interpolation()
 	# a sign at 80 km/h: whoever stands up straight on that side is swept off
 	var sheet_: Vector3 = gate.position + (gate.get_node("Plate") as Node3D).position
-	for c: RagCat in [game.cat] + game.others.map(func(f): return f.cat):
+	for c: RagCat in game.players() + game.others.map(func(f): return f.cat):
 		if c and c.state == RagCat.STAND and c.motor.global_position.y < ROAD + 0.5 and not c.puppet and not c.asleep: c.knock_out(); c.down_for = 6.0      # the road takes whoever touches it
 		if c and absf(c.com.z - sheet_.z) < 0.45 and absf(c.com.x - sheet_.x) < 2.0 and c.com.y > (0.42 if game.fight else 0.1) and c.com.y < 3.0 and c.hurt_t > 0.4 and not c.asleep: c.blow(c.bones.Chest, c.com, Vector3(0, 0.12, 1.0) * c.mass * 9.0, 500.0, null); noise.emit(c.com, 1.0, "punch")
 

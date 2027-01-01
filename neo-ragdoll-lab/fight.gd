@@ -5,6 +5,8 @@ extends Node
 
 const MOST := 4
 const TEAMS := ["red", "orange", "blue", "green"]
+const P1 := Color(0.25, 0.78, 1.0)
+const P2 := Color(1.0, 0.45, 0.62)
 const LONGEST := 75.0        # seconds; then nobody wins the round
 var main: Node3D
 var men: Array = []           # {"cat", "name", "color", "won", "out", "bot" (a Brawler or null)}
@@ -22,7 +24,8 @@ func add(c: RagCat, n: String, color: Color, bot: Brawler = null) -> void:
 	c.hurts = true; men.append({"cat": c, "name": n, "color": color, "won": 0, "out": false, "bot": bot}); c.add_to_group("fights")
 
 func fill() -> void:
-	yaw = main.room.turn; add(main.cat, "You", Color.WHITE)
+	yaw = main.room.turn; add(main.cat, "You" if main.seat == null else "Player 1", Color.WHITE if main.seat == null else P1)
+	if main.seat: add(main.seat.cat, "Player 2", P2)
 	var k := 0
 	while men.size() < MOST:
 		var n: String = TEAMS[k]; k += 1; var at := spot(men.size()); var c := RagCat.new(); c.npc = true; c.tint = main.PAINT[n]; main.add_child(c); c.setup(at, face(at)); c.punch_power = 0.9
@@ -35,14 +38,17 @@ func show_(hud: LabHud) -> void: bar = FightBar.new(); bar.fight = self; hud.roo
 func frozen(c: RagCat) -> bool: return phase in ["wait", "ready", "done"] or not c.visible
 
 # ---------------------------------------------------------------- rounds
-func begin() -> void: round_ = 1; phase = "ready"; t = 0.0; bar.shout("Round 1", 1.3); main.heading = main.cat.flat(main.room.middle - main.cat.com).normalized()
+func begin() -> void:
+	round_ = 1; phase = "ready"; t = 0.0; if main.seat: main.seat.heading = main.seat.heading if main.seat.heading else Vector3.FORWARD
+	bar.shout("Round 1", 1.3); main.heading = main.cat.flat(main.room.middle - main.cat.com).normalized()
 func again() -> void:
 	for m in men: m.won = 0
 	round_ = 0; next()
 func next() -> void:
 	round_ += 1; phase = "ready"; t = 0.0; alone = 0.0; winner = -1; main.room.reset(); var turn := (round_ - 1) % men.size()
 	for i in men.size(): var m: Dictionary = men[i]; back(m, spot((i + turn) % men.size()))
-	main.heading = Basis(Vector3.UP, main.cat.facing).z; bar.shout("Round %d" % round_, 1.3); bar.blink()
+	main.heading = Basis(Vector3.UP, main.cat.facing).z; if main.seat: main.seat.heading = Basis(Vector3.UP, main.seat.cat.facing).z
+	bar.shout("Round %d" % round_, 1.3); bar.blink()
 
 func back(m: Dictionary, at: Vector3) -> void:
 	var c: RagCat = m.cat; m.out = false; c.process_mode = Node.PROCESS_MODE_INHERIT; c.visible = true; c.sleep(false)

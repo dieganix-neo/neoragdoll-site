@@ -20,12 +20,20 @@ var loose_mouse := false      # a browser that won't catch the mouse (iPad): jus
 var click_t := -1.0
 var test: Node
 var others: Array[Fighter] = []
+var seat: Seat                # player two; null when he plays alone
+var mine := 0                 # the controller of player one; -1: only keyboard, mouse and fingers
 var wins := 0                 # Fight: first to this many rounds
 var fight: Fight              # null in every other mode
 var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
 var slow := false
 var thrifty: bool: get = frugal
 func frugal() -> bool: return Shapes.few
+
+func players() -> Array: return [cat] if seat == null or not is_instance_valid(seat.cat) else [cat, seat.cat]
+func closest(at: Vector3) -> RagCat:
+	return cat if seat == null or cat.com.distance_squared_to(at) <= seat.cat.com.distance_squared_to(at) else seat.cat
+func ax(a: int) -> float: return Input.get_joy_axis(mine, a) if mine >= 0 else 0.0
+func btn(b: int) -> bool: return mine >= 0 and Input.is_joy_button_pressed(mine, b)
 
 func _ready() -> void:
 	if app: return
@@ -71,6 +79,7 @@ func set_up() -> void:
 	await room.breathe(); await room.build()
 	await room.pack()
 	if level == "playground": await crowd()
+	if app.two: seat = Seat.new(); seat.main = self; seat.cat = app.cat2; seat.device = app.two.device; mine = app.p1; add_child(seat); if seat.device == mine: mine = -1
 	if wins > 0: fight = Fight.new(); fight.main = self; add_child(fight); await fight.fill()
 	elif level == "trucks":
 		for e in [["fighter", Vector3(0, 0, -1.6), 0.0], ["bully", Vector3(4.6, 0, 3.2), PI], ["fighter", Vector3(4.6, 0, -0.6), PI]]: add_other(e[0], e[1], e[2]); await room.breathe()
@@ -78,6 +87,7 @@ func set_up() -> void:
 	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build(); hud.visible = false
 	touch = TouchPad.new(); touch.main = self; hud.add_child(touch); hud.move_child(touch, 1)
 	if fight: fight.show_(hud)
+	if seat: seat.build()
 	ready_ = true
 
 # he is on his feet: over to the player
@@ -85,6 +95,7 @@ func take_over(view: Transform3D) -> void:
 	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.34 if room.chase else -0.18
 	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
 	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if seat: seat.begin()
 	if fight: fight.begin(); return
 	hud.say(room.hints[0] if level in PUZZLES else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
 
@@ -102,7 +113,7 @@ func add_other(kind: String, at: Vector3, face: float, size := 1.0) -> Fighter:
 	return f
 
 # a gun goes into the right hand; the same key again puts it back on the rack
-func arm(kind: String) -> void:
+func arm(kind: String, cat: RagCat = self.cat) -> void:
 	var g: Gun = room.guns[kind]
 	if cat.state != RagCat.STAND: return
 	if g.holder == cat: g.go_home(); return
@@ -209,6 +220,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_TAB: hud.toggle()
 			KEY_F11: full_screen()
 			KEY_ESCAPE: hud.toggle()
+	elif ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_START:
+		if ev.pressed: hud.toggle()
+	elif ev is InputEventJoypadButton and seat and ev.device == seat.device: seat.button(ev)
+	elif ev is InputEventJoypadButton and ev.device != mine: pass
 	elif ev is InputEventJoypadButton and PADS.has(ev.button_index):
 		if not hud.panel.visible or not ev.pressed: cat.set(PADS[ev.button_index], ev.pressed)
 	elif ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_DPAD_DOWN:
@@ -218,7 +233,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 		match ev.button_index:
 			JOY_BUTTON_A: if fight == null or not fight.skip(): cat.jump()
 			JOY_BUTTON_BACK: reset()
-			JOY_BUTTON_START: hud.toggle()
 			JOY_BUTTON_DPAD_LEFT: if level == "playground": arm("pistol")
 			JOY_BUTTON_DPAD_UP: if level == "playground": arm("shotgun")
 			JOY_BUTTON_DPAD_RIGHT: if level == "playground": arm("rocket")
@@ -231,7 +245,7 @@ func fit() -> void:
 	get_viewport().scaling_3d_scale = clampf(1440.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
 
 # Q and E (triggers on a controller) shoot webs. A hand with a gun in it fires the gun.
-func web(side: String, on: bool) -> void:
+func web(side: String, on: bool, cat: RagCat = self.cat) -> void:
 	if not room.webs: cat.want_hand[side] = on; return
 	if on and cat.hands[side].gun: cat.want_hand[side] = true; return
 	cat.want_web[side] = on
@@ -244,8 +258,10 @@ func wheel(clicks: float) -> void:
 	else: want_dist = clampf(want_dist * pow(0.9, clicks), 1.6, 9.0)
 
 func calm() -> void:
-	for d in [cat.want_hand, cat.want_web]: d.L = false; d.R = false
-	for k in ["want_kick", "want_duck", "want_lift", "want_sit"]: cat.set(k, false)
+	for c: RagCat in players():
+		for d in [c.want_hand, c.want_web]: d.L = false; d.R = false
+		for k in ["want_kick", "want_duck", "want_lift", "want_sit"]: c.set(k, false)
+	if seat: seat.cat.wish = Vector3.ZERO
 
 var bump := {"L": false, "R": false}
 var held := Vector3.INF
@@ -254,28 +270,28 @@ func controls(dt: float) -> void:
 	var v := Vector2.ZERO
 	if not hud.panel.visible:
 		v = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
-	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	var st := Vector2(ax(JOY_AXIS_LEFT_X), ax(JOY_AXIS_LEFT_Y))
 	if st.length() > 0.2: v = st
 	if touch and touch.stick.length() > 0.12: st = touch.stick; v = st
-	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var rs := Vector2(ax(JOY_AXIS_RIGHT_X), ax(JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.15:
 		yaw -= rs.x * 3.0 * dt; pitch = clampf(pitch - rs.y * 2.2 * dt, -1.40, 1.35)
 	for h in [["L", JOY_AXIS_TRIGGER_LEFT], ["R", JOY_AXIS_TRIGGER_RIGHT]]:
-		var on := Input.get_joy_axis(0, h[1]) > 0.4
+		var on := ax(h[1]) > 0.4
 		if on != pad[h[0]]: pad[h[0]] = on; web(h[0], on)
 	for h in [["L", JOY_BUTTON_LEFT_SHOULDER], ["R", JOY_BUTTON_RIGHT_SHOULDER]]:
-		var on := Input.is_joy_button_pressed(0, h[1])
+		var on := btn(h[1])
 		if on != bump[h[0]]: bump[h[0]] = on; cat.want_hand[h[0]] = on
 	v = v.limit_length(1.0)
-	cat.sprint = Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+	cat.sprint = Input.is_physical_key_pressed(KEY_SHIFT) or btn(JOY_BUTTON_LEFT_STICK)
 	if v == st and v != Vector2.ZERO:
 		# half stick walks, a full push runs
 		var fast := lerpf(0.0, RagCat.WALK, clampf(v.length() / 0.55, 0, 1)) + (RagCat.RUN - RagCat.WALK) * smoothstep(0.65, 0.95, v.length())
 		cat.sprint = true; v = v.normalized() * fast / RagCat.RUN
 	cat.wish = Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
-	if on_web() and Input.is_joy_button_pressed(0, JOY_BUTTON_A): cat.reel = maxf(cat.reel, 0.4)
+	if on_web() and btn(JOY_BUTTON_A): cat.reel = maxf(cat.reel, 0.4)
 	if fight and fight.frozen(cat): calm(); cat.wish = Vector3.ZERO; cat.want_jump = false; return
-	cat.want_jump = not hud.panel.visible and (touch != null and touch.jumping or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
+	cat.want_jump = not hud.panel.visible and (touch != null and touch.jumping or Input.is_physical_key_pressed(KEY_SPACE) or btn(JOY_BUTTON_A))
 
 func set_slow(on: bool) -> void:
 	slow = on; Engine.time_scale = 0.25 if on else 1.0
@@ -283,7 +299,8 @@ func set_slow(on: bool) -> void:
 
 func reset() -> void:
 	if fight: fight.again(); return
-	room.reset(); cat.place(room.start, PI); yaw = 0.0
+	room.reset(); cat.place(room.start + (Vector3.LEFT * 0.5 if seat else Vector3.ZERO), PI); yaw = 0.0
+	if seat: seat.reset()
 	for f in others: f.go_home()
 
 func _notification(what: int) -> void:
@@ -306,7 +323,9 @@ func _process(dt: float) -> void:
 	if fight:
 		yaw = fight.yaw; fight.camera(cam, real)
 		if glide > 0.0: glide = maxf(0.0, glide - real * 0.9); cam.global_transform = cam.global_transform.interpolate_with(from_cam, smoothstep(0.0, 1.0, glide))
-		cat.aim_point = cat.com + cat.aim * 20.0; hud.marks.visible = false; return
+		cat.aim_point = cat.com + cat.aim * 20.0; hud.marks.visible = false
+		if seat: seat.look_on(real)
+		return
 	if room.lost(cat.com):
 		for h in cat.hands.values(): if h.gun: h.gun.go_home()
 		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.34 if room.chase else -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say(room.thrown())
@@ -335,3 +354,4 @@ func _process(dt: float) -> void:
 	var see := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * 120.0, 1 | 4, cat.self_rids))
 	cat.aim_point = see.position if not see.is_empty() else a + dir * 120.0
 	hud.marks.visible = room.webs; hud.marks.show_for(cat, cam)
+	if seat: seat.look_on(real)

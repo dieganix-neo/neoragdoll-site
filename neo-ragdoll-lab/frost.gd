@@ -48,8 +48,8 @@ class Torch extends RigidBody3D:
 		if lit and room.wet(tip): lit = false; flame.lit = false; room.noise.emit(tip, 0.9, "hiss")
 		if not lit: for f in room.fires: if f.heat().distance_to(tip) < 0.95: lit = true; flame.lit = true; room.noise.emit(tip, 0.8, "grab")
 		# in a hand the flame points up and away
-		var c: RagCat = room.game.cat if room.game else null
-		if c == null: return
+		if room.game: for c: RagCat in room.game.players(): point(c)
+	func point(c: RagCat) -> void:
 		for h: RagCat.Hand in c.hands.values():
 			if h.mode != "hold" or h.body != self: continue
 			var to := (Vector3.UP * 0.9 + Basis(Vector3.UP, c.facing).z * 0.75).normalized(); var up := global_basis.y
@@ -149,11 +149,12 @@ class Board extends RigidBody3D:
 		hum.stream = load("res://sounds/wind.wav"); hum.unit_size = 4.0; hum.volume_db = -60.0; hum.pitch_scale = 1.5; add_child(hum); room.watch(self)
 	func _physics_process(dt: float) -> void:
 		rest_t -= dt
-		var c: RagCat = room.game.cat if room.game and room.game.live else null
-		if c == null: return
-		if rider == null:
-			if rest_t <= 0.0 and not freeze and c.board == null and c.state == RagCat.STAND and c.grounded and c.ground_o == self and global_basis.y.y > 0.8 and c.hop_t > 0.15 and not c.hands.values().any(func(h): return h.body == self): on(c)
-			return
+		if room.game == null or not room.game.live: return
+		if rider == null: for c: RagCat in room.game.players(): if rider == null: step_on(c)
+		if rider: glide(rider, dt)
+	func step_on(c: RagCat) -> void:
+		if rest_t <= 0.0 and not freeze and c.board == null and c.state == RagCat.STAND and c.grounded and c.ground_o == self and global_basis.y.y > 0.8 and c.hop_t > 0.15 and not c.hands.values().any(func(h): return h.body == self): on(c)
+	func glide(c: RagCat, dt: float) -> void:
 		if c.state != RagCat.STAND: off(false); return
 		if c.motor.global_position.distance_to(global_position) > 1.4: off(false); back(); return      # he fell down and starts again
 		ride(c, dt); hands(c, dt)

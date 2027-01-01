@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 15.0
+NEO RAGDOLL LAB, version 15.1
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -19,6 +19,9 @@ THE MENU
   Tab or Esc in a level brings up Main menu.
 
   A controller or the arrow keys and Enter work in every menu.
+  Two players on one computer: on the Play page player two presses Options (Start) on a controller.
+  Player one has the keyboard and mouse, or a second controller. Y changes player two's look, Options
+  once more leaves. The screen is split down the middle, and in a fight both share one picture.
 
 FIGHT
   Four on one stage. Throw the others off: the last one left wins the round,

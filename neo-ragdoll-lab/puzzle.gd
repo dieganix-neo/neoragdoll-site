@@ -155,17 +155,17 @@ func wire() -> void: pass     # what opens what
 
 # a tablet draws only the things of the rooms around him
 var sight := 46.0
-func near(z: float) -> void:
+func near(zs: Array) -> void:
 	for k in get_children():
-		if k.has_meta("z"): var mid: float = k.get_meta("z"); k.visible = mid < z + 26.0 and mid > z - sight - 9.0; continue
-		if k is RigidBody3D or k is AnimatableBody3D or k is Gadgets.Press or k is Gadgets.Plate or k is Gadgets.Fan or k is Gadgets.Mirror or k is Gadgets.Eye or k is Gadgets.Glass: var at: float = k.global_position.z; k.visible = at < z + 22.0 and at > z - sight
+		if k.has_meta("z"): var mid: float = k.get_meta("z"); k.visible = zs.any(func(z): return mid < z + 26.0 and mid > z - sight - 9.0); continue
+		if k is RigidBody3D or k is AnimatableBody3D or k is Gadgets.Press or k is Gadgets.Plate or k is Gadgets.Fan or k is Gadgets.Mirror or k is Gadgets.Eye or k is Gadgets.Glass: var at: float = k.global_position.z; k.visible = zs.any(func(z): return at < z + 22.0 and at > z - sight)
 
 # the walls keep nobody's block: one that is gone comes back
 func _physics_process(dt: float) -> void:
 	if star == null: return
 	if not done: clock += dt
 	fresh -= dt; wire()
-	if Shapes.few and Engine.get_physics_frames() % 30 == 7 and game and game.cat: near(game.cat.com.z)
+	if Shapes.few and Engine.get_physics_frames() % 30 == 7 and game and game.cat: near(game.players().map(func(c): return c.com.z))
 	if Engine.get_physics_frames() % 30 == 0:
 		for s in spawned:
 			var b: RigidBody3D = s[0]

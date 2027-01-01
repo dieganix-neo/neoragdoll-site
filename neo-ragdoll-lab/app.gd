@@ -32,6 +32,9 @@ var gfx: Gfx
 var gfx_label: Label
 var line := Lineup.new()     # who plays, in a row in front of the camera
 var nav := Nav.new()
+var two: Variant = null       # player two: {"device": controller, "look": number of the ready-made look}
+var cat2: RagCat
+var p1 := 0                   # player one's controller, -1 when he plays with keyboard, mouse or fingers
 var page_t := 9.0             # seconds on this page
 var wins := 0                 # a fight to this many wins; 0 is no fight
 
@@ -72,7 +75,7 @@ func to_menu() -> void:
 	if main: main.queue_free(); main = null
 	if field: field.queue_free()
 	gfx.set_few(gfx.web or gfx.grade <= 1); field = Field.new(); add_child(field); quality()
-	line.clear(); new_cat(); goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0; page = "home"
+	line.clear(); gone2(); new_cat(); goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0; page = "home"
 	show_page("home")
 
 func new_cat() -> void:
@@ -178,10 +181,31 @@ var away := 0.0
 func walk_up() -> void:
 	away = 0.0
 	if cat.puppet: cat.set_puppet(false); cat.place(Field.HOME + Vector3(0.25, 0, -0.75), 0.9)
-	line.add(cat)
+	line.add(cat); p1 = nav.who if nav.on and nav.who >= 0 else -1
+	if two: come_in(3.4)
+# player two walks in from the right; the row makes room by itself
+func come_in(from: float) -> void:
+	gone2(); cat2 = RagCat.new(); cat2.model = "doll"; cat2.npc = false; add_child(cat2); cat2.setup(Lineup.ROW * from, -1.9); Outfit.wear(cat2, look2()); cat2.thud.connect(sounds.play); line.add(cat2)
+func look2() -> Dictionary: # a white body would look just like player one: his is blue then
+	var l := Outfit.full(Outfit.PRESETS[int(two.look) % Outfit.PRESETS.size()][1]); if l.who != "neo" and int(l.colour) == 0: l.colour = 7
+	return l
+func gone2() -> void:
+	if cat2 and is_instance_valid(cat2): line.leave(cat2); cat2.queue_free()
+	cat2 = null
+# Options on a controller that nobody plays with joins, once more leaves. Y changes the look.
+func join(ev: InputEventJoypadButton) -> bool:
+	if ev.button_index == JOY_BUTTON_START:
+		if two and two.device == ev.device: two = null; gone2()
+		elif two == null and ev.device != p1: two = {"device": ev.device, "look": int(opt.get("look2", 2))}; come_in(3.4); sounds.play(cat.com, 0.6, "pop")
+		else: return false
+	elif ev.button_index == JOY_BUTTON_Y and two and two.device == ev.device: two.look = (int(two.look) + 1) % Outfit.PRESETS.size(); opt.look2 = two.look; keep(); Outfit.wear(cat2, look2())
+	else: return false
+	play_.show_(); return true
 # on the trapdoor at once: for a level that starts by itself
 func stand_up() -> void:
-	page = "play"; line.add(cat); cat.set_puppet(false); cat.place(line.place(0), Lineup.FACE); eye = place_eye("play"); goal_eye = eye
+	page = "play"; line.add(cat); cat.set_puppet(false)
+	if two: come_in(1.0); cat2.place(line.place(1), Lineup.FACE)
+	cat.place(line.place(0), Lineup.FACE); eye = place_eye("play"); goal_eye = eye
 
 # the button editor, from Options or from the pause panel in a level
 var pad: PadEdit
@@ -249,6 +273,7 @@ func dots(to: Control, key: String) -> void:
 
 # whichever he uses last decides: fingers bring up the touch buttons, a key or a mouse puts them away
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventJoypadButton and ev.pressed and mode == "menu" and page == "play" and join(ev): get_viewport().set_input_as_handled(); return
 	var was := touchy
 	if ev is InputEventScreenTouch: touchy = true
 	elif ev is InputEventKey or ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION: touchy = false
@@ -307,7 +332,7 @@ func end_look() -> void:
 
 func drop_into(id: String, to_wins := 0) -> void:
 	if mode != "menu": return
-	if not line.there(cat): stand_up()
+	if not line.there(cat) or cat2 and not line.there(cat2): stand_up()
 	mode = "fall"; level = id; wins = to_wins; fall_t = 0.0; show_page(""); spin_to = 0.0; line.clear()
 	# the level goes at the origin; the meadow moves so that its shaft ends right above the landing place
 	main = load("res://main.gd").new(); main.app = self; main.level = id; main.wins = to_wins; add_child(main)
@@ -318,13 +343,15 @@ func drop_into(id: String, to_wins := 0) -> void:
 	eye.origin += up; goal_eye = eye; cam.global_transform = eye
 	main.set_up()
 
+func us() -> Array: return [cat, cat2] if cat2 else [cat]
 func shift(by: Vector3) -> void:
-	for b in cat.bones.values() + [cat.motor]: b.global_position += by; b.reset_physics_interpolation()
-	cat.ground_y += by.y; cat.com += by
-	for w in cat.worn: if w is Cape: w.shift(by)
+	for c: RagCat in us():
+		for b in c.bones.values() + [c.motor]: b.global_position += by; b.reset_physics_interpolation()
+		c.ground_y += by.y; c.com += by
+		for w in c.worn: if w is Cape: w.shift(by)
 
 func bump(on: bool) -> void:
-	for n in cat.order: cat.bones[n].linear_velocity += Vector3(0, 0, 0.9) if on else Vector3.ZERO
+	for c: RagCat in us(): for n in c.order: c.bones[n].linear_velocity += Vector3(0, 0, 0.9) if on else Vector3.ZERO
 
 var let_go := false
 var out := false
@@ -335,13 +362,14 @@ func _physics_process(dt: float) -> void:
 	var mid := Vector3(0, 0, 3)
 	if fall_t < 0.55: let_go = false; out = false; down_t = 0.0; return
 	if not let_go:
-		let_go = true; cat.tumble(); bump(true); cat.com = cat.motor.global_position; sounds.play(cat.com, 1.0, "swing"); sounds.play(cat.com, 0.8, "grab"); return
+		let_go = true; for c: RagCat in us(): c.tumble()
+		bump(true); cat.com = cat.motor.global_position; sounds.play(cat.com, 1.0, "swing"); sounds.play(cat.com, 0.8, "grab"); return
 	if not out:
 		field.swing(minf(1.0, pow((fall_t - 0.55) / 0.34, 1.6)))
-		for b in cat.bones.values() + [cat.motor]:
+		for c: RagCat in us(): for b in c.bones.values() + [c.motor]:
 			# air under him, and a nudge back to the middle of the shaft
-			b.linear_velocity.y = maxf(b.linear_velocity.y, -CAP); var off: Vector3 = b.global_position - mid; off.y = 0; b.apply_central_force(-off * b.mass * 5.0 - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 0.8)
-		cat.bones.Chest.apply_torque(Vector3(1.0, 0.25, 0.3) * (14.0 if cat.bones.Chest.angular_velocity.length() < 2.6 else 0.0))
+			b.linear_velocity.y = maxf(b.linear_velocity.y, -CAP); var off: Vector3 = b.global_position - mid - side_of(c); off.y = 0; b.apply_central_force(-off * b.mass * 5.0 - Vector3(b.linear_velocity.x, 0, b.linear_velocity.z) * b.mass * 0.8)
+		for c: RagCat in us(): c.bones.Chest.apply_torque(Vector3(1.0, 0.25, 0.3) * (14.0 if c.bones.Chest.angular_velocity.length() < 2.6 else 0.0))
 		# the level isn't there yet: the shaft just goes on
 		if field.top.visible and cat.com.y < up.y - 7.0 and cam.global_position.y < up.y - 1.0: field.top.visible = false
 		if cat.com.y < up.y - Field.DEEP + 11.0 and main.ready_: main.visible = true
@@ -349,8 +377,11 @@ func _physics_process(dt: float) -> void:
 		elif cat.com.y < up.y - Field.DEEP - 0.6: leave()
 	elif cat.com.y < 2.2 and cat.vel.length() < 2.5 or down_t > 0.0:
 		down_t += dt
-		if cat.tumbling and down_t > 0.25: cat.tumbling = false; cat.down_for = 0.2; cat.shock = 0.0
+		for c: RagCat in us(): if c.tumbling and down_t > 0.25: c.tumbling = false; c.down_for = 0.2; c.shock = 0.0
 		if cat.state == RagCat.STAND and down_t > 0.5 or down_t > 4.0: land()
+
+# two come down next to each other, player one on the left
+func side_of(c: RagCat) -> Vector3: return Vector3.ZERO if cat2 == null else Vector3(0.55 if c == cat2 else -0.55, 0, 0)
 
 func lift(by: float) -> void:
 	shift(Vector3.UP * by); eye.origin.y += by; cam.global_position.y += by
@@ -365,7 +396,8 @@ func leave() -> void:
 	var t := hatch.create_tween(); t.tween_interval(1.4); t.tween_property(hatch, "scale", Vector3.ONE * 0.001, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK); t.tween_callback(hatch.queue_free)
 
 func land() -> void:
-	mode = "play"; cat.tumbling = false; cat.facing = PI if absf(wrapf(cat.facing - PI, -PI, PI)) < 9.0 else cat.facing; main.take_over(cam.global_transform)
+	mode = "play"; cat.tumbling = false; if cat2: cat2.tumbling = false
+	cat.facing = PI if absf(wrapf(cat.facing - PI, -PI, PI)) < 9.0 else cat.facing; main.take_over(cam.global_transform)
 
 func _process(dt: float) -> void:
 	if finish: end_look()

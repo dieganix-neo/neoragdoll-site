@@ -39,7 +39,8 @@ func switch(at: Vector3, to: Node3D = null) -> void:
 
 func flip() -> void:
 	set_light(not light_); noise.emit(switches[0].global_position if game == null or game.cat == null else game.cat.com, 0.9, "light" if light_ else "heavy")
-	if game and game.cat and light_ and game.cat.grounded: game.cat.push_all(Vector3.UP * 1.1 * Engine.physics_ticks_per_second)
+	if game and light_:
+		for c: RagCat in game.players(): if c.grounded: c.push_all(Vector3.UP * 1.1 * Engine.physics_ticks_per_second)
 	hint.emit("Light" if light_ else "Heavy")
 
 func set_light(on: bool) -> void:

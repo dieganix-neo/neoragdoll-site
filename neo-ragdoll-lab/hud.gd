@@ -58,7 +58,7 @@ func build() -> void:
 	fps = text("", 15, Color(1, 1, 1, 0.6)); v.add_child(fps)
 	panel.visible = false
 
-func keys_help(on: bool) -> void: helpbox.visible = on
+func keys_help(on: bool) -> void: helpbox.visible = on and not (main.seat and main.fight == null)
 var helpbox: Control
 
 func knob() -> Texture2D: var im := Image.create(18, 32, false, Image.FORMAT_RGBA8); im.fill(Color.WHITE); return ImageTexture.create_from_image(im)
