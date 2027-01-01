@@ -1,7 +1,8 @@
 config_version=5
 [application]
 config/name="NEO Ragdoll Lab"
-config/version="13.0"
+config/version="13.1"
+config/project_settings_override="user://graphics.cfg"
 config/icon="res://icon.png"
 run/main_scene="res://app.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")

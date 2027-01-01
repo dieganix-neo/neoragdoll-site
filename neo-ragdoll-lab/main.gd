@@ -22,7 +22,8 @@ var test: Node
 var others: Array[Fighter] = []
 var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
 var slow := false
-var thrifty := OS.has_feature("web")
+var thrifty: bool: get = frugal
+func frugal() -> bool: return Shapes.few
 
 func _ready() -> void:
 	if app: return
@@ -145,9 +146,9 @@ func light() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 1.4
 	if soft: e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.72, 0.80, 0.92); e.ambient_light_energy = 0.55; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.ssao_enabled = true; e.ssao_radius = 0.6; e.ssao_intensity = 1.6
-	env.environment = e; add_child(env)
+	env.environment = e; env.add_to_group("air"); add_child(env)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-52, 38, 0); s.light_energy = 0.80 if soft else 0.95; s.light_color = Color(1, 0.96, 0.9)
-	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; Warm.shade(s, 24.0); s.shadow_blur = 1.4; s.light_angular_distance = 0.6
+	s.shadow_enabled = true; s.directional_shadow_max_distance = 45; Warm.shade(s, 24.0); s.add_to_group("sun"); s.shadow_blur = 1.4; s.light_angular_distance = 0.6
 	if room: room.light_up(e, s)
 	add_child(s)
 

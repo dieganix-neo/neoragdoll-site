@@ -322,6 +322,15 @@ func make_drive(n: String) -> void:
 	info[n].k = minf(inert * w * w, info[n].top * w)
 	info[n].w = w
 
+# the physics now takes more or fewer steps a second
+func retune() -> void:
+	var by := Engine.physics_ticks_per_second / rate; rate = Engine.physics_ticks_per_second
+	if is_equal_approx(by, 1.0): return
+	for n in order:
+		if not info[n].has("top"): continue
+		info[n].top *= by; info[n].twist *= by
+		if not "Arm" in n and not "Hand" in n: info[n].k = minf(info[n].inert * info[n].w * info[n].w, info[n].top * info[n].w)
+
 const ARM_SHARE := {"UpperArm": 1.0, "LowerArm": 0.5, "Hand": 0.18}
 func arm_stiffness(side: String, newton: float) -> void:
 	for a in ARM_SHARE: info[a + "_" + side].k = newton * ARM_SHARE[a] * s4
