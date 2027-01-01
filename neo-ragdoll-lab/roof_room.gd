@@ -10,7 +10,7 @@ var blades: Array = []
 var t := 0.0
 
 func _init() -> void:
-	webs = false; soft = true; fall_y = -7.0; title = "The Rooftop"; toss = 1.7; start = Vector3(0.4, 0, 0.6)
+	webs = false; soft = true; fall_y = -7.0; title = "The Rooftop"; toss = 1.7; start = Vector3(0.4, 0, 0.6); drop = Vector3(0.4, 15.0, 0.6)
 	sky = [Color(0.96, 0.66, 0.80), Color(1.0, 0.86, 0.90), Color(0.98, 0.76, 0.84)]
 	corners = [Vector3(-2.6, 0, 1.2), Vector3(4.4, 0, 1.2), Vector3(0.9, 0, -1.6), Vector3(3.0, 0, 3.9)]; middle = Vector3(0.3, 0, 0.2); view = Vector3(0.3, 10.4, 11.6)
 func light_up(e: Environment, s: DirectionalLight3D) -> void:
@@ -108,13 +108,13 @@ func city() -> void:
 			if absi(ix) <= 1 and iz in [-1, 0, 1] and not (absi(ix) == 1 and iz == -1): continue
 			var at := Vector3(ix * 19.0 + rng.randf_range(-1.5, 1.5), 0, iz * 17.0 - 4.0 + rng.randf_range(-1.5, 1.5)); var w := rng.randf_range(11.0, 14.5); var d := rng.randf_range(10.0, 13.0); var top := rng.randf_range(3.0, 16.0) if iz < 0 else rng.randf_range(-16.0, -7.0)
 			if ix == 0 and iz == -2: top = 9.0
-			var c := Color(0.97, 0.90, 0.87).lerp(Color(0.98, 0.82, 0.88), rng.randf() * 0.7); var low_ := -46.0
+			var c := Color(0.95, 0.80, 0.80).lerp(Color(0.97, 0.72, 0.81), rng.randf() * 0.7); var low_ := -46.0
 			q.box(Vector3(at.x, (top + low_) / 2, at.z), Vector3(w, top - low_, d), c); q.box(Vector3(at.x, top + 0.1, at.z), Vector3(w + 0.5, 0.5, d + 0.5), c.lightened(0.2))
 			for f in mini(9, int((top - low_) / 3.0)):
 				var y := top - 2.4 - f * 3.0
 				for k in 5:
-					var p := Vector3(at.x - w / 2 + w * (k + 0.5) / 5, y, at.z + d / 2); q.box(p, Vector3(1.35, 1.75, 0.10), c.lightened(0.25)); q.box(p, Vector3(1.0, 1.4, 0.18), Color(0.82, 0.60, 0.70))
-				if ix != 0: for k in 4: var p := Vector3(at.x - signf(ix) * w / 2, y, at.z - d / 2 + d * (k + 0.5) / 4); q.box(p, Vector3(0.10, 1.75, 1.35), c.lightened(0.25)); q.box(p, Vector3(0.18, 1.4, 1.0), Color(0.82, 0.60, 0.70))
+					var p := Vector3(at.x - w / 2 + w * (k + 0.5) / 5, y, at.z + d / 2); q.box(p, Vector3(1.35, 1.75, 0.10), c.lightened(0.25)); q.box(p, Vector3(1.0, 1.4, 0.18), Color(0.76, 0.48, 0.62))
+				if ix != 0: for k in 4: var p := Vector3(at.x - signf(ix) * w / 2, y, at.z - d / 2 + d * (k + 0.5) / 4); q.box(p, Vector3(0.10, 1.75, 1.35), c.lightened(0.25)); q.box(p, Vector3(0.18, 1.4, 1.0), Color(0.76, 0.48, 0.62))
 		await breathe()
 	show_(self, q, false)
 

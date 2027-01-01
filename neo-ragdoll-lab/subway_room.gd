@@ -22,7 +22,7 @@ var said := -1
 var hit := {}
 
 func _init() -> void:
-	webs = false; soft = true; fall_y = -7.0; title = "The Subway"; start = Vector3(0, 0, 0.5)
+	webs = false; soft = true; fall_y = -7.0; title = "The Subway"; start = Vector3(0.6, 0, 0.8); drop = Vector3(0.6, 15.0, 0.8)
 	sky = [Color(0.015, 0.015, 0.02), Color(0.02, 0.02, 0.025), Color(0.015, 0.015, 0.02)]
 	corners = [Vector3(-3.2, 0, 1.2), Vector3(3.0, 0, 0.9), Vector3(-1.4, 0, -1.5), Vector3(1.6, 0, -1.4)]; middle = Vector3(0, 0, -0.3); view = Vector3(0, 9.6, 15.2)
 func light_up(e: Environment, s: DirectionalLight3D) -> void:

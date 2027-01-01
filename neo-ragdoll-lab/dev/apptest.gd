@@ -890,3 +890,9 @@ func t_train() -> void:
 	check(c.state == RagCat.STAND and c.com.y > 0.3 and not f.men[0].out, "on the platform nothing happens (%s)" % c.com); check(r.trains.all(func(a): return a[0].position.y < -5.0) or r.t < 8.0, "the train is gone")
 	var ways := {}; for i in 40: var p := r.plan(i); for q in p[0]: ways["%d %d" % [q, p[1]]] = true
 	check(ways.size() == 4, "both tracks, both ways"); var a := r.news(); var was := r.nose(s, r.t); r.hear(a, 0.0); check(r.nose(s, r.t) == was, "the same train on the other computer"); finish()
+# he lands on the stage itself, not beside it, and stands there when the fight begins
+func t_landing() -> void:
+	for id in ["roof", "boxing", "subway"]:
+		app.drop_into(id, 2); await wait(8.5); m = app.main; c = app.cat; var r: Stage = m.room
+		check(app.mode == "play" and c.com.y > 0.35 and c.com.y < 1.3 and r.safe(c, c.motor.global_position), "%s: he lands on it (%s)" % [id, c.com]); app.back_to_menu(); await wait(1.0)
+	finish()

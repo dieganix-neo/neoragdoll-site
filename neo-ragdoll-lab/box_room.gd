@@ -10,7 +10,7 @@ var lines := MultiMesh.new()
 const THICK := 0.045
 
 func _init() -> void:
-	webs = false; soft = true; fall_y = -7.0; title = "The Boxing Ring"; start = Vector3(0, 0, 1.8); toss = 4.4
+	webs = false; soft = true; fall_y = -7.0; title = "The Boxing Ring"; start = Vector3(0, 0, 1.8); drop = Vector3(0, 15.0, 1.8); toss = 4.4
 	sky = [Color(0.03, 0.025, 0.03), Color(0.05, 0.04, 0.045), Color(0.03, 0.025, 0.03)]
 	corners = [Vector3(-2.3, 0, 2.3), Vector3(2.3, 0, -2.3), Vector3(2.3, 0, 2.3), Vector3(-2.3, 0, -2.3)]; middle = Vector3.ZERO; view = Vector3(0, 7.6, 8.8)
 func light_up(e: Environment, s: DirectionalLight3D) -> void:
