@@ -23,9 +23,10 @@ var sv := 1.0                 # speeds and times
 var R := 0.20                 # radius of the ball
 var pin := 0.244             # pelvis height above the middle of the ball
 var MOTOR_KG := 25.0
-const WALK := 3.0             # metres a second
-const RUN := 6.5
-const JUMP := 5.2             # take-off speed
+const G := 12.5               # gravity: a bit more than real, so that he feels heavy
+const WALK := 2.4             # metres a second
+const RUN := 4.9
+const JUMP := 5.85            # take-off speed (1.37 m high)
 const AIR := 0.3              # how much steering is left in the air
 const WORLD := 1; const BALL := 2; const LIMB := 4; const LOOSE := 8
 const KG := {"Hips": 3.0, "Spine": 2.5, "Chest": 3.0, "Neck": 1.0, "Head": 3.0, "UpperArm": 1.4, "LowerArm": 1.1, "Hand": 1.0, "UpperLeg": 1.8, "LowerLeg": 1.4, "Foot": 1.0, "Tail": 0.3}
@@ -131,6 +132,8 @@ class Hand:
 	var hit := false
 	var top := 0.0            # fastest this punch has been
 	var near := 0.0
+	var foe := false
+	var mark := Vector3.INF   # aim assist: what this hand goes for, INF when it just follows the camera
 	var joint: Generic6DOFJoint3D
 	var body: PhysicsBody3D
 	var local := Vector3.ZERO # grip point on the thing
@@ -141,7 +144,7 @@ func setup(at: Vector3, yaw := 0.0) -> void:
 	rate = Engine.physics_ticks_per_second
 	s3 = size * size * size; s4 = s3 * size; sv = sqrt(size); R = 0.20 * size; MOTOR_KG = 25.0 * s3
 	var s5 := s4 * size
-	facing = yaw
+	facing = yaw; add_to_group("who")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://models/%s_ragdoll.json" % model))
 	var scene: Node3D = load("res://models/%s%s" % [model, "_lite.scn" if Shapes.few else ".glb"]).instantiate()
 	add_child(scene)
@@ -364,7 +367,12 @@ func _physics_process(dt: float) -> void:
 	pose_rig(dt)
 	muscles(real)
 	upright()
-	roll(dt)
+	# a small step into the punch when the other one stands a little too far away
+	var own := wish; var ran := sprint
+	for h: Hand in hands.values():
+		if h.foe and h.mark != Vector3.INF and h.mode in ["wind", "strike"] and not h.hit:
+			var gap := flat(h.mark - com); if gap.length() > 0.62 * size: wish = gap.normalized(); sprint = true
+	roll(dt); wish = own; sprint = ran
 	leap()
 	for h in hands.values(): hand_force(h, dt)
 	last_vel = vel
@@ -476,7 +484,7 @@ func think(dt: float) -> void:
 			# a hard bang: a long fall, or hit by something heavy
 			# (only the speed he loses in the bang counts: landing off a swing he runs on)
 			var bang := last_vel - vel
-			if not hanging() and bang.length() > 3.0 * sv and hop_t > 0.2 and last_vel.dot(bang.normalized()) > (9.0 if fly_t > 2.0 else 14.0) * sv: set_state(LIMP)
+			if not hanging() and bang.length() > 3.0 * sv and hop_t > 0.2 and last_vel.dot(bang.normalized()) > (10.2 if fly_t > 2.0 else 15.8) * sv: set_state(LIMP)
 		LIMP:
 			if not hold_limp and state_t > down_for and (vel.length() < 0.8 * sv or state_t > down_for + 2.6): set_state(RISE); down_for = 1.4; shock = minf(shock, 25.0)
 		RISE:
@@ -682,6 +690,8 @@ func pose_rig(dt: float) -> void:
 	if turn_to != INF: want = turn_to; turn_to = INF
 	if busy or guard: want = atan2(aim.x, aim.z)
 	elif wish.length() > 0.1: want = atan2(wish.x, wish.z)
+	for h: Hand in hands.values():
+		if h.mark != Vector3.INF and h.mode in ["wind", "strike"]: var to := flat(h.mark - com); want = atan2(to.x, to.z)
 	if over: want = atan2(over_dir.x, over_dir.z)
 	var hips_yaw := atan2(bones.Hips.global_basis.z.x, bones.Hips.global_basis.z.z)
 	if state == LIMP: facing = hips_yaw; want = facing
@@ -725,6 +735,7 @@ func pose_rig(dt: float) -> void:
 	arms_pose()
 
 func arm_dir(h: Hand) -> Vector3:
+	if h.mark != Vector3.INF and h.mode in ["wind", "strike", "reach"]: return Basis(Vector3.UP, -facing) * (h.mark - shoulder(h)).normalized()
 	# straight along the camera's look, in his own axes, a little towards the middle
 	var a := Basis(Vector3.UP, -facing) * aim
 	a.y = clampf(a.y, -0.97, 0.985)
@@ -746,7 +757,7 @@ func arms_pose() -> void:
 		var bend := 6.0
 		if free: d = (d + Vector3.UP * 0.5).normalized(); bend = 40.0
 		elif h.mode == "wind":
-			d = Vector3(h.s * 0.55, -0.55, -0.55).normalized(); bend = 105.0; twist -= 24.0 * h.s
+			d = Vector3(h.s * 0.55, 0.25 if h.foe else -0.55, -0.55).normalized(); bend = 105.0; twist -= 24.0 * h.s
 		elif h.mode == "strike": twist += 34.0 * h.s; bend = 2.0
 		elif h.web: d = Basis(Vector3.UP, -facing) * (h.web.tip + h.web.dir * 0.5 - shoulder(h)).normalized()      # the arm follows the rope
 		var inv: Quaternion = (anim.pose.Hips * anim.pose.Spine * anim.pose.Chest).inverse()
@@ -801,7 +812,7 @@ func muscles(dt: float) -> void:
 # ---------------------------------------------------------------- hands
 
 func hand_step(h: Hand, dt: float) -> void:
-	h.t += dt
+	h.t += dt; seek(h)
 	var down: bool = want_hand[h.side] and state == STAND
 	var body: RigidBody3D = bones["Hand_" + h.side]
 	var web: bool = want_web[h.side] and state == STAND
@@ -814,12 +825,19 @@ func hand_step(h: Hand, dt: float) -> void:
 		"rest":
 			if down and not h.was: h.mode = "wind"; h.t = 0.0; h.tap = false
 		"wind":
+			h.hit = false
 			if not down: h.tap = true
-			if h.tap and h.t > 0.09: h.mode = "strike"; h.t = 0.0; h.hit = false; h.top = 0.0; jab(h, body)
+			if h.tap and h.t > (0.13 if h.foe else 0.09): h.mode = "strike"; h.t = 0.0; h.hit = false; h.top = 0.0; jab(h, body)
 			elif not h.tap and h.t > (0.19 if grounded else 0.16 if hanging() else 0.05): h.mode = "reach"; h.t = 0.0
 		"strike":
-			if not h.hit: try_hit(h, body)
-			if h.t > 0.24: h.mode = "wind" if down and not h.was else "rest"; h.t = 0.0; h.tap = false
+			if not h.hit:
+				if h.foe and h.mark != Vector3.INF:      # the fist is steered onto the head
+					var way := h.mark - palm(h)
+					if way.y > 0.2 * size: way -= flat(h.mark - com).normalized() * 0.4 * size      # up first, then in
+					var v := way.normalized() * minf(8.0, way.length() * 24.0) * sv
+					body.apply_central_force(((v - body.linear_velocity) * body.mass * 45.0).limit_length(260.0 * s3))
+				try_hit(h, body)
+			if h.t > (0.34 if h.foe and not h.hit else 0.24): h.mode = "wind" if down and not h.was else "rest"; h.t = 0.0; h.tap = false
 		"reach":
 			if not down: h.mode = "rest"
 			else: try_grab(h, body)
@@ -842,11 +860,54 @@ func hand_step(h: Hand, dt: float) -> void:
 	var on: bool = h.mode == "reach"
 	if h.sense.monitoring != on: h.sense.monitoring = on
 
+# AIM ASSIST, a light one. A fist goes for the nearest head, a hand for the button, block, rope or edge that is right there,
+# but only for what he is looking at anyway, and only within arm's reach.
+var helped := true
+func seek(h: Hand) -> void:
+	if npc or not helped or state != STAND or h.mode in ["rest", "hold", "gun", "web"] or hanging(): h.mark = Vector3.INF; return
+	if h.mode == "strike" and h.mark != Vector3.INF: return        # the fist is on its way
+	if h.mode == "reach" and Engine.get_physics_frames() % 4 != 0: return
+	h.mark = Vector3.INF; h.foe = false; var from := shoulder(h); var best := 1.0
+	var look := flat(aim).normalized()
+	if h.mode != "reach":
+		for o in get_tree().get_nodes_in_group("who"):
+			var he := o as RagCat
+			if he == self or he.state == LIMP or he.puppet: continue
+			var head: Vector3 = he.bones.Head.global_position; var way := flat(head - com)
+			if way.length() > 1.45 * size or absf(head.y - from.y) > 0.7 * size: continue
+			var miss := acos(clampf(way.normalized().dot(look), -1.0, 1.0)) / 0.95 * 0.6 + way.length() / (1.45 * size) * 0.4
+			if miss < best and way.normalized().dot(look) > 0.58: best = miss; h.mark = head
+		if h.mark != Vector3.INF: h.foe = true; return
+	for o: Node3D in get_tree().get_nodes_in_group("press_"):
+		if not o.is_inside_tree() or o.on and not o.flips: continue
+		var p: Vector3 = o.global_position + o.global_basis.z * 0.05; var d := p - from
+		if d.length() > 1.05 or flat(d).normalized().dot(look) < 0.55 or o.global_basis.z.dot(d) > 0.0: continue
+		if d.length() < best: best = d.length(); h.mark = p
+	if h.mark != Vector3.INF or h.mode != "reach": return
+	# something loose to take hold of: close to the line he is looking along
+	var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.5 * reach; q.shape = sp; q.exclude = self_rids; q.collision_mask = LOOSE | LIMB
+	q.transform.origin = from + aim * 0.45 * reach; best = 0.72
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var o := r.collider as PhysicsBody3D
+		if o == null or o.is_in_group("no_grab"): continue
+		var see := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, o.global_position, WORLD | LIMB, self_rids))
+		if see.is_empty() or see.collider != o: continue
+		var d: Vector3 = see.position - from
+		if d.length() > 0.66 * reach: continue
+		var dot := d.normalized().dot(aim)
+		if dot > best: best = dot; h.mark = see.position
+
 func jab(h: Hand, body: RigidBody3D) -> void:
 	# the punch: a forward kick straight into the fist, and the kick back into the chest
 	var j := world_dir(h) * 9.0 * punch_power * s3 * sv
+	if h.foe and grounded and not npc:
+		var gap := flat(h.mark - com); push_all_by(gap.normalized() * clampf((gap.length() - 0.62 * size) * 3.0, 0.0, 1.8))
 	body.apply_central_impulse(j); bones.Chest.apply_central_impulse(-j * 0.5); bones.Hips.apply_central_impulse(-j * 0.5)
 	thud.emit(body.global_position, 0.5, "swing")
+
+func push_all_by(dv: Vector3) -> void:      # a change of speed for the whole of him
+	motor.apply_central_impulse(dv * motor.mass)
+	for n in order: bones[n].apply_central_impulse(dv * bones[n].mass)
 
 func palm(h: Hand) -> Vector3:
 	return bones["Hand_" + h.side].global_transform * Vector3(0.09 * h.s * size, 0, 0)
@@ -893,7 +954,7 @@ func hand_force(h: Hand, _dt: float) -> void:
 				var n := maxf(1.0, holders(null))
 				var up := at.y + lerpf(-0.45, 0.66, pull) * reach - shoulder(h).y
 				var lift := mass * (gravity() + (clampf(up * 7.0, -1.5, 2.3) - vel.y) * 12.0) / n
-				lift = clampf(lift, 0.0, 620.0 * minf(muscle, 2.0)) * minf(1.0, pull * 2.5) * tone
+				lift = clampf(lift, 0.0, 790.0 * minf(muscle, 2.0)) * minf(1.0, pull * 2.5) * tone
 				var flat_to := flat(at - shoulder(h)) - Basis(Vector3.UP, facing).z * 0.16
 				var side := (flat_to * mass * 25.0 - flat(vel) * mass * 5.0).limit_length(240.0) * minf(1.0, pull * 2.5) * tone / n
 				var a := (Vector3.UP * lift + side) / mass
@@ -907,7 +968,7 @@ func hand_force(h: Hand, _dt: float) -> void:
 		var ov := Vector3.ZERO
 		if h.body is RigidBody3D: ov = h.body.linear_velocity + h.body.angular_velocity.cross(at - h.body.global_transform * h.body.center_of_mass)
 		var f: Vector3 = red * ((want - at) * 130.0 / size - (ov - vel) * 15.0 / sv)
-		if free < 1e5: f.y += minf(free, 14.0) * 9.8 * 0.9 / maxf(1.0, holders(h.body))
+		if free < 1e5: f.y += minf(free, 14.0) * G * 0.9 / maxf(1.0, holders(h.body))
 		# arms pull hard, but only so hard
 		f = f.limit_length(470.0 * s3 * minf(muscle, 2.0)) * tone
 		if heavy(h.body) and grounded: f = f.limit_length(60.0 if not (h.body is RigidBody3D) else 230.0 * s3)
@@ -929,6 +990,7 @@ func try_hit(h: Hand, body: RigidBody3D) -> void:
 	if hit.is_empty(): return
 	# a fist that starts right against him has to get going first
 	if h.top < 5.0 * sv and h.t < 0.09: return
+	if h.foe and h.t < 0.2 and h.mark.y - palm(h).y > 0.2 * size: return      # still on its way up to the head
 	h.hit = true
 	var o: Object = instance_from_id(hit.collider_id)
 	var dir := (world_dir(h) + Vector3.UP * 0.12).normalized()

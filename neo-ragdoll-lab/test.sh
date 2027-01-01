@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the scripted tests given (or the usual ones) a few at a time and fails on any script error.
 cd "$(dirname "$0")"; G=${GODOT:-godot}; D=$(mktemp -d)
-T=${*:-"walk run jump climb climb3 swing drag40 punch swap beat mob chaos wreck pistol shotgun rocket edge idle pickup clean giga gigafight gigashot web webhang webpull webgiga reel"}
+T=${*:-"walk run jump climb climb3 swing drag40 punch aimhead aimgrab swap beat mob chaos wreck pistol shotgun rocket edge idle pickup clean giga gigafight gigashot web webhang webpull webgiga reel"}
 printf '%s\n' $T | xargs -P 3 -I{} sh -c "timeout 100 $G --headless --fixed-fps 60 --path . -- {} log=2 > $D/{} 2>&1 || echo 'did not finish' >> $D/{}"
 # the game around it: menu, wardrobe, the fall, and the Sky Garden played from start to end
 A=; [ $# -eq 0 ] && A="menu wear keys fingers fall leap oakall wind moon light oakslow moonglass fallwind falllight trucks brawl falltrucks fall:few falloak:few leap:few ledge:few oakall:few wind:few moon:few light:few fallmoon:few trucks:few"

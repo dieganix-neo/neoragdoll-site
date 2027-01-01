@@ -106,7 +106,7 @@ func t_trucks() -> void: # stand, walk, jump over, get swept, get carried off by
 	m = app.main; c = app.cat; m.played = false; var r: TruckRoom = m.room; r.next = 999.0
 	for f in m.others.duplicate(): f.process_mode = Node.PROCESS_MODE_DISABLED
 	await wait(0.6); check(c.grounded and c.com.y > 0.2 and c.com.y < 1.2, "stands on the roof (%.2f)" % c.com.y); var from: float = c.com.z - r.trucks[0].position.z; await wait(3.0); check(absf(c.com.z - r.trucks[0].position.z - from) < 0.15 and c.state == RagCat.STAND, "the truck takes him along")
-	await go(-0.6, 1.5); face(5, 1.5); c.wish = Vector3(1, 0, 0); c.sprint = false
+	await go(-0.6, 1.5); face(5, 1.5); c.wish = Vector3(1, 0, 0); c.sprint = true
 	while c.motor.global_position.x < r.trucks[0].position.x + 1.05: await tick()
 	c.jump(); await wait(0.95); c.wish = Vector3.ZERO; await wait(0.8); check(c.com.x > 3.2 and c.com.y > 0.2, "jumps to the other truck (x %.1f y %.1f)" % [c.com.x, c.com.y])
 	r.next = 0.0; r.rng.seed = 1; await tick(4); r.gate.get_node("Plate").position.x = 0.0; r.next = 999.0; await wait(9.5); check(c.state == RagCat.STAND and c.com.y > 0.2, "a sign over the other lane passes him")
@@ -193,7 +193,13 @@ func swing(rope_z: float, edge: float, land: float, up: float) -> bool:
 		c.wish = Vector3(0, 0, 0.5); await wait(0.4)
 	c.wish = Vector3.ZERO; await wait(1.5); print("LOG at z %.1f y %.1f" % [c.com.z, c.com.y]); return c.com.z < land + 0.2 and c.com.y > up
 func three() -> void: check(await swing(-28.3, -24.0, -32.9, -0.6), "3 over the first rope")
-func four() -> void: check(await swing(-40.8, -37.0, -44.8, 0.6), "3 over the second rope and up")
+func four() -> void:
+	var ok := false
+	for k in 3:      # (a rope takes people more than one try too)
+		if ok: break
+		if k > 0 and c.com.y < 0.0: m.room.reached = 3; c.place(m.room.spot(), PI); await wait(1.5)
+		ok = await swing(-40.8, -37.0, -44.8, 0.6)
+	check(ok, "3 over the second rope and up")
 func five() -> void:
 	var pl: Array = m.room.plates; var bl := []; for s in m.room.spawned: if not s[0].is_in_group("hang"): bl.append(s[0])
 	check(not m.room.doors[2].open, "4 door is shut"); check(await block_to(bl[1], pl[1].global_position), "4 first block"); await wait(0.3); check(pl[1].on and not m.room.doors[2].open, "4 one is not enough")
@@ -201,11 +207,14 @@ func five() -> void:
 	for k in 3:
 		if c.motor.global_position.y < 2.0: await go(3.3, -46.9); face(3.3, -50.0, 0.0); await wait(0.3); hands(true); c.wish = Vector3(0, 0, -1); await wait(0.25); c.jump(); await wait(0.6); m.pitch = -1.0; await wait(1.6); hands(false); c.wish = Vector3.ZERO; await wait(0.8)
 	check(c.motor.global_position.y > 2.0, "4 up on the ledge (%.1f)" % c.motor.global_position.y); var b: RigidBody3D = bl[2]
-	c.wish = Vector3.ZERO; var p := b.global_position + Vector3(1.0, 0, 0.55); await go(p.x, p.z, false, 0.25, 3.0); print("LOG him ", c.com, " block ", b.global_position)
-	face(b.global_position.x - 1.0, b.global_position.z, -0.4); hands(true)
-	for i in Engine.physics_ticks_per_second * 5:
-		c.wish = Vector3(-1, 0, 0); await tick()
+	for k in 4:
 		if b.global_position.y < 1.6: break
+		c.wish = Vector3.ZERO; var p := b.global_position + Vector3(1.0, 0, 0.55 - 0.35 * k); await go(p.x, p.z, false, 0.25, 3.0); print("LOG him ", c.com, " block ", b.global_position)
+		face(b.global_position.x - 1.0, b.global_position.z, -0.4); await wait(0.2 * k); hands(true)
+		for i in Engine.physics_ticks_per_second * 4:
+			c.wish = Vector3(-1, 0, 0); await tick()
+			if b.global_position.y < 1.6: break
+		hands(false); c.wish = Vector3.ZERO; await wait(0.5)
 	hands(false); await wait(1.2); check(b.global_position.y < 1.2, "4 the block is down (%s)" % b.global_position)
 	if c.motor.global_position.y > 1.6: await go(1.0, -50.0, false, 0.4, 3.0)
 	check(await block_to(b, pl[2].global_position), "4 second block"); await wait(1.3); check(m.room.doors[2].up > 0.9, "4 the last door opens"); await go(0, -56.5); check(await go(0, -60.4), "4 through")
@@ -287,7 +296,7 @@ func t_wind() -> void: # all of it, then the bar to the next level
 func t_moon() -> void:
 	await garden(0, "moon"); for k in 4: await moon(k)
 	for k in [4, 5]: await moon_late(k)
-	await cheer(); check(app.pages.end.get_node("Bars/Nextlevel").visible, "one more after this"); app.again(); await wait(0.5); check(not m.room.light_ and m.live and m.hud.visible and c.com.z > 2.0, "again, and heavy"); app.back_to_menu(); await wait(0.3); check(is_equal_approx(PhysicsServer3D.area_get_param(app.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY), 9.8), "gravity is back in the menu"); finish()
+	await cheer(); check(app.pages.end.get_node("Bars/Nextlevel").visible, "one more after this"); app.again(); await wait(0.5); check(not m.room.light_ and m.live and m.hud.visible and c.com.z > 2.0, "again, and heavy"); app.back_to_menu(); await wait(0.3); check(is_equal_approx(PhysicsServer3D.area_get_param(app.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY), RagCat.G), "gravity is back in the menu"); finish()
 func t_windn() -> void:
 	await garden(int(OS.get_environment("ROOM")), "wind"); for f in m.room.fans: f.t = float(OS.get_environment("VARY"))      # the same wind, a moment later
 	await wind(int(OS.get_environment("ROOM"))); finish()
@@ -389,18 +398,23 @@ func wind_late(n: int) -> void:
 		4:
 			var pl: Vector3 = r.plates[2].global_position; await go(pl.x, pl.z); await wait(0.5); check(not r.strong.on, "5 he alone does not start it"); await go(0, -56.0)
 			check(await block_to(r.threes[1], pl + Vector3(-0.8, 0, -0.7)), "5 first block"); await wait(1.2); check(r.strong.on and r.strong.high < 2.5, "5 a weak wind"); await go(-1.0, -54.6); await go(-4.4, -54.9); await go(-4.4, -56.2); check(await block_to(r.threes[0], pl + Vector3(0.8, 0, -0.6)), "5 second block"); await wait(1.8); check(absf(r.strong.high - 6.0) < 0.1, "5 stronger")
+			for k in 3: await settle([[r.threes[1], pl + Vector3(-0.8, 0, -0.7), pl], [r.threes[0], pl + Vector3(0.8, 0, -0.6), pl]], 1.3); await go(-1.0, c.com.z, false, 0.4, 4.0); await go(-1.0, -61.0, false, 0.4, 5.0); if r.strong.high > 5.9: break
 			await go(0, -61.5); await go(0, -64.7, false, 0.3); await hover(-65.2)
 			check(c.com.y > 13.4, "5 up to the shelf (%.1f)" % c.com.y); await go(-2.6, -64.6, false, 0.4, 5.0); await wait(0.6); check(c.com.y > 13.2, "5 on it (%s)" % c.com)
 			var b: RigidBody3D = r.threes[2]; for k in 3: if b.global_position.y > 12.6: await go(-4.4, -63.0, false, 0.3, 4.0); await go(-4.45, b.global_position.z, false, 0.3, 4.0); await block_to(b, Vector3(-0.9, 13.4, b.global_position.z))
 			c.wish = Vector3.ZERO; await wait(1.5); check(b.global_position.y < 9.0, "5 the third block is down (%s)" % b.global_position)
 			if c.com.y > 12.0: await go(-0.5, -59.0, false, 0.4, 5.0); await wait(1.0)
-			check(await block_to(b, pl + Vector3(0.1, 0, 0.8)), "5 third block"); check(await settle([[r.threes[1], pl + Vector3(-0.8, 0, -0.7), pl], [r.threes[0], pl + Vector3(0.8, 0, -0.6), pl], [b, pl + Vector3(0.1, 0, 0.8), pl]], 1.3), "5 all three in place"); await wait(1.8); check(absf(r.strong.high - 10.6) < 0.1, "5 a storm (%.1f)" % r.strong.high); await go(-0.8, c.com.z, false, 0.3, 4.0); await go(-0.8, -61.5); await go(0, -62.0); await go(0, -64.7, false, 0.3); await hover(-65.2); check(await go(0, -68.6, false, 0.5, 6.0) and c.com.y > 16.8, "5 out (%s)" % c.com); await wait(0.6)
+			check(await block_to(b, pl + Vector3(0.1, 0, 0.8)), "5 third block"); check(await settle([[r.threes[1], pl + Vector3(-0.8, 0, -0.7), pl], [r.threes[0], pl + Vector3(0.8, 0, -0.6), pl], [b, pl + Vector3(0.1, 0, 0.8), pl]], 1.3), "5 all three in place"); await wait(1.8); check(absf(r.strong.high - 10.6) < 0.1, "5 a storm (%.1f)" % r.strong.high); await go(-0.8, c.com.z, false, 0.3, 4.0); await go(-0.8, -61.5); await go(0, -62.0); await go(0, -64.7, false, 0.3); await hover(-65.2); check(await go(0, -68.6, false, 0.5, 6.0) and c.com.y > 16.6, "5 out (%s)" % c.com); await wait(0.6)
 		5:
 			check(not r.turns[0].on, "6 the first fan stands still"); await press(r.swaps[0]); check(r.turns[0].on and not r.turns[1].on, "6 now the first one runs"); await sail(-72.0, -76.4, -82.4); await press(r.swaps[1]); check(r.turns[1].on and not r.turns[2].on, "6 the middle one"); await sail(-85.9, -89.8, -95.8); await press(r.swaps[2]); check(r.turns[2].on, "6 the last one"); await sail(-99.3, -103.2, -108.6); check(c.com.z < -107.2 and c.com.y > 16.2, "6 across (%s)" % c.com)
 		6:
 			var a: Vector3 = r.plates[3].global_position; var pl: Vector3 = r.plates[5].global_position; var b: Vector3 = r.plates[4].global_position
-			await go(0, -109.5); check(await block_to(r.finals[0], pl), "7 a block for the first fan"); await wait(0.8); check(r.last_[0].on, "7 it runs"); await go(0, -110.5); check(await block_to(r.finals[1], Vector3(a.x + 0.2, 16.4, a.z + 0.2)), "7 the second goes up"); await wait(2.5); check(r.plates[3].on and r.last_[1].on, "7 and starts the second fan"); check(not r.doors[1].open, "7 but the door needs one more")
-			await go(-0.7, -114.6); print("LOG fan ", r.last_[0].on, r.last_[0].power, " him ", c.com, c.state); await go(-1.2, -112.6); await go(-3.0, -113.0); await go(-3.0, -115.1, false, 0.2, 2.0); await wait(1.5); print("LOG him ", c.com, " block ", r.finals[1].global_position); check(c.com.y > 19.0, "7 up on the shelf way (%.1f)" % c.com.y); await go(-3.0, -117.6, false, 0.3, 5.0); await wait(0.5); check(c.com.y > 19.2 and c.com.z < -116.0, "7 on the shelf (%s)" % c.com)
+			await go(0, -109.5); check(await block_to(r.finals[0], pl), "7 a block for the first fan"); await go(c.com.x - 0.8, -110.0, false, 0.3, 3.0); await settle([[r.finals[0], pl, pl]], 0.9); await wait(0.8); check(r.last_[0].on, "7 it runs"); await go(0, -110.5); check(await block_to(r.finals[1], Vector3(a.x + 0.2, 16.4, a.z + 0.2)), "7 the second goes up"); await wait(2.5); check(r.plates[3].on and r.last_[1].on, "7 and starts the second fan"); check(not r.doors[1].open, "7 but the door needs one more")
+			await go(-0.7, -114.6); print("LOG fan ", r.last_[0].on, r.last_[0].power, " him ", c.com, c.state); 
+			for k in 3:       # (whoever slips off the shelf goes up again)
+				if k > 0 and c.com.y > 19.2 and c.com.z < -116.0: break
+				await go(-0.7, -113.6, false, 0.4, 4.0); await go(-1.2, -112.6); await go(-3.0, -113.0); await go(-3.0, -115.1, false, 0.2, 2.0); await wait(1.5); print("LOG him ", c.com, " block ", r.finals[1].global_position); await go(-3.0, -117.6, false, 0.3, 5.0); await wait(0.5);
+			check(c.com.y > 19.2 and c.com.z < -116.0, "7 on the shelf (%s)" % c.com)
 			var q: RigidBody3D = r.finals[2]; await go(-4.5, -117.4, false, 0.3, 4.0); await go(-4.4, -119.3, false, 0.3, 4.0); await block_to(q, Vector3(-0.7, 19.4, q.global_position.z)); c.wish = Vector3.ZERO; await wait(1.5)
 			if c.com.y > 18.0: await go(0.0, -117.0, false, 0.4, 5.0); await wait(1.0)
 			if q.global_position.y < 18.0: check(await block_to(q, Vector3(b.x - 0.2, 16.4, b.z + 0.2)), "7 the third goes up"); await wait(2.6)

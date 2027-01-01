@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 11.0
+NEO RAGDOLL LAB, version 12.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS

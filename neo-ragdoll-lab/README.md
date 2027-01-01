@@ -18,3 +18,6 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 ## The browser version
 
 `Shapes.few` is true in a browser: 120 physics steps a second (240 elsewhere), `models/*_lite.scn` (made by `dev/lite.gd`, run it after changing a model), simpler boxes, one shadow map, and `LabRoom.pack()` melts everything that never moves into one mesh per colour. `warm.gd` draws every kind of surface once while he is in the menu, because a browser freezes when a new kind first appears. A new level that brings a new kind of material adds it there. `app.gd keep_up()` lowers the resolution while a tablet can't keep up. Add `few` after `-- app name` to test all this on a computer.
+
+## Feel (12.0)
+Gravity is `RagCat.G` (12.5; also `3d/default_gravity` in project.godot), walking 2.4 m/s, running 4.9. Use `RagCat.G` wherever something is thrown or held up. Aim assist is `seek()` in cat.gd: a fist is steered onto the nearest head within reach of where he looks, a hand onto the nearest button or loose thing. Only the player has it. Tests: `aimhead`, `aimgrab`.

@@ -65,7 +65,7 @@ func build() -> void:
 	for q: Array in [[-2.7, -114.4], [2.7, -119.6]]:
 		var o2 := fixed("box", Vector3(q[0], 20.95, q[1]), Vector3(1.7, 0.3, 1.7), trim_c, Vector3.ZERO, 1.0, 0.0); o2.collision_layer = 1; var a2 := fixed("box", Vector3(signf(q[0]) * 4.3, 20.95, q[1]), Vector3(1.6, 0.22, 0.4), trim_c, Vector3.ZERO, 1.0, 0.0); a2.collision_layer = 1; plate(Vector3(q[0], 20.8, q[1])).rotation.x = PI
 	fixed("box", Vector3(-3.3, 18.85, -118.45), Vector3(3.4, 0.3, 5.7), stone_c); fixed("box", Vector3(-3.3, 19.02, -118.45), Vector3(3.5, 0.06, 5.8), trim_c, Vector3.ZERO, 1.0, 0.0)
-	plate(Vector3(2.7, 16.0, -112.2)); for q in [Vector3(3.6, 16.0, -109.0), Vector3(-3.4, 16.0, -109.4), Vector3(-2.7, 19.05, -119.4)]: finals.append(block(q))
+	plate(Vector3(2.9, 16.0, -112.2), 1.6); for q in [Vector3(3.6, 16.0, -109.0), Vector3(-3.4, 16.0, -109.4), Vector3(-2.7, 19.05, -119.4)]: finals.append(block(q))
 	await breathe()
 	# --- the end
 	island(-124.0, -132.6, 16.0, 3.6); turf(Vector3(0, 16.0, -129.2), 6.6, 5.6, 14.0); for s: float in [-1.0, 1.0]: tree(Vector3(s * 2.7, 16.0, -131.4), 1.0)

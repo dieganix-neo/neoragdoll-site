@@ -3,7 +3,7 @@
 class_name MoonRoom
 extends PuzzleRoom
 
-const LIGHT := 2.4
+const LIGHT := 3.05
 const BLUE := Color(0.30, 0.66, 1.0)
 const WARM := Color(1.0, 0.58, 0.20)
 var light_ := false
@@ -43,7 +43,7 @@ func flip() -> void:
 	hint.emit("Light" if light_ else "Heavy")
 
 func set_light(on: bool) -> void:
-	light_ = on; pull = LIGHT if on else 9.8; PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, pull)
+	light_ = on; pull = LIGHT if on else RagCat.G; PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, pull)
 	for p in switches: p.tint(BLUE if on else WARM)
 	for b in weights: b.sleeping = false; b.physics_material_override.friction = 0.15 if on else 1.0; b.linear_damp = 1.3 if on else 0.1; b.angular_damp = 1.3 if on else 0.1
 	if lift: lift.up = on

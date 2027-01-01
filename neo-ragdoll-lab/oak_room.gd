@@ -21,7 +21,7 @@ func build() -> void:
 	for p in [Vector3(-3.7, 0, -5.4), Vector3(3.9, 0, 5.6)]: bed(p, 1.7); tree(p + Vector3.UP * 0.45, 1.0); await breathe()
 	bed(Vector3(-3.9, 0, 5.6), 1.7)
 	# --- 2. the block and the plate
-	island(-7.7, -19.6, 0.0, 5.6)
+	island(-7.3, -19.6, 0.0, 5.6)
 	for s: float in [-1.0, 1.0]: wall(Vector3(s * 5.3, 2.3, -13.45), Vector3(0.6, 4.6, 11.7))
 	gate(-19.3, 0.0, 5.0); await breathe()
 	plate(Vector3(-2.7, 0.0, -15.6)); block(Vector3(2.9, 0, -11.4)); bed(Vector3(3.9, 0, -17.6), 1.7); tree(Vector3(3.9, 0.45, -17.6), 0.9); bed(Vector3(-3.9, 0, -9.0), 1.7)
