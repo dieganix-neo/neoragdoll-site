@@ -20,6 +20,8 @@ var loose_mouse := false      # a browser that won't catch the mouse (iPad): jus
 var click_t := -1.0
 var test: Node
 var others: Array[Fighter] = []
+var wins := 0                 # Fight: first to this many rounds
+var fight: Fight              # null in every other mode
 var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
 var slow := false
 var thrifty: bool: get = frugal
@@ -58,21 +60,24 @@ func spawn(who: String, at: Vector3, face: float) -> void:
 
 const PUZZLES := ["oak", "wind", "moon", "light", "snow", "echo"]
 const RING := Vector3(-5.5, 0, 14.5)
-const PAINT := {"target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
+const PAINT := {"red": Color(0.90, 0.26, 0.24), "orange": Color(0.97, 0.50, 0.12), "blue": Color(0.30, 0.55, 0.92), "green": Color(0.36, 0.74, 0.44), "target": Color(0.36, 0.62, 0.86), "fighter": Color(0.98, 0.62, 0.20), "bully": Color(0.90, 0.26, 0.24)}
 const GIGA := 3.0             # times the size of everybody else
 # the same room inside the game: built in small bites, so the fall stays smooth
 func set_up() -> void:
 	live = false; cat = app.cat; sounds = app.sounds; cat.swing_push = 6.0 if level in PUZZLES else 3.0
-	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "light": LightRoom, "snow": SnowRoom, "echo": EchoRoom, "trucks": TruckRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); room.ridden.connect(app.rode)
+	room = {"oak": OakRoom, "wind": WindRoom, "moon": MoonRoom, "light": LightRoom, "snow": SnowRoom, "echo": EchoRoom, "trucks": TruckRoom, "roof": RoofRoom, "ring": RingRoom}.get(level, LabRoom).new(); room.gently = true; room.game = self; add_child(room); 
+	if wins == 0: room.ridden.connect(app.rode)
 	room.noise.connect(sounds.play); room.hint.connect(func(x): hud.say(x, 5.0)); room.won.connect(app.won)
 	await room.breathe(); await room.build()
 	await room.pack()
 	if level == "playground": await crowd()
-	if level == "trucks":
+	if wins > 0: fight = Fight.new(); fight.main = self; add_child(fight); await fight.fill()
+	elif level == "trucks":
 		for e in [["fighter", Vector3(0, 0, -1.6), 0.0], ["bully", Vector3(4.6, 0, 3.2), PI], ["fighter", Vector3(4.6, 0, -0.6), PI]]: add_other(e[0], e[1], e[2]); await room.breathe()
 	add_child(cam); cam.fov = 65; cam.near = 0.05; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = LabHud.new(); add_child(hud); hud.main = self; hud.build(); hud.visible = false
 	touch = TouchPad.new(); touch.main = self; hud.add_child(touch); hud.move_child(touch, 1)
+	if fight: fight.show_(hud)
 	ready_ = true
 
 # he is on his feet: over to the player
@@ -80,6 +85,7 @@ func take_over(view: Transform3D) -> void:
 	live = true; from_cam = view; glide = 1.0; hud.visible = true; yaw = 0.0; pitch = -0.34 if room.chase else -0.18
 	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
 	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if fight: fight.begin(); return
 	hud.say(room.hints[0] if level in PUZZLES else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
 
 func crowd() -> void:
@@ -187,7 +193,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		if level != "playground" and ev.physical_keycode in [KEY_N, KEY_H, KEY_B, KEY_1, KEY_2, KEY_3, KEY_X, KEY_T]: return
 		match ev.physical_keycode:
-			KEY_SPACE: cat.jump()
+			KEY_SPACE: if fight == null or not fight.skip(): cat.jump()
 			KEY_P: swap()
 			KEY_N: more()
 			KEY_H: more(GIGA)
@@ -210,7 +216,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		else: cat.want_sit = ev.pressed
 	elif ev is InputEventJoypadButton and ev.pressed:
 		match ev.button_index:
-			JOY_BUTTON_A: cat.jump()
+			JOY_BUTTON_A: if fight == null or not fight.skip(): cat.jump()
 			JOY_BUTTON_BACK: reset()
 			JOY_BUTTON_START: hud.toggle()
 			JOY_BUTTON_DPAD_LEFT: if level == "playground": arm("pistol")
@@ -268,6 +274,7 @@ func controls(dt: float) -> void:
 		cat.sprint = true; v = v.normalized() * fast / RagCat.RUN
 	cat.wish = Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
 	if on_web() and Input.is_joy_button_pressed(0, JOY_BUTTON_A): cat.reel = maxf(cat.reel, 0.4)
+	if fight and fight.frozen(cat): calm(); cat.wish = Vector3.ZERO; cat.want_jump = false; return
 	cat.want_jump = not hud.panel.visible and (touch != null and touch.jumping or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
 
 func set_slow(on: bool) -> void:
@@ -275,6 +282,7 @@ func set_slow(on: bool) -> void:
 	hud.say("Slow motion on" if on else "Slow motion off")
 
 func reset() -> void:
+	if fight: fight.again(); return
 	room.reset(); cat.place(room.start, PI); yaw = 0.0
 	for f in others: f.go_home()
 
@@ -290,11 +298,15 @@ func _process(dt: float) -> void:
 		if click_t <= 0.0 and OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: loose_mouse = true
 	if played: controls(real)
 	cat.aim = look()
-	if room.chase:
+	if room.chase or fight:
 		# he faces the way he goes, the camera only looks on
 		if cat.wish.length() > 0.1: heading = cat.wish.normalized()
-		cat.aim = (heading * cos(pitch + 0.34) + Vector3.UP * sin(pitch + 0.34)).normalized()
+		cat.aim = (heading * cos(pitch + 0.34) + Vector3.UP * sin(pitch + 0.34)).normalized() if not fight else fight.aim(heading)
 	room.track(cat.com, cat.grounded and cat.state == RagCat.STAND)
+	if fight:
+		yaw = fight.yaw; fight.camera(cam, real)
+		if glide > 0.0: glide = maxf(0.0, glide - real * 0.9); cam.global_transform = cam.global_transform.interpolate_with(from_cam, smoothstep(0.0, 1.0, glide))
+		cat.aim_point = cat.com + cat.aim * 20.0; hud.marks.visible = false; return
 	if room.lost(cat.com):
 		for h in cat.hands.values(): if h.gun: h.gun.go_home()
 		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.34 if room.chase else -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say(room.thrown())

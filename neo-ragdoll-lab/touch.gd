@@ -66,7 +66,7 @@ func push(what: String, down: bool) -> void:
 	match what:
 		"Jump":
 			jumping = down
-			if down: main.cat.jump()
+			if down and (main.fight == null or not main.fight.skip()): main.cat.jump()
 		"HandL", "HandR": main.cat.want_hand[what.right(1)] = down
 		"WebL", "WebR": main.web(what.right(1), down)
 		"Kick", "Duck", "Lift": main.cat.set("want_" + what.to_lower(), down)

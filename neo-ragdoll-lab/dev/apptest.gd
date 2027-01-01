@@ -29,7 +29,7 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [shots, n], 0.92); RenderingServer.render_loop_enabled = false; Engine.time_scale = 1.0; set_process(true)
 func t_menu() -> void:
-	at(1.0, "home"); at(1.1, func(): app.show_page("levels")); at(3.0, "levels"); at(3.1, func(): app.show_page("options")); at(4.5, "options"); at(4.6, func(): app.edit_pad()); at(4.8, "pad"); at(4.9, func():
+	at(1.0, "home"); at(3.1, func(): app.show_page("options")); at(4.5, "options"); at(4.6, func(): app.edit_pad()); at(4.8, "pad"); at(4.9, func():
 		var p: PadEdit = app.pad; var was: Array = TouchPad.spot(app.opt, "Jump", p.size); var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = was[0]; p._gui_input(ev)
 		var mo := InputEventMouseMotion.new(); mo.position = was[0] + Vector2(-300, -200); p._gui_input(mo); ev.pressed = false; p._gui_input(ev); p.bar.value = 130
 		var now: Array = TouchPad.spot(app.opt, "Jump", p.size); check(now[0].distance_to(was[0] + Vector2(-300, -200)) < 1.0 and is_equal_approx(now[1], 130.0), "the jump button moved and grew (%s)" % [now])
@@ -109,7 +109,7 @@ func t_trucks() -> void: # stand, walk, jump over, get swept, get carried off by
 	while app.mode != "play": await tick()
 	m = app.main; c = app.cat; m.played = false; var r: TruckRoom = m.room; r.next = 999.0
 	for f in m.others.duplicate(): f.process_mode = Node.PROCESS_MODE_DISABLED
-	await wait(0.6); check(c.grounded and c.com.y > 0.2 and c.com.y < 1.2, "stands on the roof (%.2f)" % c.com.y); var from: float = c.com.z - r.trucks[0].position.z; await wait(3.0); check(absf(c.com.z - r.trucks[0].position.z - from) < 0.15 and c.state == RagCat.STAND, "the truck takes him along")
+	await wait(0.6); check(c.grounded and c.com.y > 0.2 and c.com.y < 1.2, "stands on the roof (%.2f)" % c.com.y); var from: float = c.com.z - r.trucks[0].position.z; await wait(3.0); check(absf(c.com.z - r.trucks[0].position.z - from) < 0.15 and c.state == RagCat.STAND, "the truck takes him along (%.2f, state %d)" % [c.com.z - r.trucks[0].position.z - from, c.state])
 	await go(-0.6, 1.5); face(5, 1.5); c.wish = Vector3(1, 0, 0); c.sprint = true
 	while c.motor.global_position.x < r.trucks[0].position.x + 1.05: await tick()
 	c.jump(); await wait(0.95); c.wish = Vector3.ZERO; await wait(0.8); check(c.com.x > 3.2 and c.com.y > 0.2, "jumps to the other truck (x %.1f y %.1f)" % [c.com.x, c.com.y])
@@ -524,7 +524,7 @@ func glide(b: Frost.Board, z: float, _l := []) -> void:
 	print("LOG fastest ", fast, " in ", t0, " s, board ", c.board != null)
 func fetch(t: RigidBody3D, dx := 0.0, dz := 1.0) -> void: # from that side of it
 	for k in 3:
-		var p := t.global_position; await go(p.x + dx, p.z + dz, false, 0.15, 5.0); face(p.x, p.z, -0.55); await wait(0.3); c.want_hand.R = true; await wait(0.5)
+		var p := t.global_position; await go(p.x + dx, p.z + dz, false, 0.15, 5.0); face(p.x, p.z, -0.55 if p.y > c.com.y - 0.1 else -0.85); await wait(0.8); c.want_hand.R = true; await wait(0.5)
 		if c.hands.R.mode != "hold": c.wish = Vector3(-dx, 0, -dz) * 0.4; await wait(0.7); c.wish = Vector3.ZERO
 		if c.hands.R.body == t: break
 		print("LOG hand ", c.hands.R.mode, " ", c.hands.R.body, " palm ", c.palm(c.hands.R), " torch ", p, " him ", c.com); hands(false); await wait(0.3)
@@ -673,3 +673,60 @@ func t_midway() -> void:
 	else:
 		await three(); await four(); await five(); for k in [5, 6, 7]: await oak_late(k)
 	await cheer(); finish()
+
+# ---------------------------------------------------------------- the Play page and the mode Fight
+func t_play() -> void:
+	at(0.4, func(): app.opt.game = {"net": 0, "mode": "Puzzle", "wins": 3, "stage": {}}; app.show_page("play")); at(0.9, "a"); at(1.5, "b"); at(2.2, "c"); at(4.5, "d"); at(4.6, func():
+		check(app.line.there(app.cat), "he walked to his place (%s)" % app.cat.com); var p: PlayPage = app.play_
+		check(p.stage() == "oak", "a puzzle first"); p.turn("Stage", 1); check(p.stage() == "wind", "the next one"); p.turn("Mode", 1); check(p.g.mode == "Fight" and p.stage() == "random", "fight"); p.turn("Wins", 1); check(p.g.wins == 4, "4 wins"); p.turn("Stage", -1); check(p.stage() == "ring", "the ring"))
+	at(5.0, "fight"); at(5.1, func(): app.show_page("home")); at(7.5, "home"); at(7.6, func(): check(app.cat.puppet, "back against the oak"); app.show_page("play")); at(11.0, func(): check(app.line.there(app.cat), "and there again"); app.play_.begin()); at(20.0, func(): check(app.mode == "play" and app.main.fight != null and app.main.level == "ring" and app.main.wins == 4, "fights in the ring"))
+func battle(id: String, secs: float, every := 0.0) -> void:
+	at(0.2, func(): app.drop_into(id, 2)); at(8.0, func(): m = app.main; c = app.cat; check(app.mode == "play" and m.fight.men.size() == 4, "a fight of four"))
+	if every > 0.0: for k in int(secs / every): at(8.2 + k * every, "%02d" % k)
+	at(8.3, func(): watch_fight(secs)); at(8.4 + secs, func(): pass)
+func watch_fight(secs: float) -> void:
+	var f: Fight = m.fight; var was := ""; var outs := 0; var t0 := t; m.played = OS.get_environment("IDLE") != ""
+	if not m.played: # a fifth brain plays for him
+		var b := Brawler.new(); b.cat = c; b.main = m; b.fight = f; b.kind = "bully"; c.add_child(b); b.setup(); b.fresh()
+	while t - t0 < secs - 1.0 and f.phase != "done":
+		await get_tree().physics_frame
+		var now: String = "%s %d %s" % [f.phase, f.round_, f.men.map(func(x): return "%s%s%d" % [x.name[0], "-" if x.out else "+", x.won])]
+		if now != was: was = now; print("%6.1f %s" % [t - t0, now])
+	for x in f.men: print(x.name, " ", x.cat.moves.count)
+	check(f.phase == "done", "somebody won %d rounds (%s)" % [m.wins, was]); check(app.page == "end", "the end page"); await wait(4.0); await shot("end") if shots != "" else null
+	app.again(); await wait(2.5); check(f.phase == "on" and f.men.all(func(x): return x.won == 0), "play again starts from nothing (%s)" % f.phase); app.back_to_menu(); await wait(0.5); check(app.mode == "menu" and app.cat.puppet, "menu"); finish()
+func t_fightring() -> void: battle("ring", 300.0)
+func t_fightroof() -> void: battle("roof", 300.0)
+func t_fighttrucks() -> void: battle("trucks", 300.0)
+func t_filmring() -> void: battle("ring", 30.0, 1.0)
+func t_filmroof() -> void: battle("roof", 30.0, 1.0)
+func t_filmtrucks() -> void: battle("trucks", 30.0, 1.0)
+func cardfight(id: String) -> void:
+	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into(id, 2)); at(8.3, func(): m = app.main; c = app.cat; m.hud.visible = false; m.played = false; var b := Brawler.new(); b.cat = c; b.main = m; b.fight = m.fight; b.kind = "bully"; c.add_child(b); b.setup(); b.fresh())
+	for k in 24: at(9.6 + k * 0.5, near_fight); at(9.61 + k * 0.5, "%02d" % k)
+func near_fight() -> void:
+	var at_ := Vector3.ZERO; for x in m.fight.left(): at_ += x.cat.com / m.fight.left().size()
+	var mid: Vector3 = at_ * 0.6 + m.room.middle * 0.4; m.set_process(false); look_from(mid + (m.room.view - m.room.middle) * 0.62, mid + Vector3.UP * 0.2, 46)
+func t_cardroof() -> void: cardfight("roof")
+func t_cardring() -> void: cardfight("ring")
+func t_cardtruck() -> void: cardfight("trucks")
+
+# a controller (and the arrow keys) through the menus
+func joy(b: int) -> void: for on in [true, false]: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on; e.device = 0; get_viewport().push_input(e, true)
+func t_nav() -> void:
+	at(0.5, nav1); at(1.0, nav2); at(9.0, nav3)
+func nav1() -> void:
+	app.opt.game = {"net": 0, "mode": "Puzzle", "wins": 3, "stage": {}}; var n: Nav = app.nav
+	joy(JOY_BUTTON_DPAD_DOWN); check(n.on and n.at.text == "PLAY", "the frame is on Play"); joy(JOY_BUTTON_DPAD_DOWN); check(n.at.text == "CUSTOMISE", "one down"); joy(JOY_BUTTON_DPAD_UP); joy(JOY_BUTTON_A); check(app.page == "play", "A opens it")
+	joy(JOY_BUTTON_DPAD_DOWN); check(n.at.name == "Start", "on Start"); joy(JOY_BUTTON_DPAD_UP); check(n.at.get_meta("row", "") == "Stage", "up to Stage"); joy(JOY_BUTTON_DPAD_RIGHT); check(app.play_.stage() == "wind", "right: the next stage")
+	joy(JOY_BUTTON_DPAD_UP); check(n.at.get_meta("row", "") == "Mode", "past Wins, which is off (%s)" % n.at.name); joy(JOY_BUTTON_DPAD_RIGHT); check(app.play_.g.mode == "Fight", "fight"); joy(JOY_BUTTON_DPAD_DOWN); joy(JOY_BUTTON_DPAD_RIGHT); check(app.play_.g.wins == 4, "wins"); joy(JOY_BUTTON_B); check(app.page == "home", "B goes back")
+	app.show_page("options"); for i in 10: joy(JOY_BUTTON_DPAD_DOWN)
+	check(n.on and n.at is Button, "down the options to the last one"); app.show_page("wear")
+func nav2() -> void:
+	for i in 4: joy(JOY_BUTTON_DPAD_DOWN)
+	joy(JOY_BUTTON_DPAD_RIGHT); check(app.nav.at is Button, "the wardrobe"); joy(JOY_BUTTON_B); check(app.page == "home", "home"); app.drop_into("playground")
+func nav3() -> void:
+	app.main.hud.toggle(); joy(JOY_BUTTON_DPAD_DOWN); check(app.nav.on and app.nav.at.text == "RESUME", "the pause panel (%s)" % app.nav.at.text); joy(JOY_BUTTON_A); check(not app.main.hud.panel.visible and app.cat.jump_buf <= 0.0, "A resumes, without a jump")
+func t_idle() -> void:
+	battle(OS.get_environment("LEVEL") if OS.get_environment("LEVEL") in ["ring", "trucks"] else "roof", 16.0)
+	for k in 14: at(9.9 + k, func(): for x in m.fight.men: if x.bot: var b: Brawler = x.bot; print("   %s foe %s d %.2f st %d act '%s' wish %.1f,%.1f wait %.2f pick %.1f holds %s vis %s grounded %s near %.2f faces %.2f" % [x.name, m.fight.men.filter(func(y): return y.cat == b.foe).map(func(y): return y.name), x.cat.com.distance_to(b.foe.com) if b.foe else 0.0, x.cat.state, x.cat.moves.act + str(x.cat.want_kick) + str(b.back_t > 0) + str([b.floor_at(Vector3.RIGHT), b.floor_at(Vector3.LEFT), b.floor_at(Vector3.BACK), b.floor_at(Vector3.FORWARD), b.floor_at(Vector3.ZERO)]) + str(x.cat.want_hand) + str(x.cat.com.snapped(Vector3.ONE * 0.1)), x.cat.wish.x, x.cat.wish.z, b.wait, b.pick_t, b.holds(), x.cat.visible, x.cat.grounded, 0.8 * x.cat.reach, x.cat.facing]))

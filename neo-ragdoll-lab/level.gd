@@ -24,6 +24,14 @@ var start := Vector3(0, 0, 3)
 var drop := Vector3(0, 15.0, 3)  # where the shaft lets him out
 var fall_y := -14.0           # below this he fell out of the map
 var sky := [Color(0.30, 0.62, 0.80), Color(0.74, 0.90, 0.95), Color(0.5, 0.66, 0.72)]
+# for the mode Fight: where everybody starts, where the camera stands and which way is forward for the keys
+var corners: Array[Vector3] = [Vector3(0, 0, 3), Vector3(0, 0, -3), Vector3(-3, 0, 0), Vector3(3, 0, 0)]
+var middle := Vector3.ZERO
+var view := Vector3(0, 7.0, 12.0)
+var turn := 0.0
+func out(c: RagCat) -> bool: return lost(c.com)
+func go() -> void: pass       # the round begins
+func flee(_c: RagCat) -> Vector3: return Vector3.ZERO      # something is coming: this way is safer. Straight down: lie down
 func breathe() -> void:
 	if gently: await get_tree().process_frame
 func spot() -> Vector3: return start

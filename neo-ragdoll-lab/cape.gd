@@ -46,8 +46,8 @@ func _process(dt: float) -> void:
 			if side < 0.26 and l.y > 0.30: var least := -0.195 * sqrt(maxf(0.0, 1.0 - pow(side / 0.27, 2.0))) - 0.01; if l.z > least and l.z < 0.12: l.z = least; p[i] = base * l
 	draw_it()
 
-func shift(by: float) -> void:
-	for i in p.size(): p[i].y += by; q[i].y += by
+func shift(by: Vector3) -> void:
+	for i in p.size(): p[i] += by; q[i] += by
 
 func link(a: int, b: int, rest: float, fixed: bool) -> void:
 	var d := p[a] - p[b]; var l := d.length()
