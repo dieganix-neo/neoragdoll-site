@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 13.1
+NEO RAGDOLL LAB, version 14.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -75,16 +75,21 @@ CONTROLS (Playground)
   Q               shoot a web from the left hand, hold to stay on it
   E               the same from the right hand
   Mouse wheel     on a web: reel it in or let it out. Otherwise: camera distance
-  Look up while holding something                  lift it over your head
-  C               change character (white character or Neo)
+  V (or M)        kick                 Hold: lie down
+  C (or Ctrl)     headbutt             Hold: duck, and crawl while you walk
+  Space + V       tap both: dropkick   Hold both: backflip
+  F               lift what he holds over his head. With empty hands he shows off
+  Z               sit (hold)
+  P               change character (white character or Neo)
   T               show the hidden rig and ball (off, inside, beside)
-  F               knock out           G            slow motion
+  K               knock out           G            slow motion
   R               reset the room
   N               add a fighter       B            remove one
-  M               add a GIGA fighter (three times your size, punches barely tickle him)
+  H               add a GIGA fighter (three times your size, punches barely tickle him)
   Tab or Esc      test settings and Quit           F11 (Mac: Command F)   window or full screen
   Controller: half stick walks, full stick runs, A jump, LT and RT webs, LB and RB punch or grab,
-              B knock out, X change character, Y hidden rig, Back reset
+              X (Square) kick, B (Circle) headbutt and duck, Y (Triangle) lift or show off,
+              A + X dropkick or backflip, D-pad down sit, Back reset
 
 FIGHTING
   The sparring mat is behind you when the game starts.

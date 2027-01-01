@@ -17,7 +17,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 
 # where everything is: [from this corner, right, down, half its size]. A thumb's reach from the lower corners, not down on the edge.
-const PLAN := {"Stick": [0, 235, -260, 105], "Jump": [1, -165, -190, 96], "HandR": [1, -350, -170, 76], "HandL": [1, -516, -170, 76], "WebR": [1, -145, -376, 76], "WebL": [1, -311, -376, 76], "Pull": [1, -468, -350, 62], "Pause": [2, -70, 66, 40]}
+const PLAN := {"Stick": [0, 235, -260, 105], "Jump": [1, -165, -190, 96], "HandR": [1, -350, -170, 76], "HandL": [1, -516, -170, 76], "WebR": [1, -145, -376, 76], "WebL": [1, -311, -376, 76], "Pull": [1, -468, -350, 62], "Kick": [1, -668, -160, 62], "Duck": [0, 434, -128, 62], "Lift": [0, 120, -470, 56], "Pause": [2, -70, 66, 40]}
 # opt.pad holds what he moved himself: name -> [right, down, half its size], from the same corner
 static func spot(opt: Dictionary, n: String, box: Vector2) -> Array:
 	var p: Array = PLAN[n]; var k: float = opt.buttons; var own: Array = opt.pad.get(n, [])
@@ -25,7 +25,7 @@ static func spot(opt: Dictionary, n: String, box: Vector2) -> Array:
 	if own.size() == 3: return [(from + Vector2(own[0], own[1])).clamp(Vector2.ONE * 40.0, box - Vector2.ONE * 40.0), float(own[2]) * k]
 	var up := 0.0 if p[0] == 2 else maxf(0.0, box.y - 1080.0) * 0.40      # an iPad is taller: his thumbs are further up
 	return [from + Vector2(p[1], p[2]) * k - Vector2(0, up), p[3] * k]
-static func shown(webs: bool, reeling := true) -> Array: return ["HandL", "HandR", "Jump"] + (["WebL", "WebR"] if webs else []) + (["Pull"] if webs and reeling else []) + ["Pause"]
+static func shown(webs: bool, reeling := true) -> Array: return ["HandL", "HandR", "Jump", "Kick", "Duck", "Lift"] + (["WebL", "WebR"] if webs else []) + (["Pull"] if webs and reeling else []) + ["Pause"]
 
 func layout() -> void:
 	keys.clear()
@@ -69,6 +69,7 @@ func push(what: String, down: bool) -> void:
 			if down: main.cat.jump()
 		"HandL", "HandR": main.cat.want_hand[what.right(1)] = down
 		"WebL", "WebR": main.web(what.right(1), down)
+		"Kick", "Duck", "Lift": main.cat.set("want_" + what.to_lower(), down)
 		"Pause": if down: main.hud.toggle()
 
 func let_go() -> void:
@@ -106,7 +107,7 @@ static func square(c: Control, n: String, at: Vector2, r: float, on: bool, word 
 	if n == "Pause":
 		for s: float in [-1.0, 1.0]: c.draw_rect(Rect2(at + Vector2(s * r * 0.24 - r * 0.11, -r * 0.40), Vector2(r * 0.22, r * 0.80)), Look.INK)
 		return
-	var small := "" if n in ["Jump", "Pull"] else "LEFT" if n.ends_with("L") else "RIGHT"
+	var small := "" if not (n.begins_with("Hand") or n.begins_with("Web")) else "LEFT" if n.ends_with("L") else "RIGHT"
 	if word == "": word = n.trim_suffix("L").trim_suffix("R") if small != "" else n
 	say(c, word.to_upper(), at + Vector2(0, -r * 0.16 if small != "" else 0.0), int(r * 0.46)); if small != "": say(c, small, at + Vector2(0, r * 0.36), int(r * 0.30))
 static func say(c: Control, t: String, at: Vector2, px: int) -> void:

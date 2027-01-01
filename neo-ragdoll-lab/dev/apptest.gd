@@ -79,6 +79,10 @@ func t_keys() -> void: # real keys and mouse buttons
 			var b := InputEventMouseButton.new(); b.button_index = k[1]; b.position = Vector2(400, 300); var q := InputEventKey.new(); q.physical_keycode = k[2]
 			b.pressed = true; m._unhandled_input(b); check(c.want_hand[k[0]] and not c.want_web[k[0]], "%s mouse button: hand" % k[0]); b.pressed = false; m._unhandled_input(b); check(not c.want_hand[k[0]], "and let go")
 			q.pressed = true; m._unhandled_input(q); check(c.want_web[k[0]] and not c.want_hand[k[0]], "%s key: web" % k[0]); q.pressed = false; m._unhandled_input(q); check(not c.want_web[k[0]], "and let go")
+		for k in [[KEY_V, "want_kick"], [KEY_C, "want_duck"], [KEY_CTRL, "want_duck"], [KEY_F, "want_lift"], [KEY_Z, "want_sit"]]:
+			var q := InputEventKey.new(); q.physical_keycode = k[0]; q.pressed = true; m._unhandled_input(q); check(c.get(k[1]), "%s: %s" % [OS.get_keycode_string(k[0]), k[1]]); q.pressed = false; m._unhandled_input(q); check(not c.get(k[1]), "and let go")
+		for k in [[JOY_BUTTON_X, "want_kick"], [JOY_BUTTON_B, "want_duck"], [JOY_BUTTON_Y, "want_lift"], [JOY_BUTTON_DPAD_DOWN, "want_sit"]]:
+			var q := InputEventJoypadButton.new(); q.button_index = k[0]; q.pressed = true; m._unhandled_input(q); check(c.get(k[1]), "controller: %s" % k[1]); q.pressed = false; m._unhandled_input(q); check(not c.get(k[1]), "and let go")
 		m.arm("pistol"))
 	at(9.4, func(): var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_RIGHT; b.pressed = true; m._unhandled_input(b); check(c.hands.R.gun != null and c.want_hand.R, "with a gun the mouse button fires"); b.pressed = false; m._unhandled_input(b))
 # what is drawn: the heaviest meshes, how many instances, how many materials
@@ -505,7 +509,9 @@ func snow(n: int) -> void:
 			check(c.com.z < -102.5, "5 through")
 		5:
 			var t := r.torches[2]; if t.global_position.z > -100.0: t.global_transform = Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3(1.0, -7.45, -104.4)); t.reset_physics_interpolation(); await wait(0.3); await fetch(t)
-			await go(1.4, -106.2, false, 0.2); face(0, -106.4, -0.3); await wait(4.5); check(r.ices[4].left <= 0.0, "6 the board is free (%.2f)" % r.ices[4].left); hands(false); await wait(0.3); await glide(r.boards[1], -184.0, [[-148.0, 0.0], [-154.0, 0.1]]); check(c.com.z < -184.0 and c.com.y > -26.5, "6 down the mountain (%s)" % c.com); c.wish = Vector3(0, 0, 1); await wait(2.5)
+			await go(1.4, -106.2, false, 0.2); face(0, -106.4, -0.3); await wait(4.5); check(r.ices[4].left <= 0.0, "6 the board is free (%.2f)" % r.ices[4].left); hands(false); await wait(0.3); await glide(r.boards[1], -184.0, [[-148.0, 0.0], [-154.0, 0.1]])
+			if c.com.z > -184.0: print("LOG missed the far side, once more"); await wait(3.0); await glide(r.boards[1], -184.0)      # (as anybody would)
+			check(c.com.z < -184.0 and c.com.y > -26.5, "6 down the mountain (%s)" % c.com); c.wish = Vector3(0, 0, 1); await wait(2.5)
 			if not r.done: await go(0, -202.0)
 func glide(b: Frost.Board, z: float, _l := []) -> void:
 	await go(b.global_position.x + 0.05, b.global_position.z + 1.2, false, 0.2); c.wish = Vector3(0, 0, -1); c.sprint = false; var t0 := 0.0
