@@ -10,7 +10,7 @@ var blades: Array = []
 var t := 0.0
 
 func _init() -> void:
-	webs = false; soft = true; fall_y = -7.0; title = "The Rooftop"; toss = 1.7; start = Vector3(0.4, 0, 0.6); drop = Vector3(0.4, 15.0, 0.6)
+	webs = false; soft = true; fall_y = -7.0; title = "The Rooftop"; toss = 1.7; start = Vector3(0.4, 0, 0.6);
 	sky = [Color(0.96, 0.66, 0.80), Color(1.0, 0.86, 0.90), Color(0.98, 0.76, 0.84)]
 	corners = [Vector3(-2.6, 0, 1.2), Vector3(4.4, 0, 1.2), Vector3(0.9, 0, -1.6), Vector3(3.0, 0, 3.9)]; middle = Vector3(0.3, 0, 0.2); view = Vector3(0.3, 10.4, 11.6)
 func light_up(e: Environment, s: DirectionalLight3D) -> void:

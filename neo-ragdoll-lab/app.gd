@@ -389,6 +389,8 @@ func end_look() -> void:
 	var b := smoothstep(1.9, 2.25, t); bars.modulate.a = b; bars.offset_top = -150.0 + 90.0 * (1.0 - b); bars.offset_bottom = bars.offset_top; bars.visible = b > 0.0
 	shade.color = Color(1, 1, 1, 0.55 * exp(-t * 7.0))
 
+# where the shaft ends above the level, when it is not the usual place
+const HOLE := {"playground": Vector3(0, 15.0, 3), "roof": Vector3(0.4, 13.0, 0.6), "boxing": Vector3(0, 13.0, 1.2), "subway": Vector3(1.6, 13.0, 0.8)}
 func drop_into(id: String, to_wins := 0) -> void:
 	if mode != "menu": return
 	if not line.there(cat) or cat2 and not line.there(cat2): stand_up()
@@ -396,7 +398,7 @@ func drop_into(id: String, to_wins := 0) -> void:
 	# the level goes at the origin; the meadow moves so that its shaft ends right above the landing place
 	main = load("res://main.gd").new(); main.app = self; main.level = id; main.wins = to_wins; main.link = link; add_child(main)
 	field.reveal(); cam.global_transform = eye
-	var up := (Vector3(0, 13.0, 3) if id != "playground" else Vector3(0, 15.0, 3)) + Vector3.UP * Field.DEEP
+	var up: Vector3 = HOLE.get(id, Vector3(0, 13.0, 3)) + Vector3.UP * Field.DEEP
 	main.visible = false
 	field.position = up; shift(up)
 	eye.origin += up; goal_eye = eye; cam.global_transform = eye
@@ -418,7 +420,7 @@ var down_t := 0.0
 func _physics_process(dt: float) -> void:
 	if mode != "fall": return
 	fall_t += dt; var up := field.position if is_instance_valid(field) and field else Vector3.ZERO
-	var mid := Vector3(0, 0, 3)
+	var mid := Vector3(up.x, 0, up.z)
 	if fall_t < 0.55: let_go = false; out = false; down_t = 0.0; return
 	if not let_go:
 		let_go = true; for c: RagCat in us(): c.tumble()

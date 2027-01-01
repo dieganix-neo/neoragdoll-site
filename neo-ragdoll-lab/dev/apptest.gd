@@ -868,6 +868,7 @@ func t_cardboxing() -> void: cardfight("boxing")
 func t_cardsubway() -> void: cardfight("subway")
 # the ropes give way and throw him back; the floor outside is out, the edge of the ring is not
 func t_ropes() -> void:
+	set_process(false)
 	app.drop_into("boxing", 2); await wait(8.5); m = app.main; c = app.cat; m.played = false; var r: BoxRoom = m.room; for x in m.fight.men: if x.bot: x.cat.place(Vector3(-2.6, 0, -2.6)); x.bot.set_physics_process(false); x.cat.wish = Vector3.ZERO
 	m.set_process(false)
 	for way: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
@@ -881,6 +882,7 @@ func t_ropes() -> void:
 	c.place(Vector3(BoxRoom.H - 0.15, 0.0, 0)); await wait(0.4); check(not m.fight.men[0].out, "on the edge he is still in"); c.place(Vector3(5.2, -1.05, 0)); await wait(0.3); check(m.fight.men[0].out, "the floor outside is out"); finish()
 # the train: knocks out and takes away whoever is on the tracks, and nobody on the platform
 func t_train() -> void:
+	set_process(false)
 	app.drop_into("subway", 2); await wait(8.5); m = app.main; c = app.cat; m.played = false; m.set_process(false); var r: SubwayRoom = m.room; var f: Fight = m.fight; var k := 0
 	for x in f.men: if x.bot: x.bot.set_physics_process(false); x.cat.wish = Vector3.ZERO
 	# down on the tracks he gets back up with a jump and his hands
@@ -892,6 +894,7 @@ func t_train() -> void:
 	check(ways.size() == 4, "both tracks, both ways"); var a := r.news(); var was := r.nose(s, r.t); r.hear(a, 0.0); check(r.nose(s, r.t) == was, "the same train on the other computer"); finish()
 # he lands on the stage itself, not beside it, and stands there when the fight begins
 func t_landing() -> void:
+	set_process(false)
 	for id in ["roof", "boxing", "subway"]:
 		app.drop_into(id, 2); await wait(8.5); m = app.main; c = app.cat; var r: Stage = m.room
 		check(app.mode == "play" and c.com.y > 0.35 and c.com.y < 1.3 and r.safe(c, c.motor.global_position), "%s: he lands on it (%s)" % [id, c.com]); app.back_to_menu(); await wait(1.0)
