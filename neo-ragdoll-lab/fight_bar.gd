@@ -24,7 +24,7 @@ func blink() -> void: cut.color.a = 1.0
 func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.01); word_t -= real; line_t -= real; cut.color.a = maxf(0.0, cut.color.a - real * 3.5)
 	var k := clampf((word_long - word_t) / 0.14, 0.0, 1.0); word.modulate.a = k * clampf(word_t * 4.0, 0.0, 1.0); word.scale = Vector2.ONE * lerpf(1.7, 1.0, k)
-	if fight.alone > 1.0 and line_t <= 0.0: line.text = "PRESS JUMP TO SKIP"; line.modulate.a = 1.0
+	if fight.alone > 1.0 and fight.boss() and line_t <= 0.0: line.text = "PRESS JUMP TO SKIP"; line.modulate.a = 1.0
 	else: line.modulate.a = clampf(line_t * 3.0, 0.0, 1.0)
 	visible = fight.phase != "done"; queue_redraw()
 
@@ -40,6 +40,6 @@ func _draw() -> void:
 		x += W + gap
 	var cam: Camera3D = fight.main.cam
 	for m in fight.men:
-		if m.bot or m.out or not cam.is_inside_tree(): continue
+		if fight.cpu(m) or m.out or not cam.is_inside_tree(): continue
 		var h: Vector3 = m.cat.bones.Head.get_global_transform_interpolated().origin + Vector3.UP * 0.42; if cam.is_position_behind(h): continue
 		var p := cam.unproject_position(h); draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -22), p + Vector2(17, -22), p]), Color.BLACK); draw_colored_polygon(PackedVector2Array([p + Vector2(-11, -19), p + Vector2(11, -19), p + Vector2(0, -5)]), m.color)

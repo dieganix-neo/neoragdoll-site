@@ -8,7 +8,7 @@ const PIECES := {
 	"Face": ["None", "Pixel shades", "Round glasses", "Monocle", "Mask", "Ski goggles"],
 	"Neck": ["None", "Scarf", "Bow tie", "Tie", "Medal"],
 	"Back": ["None", "Cape", "Backpack", "Wings", "Jetpack"]}
-const COLOURS := [Color(1, 1, 1), Color(0.20, 0.23, 0.29), Color(0.93, 0.32, 0.29), Color(0.98, 0.62, 0.20), Color(0.99, 0.83, 0.30), Color(0.42, 0.76, 0.45), Color(0.25, 0.68, 0.76), Color(0.33, 0.53, 0.90), Color(0.62, 0.50, 0.88), Color(0.96, 0.60, 0.74)]
+const COLOURS := [Color(1, 1, 1), Color(0.20, 0.23, 0.29), Color(0.93, 0.32, 0.29), Color(0.98, 0.62, 0.20), Color(0.99, 0.83, 0.30), Color(0.42, 0.76, 0.45), Color(0.25, 0.68, 0.76), Color(0.33, 0.53, 0.90), Color(0.62, 0.50, 0.88), Color(0.95, 0.38, 0.62)]
 const PLAIN := {"who": "doll", "colour": 0, "accent": 2, "Hat": "None", "Face": "None", "Neck": "None", "Back": "None"}
 const PRESETS := [
 	["Plain", {}],
@@ -32,10 +32,15 @@ static func full(o: Dictionary) -> Dictionary:
 static func load_saved() -> Dictionary:
 	var f := FileAccess.open("user://look.json", FileAccess.READ)
 	var o: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	var d := full(o if o is Dictionary else {})
+	return clean(o)
+# only what really exists: the look may come from a file or from another computer
+static func clean(o: Variant) -> Dictionary:
+	var d := PLAIN.duplicate()
+	if o is Dictionary: for k in PLAIN: if o.has(k) and (o[k] is String or o[k] is float or o[k] is int): d[k] = o[k]
+	for k in ["colour", "accent"]: if d[k] is String: d[k] = 0
 	d.colour = clampi(int(d.colour), 0, COLOURS.size() - 1); d.accent = clampi(int(d.accent), 0, COLOURS.size() - 1)
-	if d.who != "neo": d.who = "doll"
-	for s in SLOTS: if not d[s] in PIECES[s]: d[s] = "None"
+	if str(d.who) != "neo": d.who = "doll"
+	for s in SLOTS: if not d[s] is String or not d[s] in PIECES[s]: d[s] = "None"
 	return d
 
 static func save(d: Dictionary) -> void:

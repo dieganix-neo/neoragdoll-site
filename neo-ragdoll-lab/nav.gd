@@ -55,12 +55,14 @@ func leave() -> void:
 	if app.mode == "play" and app.page == "":
 		if app.main and app.main.hud.panel.visible: app.main.hud.toggle()
 	elif app.page == "pad": app.leave_pad()
+	elif app.page == "play": app.play_.step_back()
 	elif app.page not in ["home", "", "end"]: app.show_page("home")
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and ev.relative.length() > 2.0 or ev is InputEventScreenTouch: if on: on = false; queue_redraw()
 	if root() == null: return
 	var d := Vector2.ZERO
+	if ev is InputEventKey and ev.pressed and app.page == "play" and app.play_.type(ev): get_viewport().set_input_as_handled(); return
 	if ev is InputEventKey and ev.pressed:
 		match ev.physical_keycode:
 			KEY_UP, KEY_W: d = Vector2.UP

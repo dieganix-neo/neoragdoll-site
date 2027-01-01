@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 15.1
+NEO RAGDOLL LAB, version 16.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -22,6 +22,9 @@ THE MENU
   Two players on one computer: on the Play page player two presses Options (Start) on a controller.
   Player one has the keyboard and mouse, or a second controller. Y changes player two's look, Options
   once more leaves. The screen is split down the middle, and in a fight both share one picture.
+  Online: press Play, then Online. One of you presses Create a room and tells the others the code (five
+  letters), they type it in. Up to four people, on the website, Windows and Mac together. The one who made
+  the room picks the mode and the stage and starts. In a fight computer players fill the empty places.
 
 FIGHT
   Four on one stage. Throw the others off: the last one left wins the round,

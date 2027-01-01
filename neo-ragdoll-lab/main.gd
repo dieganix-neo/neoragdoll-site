@@ -22,6 +22,7 @@ var test: Node
 var others: Array[Fighter] = []
 var seat: Seat                # player two; null when he plays alone
 var mine := 0                 # the controller of player one; -1: only keyboard, mouse and fingers
+var link: Link                # played with other computers (link.gd)
 var wins := 0                 # Fight: first to this many rounds
 var fight: Fight              # null in every other mode
 var rigs := 0                 # 0 cat, 1 both in place, 2 side by side
@@ -29,8 +30,11 @@ var slow := false
 var thrifty: bool: get = frugal
 func frugal() -> bool: return Shapes.few
 
-func players() -> Array: return [cat] if seat == null or not is_instance_valid(seat.cat) else [cat, seat.cat]
+func players() -> Array:
+	if link: return [cat] + link.cats()
+	return [cat] if seat == null or not is_instance_valid(seat.cat) else [cat, seat.cat]
 func closest(at: Vector3) -> RagCat:
+	if link: var l := players(); l.sort_custom(func(a, b): return a.com.distance_squared_to(at) < b.com.distance_squared_to(at)); return l[0]
 	return cat if seat == null or cat.com.distance_squared_to(at) <= seat.cat.com.distance_squared_to(at) else seat.cat
 func ax(a: int) -> float: return Input.get_joy_axis(mine, a) if mine >= 0 else 0.0
 func btn(b: int) -> bool: return mine >= 0 and Input.is_joy_button_pressed(mine, b)
@@ -79,7 +83,8 @@ func set_up() -> void:
 	await room.breathe(); await room.build()
 	await room.pack()
 	if level == "playground": await crowd()
-	if app.two: seat = Seat.new(); seat.main = self; seat.cat = app.cat2; seat.device = app.two.device; mine = app.p1; add_child(seat); if seat.device == mine: mine = -1
+	if link: link.main = self; add_child(link); await link.make(Vector3(0, -40, 0))
+	if app.two and link == null: seat = Seat.new(); seat.main = self; seat.cat = app.cat2; seat.device = app.two.device; mine = app.p1; add_child(seat); if seat.device == mine: mine = -1
 	if wins > 0: fight = Fight.new(); fight.main = self; add_child(fight); await fight.fill()
 	elif level == "trucks":
 		for e in [["fighter", Vector3(0, 0, -1.6), 0.0], ["bully", Vector3(4.6, 0, 3.2), PI], ["fighter", Vector3(4.6, 0, -0.6), PI]]: add_other(e[0], e[1], e[2]); await room.breathe()
@@ -88,6 +93,7 @@ func set_up() -> void:
 	touch = TouchPad.new(); touch.main = self; hud.add_child(touch); hud.move_child(touch, 1)
 	if fight: fight.show_(hud)
 	if seat: seat.build()
+	if link: link.begin()
 	ready_ = true
 
 # he is on his feet: over to the player
@@ -96,6 +102,7 @@ func take_over(view: Transform3D) -> void:
 	focus = cat.bones.Chest.global_position + Vector3.UP * 0.32; cam.make_current()
 	if not app.touchy: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if seat: seat.begin()
+	if link: link.land()
 	if fight: fight.begin(); return
 	hud.say(room.hints[0] if level in PUZZLES else "Jump to the other truck when a sign comes" if level == "trucks" else "Turn around for the sparring mat", 5.0)
 
@@ -299,7 +306,8 @@ func set_slow(on: bool) -> void:
 
 func reset() -> void:
 	if fight: fight.again(); return
-	room.reset(); cat.place(room.start + (Vector3.LEFT * 0.5 if seat else Vector3.ZERO), PI); yaw = 0.0
+	room.reset(); if link: link.furthest = 0
+	cat.place(room.start + (Vector3.LEFT * 0.5 if seat else Vector3.RIGHT * (link.seats.find(link.net.id) - 1.0) * 0.6 if link else Vector3.ZERO), PI); yaw = 0.0
 	if seat: seat.reset()
 	for f in others: f.go_home()
 
@@ -328,6 +336,7 @@ func _process(dt: float) -> void:
 		return
 	if room.lost(cat.com):
 		for h in cat.hands.values(): if h.gun: h.gun.go_home()
+		if link and room is PuzzleRoom: room.reached = maxi(room.reached, link.furthest)      # back to the others
 		cat.place(room.spot(), PI); yaw = 0.0; pitch = -0.34 if room.chase else -0.18; focus = room.spot() + Vector3.UP * 0.9; hud.say(room.thrown())
 	cat.ghost.visible = rigs > 0
 	cat.ghost_shift = Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0) if rigs == 2 else Vector3.ZERO

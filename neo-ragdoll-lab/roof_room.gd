@@ -63,6 +63,10 @@ func city() -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = b.done(); var m := Shapes.flat(Color.WHITE, 0.9); m.vertex_color_use_as_albedo = true; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func go() -> void: live = true
+func news() -> Array: return [snappedf(t, 0.001), 1 if live else 0]
+func hear(a: Array, late: float) -> void:
+	if a.size() < 2: return
+	live = int(a[1]) == 1; if live and absf(float(a[0]) + late - t) > 0.05: t = fmod(float(a[0]) + late, EVERY)
 func reset() -> void: super(); t = 0.0; live = false; steam.emitting = false
 func inside(p: Vector3) -> bool: return absf(p.x - VENT.x) < HALF + 0.15 and absf(p.z - VENT.z) < HALF + 0.15
 func _physics_process(dt: float) -> void:

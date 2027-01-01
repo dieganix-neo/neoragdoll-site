@@ -41,19 +41,20 @@ func build() -> void:
 	v.add_child(text("Test settings" if main.level == "playground" else "Paused", 28))
 	if main.app:
 		var go := HBoxContainer.new(); go.add_theme_constant_override("separation", 10); v.add_child(go)
-		button(go, "Resume", toggle); button(go, "Main menu", func(): main.app.back_to_menu())
+		button(go, "Resume", toggle); button(go, "Main menu" if main.link == null else "Leave", func(): main.app.back_to_menu())
 		if main.app.touchy: button(v, "Move and resize buttons", main.app.edit_pad)
-	slide(v, "Muscle strength", 0.05, 2.5, 1.0, func(x): main.cat.muscle = x)
-	slide(v, "Balance", 0.0, 1.5, 1.0, func(x): main.cat.balance = x)
-	slide(v, "Punch power", 0.2, 6.0, 1.0, func(x): main.cat.punch_power = x)
-	slide(v, "Gravity", 0.0, 2.0, 1.0, func(x): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G * x))
+	var alone: bool = main.link == null      # with others everybody plays by the same rules
+	if alone: slide(v, "Muscle strength", 0.05, 2.5, 1.0, func(x): main.cat.muscle = x)
+	if alone: slide(v, "Balance", 0.0, 1.5, 1.0, func(x): main.cat.balance = x)
+	if alone: slide(v, "Punch power", 0.2, 6.0, 1.0, func(x): main.cat.punch_power = x)
+	if alone: slide(v, "Gravity", 0.0, 2.0, 1.0, func(x): PhysicsServer3D.area_set_param(main.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, RagCat.G * x))
 	slide(v, "Look speed" if main.app else "Mouse speed", 0.2, 3.0, main.app.opt.look if main.app else 1.0, func(x):
 		sens = x
 		if main.app: main.app.opt.look = x; main.app.keep())
 	if main.app: sens = main.app.opt.look
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); v.add_child(row)
 	button(row, "Defaults", func(): for s in sliders: s[0].value = s[1])
-	button(row, "Reset room" if main.level == "playground" else "Start again", func(): main.reset())
+	if alone: button(row, "Reset room" if main.level == "playground" else "Start again", func(): main.reset())
 	if not OS.has_feature("web"): button(row, "Quit", func(): get_tree().quit())
 	fps = text("", 15, Color(1, 1, 1, 0.6)); v.add_child(fps)
 	panel.visible = false

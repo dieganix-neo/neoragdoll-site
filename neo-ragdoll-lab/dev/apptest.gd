@@ -388,9 +388,13 @@ func over() -> void: # up on the low part of the wall, and down behind it
 # every block on its plate, and the ones that got knocked off once more. l: [block, place, middle of the plate]
 func settle(l: Array, half: float) -> bool:
 	var off := func(q: Array) -> bool: var d: Vector3 = q[0].global_position - q[2]; return absf(d.x) > half or absf(d.z) > half
-	for k in 5:
-		for q in l: if off.call(q): await block_to(q[0], q[1])
+	for k in 9:
+		for q in l:
+			if not off.call(q): continue
+			if k > 0: await go(c.com.x + (1.3 if k % 2 else -1.3), c.com.z + 1.2, false, 0.4, 2.0)      # from another side than last time
+			await block_to(q[0], q[1])
 		await wait(0.3); if not l.any(off): return true
+		print("LOG settle ", k, " ", l.map(func(q): return [q[0].global_position, q[2]]), " him ", c.com)
 	return false
 func t_oakn() -> void: var n := int(OS.get_environment("ROOM")); await garden(n); await oak_late(n); finish()
 func t_oakslow() -> void: # the long way must take longer than the door stays open
@@ -497,7 +501,7 @@ func snow(n: int) -> void:
 			if not r.plates[0].on: await block_to(b, pl)
 			await go(0, -60.0); await wait(1.2); check(r.plates[0].on and r.doors[1].up > 0.9, "3 it holds the door open (%s)" % b.global_position); await through(-65.6, "3")
 		3:
-			var pl: Vector3 = r.plates[1].global_position; check(await block_to(r.cube, pl), "4 the ice on the plate"); await wait(1.2); check(r.cell.up > 0.9 and r.doors[2].up > 0.9, "4 both doors are open"); await go(3.3, -70.4); await settle([[r.cube, pl, pl]], 0.6); await go(0.0, -70.4, false, 0.4); await go(3.3, -70.2); await go(3.3, -73.6); await fetch(r.torches[1]); await go(3.3, -73.6, false, 0.3); await go(3.3, -70.2); await go(-3.8, -70.6); await go(-4.0, -78.6); await go(0, -81.3, false, 0.35)
+			var pl: Vector3 = r.plates[1].global_position; check(await block_to(r.cube, pl), "4 the ice on the plate"); await wait(1.2); check(r.cell.up > 0.9 and r.doors[2].up > 0.9, "4 both doors are open"); await go(0.3, -70.4); await settle([[r.cube, pl, pl]], 0.6); await go(0.0, -70.4, false, 0.4); await go(3.3, -70.2); await go(3.3, -73.6); await fetch(r.torches[1]); await go(3.3, -73.6, false, 0.3); await go(3.3, -70.2); await go(-3.8, -70.6); await go(-4.0, -78.6); await go(0, -81.3, false, 0.35)
 			check(r.cube.left > 0.9 and r.doors[2].open, "4 the ice is still whole (%.2f)" % r.cube.left); await wait(4.0); check(r.ices[1].left <= 0.0, "4 the ice behind the door (%.2f)" % r.ices[1].left); hands(false); await through(-83.6, "4")
 		4:
 			await fetch(r.torches[2], 0.0, -1.0); await go(3.4, -86.0); await go(3.4, -88.4); await wait(0.8); await go(3.4, -93.0); await go(2.0, -94.4, false, 0.25); c.jump(); await go(0.3, -94.4, false, 0.3, 3.0); check(c.com.y > -9.95, "5 on the raft (%s)" % c.com); await go(0, -93.5, false, 0.2, 3.0); face(0, -90, -0.3)
@@ -616,11 +620,13 @@ func t_echo() -> void:
 	await garden(0, "echo"); for k in 6: await echo(k)
 	await cheer(); check(not app.pages.end.get_node("Bars/Nextlevel").visible, "nothing after this one"); app.again(); await wait(0.5); check(m.room.echoes.all(func(e): return e.mode == "empty"), "again: the echoes are gone"); finish()
 func grab_up(way: Vector3, k: int) -> void: # a jump at the wall, hands up, and pull
-	var q := c.com + way * 6.0; face(q.x, q.z, 0.9); await wait(0.3); c.wish = way * 0.5; c.jump(); await wait(0.15 + 0.08 * k); hands(true); c.wish = way; await wait(0.5); m.pitch = -1.0; await wait(1.9); hands(false); c.wish = Vector3.ZERO; await wait(0.6)
+	var q := c.com + way * 6.0; face(q.x, q.z, 0.9); await wait(0.3); c.wish = way * 0.5; c.jump(); await wait(0.15 + 0.08 * k); hands(true); c.wish = way; await wait(0.5); m.pitch = -1.0; await wait(1.9); hands(false); await wait(0.5); c.wish = Vector3.ZERO; await wait(0.6) # and on forwards after letting go
 func leg_up(e: Echo, way: Vector3, top: float) -> void: # onto the echo's head, and from there up the wall
 	var p: Vector3 = e.post.global_position; var low := p.y
 	for k in 8:
-		if c.motor.global_position.y > top: return
+		if c.motor.global_position.y > top: # really up there, not just hanging over the edge
+			c.wish = way; await wait(0.5); c.wish = Vector3.ZERO; await wait(0.3)
+			if c.motor.global_position.y > top: return
 		if c.com.y < low + 1.0:
 			var s := p - way * 1.5; await go(s.x, s.z, false, 0.2, 5.0); face(p.x, p.z, 0.0); await wait(0.3); c.wish = way; c.jump(); await wait(0.1); hands(true); await wait(0.5); m.pitch = -1.0
 			for i in Engine.physics_ticks_per_second: c.wish = ((p - c.motor.global_position) * Vector3(1, 0, 1) * 3.0).limit_length(1.0); await tick()
@@ -746,3 +752,111 @@ func t_twofight() -> void:
 	at(10.5, func(): check(m.fight.men[1].won == 1, "player two wins the round")); at(14.0, func(): check(app.page == "end" and app.fight_word == "PLAYER 2 WINS", "and the match (%s)" % app.fight_word)); at(14.5, "end")
 # both through a whole puzzle level: player two follows, player one solves it
 func t_twooak() -> void: at(0.3, func(): app.two = {"device": 0, "look": 5}; app.drop_into("oak")); at(9.0, func(): m = app.main; c = app.cat; check(m.seat.split(), "split"); m.played = false); at(9.5, func(): m.seat.cat.place(Vector3(0.5, m.room.spots[2][1].y, m.room.spots[2][1].z))); at(10.5, func(): check(m.room.reached >= 1, "player two gets them further (%d)" % m.room.reached)); at(10.6, "x"); at(11.0, func(): app.won(99.0)); at(11.3, func(): check(not get_viewport().disable_3d, "the end is one picture")); at(13.0, "end"); at(13.5, func(): app.again()); at(14.5, func(): check(get_viewport().disable_3d and m.live, "again, split again"))
+
+# ---------------------------------------------------------------- online: two or more copies of the game, started by dev/net.sh
+# ROLE=host or join, CODE=a file for the room's code, PEOPLE=how many, ROOMS_URL=the rooms server on this computer
+var role := OS.get_environment("ROLE")
+var people_ := maxi(2, int(OS.get_environment("PEOPLE")))
+func until(f: Callable, secs: float, what: String) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < secs * 1000.0:
+		if f.call(): return true
+		await get_tree().process_frame
+	check(false, "waited for: " + what); return false
+func real(secs: float) -> void: await get_tree().create_timer(secs, true, false, true).timeout
+func meet(mode: String, stage: String, wins: int) -> bool:
+	set_process(false); Engine.max_fps = 60; app.opt.game = {"net": 0, "mode": mode, "wins": wins, "stage": {mode: stage}}; app.show_page("play"); await real(0.5); app.play_.pick_net(1)
+	if not await until(func(): return app.net.on, 15.0, "the line"): return false
+	var file := OS.get_environment("CODE")
+	if role == "host":
+		app.play_.make_room(); await until(func(): return app.net.room != null, 5.0, "a room"); var f := FileAccess.open(file, FileAccess.WRITE); f.store_string(app.net.room.code); f.close()
+		await until(func(): return app.net.people().size() == people_, 30.0, "the others"); await real(4.0)
+		if shots != "": await netshot("room")
+		app.play_.begin()
+	else:
+		await until(func(): return FileAccess.file_exists(file) and FileAccess.get_file_as_string(file).length() == 5, 30.0, "the code"); await real(0.5)
+		if shots != "": await netshot("lobby")
+		for l in FileAccess.get_file_as_string(file): app.play_.letter(l)
+		await until(func(): return app.net.room != null, 5.0, "in the room"); await real(3.0)
+		if shots != "": await netshot("guest")
+	if not await until(func(): return app.mode == "play" and app.link != null and app.link.all_there() and app.link.fars.values().all(func(f): return f.got), 60.0, "everybody in the level"): return false
+	m = app.main; c = app.cat; m.played = false; c.wish = Vector3.ZERO; return true
+func far_() -> RagCat: return app.link.cats()[0]
+func t_netpuzzle() -> void:
+	if not await meet("Puzzle", "oak", 3): finish(); return
+	var log_ := FileAccess.open(OS.get_environment("CODE") + "." + role, FileAccess.WRITE); var n := [0]
+	get_tree().physics_frame.connect(func(): n[0] += 1; if n[0] % 2 == 0 and is_instance_valid(c) and is_instance_valid(m) and app.link and not app.link.cats().is_empty(): log_.store_line("%.4f %.3f %.3f %.3f %.3f" % [Time.get_unix_time_from_system(), c.com.x, c.com.z, far_().com.x, far_().com.z]))
+	var o := far_(); check(c.com.distance_to(o.com) < 4.0, "they stand in the same place (%.1f m)" % c.com.distance_to(o.com))
+	# one walks, then the other
+	if role == "host": await go(-2.2, 2.0, false, 0.25, 6.0); await real(1.0)
+	else: await real(3.5); await go(2.2, 2.0, false, 0.25, 6.0)
+	await real(4.5 if role == "host" else 2.0); print("LOG both ", c.com, o.com)
+	# the host hits the other one
+	if role == "host":
+		await go(o.com.x - 0.75, o.com.z, false, 0.15, 6.0); face(o.com.x, o.com.z, 0.0); await real(0.5); var x0 := o.com.x; for k in 3: c.want_hand.R = true; await real(0.06); c.want_hand.R = false; await real(0.7)
+		print("LOG his move ", o.com.x - x0); await real(1.5)
+	else:
+		var x0 := c.com.x; var top := 0.0; var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 6500: top = maxf(top, c.shock); await get_tree().physics_frame
+		check(top > 8.0, "the blow arrives (%.0f, %s)" % [top, c.last_blow]); print("LOG moved ", c.com.x - x0)
+	# and takes hold of him, and walks off with him
+	if role == "host":
+		await go(o.com.x - 0.6, o.com.z, false, 0.12, 5.0); face(o.com.x, o.com.z, -0.2); await real(0.4); hands(true); await real(0.9); print("LOG hands ", c.hands.L.mode, c.hands.R.mode); check(c.hands.L.mode == "hold" or c.hands.R.mode == "hold", "holds him"); check(not app.link.grips.is_empty(), "and the other one hears of it")
+		var was := o.com; c.wish = Vector3(-1, 0, 0); await real(2.0); c.wish = Vector3.ZERO; check(was.x - o.com.x > 0.7, "he comes along (%.2f)" % (was.x - o.com.x)); hands(false); await real(2.0)
+	else:
+		var x0 := c.com.x; var low := x0; var held := false; var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 8500: low = minf(low, c.com.x); held = held or o.hands.L.mode == "hold" or o.hands.R.mode == "hold"; await get_tree().physics_frame
+		check(held, "somebody holds me"); check(x0 - low > 0.5, "and pulls me along (%.2f)" % (x0 - low)); check(o.hands.L.mode != "hold" and o.hands.R.mode != "hold", "and lets go")
+	await real(1.0); print("LOG end ", c.com, o.com); finish()
+func t_netfight() -> void:
+	if not await meet("Fight", OS.get_environment("LEVEL") if OS.get_environment("LEVEL") else "roof", 1): finish(); return
+	var f: Fight = m.fight; check(f.men.size() == 4, "four on the stage"); var b := Brawler.new(); b.cat = c; b.main = m; b.fight = f; b.kind = "bully"; c.add_child(b); b.setup(); b.fresh(); var was := ""; var t0 := Time.get_ticks_msec()
+	while f.phase != "done" and Time.get_ticks_msec() - t0 < 200000:
+		await get_tree().physics_frame; var now: String = "%s %d %s" % [f.phase, f.round_, f.men.map(func(x): return "%s%s%d" % [x.name, "-" if x.out else "+", x.won])]
+		if shots != "" and f.phase == "on" and f.t > 1.5 and not has_meta("pic"): set_meta("pic", 1); await netshot("fight")
+		if now != was: was = now; print("%6.1f %s" % [(Time.get_ticks_msec() - t0) / 1000.0, now])
+	check(f.phase == "done", "somebody won"); print("RESULT ", f.men.map(func(x): return x.won)); await real(1.5); check(app.page == "end", "the end page"); await netshot("end") if shots != "" else null
+	if role == "host": await real(3.0); app.again()
+	check(await until(func(): return f.phase in ["ready", "on"] and f.round_ == 1 and f.score().max() == 0, 12.0, "again"), "and again, together")
+	if role == "host": await real(3.0); app.back_to_menu()
+	await until(func(): return app.mode == "menu", 12.0, "the menu"); await real(1.0); check(app.page == "play" and app.net.room != null and app.net.people().size() == people_ and not app.net.room.racing, "back in the room together"); finish()
+# the host opens doors and moves a block, the other one goes through behind him; then one of them reaches the star
+func t_netdoors() -> void:
+	if not await meet("Puzzle", "oak", 3): finish(); return
+	var r: OakRoom = m.room; var b: RigidBody3D = r.spawned[0][0]
+	if role == "host":
+		await one(); await two(); check(c.com.z < -20.0, "the host is in the third room"); await real(6.0)
+		c.place(r.goal.global_position + Vector3(0, -0.5, 1.5), PI); c.wish = Vector3(0, 0, -1); await until(func(): return app.page == "end", 12.0, "the star"); await real(3.0); print("LOG block ", b.global_position)
+		app.next_level(); await until(func(): return app.mode == "play" and app.level == "wind", 60.0, "the next level"); await real(3.0)
+	else:
+		check(await until(func(): return r.doors[0].up > 0.9, 40.0, "door 1"), "the first door opens here too"); await go(1.4, -6.0); await go(0, -7.4); check(await go(0, -9.5), "through it")
+		check(await until(func(): return b.global_position.distance_to(r.plates[0].global_position) < 1.2 and r.doors[1].up > 0.9, 60.0, "the block"), "the block is on the plate here too"); await real(1.5); await go(2.0, -13.0); await go(0, -17.5); check(await go(0, -21.0), "through the second door"); print("LOG block ", b.global_position)
+		# a push of his own: the block belongs to him now
+		check(app.link.things[0].keep != app.net.id, "the host moves the block"); check(await until(func(): return app.page == "end", 40.0, "the end"), "the level is over for both")
+		check(await until(func(): return app.mode == "play" and app.level == "wind" and app.link != null, 60.0, "the next level"), "the next level comes by itself"); await real(3.0)
+	check(app.link.cats().size() == 1, "both are there"); finish()
+func netshot(n: String) -> void: await shot(n); set_process(false)      # (shot() lets the plan go on)
+# WHO=host or join drops off the line in the middle of a fight, without a word; the others go on
+func t_netdrop() -> void:
+	if not await meet("Fight", "roof", 2): finish(); return
+	var f: Fight = m.fight; await until(func(): return f.phase == "on", 20.0, "a round"); await real(1.0)
+	if role == OS.get_environment("WHO"): print("done, 0 bad"); OS.kill(OS.get_process_id()); return
+	var l: Link = app.link; var host_gone := OS.get_environment("WHO") == "host"
+	if host_gone:
+		check(await until(func(): return l.boss(), 9.0, "the lead"), "he takes over"); check(f.men.filter(func(x): return x.bot != null).size() == 2, "and the computer players too"); var b: RagCat = f.men[2].cat; var was := b.com; await real(3.0); check(b.far == null and (b.com.distance_to(was) > 0.2 or f.men[2].out), "which move (%.1f m)" % b.com.distance_to(was))
+	c.place(Vector3(30, -20, 0)); check(await until(func(): return f.round_ == 2 or f.phase == "done", 40.0, "the next round"), "the rounds go on"); finish()
+# the host plays a whole puzzle level, the other one stays at the start: every door that opens there must open here too
+func t_netlevel() -> void:
+	var id := OS.get_environment("LEVEL"); if not await meet("Puzzle", id, 3): finish(); return
+	var open_ := {}; var r: PuzzleRoom = m.room
+	get_tree().physics_frame.connect(func(): if is_instance_valid(r): for i in r.doors.size(): if r.doors[i].up > 0.5: open_[i] = true)
+	var one := OS.get_environment("ROOM")
+	if one != "": # only this room
+		if role == "host": r.reached = int(one); c.place(r.spot(), PI); await wait(0.6); await call(id, int(one)); print("RESULT room over at %.0f s" % r.clock)
+		else: await real(50.0)
+		await real(1.0); finish(); return
+	if role == "host":
+		await go(0, 1.0)
+		for k in {"wind": 7, "moon": 6, "light": 6, "snow": 6, "echo": 6}[id]: await call(id + ("_late" if k > 3 and id in ["wind", "moon"] else ""), k); print("LOG room %d done after %.0f s" % [k + 1, r.clock])
+	else: await go(3.2, 3.6, false, 0.3, 4.0)
+	check(await until(func(): return app.page == "end", 400.0, "the star"), "the level is over"); var l := open_.keys(); l.sort(); print("RESULT doors ", l); await real(2.0); finish()

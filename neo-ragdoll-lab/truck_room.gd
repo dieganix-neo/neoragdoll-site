@@ -210,17 +210,27 @@ func _physics_process(dt: float) -> void:
 	if gate.position.z < 60.0:
 		gate.position.z += FAST * dt
 	elif game.live:
-		next -= dt
+		next -= dt if game.link == null or game.link.boss() else 0.0      # (online the host sends them)
 		if next <= 0.0:
 			side = 1 - side if rng.randf() < 0.65 else side; next = maxf(1.0, 3.5 - clock * 0.02) if game.fight == null else rng.randf_range(5.0, 8.0)
 			if game.fight: game.fight.bar.news("Sign on the %s: lie down or change trucks" % ["left", "right"][side])
 			gate.get_node("Plate").position = Vector3(APART * side, 1.72, 0.06); gate.position = Vector3(0, 0, -130.0); gate.reset_physics_interpolation()
+			if game.link: game.link.now()
 	# a sign at 80 km/h: whoever stands up straight on that side is swept off
 	var sheet_: Vector3 = gate.position + (gate.get_node("Plate") as Node3D).position
 	for c: RagCat in game.players() + game.others.map(func(f): return f.cat):
 		if c and c.state == RagCat.STAND and c.motor.global_position.y < ROAD + 0.5 and not c.puppet and not c.asleep: c.knock_out(); c.down_for = 6.0      # the road takes whoever touches it
 		if c and absf(c.com.z - sheet_.z) < 0.45 and absf(c.com.x - sheet_.x) < 2.0 and c.com.y > (0.42 if game.fight else 0.1) and c.com.y < 3.0 and c.hurt_t > 0.4 and not c.asleep: c.blow(c.bones.Chest, c.com, Vector3(0, 0.12, 1.0) * c.mass * 9.0, 500.0, null); noise.emit(c.com, 1.0, "punch")
 
+func news() -> Array: return [snappedf(clock, 0.001), snappedf(gate.position.z, 0.01), side, snappedf(next, 0.01)]
+func hear(a: Array, late: float) -> void:
+	if a.size() < 4 or gate == null: return
+	if absf(float(a[0]) + late - clock) > 0.05: clock = float(a[0]) + late
+	next = float(a[3]); var z := float(a[1]); if z >= 60.0: return
+	var fresh := gate.position.z >= 60.0; side = clampi(int(a[2]), 0, 1); z += FAST * late
+	if fresh and game.fight: game.fight.bar.news("Sign on the %s: lie down or change trucks" % ["left", "right"][side])
+	gate.get_node("Plate").position = Vector3(APART * side, 1.72, 0.06)
+	if fresh or absf(z - gate.position.z) > 1.5: gate.position = Vector3(0, 0, z); gate.reset_physics_interpolation()
 func lost(p: Vector3) -> bool: return p.y < fall_y or p.y < -1.6 and (p.z > 24.0 or absf(p.x) > 24.0)
 # in a fight whoever is off the roofs is out, also inside a container
 func out(c: RagCat) -> bool: return lost(c.com) or c.com.y < -1.75
