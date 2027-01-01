@@ -46,6 +46,12 @@ var reel := 0.0               # metres of web still to wind in (minus: to let ou
 var reel_now := 0.0           # this tick
 var want_jump := false        # jump button is down
 var hold_limp := false
+var want_kick := false        # tap: kick, hold: lie down; with jump: dropkick or backflip (moves.gd)
+var want_duck := false        # tap: headbutt, hold: duck and crawl
+var want_sit := false
+var want_lift := false        # holding something: over his head. Otherwise he shows off
+var hurts := true             # his moves can hurt other players
+var moves := Moves.new(self)
 
 var model := "doll"           # doll or neo
 var npc := false              # nobody plays him: a Fighter does (fighter.gd)
@@ -368,7 +374,7 @@ func _physics_process(dt: float) -> void:
 	knocks(real)
 	state_t += dt; jump_cool -= dt; jump_buf -= dt; hop_t += dt; fly_t = 0.0 if webbed() else fly_t + dt
 	sense(dt)
-	think(dt)
+	think(dt); moves.think(dt)
 	if not webbed(): reel = 0.0
 	reel_now = clampf(reel, -Web.REEL * real, Web.REEL * real); reel -= reel_now
 	for h in hands.values(): hand_step(h, dt)
@@ -381,9 +387,11 @@ func _physics_process(dt: float) -> void:
 	for h: Hand in hands.values():
 		if h.foe and h.mark != Vector3.INF and h.mode in ["wind", "strike"] and not h.hit:
 			var gap := flat(h.mark - com); if gap.length() > 0.62 * size: wish = gap.normalized(); sprint = true
+	var near := moves.step_in(); if near != Vector3.ZERO: wish = near; sprint = true
 	roll(dt); wish = own; sprint = ran
 	leap()
 	for h in hands.values(): hand_force(h, dt)
+	moves.force(dt)
 	last_vel = vel
 
 func still(on: bool) -> void:
@@ -488,7 +496,7 @@ func think(dt: float) -> void:
 	var up: float = bones.Hips.global_basis.y.y
 	match state:
 		STAND:
-			tilt_t = tilt_t + dt if up < 0.35 and not hanging() and not over else 0.0
+			tilt_t = tilt_t + dt if up < 0.35 and moves.w < 0.3 and not hanging() and not over else 0.0
 			if tilt_t > 0.6 and balance > 0.3: set_state(LIMP)
 			# a hard bang: a long fall, or hit by something heavy
 			# (only the speed he loses in the bang counts: landing off a swing he runs on)
@@ -513,7 +521,7 @@ func flat(v: Vector3) -> Vector3: return Vector3(v.x, 0, v.z)
 
 # ---------------------------------------------------------------- the ball: walking, running, stopping
 
-func top_speed() -> float: return (RUN if sprint else WALK) * sv
+func top_speed() -> float: var v := moves.speed(); return (v if v >= 0.0 else RUN if sprint else WALK) * sv
 
 func roll(_dt: float) -> void:
 	motor.angular_damp = 0.5
@@ -561,7 +569,7 @@ func lean_goal(n: String) -> Quaternion:
 	return q
 
 func upright() -> void:
-	if state == LIMP: return
+	if state == LIMP or moves.act == "flip": return
 	var grip := balance * tone
 	if over: grip *= 0.9
 	elif hanging(): grip *= lerpf(0.4, 0.7, pull)
@@ -638,7 +646,7 @@ func climb(dt: float) -> void:
 	var hung := hanging()
 	var was := over
 	over = false
-	tuck_ball(0.28 if was and state == STAND else 0.0, dt)
+	tuck_ball(0.28 if was and state == STAND else moves.sink() if state == STAND else 0.0, dt)
 	if state == STAND and hung: goal = 1.0 if want_jump else 1.0 - smoothstep(-0.45, 0.30, aim.y)
 	pull = lerpf(pull, goal, 1 - exp(-dt * 12))
 	if state != STAND: return
@@ -698,13 +706,15 @@ func pose_rig(dt: float) -> void:
 	var busy: bool = hands.L.mode != "rest" or hands.R.mode != "rest"
 	var want := facing
 	if turn_to != INF: want = turn_to; turn_to = INF
-	if busy or guard: want = atan2(aim.x, aim.z)
+	if moves.act in Moves.BUSY: want = atan2(moves.way.x, moves.way.z)
+	elif busy or guard: want = atan2(aim.x, aim.z)
 	elif wish.length() > 0.1: want = atan2(wish.x, wish.z)
 	for h: Hand in hands.values():
 		if h.mark != Vector3.INF and h.mode in ["wind", "strike"]: var to := flat(h.mark - com); want = atan2(to.x, to.z)
 	if over: want = atan2(over_dir.x, over_dir.z)
 	if board: want = board.way + PI / 2
 	var hips_yaw := atan2(bones.Hips.global_basis.z.x, bones.Hips.global_basis.z.z)
+	if moves.w > 0.3 and state == STAND: hips_yaw = facing      # lying down or upside down his front is no compass
 	if state == LIMP: facing = hips_yaw; want = facing
 	var diff := wrapf(want - facing, -PI, PI)
 	var turn := clampf(diff * 14.0, -13.0, 13.0)
@@ -744,10 +754,12 @@ func pose_rig(dt: float) -> void:
 		anim.pose.Spine = anim.pose.Spine * CatAnim.q(bend * 0.45)
 		anim.pose.Chest = anim.pose.Chest * CatAnim.q(bend * 0.55)
 	else: assist = 0.0
+	moves.apply(dt)
 	arms_pose()
 
 func arm_dir(h: Hand) -> Vector3:
 	if h.mark != Vector3.INF and h.mode in ["wind", "strike", "reach"]: return Basis(Vector3.UP, -facing) * (h.mark - shoulder(h)).normalized()
+	if h.mode == "hold" and moves.lifting(): return Vector3(-0.10 * h.s, 0.96, 0.26)
 	# straight along the camera's look, in his own axes, a little towards the middle
 	var a := Basis(Vector3.UP, -facing) * aim
 	a.y = clampf(a.y, -0.97, 0.985)
@@ -861,6 +873,7 @@ func hand_step(h: Hand, dt: float) -> void:
 	# idle arms dangle, a punch or a reach makes them stiff
 	var stiff := lerpf(15.0, 9.0, anim.run)
 	if guard: stiff = 45.0
+	if moves.act != "": stiff = 75.0 if moves.act in ["taunt", "crawl", "flip"] else 40.0
 	match h.mode:
 		"wind": stiff = 90.0
 		"strike": stiff = 120.0
@@ -976,15 +989,15 @@ func hand_force(h: Hand, _dt: float) -> void:
 				if h.body is RigidBody3D: h.body.apply_force(-a * mass, at - h.body.global_position)
 			return
 		var free: float = h.body.mass if h.body is RigidBody3D and not h.body.freeze else 1e6
-		if h.body.has_meta("who"): free = 14.0 * (h.body.get_meta("who") as RagCat).s3      # holding on to somebody
+		if h.body.has_meta("who"): free = ((h.body.get_meta("who") as RagCat).mass if moves.lifting() else 14.0 * (h.body.get_meta("who") as RagCat).s3)      # holding on to somebody
 		var me := mass * 0.8
 		var red := me * free / (me + free)
 		var ov := Vector3.ZERO
 		if h.body is RigidBody3D: ov = h.body.linear_velocity + h.body.angular_velocity.cross(at - h.body.global_transform * h.body.center_of_mass)
 		var f: Vector3 = red * ((want - at) * 130.0 / size - (ov - vel) * 15.0 / sv)
-		if free < 1e5: f.y += minf(free, 14.0) * G * 0.9 / maxf(1.0, holders(h.body))
+		if free < 1e5: f.y += minf(free, 90.0 * s3 if moves.lifting() else 14.0) * G * 0.9 / maxf(1.0, holders(h.body))
 		# arms pull hard, but only so hard
-		f = f.limit_length(470.0 * s3 * minf(muscle, 2.0)) * tone
+		f = f.limit_length((800.0 if moves.lifting() else 470.0) * s3 * minf(muscle, 2.0)) * tone
 		if heavy(h.body) and grounded: f = f.limit_length(60.0 if not (h.body is RigidBody3D) else 230.0 * s3)
 		# leaning on something loose must not lift him off his feet
 		if not heavy(h.body) or grounded: f.y = maxf(f.y, -70.0 * s3)
@@ -1044,7 +1057,7 @@ func knocks(dt: float) -> void:
 	for n: String in order:
 		var b: RigidBody3D = bones[n]
 		if b.get_contact_count() == 0 or sore.has(n): continue
-		if hitting(n): continue
+		if hitting(n) or moves.safe(n): continue
 		var st := PhysicsServer3D.body_get_direct_state(b.get_rid())
 		for i in st.get_contact_count():
 			var speed := (st.get_contact_collider_velocity_at_position(i) - st.get_contact_local_velocity_at_position(i)).dot(st.get_contact_local_normal(i))

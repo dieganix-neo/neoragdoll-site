@@ -209,6 +209,7 @@ func t_panel(c): act(.5, func(): main.hud.panel.visible = true); act(0, view(150
 func _physics_process(dt: float) -> void:
 	t += dt
 	var c: RagCat = main.cat
+	if name_ == "backflip": highest = maxf(highest, c.bones.Hips.global_position.y); turned += maxf(0.0, -c.bones.Hips.angular_velocity.dot(Vector3.LEFT) * dt * -1.0)
 	if name_.begins_with("web"):
 		high = maxf(high, c.com.y); fast = maxf(fast, c.vel.length())
 		for h in c.hands.values(): if h.web and h.web.stuck: give = maxf(give, h.web.tip.distance_to(c.palm(h)) / h.web.rest - 1.0)
@@ -273,3 +274,32 @@ func t_aimgrab(c): # a crate a little to the side of where he looks
 	act(0, func(): c.place(at, 0.0); c.aim = Vector3(0, -0.5, 1).normalized())
 	act(.1, func(): set_meta("b", main.room.loose("box", at + Vector3(0.38, 0.36, 0.56), Vector3.ONE * 0.5, 8, Color.WHITE)))
 	act(.6, hand(c, "L", true)); act(1.5, func(): check(c.hands.L.body == get_meta("b"), "the hand takes the crate (%s %s, mark %s)" % [c.hands.L.mode, c.hands.L.body, c.hands.L.mark])); end = 1.6
+# ---------------------------------------------------------------- kicks and the rest (moves.gd)
+var lowest := 9.0; var highest := 0.0; var turned := 0.0; var fastest := 0.0
+func press(c, what: String, on: bool): return func(): c.set("want_" + what, on); if what == "jump" and on: c.jump()
+func clear(c): lowest = 9.0; highest = 0.0; turned = 0.0; fastest = 0.0
+func alone(c, at := Vector3(-13.5, 0, 9.0)): main.set_process(false); c.place(at, 0.0); c.aim = Vector3(0, 0, 1); spy = at + Vector3(3.2, 1.1, 0.6)
+func rival(c, far: float) -> RagCat: main.others[0].set_physics_process(false); var g: RagCat = main.others[0].cat; g.got_hit.connect(func(_b): print("  THEY %.2f " % t, g.last_blow)); g.wish = Vector3.ZERO; g.place(c.motor.global_position - Vector3.UP * c.R + Vector3(0, 0, far), PI); return g
+func t_kick(c):
+	act(0, func(): alone(c); rival(c, 0.75)); act(.8, press(c, "kick", true)); act(.88, press(c, "kick", false))
+	act(1.8, func(): var g := foe(0); check("J" in g.last_blow and g.com.z > 9.0 + 0.75 + 0.15, "the kick lands and shoves him back (%.2f m, %s)" % [g.com.z - 9.75, g.last_blow]); check(c.state == RagCat.STAND and c.last_blow == "", "and the kicker stays on his feet (%s)" % c.last_blow)); end = 2
+func t_headbutt(c):
+	act(0, func(): alone(c); rival(c, 0.60)); act(.8, press(c, "duck", true)); act(.88, press(c, "duck", false))
+	act(1.8, func(): var g := foe(0); check("Head" in g.last_blow or "Chest" in g.last_blow or "Neck" in g.last_blow, "the head lands (%s, shock %.0f)" % [g.last_blow, g.shock]); check(c.state == RagCat.STAND and c.last_blow == "", "and his own doesn't hurt (%s)" % c.last_blow)); end = 2
+func t_dropkick(c):
+	act(0, func(): alone(c); rival(c, 1.5)); act(.8, press(c, "jump", true)); act(.84, press(c, "kick", true)); act(.88, press(c, "kick", false)); act(.9, press(c, "jump", false))
+	act(1.7, func(): var g := foe(0); check(c.moves.count.get("drop", 0) == 1 and not c.moves.count.has("flip"), "a tap is a dropkick"); check(g.state == RagCat.LIMP, "it floors him (%s)" % g.last_blow))
+	act(4, func(): check(c.state == RagCat.STAND and c.com.y < 0.6 and c.bones.Head.global_position.y > 1.0, "he gets up himself (head %.2f)" % c.bones.Head.global_position.y)); end = 4.1
+func t_backflip(c):
+	act(0, func(): alone(c)); act(.8, press(c, "jump", true)); act(.84, press(c, "kick", true)); act(.85, func(): clear(c)); act(1.7, press(c, "kick", false)); act(1.7, press(c, "jump", false))
+	act(2.8, func(): check(c.moves.count.get("flip", 0) == 1 and not c.moves.count.has("drop"), "holding both is a backflip"); check(turned > 5.6, "all the way round (%.0f degrees)" % rad_to_deg(turned)); check(highest > 1.3, "up in the air (hips %.2f)" % highest); check(c.state == RagCat.STAND and c.bones.Head.global_position.y > 1.0, "and lands on his feet (head %.2f)" % c.bones.Head.global_position.y)); end = 3
+func t_low(c): # sit, lie down, duck, crawl, show off, each and back up again
+	act(0, func(): alone(c, Vector3(-13.5, 0, -3.0))); var up := func(): return c.state == RagCat.STAND and c.bones.Head.global_position.y > 1.03
+	act(.8, press(c, "sit", true)); act(2, func(): check(c.bones.Hips.global_position.y < 0.30 and c.bones.Chest.global_basis.y.y > 0.8, "sits (hips %.2f)" % c.bones.Hips.global_position.y); c.want_sit = false); act(3, func(): check(up.call(), "and up (head %.2f)" % c.bones.Head.global_position.y))
+	act(3, press(c, "kick", true)); act(4.8, func(): check(c.bones.Head.global_position.y < 0.45, "lies down (head %.2f)" % c.bones.Head.global_position.y); c.want_kick = false); act(6, func(): check(up.call(), "and up (head %.2f)" % c.bones.Head.global_position.y))
+	act(6, press(c, "duck", true)); act(7.2, func(): check(c.bones.Head.global_position.y < 0.92, "ducks (head %.2f)" % c.bones.Head.global_position.y)); act(7.2, go(c, 0, 1)); act(8.4, func(): spy.z = c.com.z + 0.6; lowest = c.com.z)
+	act(9.4, func(): check(c.bones.Head.global_position.y < 0.75 and c.com.z - lowest > 0.8 and c.state == RagCat.STAND, "crawls (head %.2f, %.2f m in a second)" % [c.bones.Head.global_position.y, c.com.z - lowest]); c.want_duck = false; c.wish = Vector3.ZERO); act(10.6, func(): check(up.call(), "and up (head %.2f)" % c.bones.Head.global_position.y))
+	act(10.6, press(c, "lift", true)); act(11.6, func(): check(c.moves.act == "taunt" and c.palm(c.hands.L).y > 1.0, "shows off (fist %.2f)" % c.palm(c.hands.L).y); c.want_lift = false); end = 12
+func t_overhead(c): # takes hold of somebody and lifts him over his head
+	act(0, func(): alone(c); rival(c, 0.62)); act(.6, hand(c, "L", true)); act(.6, hand(c, "R", true)); act(1.6, func(): check(c.moves.carrying(), "has hold of him"); lowest = foe(0).com.y)
+	act(1.6, press(c, "lift", true)); act(3.2, func(): check(foe(0).com.y > lowest + 0.35, "lifts him (%.2f m)" % (foe(0).com.y - lowest)); check(c.state == RagCat.STAND, "and keeps standing")); act(3.3, hand(c, "L", false)); act(3.3, hand(c, "R", false)); act(3.3, press(c, "lift", false)); end = 4

@@ -19,7 +19,7 @@ func build() -> void:
 	for b in [["Done", app.leave_pad, true], ["Put them back", func(): app.opt.pad = {}; app.keep(); pick(sel), false]]: var q := Look.plain(b[0], b[1], 32, 0, b[2]); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(q)
 func names() -> Array: return ["Stick"] + TouchPad.shown(true)
 func pick(n: String) -> void:
-	sel = n; bar.set_value_no_signal(TouchPad.spot(app.opt, n, size)[1] / app.opt.buttons); title.text = "Size of " + {"Stick": "the walking stick", "HandL": "left hand", "HandR": "right hand", "WebL": "left web", "WebR": "right web"}.get(n, n.to_lower()); queue_redraw()
+	sel = n; bar.set_value_no_signal(TouchPad.spot(app.opt, n, size)[1] / app.opt.buttons); title.text = "Size of " + {"Stick": "the walking stick", "HandL": "left hand", "HandR": "right hand", "WebL": "left web", "WebR": "right web", "Kick": "the kick button", "Duck": "headbutt and duck", "Lift": "lift and show off"}.get(n, n.to_lower()); queue_redraw()
 func put(c: Vector2, r: float) -> void:
 	var k: float = app.opt.buttons; var full := r * k; c = c.clamp(Vector2.ONE * full, size - Vector2.ONE * full); var p: int = TouchPad.PLAN[sel][0]
 	app.opt.pad[sel] = [c.x - (0.0 if p == 0 else size.x), c.y - (0.0 if p == 2 else size.y), r]; queue_redraw()

@@ -152,6 +152,8 @@ func light() -> void:
 	if room: room.light_up(e, s)
 	add_child(s)
 
+const HOLD := {KEY_M: "want_kick", KEY_V: "want_kick", KEY_CTRL: "want_duck", KEY_C: "want_duck", KEY_F: "want_lift", KEY_Z: "want_sit"}
+const PADS := {JOY_BUTTON_X: "want_kick", JOY_BUTTON_B: "want_duck", JOY_BUTTON_Y: "want_lift"}
 func look() -> Vector3:
 	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
 
@@ -176,16 +178,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 	# Q and E: a web from that hand, as long as the key is down
 	elif ev is InputEventKey and ev.physical_keycode in [KEY_Q, KEY_E] and not ev.echo:
 		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): web("L" if ev.physical_keycode == KEY_Q else "R", ev.pressed)
+	# kick, headbutt and duck, lift, sit: as long as the key is down (moves.gd)
+	elif ev is InputEventKey and ev.physical_keycode in HOLD and not ev.echo:
+		if not (ev.pressed and (ev.meta_pressed or hud.panel.visible)): cat.set(HOLD[ev.physical_keycode], ev.pressed)
 	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.meta_pressed:
 		# Command shortcuts belong to the Mac, not to the game
 		if ev.physical_keycode == KEY_F: full_screen()
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if level != "playground" and ev.physical_keycode in [KEY_N, KEY_M, KEY_B, KEY_1, KEY_2, KEY_3, KEY_X, KEY_T]: return
+		if level != "playground" and ev.physical_keycode in [KEY_N, KEY_H, KEY_B, KEY_1, KEY_2, KEY_3, KEY_X, KEY_T]: return
 		match ev.physical_keycode:
 			KEY_SPACE: cat.jump()
-			KEY_C: swap()
+			KEY_P: swap()
 			KEY_N: more()
-			KEY_M: more(GIGA)
+			KEY_H: more(GIGA)
 			KEY_1: arm("pistol")
 			KEY_2: arm("shotgun")
 			KEY_3: arm("rocket")
@@ -193,23 +198,24 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_B: fewer()
 			KEY_T: rigs = (rigs + 1) % 3; hud.say(["Just the ragdoll", "Animation rig shown inside the ragdoll", "Animation rig shown beside the ragdoll"][rigs])
 			KEY_R: reset()
-			KEY_F: cat.knock_out()
+			KEY_K: cat.knock_out()
 			KEY_G: set_slow(not slow)
 			KEY_TAB: hud.toggle()
 			KEY_F11: full_screen()
 			KEY_ESCAPE: hud.toggle()
+	elif ev is InputEventJoypadButton and PADS.has(ev.button_index):
+		if not hud.panel.visible or not ev.pressed: cat.set(PADS[ev.button_index], ev.pressed)
+	elif ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_DPAD_DOWN:
+		if ev.pressed and (cat.hands.L.gun or cat.hands.R.gun): disarm()
+		else: cat.want_sit = ev.pressed
 	elif ev is InputEventJoypadButton and ev.pressed:
 		match ev.button_index:
 			JOY_BUTTON_A: cat.jump()
-			JOY_BUTTON_Y: rigs = (rigs + 1) % 3
-			JOY_BUTTON_B: cat.knock_out()
 			JOY_BUTTON_BACK: reset()
-			JOY_BUTTON_X: swap()
 			JOY_BUTTON_START: hud.toggle()
 			JOY_BUTTON_DPAD_LEFT: if level == "playground": arm("pistol")
 			JOY_BUTTON_DPAD_UP: if level == "playground": arm("shotgun")
 			JOY_BUTTON_DPAD_RIGHT: if level == "playground": arm("rocket")
-			JOY_BUTTON_DPAD_DOWN: disarm()
 
 func full_screen() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -233,6 +239,7 @@ func wheel(clicks: float) -> void:
 
 func calm() -> void:
 	for d in [cat.want_hand, cat.want_web]: d.L = false; d.R = false
+	for k in ["want_kick", "want_duck", "want_lift", "want_sit"]: cat.set(k, false)
 
 var bump := {"L": false, "R": false}
 var held := Vector3.INF
