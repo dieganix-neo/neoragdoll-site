@@ -34,10 +34,10 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:0;tou
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Ragdoll Lab, the game"></canvas>
 <div id="wait"><div><h1>Ragdoll Lab</h1><p id="say" role="status">Loading</p><div id="bar"><i></i></div></div></div>
-<script src="/ragdoll-lab/index.js?v=82785430e0"></script>
+<script src="/ragdoll-lab/index.js?v=fbf518a019"></script>
 <script>
 (() => {
-  const V = '82785430e0', wait = document.getElementById('wait'), say = document.getElementById('say'), fill = document.querySelector('#bar i'), canvas = document.getElementById('canvas');
+  const V = 'fbf518a019', wait = document.getElementById('wait'), say = document.getElementById('say'), fill = document.querySelector('#bar i'), canvas = document.getElementById('canvas');
   const fail = t => { wait.classList.remove('gone'); wait.classList.add('bad'); say.textContent = t; };
   // the engine is bigger than the host allows for one file, so it is stored packed and opened here
   const real = window.fetch.bind(window);

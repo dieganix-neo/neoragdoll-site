@@ -36,7 +36,7 @@ func build() -> void:
 	var n := 30; var step := X * 2 / n; var g := 0.014
 	for i in n:
 		for k in 7:
-			var z0 := -Z + 0.62 + k * 0.72; var p := Vector3(-X + (i + 0.5) * step, 0, z0 + 0.36); var c := Color(0.74, 0.71, 0.79).lerp(Color(0.95, 0.92, 0.97), light(p))
+			var z0 := -Z + 0.62 + k * 0.72; var p := Vector3(-X + (i + 0.5) * step, 0, z0 + 0.36); var c := Color(0.56, 0.53, 0.62).lerp(Color(0.74, 0.70, 0.79), light(p))
 			b.quad(Vector3(p.x - step / 2 + g, 0.002, z0 + g), Vector3(p.x + step / 2 - g, 0.002, z0 + g), Vector3(p.x + step / 2 - g, 0.002, z0 + 0.72 - g), Vector3(p.x - step / 2 + g, 0.002, z0 + 0.72 - g), c, Vector3.UP)
 	b.box(Vector3(0, -0.02, 0), Vector3(X * 2, 0.03, Z * 2 - 1.2), Color(0.36, 0.33, 0.40))
 	for s: float in [-1.0, 1.0]:
