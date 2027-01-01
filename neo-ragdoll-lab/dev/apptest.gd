@@ -869,7 +869,7 @@ func t_cardsubway() -> void: cardfight("subway")
 # the ropes give way and throw him back; the floor outside is out, the edge of the ring is not
 func t_ropes() -> void:
 	set_process(false)
-	app.drop_into("boxing", 2); await wait(8.5); m = app.main; c = app.cat; m.played = false; var r: BoxRoom = m.room; for x in m.fight.men: if x.bot: x.cat.place(Vector3(-2.6, 0, -2.6)); x.bot.set_physics_process(false); x.cat.wish = Vector3.ZERO
+	app.drop_into("boxing", 2); await wait(8.5); m = app.main; c = app.cat; m.played = false; var r: BoxRoom = m.room; for x in m.fight.men: if x.bot: x.cat.place([Vector3(-2.3, 0, -2.3), Vector3(-2.3, 0, -0.9), Vector3(-0.9, 0, -2.3)][m.fight.men.find(x) - 1]); x.bot.set_physics_process(false); x.cat.wish = Vector3.ZERO
 	m.set_process(false)
 	for way: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 		c.place(Vector3.ZERO, atan2(way.x, way.z)); await wait(0.5); c.sprint = true; var most := 0.0; var top := 0.0; c.wish = way
@@ -877,7 +877,9 @@ func t_ropes() -> void:
 			await tick(); top = maxf(top, c.com.dot(way)); if top > BoxRoom.IN - 0.35: c.wish = Vector3.ZERO
 			for q in r.ropes: if q[2].dot(way) > 0.9: most = maxf(most, (q[0].position - q[1]).dot(way))
 		check(most > 0.10 and most < 1.0, "the ropes give way (%.2f m)" % most); check(c.com.dot(way) < top - 0.15, "and push him back (%.2f to %.2f)" % [top, c.com.dot(way)]); check(not m.fight.men[0].out and c.com.y > 0.2, "still in the ring")
+	for i in 3: m.fight.men[i + 1].cat.place([Vector3(-1.5, 0, 0), Vector3(1.5, 0, 0), Vector3(0, 0, -1.5)][i])      # nobody may lean on a rope now
 	await wait(1.0); var rest := 0.0; for q in r.ropes: rest = maxf(rest, (q[0].position - q[1]).length())
+	if rest >= 0.06: for x in m.fight.men: print("LOG ", x.name, " ", x.cat.com, " state ", x.cat.state)
 	check(rest < 0.06, "the ropes hang still again (%.3f)" % rest); c.sprint = false
 	c.place(Vector3(BoxRoom.H - 0.15, 0.0, 0)); await wait(0.4); check(not m.fight.men[0].out, "on the edge he is still in"); c.place(Vector3(5.2, -1.05, 0)); await wait(0.3); check(m.fight.men[0].out, "the floor outside is out"); finish()
 # the train: knocks out and takes away whoever is on the tracks, and nobody on the platform
