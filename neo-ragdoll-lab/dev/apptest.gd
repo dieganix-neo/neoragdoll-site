@@ -525,11 +525,22 @@ func fetch(t: RigidBody3D, dx := 0.0, dz := 1.0) -> void: # from that side of it
 	check(c.hands.R.body == t, "he has the torch"); m.pitch = 0.0; await wait(0.4)
 func t_snown() -> void: var n := int(OS.get_environment("ROOM")); await garden(n, "snow"); await snow(n); finish()
 func t_viewsnow() -> void: views("snow", [[Vector3(0, 0, 0), Vector3(3.4, 3.4, 6.2), Vector3(-1, 1.2, -6)], [Vector3(-1.2, 0, -12.6), Vector3(3.0, 2.6, -10.2), Vector3(-0.4, -0.6, -16)], [Vector3(0, -7.6, -52), Vector3(-3.6, -3.4, -46), Vector3(0.6, -6.6, -60)], [Vector3(0, -7.6, -68), Vector3(-3.6, -3.4, -64.6), Vector3(0.8, -6.6, -76)], [Vector3(0, -7.6, -84), Vector3(-3.4, -3.6, -82.6), Vector3(0.5, -9, -94)], [Vector3(-1.4, -7.6, -105), Vector3(3.0, -5.0, -103.2), Vector3(-0.2, -8, -109)], [Vector3(0, -17, -151), Vector3(4.5, -12, -143.0), Vector3(0, -21, -165)]])
-func t_cardsnow() -> void:
-	at(0.2, func(): app.dress(Outfit.full({})); app.drop_into("snow")); at(8.2, func(): m = app.main; c = app.cat; m.hud.visible = false; c.place(Vector3(0.0, 0.1, -12.8), PI); c.wish = Vector3(0, 0, -1))
-	set_process(true); at(8.3, func(): m.played = false)
-	at(12.2, func(): m.set_process(false); look_from(c.com + Vector3(2.4, 0.5, -3.4), c.com + Vector3(-0.4, 0.1, 1.0), 62)); at(12.25, "x"); at(12.9, func(): look_from(c.com + Vector3(2.6, 0.2, -3.0), c.com + Vector3(-0.3, 0.2, 1.0), 62)); at(12.95, "y")
-
+func t_cardsnow() -> void: # over the gap
+	await cards("snow"); c.place(Vector3(0, -6.9, -36.0), PI); var b: Frost.Board = m.room.boards[0]; b.global_transform = Transform3D(Basis(), Vector3(0, -6.72, -36.0)); await wait(0.5)
+	c.push_all_by(Vector3(0, 2.0, -12.0)); c.wish = Vector3(0, 0, -1); RenderingServer.render_loop_enabled = true
+	for i in 200: await tick(); if c.com.z < -42.0: break
+	c.want_hand.L = true; c.want_hand.R = true; look_from(c.com + Vector3(1.9, -0.25, -3.4), c.com + Vector3(-0.75, 0.25, 0.6), 62); await snap("x")
+	for i in 20: await tick()
+	look_from(c.com + Vector3(2.2, 0.5, -3.0), c.com + Vector3(-0.75, 0.2, 0.6), 62); await snap("y"); finish()
+func t_cardecho() -> void:
+	await cards("echo"); m.room.reached = 1; c.place(Vector3(-1.5, 0, -13.5), PI); await wait(0.5); m.room.desks[1].echo.record(c); hands(true); c.aim = Vector3(0.2, 0.25, 1).normalized(); await wait(0.6); hands(false); m.room.desks[1].echo.finish()
+	c.place(Vector3(0.2, 0, -14.6), 0.4); await wait(1.4); c.want_hand.L = true; c.aim = Vector3(-0.75, 0.35, 0.6).normalized(); await wait(0.6); RenderingServer.render_loop_enabled = true
+	look_from(Vector3(1.4, 1.5, -10.6), Vector3(-0.9, 0.9, -15.6), 60); await snap("x"); finish()
+func cards(id: String) -> void:
+	app.dress(Outfit.full({})); await garden(0, id); m.hud.visible = false; m.set_process(false); m.played = false
+func snap(n: String) -> void:
+	for i in 4: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [shots, n], 0.92)
 func t_snow() -> void: # all of it in one go
 	await garden(0, "snow"); for k in 6: await snow(k)
 	await cheer(); app.again(); await wait(0.5); check(c.board == null and m.room.ices.all(func(q): return q.left == 1.0) and m.room.torches.all(func(q): return q.lit), "again: the ice is back"); finish()
@@ -593,6 +604,7 @@ func echo(n: int) -> void:
 			for q in [[6, 0, -0.6], [7, 2, 0.6]]:
 				await go(q[2], -77.6); await rec(r.desks[q[0]]); await go(0.1, -80.6); await go(0.9, -87.0); await go(p[q[1]].x, -88.6); await go(p[q[1]].x, p[q[1]].z); while r.desks[q[0]].echo.mode == "record": await tick()
 				await go(p[q[1]].x, -88.0); await go(0.9, -87.0)
+			await settle([[b, p[1], p[1]]], 0.6)
 			await wait(8.0); check(r.doors[5].up > 0.9, "6 all three (%s)" % [[5, 6, 7].map(func(i): return r.plates[i].on)]); await go(1.5, -89.0); await go(1.5, -92.4); await through(-95.0, "6"); await go(0, -99.0); await wait(0.3)
 func t_echo() -> void:
 	await garden(0, "echo"); for k in 6: await echo(k)

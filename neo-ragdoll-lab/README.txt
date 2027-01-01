@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 12.0
+NEO RAGDOLL LAB, version 13.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -34,6 +34,23 @@ THE LIGHT TEMPLE
   Push the button beside a mirror to turn it. Green eyes want the light, red
   ones have to stay asleep. Blocks stop the light, and so do you. Blue glass
   sends half of it on and turns the other half.
+
+FROSTBITE PEAK
+  Carry a torch to the ice and hold it close: ice melts, and what is frozen
+  inside comes free. Water puts a torch out, a fire bowl lights it again.
+  Step on a snowboard and your feet click in. Steer with the way you walk, walk
+  back to brake, jump as usual. To get off, look down, hold a hand button and
+  pull the board off your feet. Then it is a thing you can carry.
+
+THE ECHO
+  Push RECORD and do something. When the time is up (or you push it again) your
+  echo does the same, and stays where you stopped. It is as heavy as you, it
+  pushes buttons, and you can climb on its head. AGAIN plays it once more.
+
+SIGNS THAT MEAN THE SAME EVERYWHERE
+  A red button opens something for good, a violet one only for a few seconds.
+  Blue and orange switches change something back and forth. Plates and the light
+  over a door are orange while they wait and green when they work.
 
 TRUCKS
   Two trucks side by side on a motorway. Fight on the roofs, jump across, hide
