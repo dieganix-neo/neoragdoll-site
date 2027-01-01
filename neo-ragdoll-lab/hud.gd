@@ -8,6 +8,7 @@ var dot: Panel
 var marks: AimMarks
 var fps: Label
 var tip_t := 0.0
+var root: Control
 var sens := 1.0
 var sliders: Array = []
 var was_caught := false
@@ -21,10 +22,12 @@ func text(t: String, size := 18, c := Color.WHITE) -> Label:
 func build() -> void:
 	var f := Look.font()
 	var th := Theme.new(); th.default_font = f
-	var root := Control.new(); root.theme = th; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
+	root = Control.new(); root.theme = th; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	var hp := PanelContainer.new(); hp.add_theme_stylebox_override("panel", box(Color(0.15, 0.16, 0.18, 0.62), 12, 14)); hp.position = Vector2(24, 24); hp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hp)
 	help = text("Left / right click   punch, hold to reach and grab\nQ / E   shoot a web, hold to swing\nMouse wheel   reel the web in or out\nLook up or down   his arms reach where you look\nWASD   walk     Shift   run     Space   jump\nV   kick, hold to lie down     C   headbutt, hold to duck and crawl\nSpace + V   tap: dropkick, hold: backflip\nF   lift what he holds, or show off     Z   sit\nClimb   grab the edge, look down, then hold W\nHanging   WASD   swing\n1 2 3   pistol, shotgun, rockets     X   drop\nN   add a fighter     H   add a giga one     B   remove one\nK   go limp     G   slow motion     R   reset\nT   show the hidden rig     P   change character\nTab   test settings", 17, Color(1, 1, 1, 0.92)); help.add_theme_constant_override("line_spacing", 5); hp.add_child(help)
 	if main.level != "playground": help.text = "Mouse buttons (or Q / E)   hold to reach, grab and push\nWASD   walk     Shift   run     Space   jump\nV   kick     C   headbutt, hold to duck and crawl     Space + V   dropkick, hold: backflip\nF   lift what he holds, or show off     Z   sit\nClimb   grab the edge, look down, then hold W\nOn a rope   WASD   swing\nR   start again     Esc   pause"
+	if main.fight: help.text = "Mouse buttons   punch, hold to grab\nWASD   walk     Shift   run     Space   jump\nV   kick, hold to lie down     C   headbutt, hold to duck\nSpace + V   dropkick, hold: backflip\nF   lift what you hold, then let go to throw\nEsc   pause"
+	if main.fight: hp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24); hp.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	helpbox = hp; keys_help(not (main.app and main.app.touchy))
 	dot = Panel.new(); var ds := box(Color(1, 1, 1, 0.75), 4, 0); ds.border_color = Color(0, 0, 0, 0.35); ds.set_border_width_all(1); dot.add_theme_stylebox_override("panel", ds); dot.size = Vector2(7, 7)
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(dot)
@@ -85,6 +88,6 @@ func _process(dt: float) -> void:
 		var c := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		if was_caught and not c and not panel.visible: toggle()
 		was_caught = c
-	if main.room.status() != "": time.visible = true; time.text = main.room.status()
+	if main.room.status() != "" and not main.fight: time.visible = true; time.text = main.room.status()
 	tip_t -= dt / maxf(Engine.time_scale, 0.01); tip.modulate.a = clampf(tip_t * 2, 0, 1)
 	if panel and panel.visible: fps.text = "%d frames a second, %d physics steps a second" % [Engine.get_frames_per_second(), Engine.physics_ticks_per_second]

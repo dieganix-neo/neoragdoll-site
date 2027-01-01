@@ -2,13 +2,13 @@
 # With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
 extends Node3D
 
-const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["snow", "Frostbite Peak", "Melt the ice, ride the snowboard"], ["echo", "The Echo", "Record yourself, and help yourself"], ["trucks", "Trucks", "Hold on, fight, and mind the signs"]]
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["snow", "Frostbite Peak", "Melt the ice, ride the snowboard"], ["echo", "The Echo", "Record yourself, and help yourself"], ["trucks", "Trucks", "Hold on, and mind the signs"], ["roof", "The Rooftop", "Mind the vent, and the edge"], ["ring", "The Wrecking Ring", "Mind the ball"], ["random", "Random", "A different one every time"]]
 const CAP := 17.0             # metres a second he falls at most
 var field: Field
 var cat: RagCat
 var lean := Lean.new()
 var look := {}
-var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "pad": {}}
+var opt := {"sound": 1.0, "look": 1.0, "buttons": 1.0, "best": {}, "pad": {}, "game": {"net": 0, "mode": "Puzzle", "wins": 3, "stage": {}}}
 var touchy := false
 var sounds: LabSounds
 var cam := Camera3D.new()
@@ -30,6 +30,10 @@ var tester: Node
 var warm: Warm
 var gfx: Gfx
 var gfx_label: Label
+var line := Lineup.new()     # who plays, in a row in front of the camera
+var nav := Nav.new()
+var page_t := 9.0             # seconds on this page
+var wins := 0                 # a fight to this many wins; 0 is no fight
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -41,7 +45,7 @@ func _ready() -> void:
 	if Shapes.few: warm = Warm.new(); add_child(warm)
 	sounds = LabSounds.new(); add_child(sounds)
 	add_child(cam); cam.near = 0.05; cam.far = 600.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	lean.name = "Lean"; add_child(lean)
+	lean.name = "Lean"; add_child(lean); line.app = self; add_child(line)
 	look = Outfit.load_saved(); build_ui(); to_menu()
 	quality(); get_window().size_changed.connect(quality); gfx.note()
 	if args.size() > 1: tester = load("res://dev/apptest.gd").new(); tester.app = self; add_child(tester)
@@ -50,6 +54,7 @@ func _ready() -> void:
 func recall() -> void:
 	var f := FileAccess.open("user://game.json", FileAccess.READ); var o: Variant = JSON.parse_string(f.get_as_text()) if f else null
 	if o is Dictionary: opt.merge(o, true)
+	if not opt.game.get("stage") is Dictionary: opt.game = {"net": 0, "mode": "Puzzle", "wins": 3, "stage": {}}
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, opt.sound)))
 func keep() -> void:
 	var f := FileAccess.open("user://game.json", FileAccess.WRITE)
@@ -67,12 +72,12 @@ func to_menu() -> void:
 	if main: main.queue_free(); main = null
 	if field: field.queue_free()
 	gfx.set_few(gfx.web or gfx.grade <= 1); field = Field.new(); add_child(field); quality()
-	new_cat(); lean.base = Vector3.ZERO; goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0
+	line.clear(); new_cat(); goal_eye = place_eye("home"); eye = goal_eye; goal_fov = 38.0; cam.fov = 38.0; cam.global_transform = eye; cam.make_current(); spin = 0.0; spin_to = 0.0; page = "home"
 	show_page("home")
 
 func new_cat() -> void:
 	if cat: cat.queue_free()
-	cat = RagCat.new(); cat.model = look.who; add_child(cat); cat.setup(Vector3.ZERO, 0.0); cat.set_puppet(true); lean.cat = cat; cat.thud.connect(sounds.play)
+	lean.base = Field.HOME; cat = RagCat.new(); cat.model = look.who; add_child(cat); cat.setup(Vector3.ZERO, 0.0); cat.set_puppet(true); lean.cat = cat; cat.thud.connect(sounds.play)
 	Outfit.wear(cat, look); cat.hold_pose(lean.place_at(), lean.pose())
 	for n in cat.order: cat.bones[n].reset_physics_interpolation()
 
@@ -85,10 +90,14 @@ func dress(change: Dictionary) -> void:
 func place_eye(p: String) -> Transform3D:
 	var tall := float(get_viewport().get_visible_rect().size.y) / maxf(1.0, get_viewport().get_visible_rect().size.x)
 	var back := 1.0 + maxf(0.0, tall - 0.5625) * 0.9
+	if p == "play":
+		# from beside the oak the camera looks to the right, with the row four fifths of the way across the screen
+		var n := maxi(1, line.folk.size()); var size := get_viewport().get_visible_rect().size; var d := 5.1 * (1.0 + 0.20 * (n - 1)) * back
+		var from := Vector3(-0.69, 0, 0.72) * d + Vector3(0, 1.22, 0); var a := atan(0.60 * tan(deg_to_rad(19.0)) * size.x / size.y); var to := (Vector3(0, 1.10, 0) - from).rotated(Vector3.UP, a)
+		return Transform3D(Basis(), from).looking_at(from + to)
 	var e := [Vector3(3.0, 1.05, 4.0), Vector3(-0.95, 1.38, -1.35)]
 	if p == "wear": e = [Vector3(0.75, 1.02, 2.05), Vector3(0.62, 0.80, -1.45)]
-	if p == "levels": e = [Vector3(3.6, 1.7, 5.2), Vector3(-0.4, 1.0, -1.35)]
-	return Transform3D(Basis(), e[1] + (e[0] - e[1]) * back).looking_at(e[1])
+	return Transform3D(Basis(), Field.HOME + e[1] + (e[0] - e[1]) * back).looking_at(Field.HOME + e[1])
 
 # ---------------------------------------------------------------- pages
 func build_ui() -> void:
@@ -98,13 +107,11 @@ func build_ui() -> void:
 	# --- home: three plain bars, left middle. The first is white until another one is pointed at.
 	var home := new_page("home"); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 18); home.add_child(v); var bars := []
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 110); v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	for b in [["Play", "levels"], ["Customise", "wear"], ["Options", "options"]]:
+	for b in [["Play", "play"], ["Customise", "wear"], ["Options", "options"]]:
 		var q := Look.plain(b[0], show_page.bind(b[1]), 56 if bars.is_empty() else 40, 540, bars.is_empty()); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; q.custom_minimum_size.y = 104 if bars.is_empty() else 74; v.add_child(q); bars.append(q)
 	for k in [1, 2]: bars[k].mouse_entered.connect(func(): Look.paint(bars[0], touchy)); bars[k].mouse_exited.connect(func(): Look.paint(bars[0], true))
-	# --- levels
-	var lv := new_page("levels"); var row := LevelRow.new(); row.name = "Row"; lv.add_child(row)
-	for l in LEVELS: row.add_card(l[0], l[1], l[2], best_text(l[0]))
-	row.picked.connect(drop_into); row.back.connect(show_page.bind("home"))
+	# --- play: everything on one screen
+	var pp := PlayPage.new(); pp.app = self; new_page("play").add_child(pp); pp.build(); pp.start.connect(drop_into); pp.back.connect(show_page.bind("home")); play_ = pp
 	# --- wardrobe
 	var w := new_page("wear"); back_button(w)
 	# --- options
@@ -114,12 +121,13 @@ func build_ui() -> void:
 	p.add_child(Look.plain("Move and resize the touch buttons", edit_pad, 27))
 	gfx_label = choice(p, "Graphics", ["Auto", "Low", "Medium", "High"], opt.gfx, gfx.choose)
 	if not OS.has_feature("web"): choice(p, "Window", ["Window", "Full screen"], 1 if get_window().mode == Window.MODE_FULLSCREEN else 0, func(i): get_window().mode = Window.MODE_FULLSCREEN if i else Window.MODE_WINDOWED); p.add_child(Look.plain("Quit the game", func(): get_tree().quit(), 24))
-	pad = PadEdit.new(); pad.app = self; new_page("pad").add_child(pad); pad.build()
+	pad = PadEdit.new(); pad.app = self; new_page("pad").add_child(pad); pad.build(); nav.app = self
 	# --- the end of a level: words above, three bars below, him in between
 	var e := new_page("end"); var big := Look.text("LEVEL CLEAR", 120, Color.WHITE, 800); big.name = "Big"; end_line(e, big, 0.0, 44); var sm := Look.text("", 46, Look.INK, 600); sm.name = "Small"; sm.add_theme_stylebox_override("normal", Look.box(Color.WHITE, 26, 4)); end_line(e, sm, 0.0, 204)
 	big.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55)); big.add_theme_constant_override("shadow_offset_x", 0); big.add_theme_constant_override("shadow_offset_y", 7); big.add_theme_constant_override("shadow_outline_size", 14)
 	var bars_ := HBoxContainer.new(); bars_.name = "Bars"; bars_.add_theme_constant_override("separation", 16); end_line(e, bars_, 1.0, -150)
 	for b in [["Next level", next_level, true], ["Play again", again, false], ["Main menu", back_to_menu, false]]: var q := Look.plain(b[0], b[1], 34, 300, b[2]); q.custom_minimum_size.y = 84; q.name = b[0].replace(" ", ""); bars_.add_child(q)
+	ui.add_child(nav)
 
 # centred on the page, so many dots from the top (0) or the bottom (1)
 func end_line(to: Control, c: Control, edge: float, y: float) -> void:
@@ -149,14 +157,31 @@ func choice(to: Control, t: String, names: Array, at: int, f: Callable) -> Label
 			f.call(i))
 	return l
 
+var play_: PlayPage
+func level_info(id: String) -> Array:
+	for l in LEVELS: if l[0] == id: return l
+	return LEVELS[0]
+
 func show_page(n: String) -> void:
-	page = n; shade.color = Look.DIM if n in ["levels", "pad"] else Color(0, 0, 0, 0)
+	var was := page; page = n; page_t = 0.0; shade.color = Look.DIM if n == "pad" else Color(0, 0, 0, 0)
 	for k in pages: pages[k].visible = k == n
-	if n in ["home", "wear", "levels", "options"]: goal_eye = place_eye("home" if n == "options" else n)
-	if n == "wear": spin_to = 0.0; fill_wardrobe()
-	else: spin_to = 0.0
+	if mode == "menu" and n == "play" and was != "play": walk_up()
+	if mode == "menu" and n != "play" and was == "play" and n != "": line.clear(); away = 0.45
+	if n in ["home", "wear", "play", "options"]: goal_eye = place_eye("home" if n == "options" else n)
+	spin_to = 0.0
+	if n == "wear": fill_wardrobe()
 	if n == "options": quality()
-	if n == "levels": for l in LEVELS: pages.levels.get_node("Row").best(l[0], best_text(l[0]))
+	if n == "play": play_.show_()
+
+# off the tree and round to the others; the camera turns to where he is going
+var away := 0.0
+func walk_up() -> void:
+	away = 0.0
+	if cat.puppet: cat.set_puppet(false); cat.place(Field.HOME + Vector3(0.25, 0, -0.75), 0.9)
+	line.add(cat)
+# on the trapdoor at once: for a level that starts by itself
+func stand_up() -> void:
+	page = "play"; line.add(cat); cat.set_puppet(false); cat.place(line.place(0), Lineup.FACE); eye = place_eye("play"); goal_eye = eye
 
 # the button editor, from Options or from the pause panel in a level
 var pad: PadEdit
@@ -262,30 +287,41 @@ func won(seconds: float) -> void:
 	main.live = false; main.calm(); main.hud.visible = false; cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; end_time = seconds; end_t = 0.0; show_page("end")
 	pages.end.get_node("Bars/Nextlevel").visible = NEXT.has(level); Look.paint(pages.end.get_node("Bars/Playagain"), not NEXT.has(level)); finish = Finish.new(); add_child(finish); finish.start(self); end_look()
 
+# the end of a fight: who won, and how often everybody did
+func fight_over(who: String, score: Array, mine: bool) -> void:
+	main.live = false; main.calm(); main.hud.visible = false; cat.wish = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; end_t = 0.0; show_page("end")
+	fight_word = "YOU WIN" if who == "You" else who.to_upper() + " WINS"; score.sort_custom(func(a, b): return a[1] > b[1]); fight_line = "     ".join(score.map(func(x): return "%s %d" % [String(x[0]).to_upper(), x[1]]))
+	pages.end.get_node("Bars/Nextlevel").visible = false; Look.paint(pages.end.get_node("Bars/Playagain"), true); finish = Finish.new(); add_child(finish); finish.start(self, mine); end_look()
+var fight_word := ""
+var fight_line := ""
+
 # the words fall in from close by, the time counts up, the bars come last
 func end_look() -> void:
 	var p: Control = pages.end; var big: Label = p.get_node("Big"); var sm: Label = p.get_node("Small"); var bars: Control = p.get_node("Bars"); var t := finish.t if finish else 9.0
 	var k := clampf((t - 0.75) / 0.2, 0.0, 1.0); big.modulate.a = k; big.scale = Vector2.ONE * (lerpf(3.2, 1.0, k * k) if k < 1.0 else 1.0 + 0.07 * exp(-(t - 0.95) * 7.0) * cos((t - 0.95) * 26.0)); big.rotation = 0.10 * (1.0 - k)
 	var n := clampf((t - 1.0) / 0.45, 0.0, 1.0); sm.visible = n > 0.0; var old: float = opt.best.get(level, end_time)
-	sm.text = clock(end_time * n) + ("" if n < 1.0 else "   NEW BEST" if end_better else "   BEST " + clock(old)); var hit := exp(-maxf(0.0, t - 1.45) * 9.0) if t > 1.45 else 0.0; sm.scale = Vector2.ONE * (1.0 + 0.35 * hit)
+	big.text = fight_word if wins > 0 else "LEVEL CLEAR"
+	sm.text = fight_line if wins > 0 else clock(end_time * n) + ("" if n < 1.0 else "   NEW BEST" if end_better else "   BEST " + clock(old)); var hit := exp(-maxf(0.0, t - 1.45) * 9.0) if t > 1.45 else 0.0; sm.scale = Vector2.ONE * (1.0 + 0.35 * hit)
 	var b := smoothstep(1.9, 2.25, t); bars.modulate.a = b; bars.offset_top = -150.0 + 90.0 * (1.0 - b); bars.offset_bottom = bars.offset_top; bars.visible = b > 0.0
 	shade.color = Color(1, 1, 1, 0.55 * exp(-t * 7.0))
 
-func drop_into(id: String) -> void:
+func drop_into(id: String, to_wins := 0) -> void:
 	if mode != "menu": return
-	mode = "fall"; level = id; fall_t = 0.0; show_page(""); spin_to = 0.0
+	if not line.there(cat): stand_up()
+	mode = "fall"; level = id; wins = to_wins; fall_t = 0.0; show_page(""); spin_to = 0.0; line.clear()
 	# the level goes at the origin; the meadow moves so that its shaft ends right above the landing place
-	main = load("res://main.gd").new(); main.app = self; main.level = id; add_child(main)
+	main = load("res://main.gd").new(); main.app = self; main.level = id; main.wins = to_wins; add_child(main)
 	field.reveal(); cam.global_transform = eye
-	var up := Vector3.ZERO
-	var spot := Vector3(0, 13.0, 3) if id != "playground" else Vector3(0, 15.0, 3)
-	up = spot + Vector3.UP * Field.DEEP
+	var up := (Vector3(0, 13.0, 3) if id != "playground" else Vector3(0, 15.0, 3)) + Vector3.UP * Field.DEEP
 	main.visible = false
-	field.position = up; lean.base = up; cat.hold_pose(lean.place_at(), lean.pose())
-	for n in cat.order: cat.bones[n].reset_physics_interpolation()
-	cat.motor.reset_physics_interpolation()
+	field.position = up; shift(up)
 	eye.origin += up; goal_eye = eye; cam.global_transform = eye
 	main.set_up()
+
+func shift(by: Vector3) -> void:
+	for b in cat.bones.values() + [cat.motor]: b.global_position += by; b.reset_physics_interpolation()
+	cat.ground_y += by.y; cat.com += by
+	for w in cat.worn: if w is Cape: w.shift(by)
 
 func bump(on: bool) -> void:
 	for n in cat.order: cat.bones[n].linear_velocity += Vector3(0, 0, 0.9) if on else Vector3.ZERO
@@ -299,7 +335,7 @@ func _physics_process(dt: float) -> void:
 	var mid := Vector3(0, 0, 3)
 	if fall_t < 0.55: let_go = false; out = false; down_t = 0.0; return
 	if not let_go:
-		let_go = true; cat.set_puppet(false); cat.tumble(); bump(true); cat.com = cat.motor.global_position; sounds.play(cat.com, 1.0, "swing"); sounds.play(cat.com, 0.8, "grab"); return
+		let_go = true; cat.tumble(); bump(true); cat.com = cat.motor.global_position; sounds.play(cat.com, 1.0, "swing"); sounds.play(cat.com, 0.8, "grab"); return
 	if not out:
 		field.swing(minf(1.0, pow((fall_t - 0.55) / 0.34, 1.6)))
 		for b in cat.bones.values() + [cat.motor]:
@@ -317,9 +353,7 @@ func _physics_process(dt: float) -> void:
 		if cat.state == RagCat.STAND and down_t > 0.5 or down_t > 4.0: land()
 
 func lift(by: float) -> void:
-	for b in cat.bones.values() + [cat.motor]: b.global_position += Vector3.UP * by; b.reset_physics_interpolation()
-	eye.origin.y += by; cam.global_position.y += by
-	for w in cat.worn: if w is Cape: w.shift(by)
+	shift(Vector3.UP * by); eye.origin.y += by; cam.global_position.y += by
 
 # out of the shaft into the level: the meadow is gone, only a hole in the sky is left, and it closes
 func leave() -> void:
@@ -337,7 +371,13 @@ func _process(dt: float) -> void:
 	if finish: end_look()
 	if mode == "play" or cam == null or field == null and mode == "menu" or cat == null: return
 	if mode == "menu":
-		eye = eye.interpolate_with(goal_eye, 1 - exp(-dt * 3.2)); cam.global_transform = eye; cam.fov = lerpf(cam.fov, goal_fov, 1 - exp(-dt * 4)); spin = lerpf(spin, spin_to, 1 - exp(-dt * 8)); lean.spin = spin
+		page_t += dt
+		if away > 0.0:
+			# back to the tree, once the camera no longer sees him
+			away -= dt
+			if away <= 0.0: new_cat()
+		if page == "play": goal_eye = place_eye("play")
+		eye = eye.interpolate_with(goal_eye, 1 - exp(-dt * 3.2 * smoothstep(-0.05, 0.5, page_t))); cam.global_transform = eye; cam.fov = lerpf(cam.fov, goal_fov, 1 - exp(-dt * 4)); spin = lerpf(spin, spin_to, 1 - exp(-dt * 8)); lean.spin = spin
 		return
 	# falling: from the meadow to right above him, looking down past him
 	var c: Vector3 = cat.bones.Chest.get_global_transform_interpolated().origin

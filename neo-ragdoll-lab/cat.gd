@@ -393,6 +393,22 @@ func _physics_process(dt: float) -> void:
 	for h in hands.values(): hand_force(h, dt)
 	moves.force(dt)
 	last_vel = vel
+	if Engine.get_physics_frames() % 24 == get_instance_id() % 24: untangle()
+
+# A hand that went through a thin roof in a hard fall stays stuck under it, and he stands there bent double. Seen from the chest it is
+# behind something solid: after a moment that arm (or leg) may pass through things until it is back on his side.
+const CHAINS := [["UpperArm_L", "LowerArm_L", "Hand_L"], ["UpperArm_R", "LowerArm_R", "Hand_R"], ["UpperLeg_L", "LowerLeg_L", "Foot_L"], ["UpperLeg_R", "LowerLeg_R", "Foot_R"]]
+var stuck := [0, 0, 0, 0]
+func untangle() -> void:
+	for i in 4:
+		var h: Hand = hands.L if i == 0 else hands.R if i == 1 else null
+		var calm_ := state == STAND and grounded and (h == null or h.mode == "rest") and moves.act == ""
+		var from: Vector3 = bones.Chest.global_position if i < 2 else bones.Hips.global_position
+		var hit := ray(from, bones[CHAINS[i][2]].global_position) if calm_ else {}
+		var bad: bool = not hit.is_empty() and not hit.collider is RigidBody3D
+		if stuck[i] >= 4 and not bad: for n in CHAINS[i]: bones[n].collision_mask = WORLD | LIMB
+		stuck[i] = stuck[i] + 1 if bad else 0
+		if stuck[i] == 4: for n in CHAINS[i]: bones[n].collision_mask = 0
 
 func still(on: bool) -> void:
 	for b in bones.values() + [motor]:
@@ -927,7 +943,7 @@ func seek(h: Hand) -> void:
 func jab(h: Hand, body: RigidBody3D) -> void:
 	# the punch: a forward kick straight into the fist, and the kick back into the chest
 	var j := world_dir(h) * 9.0 * punch_power * s3 * sv
-	if h.foe and grounded and not npc:
+	if h.foe and h.mark != Vector3.INF and grounded and not npc:
 		var gap := flat(h.mark - com); push_all_by(gap.normalized() * clampf((gap.length() - 0.62 * size) * 3.0, 0.0, 1.8))
 	body.apply_central_impulse(j); bones.Chest.apply_central_impulse(-j * 0.5); bones.Hips.apply_central_impulse(-j * 0.5)
 	thud.emit(body.global_position, 0.5, "swing")

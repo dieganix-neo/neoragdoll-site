@@ -27,6 +27,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	webs = false; soft = true; hop = true; chase = true; fall_y = -14.0; start = Vector3(0, 0, 3); drop = Vector3(0, 13.0, 3); title = "Trucks"
+	corners = [Vector3(0, 0, 3), Vector3(APART, 0, -0.8), Vector3(APART, 0, 3), Vector3(0, 0, -0.8)]; middle = Vector3(APART / 2, 0, 1.0); view = Vector3(APART / 2, 6.6, 13.2)
 	sky = [Color(0.62, 0.72, 0.86), Color(0.98, 0.86, 0.86), Color(0.90, 0.78, 0.76)]
 	rng.randomize()
 
@@ -211,15 +212,21 @@ func _physics_process(dt: float) -> void:
 	elif game.live:
 		next -= dt
 		if next <= 0.0:
-			side = 1 - side if rng.randf() < 0.65 else side; next = maxf(1.0, 3.5 - clock * 0.02)
+			side = 1 - side if rng.randf() < 0.65 else side; next = maxf(1.0, 3.5 - clock * 0.02) if game.fight == null else rng.randf_range(5.0, 8.0)
+			if game.fight: game.fight.bar.news("Sign on the %s: lie down or change trucks" % ["left", "right"][side])
 			gate.get_node("Plate").position = Vector3(APART * side, 1.72, 0.06); gate.position = Vector3(0, 0, -130.0); gate.reset_physics_interpolation()
 	# a sign at 80 km/h: whoever stands up straight on that side is swept off
 	var sheet_: Vector3 = gate.position + (gate.get_node("Plate") as Node3D).position
 	for c: RagCat in [game.cat] + game.others.map(func(f): return f.cat):
 		if c and c.state == RagCat.STAND and c.motor.global_position.y < ROAD + 0.5 and not c.puppet and not c.asleep: c.knock_out(); c.down_for = 6.0      # the road takes whoever touches it
-		if c and absf(c.com.z - sheet_.z) < 0.45 and absf(c.com.x - sheet_.x) < 2.0 and c.com.y > 0.1 and c.com.y < 3.0 and c.hurt_t > 0.4 and not c.asleep: c.blow(c.bones.Chest, c.com, Vector3(0, 0.12, 1.0) * c.mass * 9.0, 500.0, null); noise.emit(c.com, 1.0, "punch")
+		if c and absf(c.com.z - sheet_.z) < 0.45 and absf(c.com.x - sheet_.x) < 2.0 and c.com.y > (0.42 if game.fight else 0.1) and c.com.y < 3.0 and c.hurt_t > 0.4 and not c.asleep: c.blow(c.bones.Chest, c.com, Vector3(0, 0.12, 1.0) * c.mass * 9.0, 500.0, null); noise.emit(c.com, 1.0, "punch")
 
 func lost(p: Vector3) -> bool: return p.y < fall_y or p.y < -1.6 and (p.z > 24.0 or absf(p.x) > 24.0)
+# in a fight whoever is off the roofs is out, also inside a container
+func out(c: RagCat) -> bool: return lost(c.com) or c.com.y < -1.75
+func flee(c: RagCat) -> Vector3:
+	var s := (sheet_z() - c.com.z) / -FAST; return Vector3.DOWN if s > -0.15 and s < 0.9 and absf(c.com.x - APART * side) < 2.1 else Vector3.ZERO
+func sheet_z() -> float: return gate.position.z if gate else 999.0
 func spot() -> Vector3: return trucks[0].position + Vector3(0, 0, 1.0) if trucks.size() > 0 else start
 func thrown() -> String:
 	var s := clock; clock = 0.0; next = 5.0; ridden.emit(s); return "You held on for %s" % time(s)

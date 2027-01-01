@@ -6,7 +6,8 @@ extends Node3D
 const HALF := 1.5             # the trapdoor is this far to every side
 const DEEP := 48.0            # length of the shaft
 const PERIOD := 12.0          # it looks the same again after this much
-const TREE := Vector3(0.0, 0, -2.32)
+const HOME := Vector3(-7.5, 0, 0)     # the oak stands to the left of the trapdoor, so the camera turns right to find it
+const TREE := HOME + Vector3(0.0, 0, -2.32)
 const SOIL := Color(0.36, 0.25, 0.17)
 var env := WorldEnvironment.new()
 var sun := DirectionalLight3D.new()
@@ -18,9 +19,10 @@ var few := false              # fewer blades for a browser
 var nz := FastNoiseLite.new()
 var blade: ShaderMaterial
 var lid: StaticBody3D
+var floor_: StaticBody3D
 
 func high(x: float, z: float) -> float:
-	var r := Vector2(x, z).length()
+	var r := Vector2(x - clampf(x, HOME.x, 0.0), z).length()      # level from the oak to the trapdoor
 	var a := smoothstep(5.0, 26.0, r)
 	return a * (nz.get_noise_2d(x, z) * 2.2 - 0.25) + smoothstep(34.0, 120.0, r) * (nz.get_noise_2d(x * 0.33 + 60.0, z * 0.33) * 26.0 + 9.0)
 
@@ -107,6 +109,7 @@ func grass() -> void:
 	var n1 := 3800 if few else 11000; var n2 := 2600 if few else 9000
 	for i in n1 + n2:
 		var r := sqrt(rng.randf()) * 8.5 if i < n1 else 8.5 + 26.0 * pow(rng.randf(), 0.8); var a := rng.randf() * TAU; var x := cos(a) * r; var z := sin(a) * r + (0.6 if i < n1 else 0.0)
+		if i < n1: x = x * 0.8 + (HOME.x if i % 2 else -0.6)
 		if Vector2(x - TREE.x, z - TREE.z).length() < 0.62: continue
 		var k := rng.randf_range(0.75, 1.3) * (1.0 if i < n1 else 1.5 + r * 0.03)
 		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(k, k * rng.randf_range(0.8, 1.2), k)), Vector3(x, high(x, z) - 0.01, z))
@@ -208,7 +211,11 @@ void fragment(){ vec3 p = lp * 2.2; float a = n(p) * 0.6 + n(p * 3.1) * 0.4; flo
 # two halves of the meadow's floor on hinges at the left and right
 func door() -> void:
 	var sm := soil(); lid = StaticBody3D.new(); lid.collision_layer = 1 | 16; add_child(lid)
-	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(HALF * 2 + 6.0, 0.4, HALF * 2 + 6.0); cs.shape = bs; cs.position.y = -0.2; lid.add_child(cs)
+	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(HALF * 2, 0.4, HALF * 2); cs.shape = bs; cs.position.y = -0.2; lid.add_child(cs)
+	# the meadow around it, where people walk up
+	floor_ = StaticBody3D.new(); floor_.collision_layer = 1 | 16; add_child(floor_); var far := 14.0; var w := (far - HALF) / 2.0
+	for b in [[Vector3(HALF + w, 0, 0), Vector3(w * 2, 0.4, far * 2)], [Vector3(-HALF - w, 0, 0), Vector3(w * 2, 0.4, far * 2)], [Vector3(0, 0, HALF + w), Vector3(HALF * 2, 0.4, w * 2)], [Vector3(0, 0, -HALF - w), Vector3(HALF * 2, 0.4, w * 2)]]:
+		cs = CollisionShape3D.new(); bs = BoxShape3D.new(); bs.size = b[1]; cs.shape = bs; cs.position = b[0] + Vector3.DOWN * 0.2; floor_.add_child(cs)
 	for s in 2:
 		var sg := -1.0 if s == 0 else 1.0; var hinge := Node3D.new(); hinge.position = Vector3(sg * HALF, 0, 0); add_child(hinge); leaves.append(hinge)
 		var plate := Node3D.new(); plate.position.x = -sg * HALF; hinge.add_child(plate)

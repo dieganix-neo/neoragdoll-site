@@ -41,9 +41,10 @@ func careful() -> void:
 	leap_t -= get_physics_process_delta_time()
 	if leap_t > 0.6: return
 	# from truck to truck, with a run-up
-	if main.room.hop and angry and absf(main.cat.com.x - cat.com.x) > 1.5: cat.sprint = true
-	if main.room.hop and angry and cat.grounded and leap_t <= 0.0 and not floor_at(w.normalized() * 0.7) and absf(main.cat.com.x - cat.com.x) > 1.5:
-		var over := Vector3(signf(main.cat.com.x - cat.com.x), 0, 0)
+	var foe := goal(); var wide := foe.com.x - cat.com.x if foe else 0.0
+	if main.room.hop and angry and absf(wide) > 1.5: cat.sprint = true
+	if main.room.hop and angry and cat.grounded and leap_t <= 0.0 and not floor_at(w.normalized() * 0.7) and absf(wide) > 1.5:
+		var over := Vector3(signf(wide), 0, 0)
 		if floor_at(over * 3.2): cat.wish = over; cat.sprint = true; cat.jump(); leap_t = 1.6; return
 	for reach: float in [0.55 * cat.size, 1.0 * cat.size]:
 		if not floor_at(w.normalized() * reach):
@@ -51,6 +52,9 @@ func careful() -> void:
 				var o := w.rotated(Vector3.UP, turn)
 				if floor_at(o.normalized() * reach): cat.wish = o * 0.7; return
 			cat.wish = Vector3.ZERO; return
+
+# who he is after
+func goal() -> RagCat: return main.cat
 
 func floor_at(d: Vector3) -> bool:
 	var p := cat.motor.global_position + d

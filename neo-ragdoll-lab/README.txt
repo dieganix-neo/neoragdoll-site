@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 14.0
+NEO RAGDOLL LAB, version 15.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -7,7 +7,9 @@ MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, mac
 BROWSER  The same game runs at neoragdoll.co.uk/tools/ragdoll-lab, on iPad too.
 
 THE MENU
-  Play        pick a level. The grass opens under him and he drops into it.
+  Play        he walks over, and everything is on one screen: the mode, how many
+              wins, the stage with its picture beside it, and Start. Then the
+              grass opens under him and he drops into it.
   Customise   ready-made looks, colours, hats, glasses, scarves, capes and more.
               Drag beside him to turn him round.
   Options     sound, look speed, touch button size, graphics.
@@ -15,6 +17,17 @@ THE MENU
               the game runs smoothly. Low, Medium and High keep it where you want.
               A change to or from Low is complete after starting the game again.
   Tab or Esc in a level brings up Main menu.
+
+  A controller or the arrow keys and Enter work in every menu.
+
+FIGHT
+  Four on one stage. Throw the others off: the last one left wins the round,
+  and the first to the chosen number of wins takes it. The camera stands still and
+  leans towards the fighters. You hit where you walk. Knock somebody out, grab
+  him with both hands, hold F to lift him, walk to the edge and let go.
+  Trucks           lie down (hold V) or change trucks when a sign comes
+  The Rooftop      the vent rattles, then it blows you into the air
+  Wrecking Ring    the ball's line turns slowly, so no place stays safe
 
 THE SKY GARDEN
   Find your way to the last door. There are no webs here: Q and E are
