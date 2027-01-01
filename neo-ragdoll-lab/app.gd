@@ -2,7 +2,7 @@
 # With words after `--` it starts the bare playground instead, for the scripted tests (dev/test.gd).
 extends Node3D
 
-const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["snow", "Frostbite Peak", "Melt the ice, ride the snowboard"], ["echo", "The Echo", "Record yourself, and help yourself"], ["trucks", "Trucks", "Hold on, and mind the signs"], ["roof", "The Rooftop", "Mind the vent, and the edge"], ["ring", "The Wrecking Ring", "Mind the ball"], ["random", "Random", "A different one every time"]]
+const LEVELS := [["playground", "Playground", "Webs, guns, giga fighters and a wrecking ball"], ["oak", "The Sky Garden", "Find your way to the last door"], ["wind", "The Windworks", "Ride the wind, and make things fly"], ["moon", "Moon Base", "Switch gravity off and on"], ["light", "The Light Temple", "Turn the light to where it is needed"], ["snow", "Frostbite Peak", "Melt the ice, ride the snowboard"], ["echo", "The Echo", "Record yourself, and help yourself"], ["trucks", "Trucks", "Hold on, and mind the signs"], ["roof", "The Rooftop", "Throw them over the wall"], ["boxing", "The Boxing Ring", "Touch the floor and you are out"], ["subway", "The Subway", "Mind the trains"], ["ring", "The Wrecking Ring", "Mind the ball"], ["random", "Random", "A different one every time"]]
 const CAP := 17.0             # metres a second he falls at most
 var field: Field
 var cat: RagCat

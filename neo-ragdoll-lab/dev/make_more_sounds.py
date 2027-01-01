@@ -28,3 +28,12 @@ tone('good',[(0,784,1,.12),(.07,1175,1,.16)],.5); tone('bad',[(0,196,1,.12),(.10
 n=int(.8*R); t=np.arange(n)/R; x=band(n,4000,14000)*np.exp(-t/.06)*2
 for _ in range(14): f=rng.uniform(2200,6500); a=rng.uniform(0,.35); u=np.maximum(0,t-a); x+=(t>a)*np.sin(2*np.pi*f*u)*np.exp(-u/.05)*rng.uniform(.2,.6)
 save('glass',x,.6)
+
+# the subway: a two-tone horn far down the tunnel, and the train going by
+n=int(1.5*R); t=np.arange(n)/R; x=np.zeros(n)
+for f in (311,370): x+=sum(np.sin(2*np.pi*f*k*t)/k**1.3 for k in range(1,7))
+e=np.minimum(1,t/.04)*np.where(t<.95,1,np.exp(-(t-.95)/.14)); x=x*e; d=int(.11*R); x[d:]+=.35*x[:-d]; save('horn',x,.55)
+n=int(3.6*R); t=np.arange(n)/R; x=band(n,45,320)*2.2+band(n,900,3800)*.35
+for k in range(24):
+    for o in (0,.055): a=.25+k*.14+o; u=np.maximum(0,t-a); x+=(t>a)*np.sin(2*np.pi*120*u)*np.exp(-u/.03)*.05*abs(x).max()
+save('train',x*np.minimum(1,t/.7)*np.minimum(1,(3.6-t)/1.3),.75)

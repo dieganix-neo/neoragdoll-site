@@ -17,17 +17,21 @@ var sees := true              # noticed the danger this time
 var aware := 0.75
 var was_coming := false
 var bold := 1.0
+var climb_t := 0.0
+var daze := -1.0
 
-func fresh() -> void: foe = null; pick_t = 0.0; press = 0.0; wait = randf_range(0.3, 0.9); grab_t = 0.0; leg = 0.0; butt = 0.0; hop_ = 0.0; dodge = 0.0; back_t = 0.0; leap_t = 0.0; angry = true; aware = randf_range(0.55, 0.85); bold = randf_range(0.7, 1.2); side = [-1.0, 1.0][randi() % 2]
+func fresh() -> void: foe = null; daze = -1.0; pick_t = 0.0; press = 0.0; wait = randf_range(0.3, 0.9); grab_t = 0.0; leg = 0.0; butt = 0.0; hop_ = 0.0; dodge = 0.0; back_t = 0.0; leap_t = 0.0; angry = true; aware = randf_range(0.55, 0.85); bold = randf_range(0.7, 1.2); side = [-1.0, 1.0][randi() % 2]
 func go_home() -> void: pass
 func on_hit(from: RagCat) -> void:
 	wait = maxf(wait, randf_range(0.2, 0.45)); if from and randf() < 0.5: foe = from; pick_t = 2.0
 func goal() -> RagCat: return foe
 # boxes and sheds on the stage are no holes: look from above them
-func floor_at(d: Vector3) -> bool: var p := cat.motor.global_position + d; return not cat.ray(p + Vector3.UP * 2.6, p + Vector3.DOWN * 1.6).is_empty()
+func floor_at(d: Vector3) -> bool: return good(cat.motor.global_position + d)
+func good(p: Vector3) -> bool: return main.room.safe(cat, p) if main.room is Stage else not cat.ray(p + Vector3.UP * 2.6, p + Vector3.DOWN * 1.6).is_empty()
 # never walk off; but right up to the edge if that is where the other one stands
 func careful() -> void:
 	var w := cat.wish; leap_t -= get_physics_process_delta_time()
+	if main.room is Stage and main.room.way_up(cat) != Vector3.ZERO: return
 	if w.length() < 0.05 or leap_t > 0.6 or cat.moves.act == "drop": return
 	var wide := foe.com.x - cat.com.x if foe else 0.0
 	if main.room.hop and absf(wide) > 1.9 and not holds():
@@ -78,7 +82,7 @@ func drop_near(p: Vector3) -> void:
 		var d := Vector3(sin(TAU * i / 12), 0, cos(TAU * i / 12))
 		for k in 8:
 			var r := 0.5 + k * 0.5; if r >= edge_far: break
-			if cat.ray(p + d * r + Vector3.UP * 2.6, p + d * r + Vector3.DOWN * 1.6).is_empty(): edge_far = r; edge = d; break
+			if not good(p + d * r): edge_far = r; edge = d; break
 
 func mind(dt: float) -> void:
 	var me := cat; me.want_hand.L = false; me.want_hand.R = false; me.guard = false
@@ -88,6 +92,16 @@ func mind(dt: float) -> void:
 	# slipped off: both hands for the edge
 	if not me.grounded and me.fly_t > 0.1 and me.com.y < 0.35 and me.moves.act == "":
 		me.aim = (me.flat(main.room.middle - me.com).normalized() + Vector3.DOWN * (0.9 if me.hanging() else -0.1)).normalized(); me.want_hand.L = true; me.want_hand.R = true; me.wish = me.flat(main.room.middle - me.com).normalized(); return
+	# down on the tracks, or outside the ropes: back up first
+	var up: Vector3 = main.room.way_up(me) if main.room is Stage else Vector3.ZERO
+	if up != Vector3.ZERO:
+		if me.com.y < 0.3 and daze < 0.0: daze = randf_range(1.2, 4.5)      # he needs a moment down there
+		if daze > 0.0: daze = maxf(0.0, daze - dt); let_go_all(); me.aim = ahead; return
+		let_go_all(); me.wish = up; me.aim = (up + Vector3.DOWN * (0.9 if me.hanging() else 0.1)).normalized(); climb_t += dt
+		if me.grounded and climb_t > 0.5: me.jump(); climb_t = 0.0
+		if not me.grounded: me.want_hand.L = true; me.want_hand.R = true
+		return
+	daze = -1.0
 	if pick_t <= 0.0 or foe == null or not foe.visible: choose(); pick_t = randf_range(1.0, 2.2)
 	if foe == null: return
 	# --- something is coming
@@ -151,4 +165,4 @@ func carry(dt: float, d: float, to: Vector3) -> void:
 	if brink and grab_t > 0.5 or grab_t > 7.0 or foe.state == RagCat.STAND and grab_t > 1.0 and randf() < dt * 2.0:
 		# throw: both hands open while he still pushes forward
 		var who := foe; let_go_all(); wait = 0.5; back_t = 0.35; me.wish = -way
-		if brink and is_instance_valid(who): who.push_all_by(way * 2.6 + Vector3.UP * 0.8)
+		if brink and is_instance_valid(who): who.push_all_by(way * 2.6 + Vector3.UP * (main.room.toss if main.room is Stage else 0.8))

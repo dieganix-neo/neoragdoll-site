@@ -27,7 +27,7 @@ var back_: Button
 
 static func stages(m: String) -> Array:
 	match m:
-		"Fight": return ["random", "trucks", "roof", "ring"]
+		"Fight": return ["random", "trucks", "roof", "boxing", "subway", "ring"]
 		"Playground": return ["playground", "trucks"]
 	return ["oak", "wind", "moon", "light", "snow", "echo"]
 

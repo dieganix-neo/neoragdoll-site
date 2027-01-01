@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 16.0
+NEO RAGDOLL LAB, version 17.0
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -32,7 +32,10 @@ FIGHT
   leans towards the fighters. You hit where you walk. Knock somebody out, grab
   him with both hands, hold F to lift him, walk to the edge and let go.
   Trucks           lie down (hold V) or change trucks when a sign comes
-  The Rooftop      the vent rattles, then it blows you into the air
+  The Rooftop      a low wall runs around it: throw them over
+  The Boxing Ring  the ropes stretch and throw you back; whoever touches the floor outside is out
+  The Subway       listen for the horn: the train takes away whoever is on the tracks. Jump with both
+                   hands up to get back onto the platform
   Wrecking Ring    the ball's line turns slowly, so no place stays safe
 
 THE SKY GARDEN
