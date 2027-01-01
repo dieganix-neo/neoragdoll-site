@@ -4,7 +4,7 @@ var bank := {}
 var pool: Array[AudioStreamPlayer3D] = []
 var next := 0
 func _ready() -> void:
-	for n in ["step", "punch", "swing", "grab", "jump", "pistol", "shotgun", "rocket", "boom", "win", "pop", "light", "heavy", "good", "bad", "tick", "glass"]: bank[n] = load("res://sounds/%s.wav" % n)
+	for n in ["step", "punch", "swing", "grab", "jump", "pistol", "shotgun", "rocket", "boom", "win", "pop", "light", "heavy", "good", "bad", "tick", "glass", "hiss"]: bank[n] = load("res://sounds/%s.wav" % n)
 	for i in 16:
 		var p := AudioStreamPlayer3D.new(); p.unit_size = 5.0; add_child(p); pool.append(p)
 func play(at: Vector3, power: float, kind: String) -> void:

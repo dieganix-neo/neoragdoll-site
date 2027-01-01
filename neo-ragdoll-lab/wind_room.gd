@@ -8,6 +8,7 @@ func _init() -> void:
 	super(); fall_y = -8.0; sky = [Color(0.36, 0.50, 0.78), Color(1.0, 0.80, 0.62), Color(0.95, 0.76, 0.66)]; title = "The Windworks"
 	stone_c = Color(0.86, 0.62, 0.45); trim_c = Color(0.36, 0.47, 0.50); rock_c = Color(0.66, 0.45, 0.35); wood_c = Color(0.50, 0.32, 0.22)
 	spots = [[99.0, Vector3(0, 0, 3)], [-7.6, Vector3(0, 4.4, -8.6)], [-20.2, Vector3(0, 9.0, -21.4)], [-39.4, Vector3(0, 8.0, -40.6)], [-53.8, Vector3(0, 8.0, -54.8)], [-67.3, Vector3(0, 16.4, -68.6)], [-79.6, Vector3(1.0, 16.4, -82.0)], [-93.4, Vector3(1.0, 16.4, -96.0)], [-106.2, Vector3(0, 16.0, -108.0)]]
+	part_of = [1, 2, 3, 4, 5, 6, 6, 6, 7]
 	hints = ["Step into the wind and let it lift you", "The fan needs weight on the plate", "Float across: from one wind into the next", "Blocks can fly too. Look up", "The more weight, the stronger the wind", "The switch swaps which fans turn", "And back again", "Once more", "One fan feeds the other. Is there really no third block?"]
 
 func light_up(e: Environment, s: DirectionalLight3D) -> void:

@@ -1,6 +1,11 @@
 # Buttons, floor plates, sliding doors: the parts of a puzzle.
 class_name Gadgets
 extends RefCounted
+# The same colours in every level: a red button opens something for good, a violet one only for a few seconds, a plate or a door
+# is orange while it waits and green when it works.
+const WAIT := Color(0.95, 0.62, 0.20)
+const GOOD := Color(0.36, 0.80, 0.45)
+const SHORT := Color(0.66, 0.36, 0.90)
 
 # a big button on a wall. Any hand pushed into it presses it, and it stays in.
 class Press extends Node3D:
@@ -33,6 +38,7 @@ class Press extends Node3D:
 		var hand := false
 		if not on or flips or stale:
 			for b in feel.get_overlapping_bodies(): if ("Hand" in b.name or "LowerArm" in b.name) and (not (flips or careful) or b.get_meta("who").hands[str(b.name).right(1)].mode != "rest"): hand = true      # (a switch wants a push, not somebody brushing past)
+		if (not on or flips) and room is PuzzleRoom: for e in room.echoes: if e.pushes(cap.global_position): hand = true
 		if stale: stale = hand; hand = false
 		if secs > 0.0 and on:
 			var was := left; left -= dt; paint.emission_energy_multiplier = 0.25 + 0.9 * absf(sin(left * PI * (1.0 if left > 2.0 else 2.0)))
@@ -87,12 +93,15 @@ class Door extends AnimatableBody3D:
 	var home := Vector3.ZERO
 	var under := Area3D.new()
 	var was := false
+	var sign_: StandardMaterial3D
 	func _ready() -> void:
 		sync_to_physics = false; collision_layer = 1 | 16; home = position
 		var cs := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; cs.shape = b; add_child(cs)
 		var fs := CollisionShape3D.new(); var f := BoxShape3D.new(); f.size = Vector3(size.x - 0.1, 0.5, 0.5); fs.shape = f; under.add_child(fs); under.collision_layer = 0; under.collision_mask = RagCat.LIMB | RagCat.LOOSE | RagCat.BALL; under.monitorable = false; under.position.y = -size.y / 2 - 0.15; add_child(under)
 	func _physics_process(dt: float) -> void:
-		if open != was: was = open; room.slide(global_position)
+		if open != was:
+			was = open; room.slide(global_position)
+			if sign_: sign_.albedo_color = GOOD if open else WAIT; sign_.emission = sign_.albedo_color
 		if open: up = move_toward(up, 1.0, dt * 1.3)
 		elif up > 0.0 and not under.has_overlapping_bodies(): up = move_toward(up, 0.0, dt * 1.9)
 		position = home + Vector3.UP * size.y * lift_ * up

@@ -24,6 +24,8 @@ var reached := 0
 func _init() -> void: webs = false; soft = true; fall_y = -9.0; drop = Vector3(0, 13.0, 3)
 func spot() -> Vector3: return spots[reached][1]
 func thrown() -> String: return "Try again"
+var part_of: Array = []       # which room each place belongs to, where there are more places than rooms
+func status() -> String: var n: int = part_of[-1] if part_of else spots.size(); return "Room %d of %d" % [part_of[reached] if part_of else reached + 1, n]
 func click(at: Vector3) -> void: noise.emit(at, 0.9, "grab")
 func slide(at: Vector3) -> void: noise.emit(at, 0.5, "swing")
 
@@ -73,16 +75,26 @@ func gate(z: float, y: float, half: float, high := 4.6) -> Gadgets.Door:
 	for s: float in [-1.0, 1.0]: Shapes.put(self, Shapes.box(0.14, 2.56, 0.74, 0.03), Shapes.flat(trim_c), Vector3(s * 0.99, y + 1.28, z))
 	Shapes.put(self, Shapes.box(2.12, 0.16, 0.74, 0.03), Shapes.flat(trim_c), Vector3(0, y + 2.58, z))
 	var d := Gadgets.Door.new(); d.room = self; d.position = Vector3(0, y + 1.25, z); add_child(d); doors.append(d)
+	# a light over every door: orange while it is shut, green when it is open, like the plates
+	d.sign_ = Shapes.flat(Gadgets.WAIT, 0.4); d.sign_.emission_enabled = true; d.sign_.emission = Gadgets.WAIT; d.sign_.emission_energy_multiplier = 0.6
+	var l := Shapes.put(self, Shapes.box(0.90, 0.16, 0.90, 0.04), d.sign_, Vector3(0, y + 2.84, z)); l.add_to_group("moves"); l.set_meta("z", z); l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 5: Shapes.put(d, Shapes.box(0.352, 2.49, 0.15, 0.03), Shapes.flat(wood_c.lightened(0.05 * (i % 2)), 0.8), Vector3(-0.72 + 0.36 * i, 0, 0))
 	for q: float in [-0.75, 0.75]: Shapes.put(d, Shapes.box(1.8, 0.16, 0.20, 0.02), Shapes.flat(Color(0.28, 0.31, 0.38), 0.5), Vector3(0, q, 0))
 	return d
 
-func plate(at: Vector3, wide := 1.16, exact := 0.0) -> Gadgets.Plate:
+# a door without the wall around it
+func small_door(at: Vector3, yaw := 0.0) -> Gadgets.Door:
+	var d := Gadgets.Door.new(); d.room = self; d.position = at + Vector3.UP * 1.25; d.rotation.y = yaw; add_child(d)
+	for i in 5: Shapes.put(d, Shapes.box(0.352, 2.49, 0.15, 0.03), Shapes.flat(wood_c.lightened(0.05 * (i % 2)), 0.8), Vector3(-0.72 + 0.36 * i, 0, 0))
+	return d
+
+func plate(at: Vector3, wide := 1.5, exact := 0.0) -> Gadgets.Plate:
 	var p := Gadgets.Plate.new(); p.room = self; p.position = at; p.wide = wide; p.exact = exact; add_child(p); plates.append(p); return p
 
 func button(at: Vector3, c := Color(0.95, 0.30, 0.26), secs := 0.0) -> Gadgets.Press:
-	var p := Gadgets.Press.new(); p.room = self; p.own = c; p.secs = secs; p.careful = secs > 0.0; p.position = at; add_child(p); buttons.append(p); return p
+	var p := Gadgets.Press.new(); p.room = self; p.own = c if secs == 0.0 else Gadgets.SHORT; p.secs = secs; p.careful = secs > 0.0; p.position = at; add_child(p); buttons.append(p); return p
 var buttons: Array[Gadgets.Press] = []
+var echoes: Array = []        # (only The Echo has them)
 
 # a block with its weight on it
 func weight(at: Vector3, kg: int, c: Color) -> RigidBody3D:

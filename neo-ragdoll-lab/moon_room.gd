@@ -151,5 +151,5 @@ func _physics_process(dt: float) -> void:
 	if floaty and light_: floaty.sleeping = false; floaty.apply_central_force(Vector3.UP * floaty.mass * (LIGHT + 1.6 - floaty.linear_velocity.y * 0.6))
 
 func wire() -> void: doors[0].open = plates[0].on; doors[1].open = plates[1].on; doors[2].open = plates[2].on; doors[3].open = plates[3].on
-func status() -> String: return "Light" if light_ else "Heavy"
+func status() -> String: return super() + ("   Light" if light_ else "   Heavy")
 func reset() -> void: super(); set_light(false); lift.back(); for g in panes: g.mend()
