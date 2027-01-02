@@ -19,8 +19,10 @@ var was_coming := false
 var bold := 1.0
 var climb_t := 0.0
 var daze := -1.0
+var hang_t := 0.0
+var grip := 3.0
 
-func fresh() -> void: foe = null; daze = -1.0; pick_t = 0.0; press = 0.0; wait = randf_range(0.3, 0.9); grab_t = 0.0; leg = 0.0; butt = 0.0; hop_ = 0.0; dodge = 0.0; back_t = 0.0; leap_t = 0.0; angry = true; aware = randf_range(0.55, 0.85); bold = randf_range(0.7, 1.2); side = [-1.0, 1.0][randi() % 2]
+func fresh() -> void: foe = null; daze = -1.0; hang_t = 0.0; pick_t = 0.0; press = 0.0; wait = randf_range(0.3, 0.9); grab_t = 0.0; leg = 0.0; butt = 0.0; hop_ = 0.0; dodge = 0.0; back_t = 0.0; leap_t = 0.0; angry = true; aware = randf_range(0.55, 0.85); bold = randf_range(0.7, 1.2); side = [-1.0, 1.0][randi() % 2]
 func go_home() -> void: pass
 func on_hit(from: RagCat) -> void:
 	wait = maxf(wait, randf_range(0.2, 0.45)); if from and randf() < 0.5: foe = from; pick_t = 2.0
@@ -89,6 +91,10 @@ func mind(dt: float) -> void:
 	var ahead := Basis(Vector3.UP, me.facing).z
 	pick_t -= dt; edge_t -= dt; press -= dt; wait -= dt; leg -= dt; butt -= dt; hop_ -= dt; dodge -= dt; side_t -= dt; back_t -= dt
 	if me.state != RagCat.STAND: me.aim = ahead; press = 0.0; leg = 0.0; hop_ = 0.0; grab_t = 0.0; return
+	# his grip lasts a few seconds: who is not up again by then lets go for a moment, and falls if there is nothing under him
+	hang_t = hang_t + dt if me.hanging() or hang_t > grip else 0.0
+	if hang_t > grip + 0.7: hang_t = 0.0; grip = randf_range(2.5, 4.5)
+	elif hang_t > grip: let_go_all(); me.aim = ahead; return
 	# slipped off: both hands for the edge
 	if not me.grounded and me.fly_t > 0.1 and me.com.y < 0.35 and me.moves.act == "":
 		me.aim = (me.flat(main.room.middle - me.com).normalized() + Vector3.DOWN * (0.9 if me.hanging() else -0.1)).normalized(); me.want_hand.L = true; me.want_hand.R = true; me.wish = me.flat(main.room.middle - me.com).normalized(); return
@@ -159,7 +165,8 @@ func carry(dt: float, d: float, to: Vector3) -> void:
 		else: me.aim = to
 		return
 	grab_t += dt; drop_near(me.com) if edge_t > 0.34 else null
-	var way := edge if edge != Vector3.ZERO else me.flat(me.com - main.room.middle).normalized()
+	var way: Vector3 = edge if edge != Vector3.ZERO else main.room.way_out(me.com) if main.room is Stage else Vector3.ZERO
+	if way == Vector3.ZERO: way = me.flat(me.com - main.room.middle).normalized()
 	me.want_hand.L = true; me.want_hand.R = true; me.want_lift = grab_t > 0.25; me.aim = (way + Vector3.UP * 0.2).normalized(); me.wish = way * 0.9
 	var brink := not floor_at(way * 0.85)
 	if brink and grab_t > 0.5 or grab_t > 7.0 or foe.state == RagCat.STAND and grab_t > 1.0 and randf() < dt * 2.0:

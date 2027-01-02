@@ -34,6 +34,8 @@ func stairs(from: Vector3, to: Vector3, wide: float, n: int, c: Color, open := t
 
 # can somebody stand there without being in danger? The computer players ask this before every step.
 func safe(c: RagCat, p: Vector3) -> bool: return not c.ray(p + Vector3.UP * 2.6, p + Vector3.DOWN * 1.6).is_empty()
+# the way to the nearest place where somebody can be thrown out, when none is close. Zero: away from the middle
+func way_out(_p: Vector3) -> Vector3: return Vector3.ZERO
 # a place to get away from, and the way out: zero when he is all right
 func way_up(_c: RagCat) -> Vector3: return Vector3.ZERO
 # the lowest part of him

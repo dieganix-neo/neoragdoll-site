@@ -901,3 +901,7 @@ func t_landing() -> void:
 		app.drop_into(id, 2); await wait(8.5); m = app.main; c = app.cat; var r: Stage = m.room
 		check(app.mode == "play" and c.com.y > 0.35 and c.com.y < 1.3 and r.safe(c, c.motor.global_position), "%s: he lands on it (%s)" % [id, c.com]); app.back_to_menu(); await wait(1.0)
 	finish()
+# what the computer players are doing, every second (to find out why a round drags on)
+func t_trace() -> void:
+	battle(OS.get_environment("LEVEL") if OS.get_environment("LEVEL") else "roof", 120.0)
+	for k in 110: at(9.0 + k, func(): if m.fight.phase == "on": for x in m.fight.left(): var b: Brawler = x.bot if x.bot else c.get_children().filter(func(y): return y is Brawler).front(); print("T %5.1f %s %s st %d %s d %.1f edge %.1f grab %.1f holds %d" % [m.fight.t, x.name, x.cat.com.snapped(Vector3.ONE * 0.1), x.cat.state, "foe " + str(m.fight.men.filter(func(y): return y.cat == b.foe).map(func(y): return y.name)), x.cat.com.distance_to(b.foe.com) if b.foe else 0.0, b.edge_far, b.grab_t, int(b.holds())]))

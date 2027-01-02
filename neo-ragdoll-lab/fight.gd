@@ -129,7 +129,7 @@ func _physics_process(dt: float) -> void:
 			if not boss(): return
 			var l := left(); alone = alone + dt if l.size() > 1 and l.all(cpu) else 0.0
 			if l.size() <= 1: settle(men.find(l[0]) if l.size() == 1 else -1)
-			elif t > LONGEST or alone > 18.0: settle(-1)
+			elif t > LONGEST or alone > 26.0: settle(-1)
 		"over":
 			if t < 2.6 or not boss(): return
 			if winner >= 0 and men[winner].won >= main.wins: finish()

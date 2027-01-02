@@ -118,4 +118,12 @@ func city() -> void:
 		await breathe()
 	show_(self, q, false)
 
+# behind the boards nobody falls down: that is no edge
+func safe(c: RagCat, p: Vector3) -> bool: return p.z < -Z + 0.6 and p.x > -0.6 and p.x < 4.4 or p.x > X - 0.6 and p.z > -5.6 and p.z < -0.6 or super(c, p)
+func way_out(p: Vector3) -> Vector3:
+	var best := Vector3.BACK; var d := Z - p.z
+	if p.z > -0.4 and X - p.x < d: best = Vector3.RIGHT; d = X - p.x
+	if p.z > -1.8 and p.x + X < d: best = Vector3.LEFT
+	return best
+
 func _process(dt: float) -> void: t += dt; for i in blades.size(): blades[i].rotation.y = t * (2.2 if i % 2 else -2.6)
