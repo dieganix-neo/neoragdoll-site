@@ -76,3 +76,4 @@ body>canvas{transform:translateY(calc(var(--up,0)*-1px))}
 .stage{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:center;gap:28px;padding-bottom:16px}.view{order:-1}.stage h2{font-size:32px;line-height:40px}.stage p{font-size:16px;line-height:24px;margin-bottom:20px}.go{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 .hint,output,.credit{display:none!important}
+.few,.down{opacity:calc(1 - var(--up,0)/160)}
