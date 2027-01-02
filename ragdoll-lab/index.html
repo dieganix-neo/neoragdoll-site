@@ -34,10 +34,10 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:0;tou
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Ragdoll Lab, the game"></canvas>
 <div id="wait"><div><h1>Ragdoll Lab</h1><p id="say" role="status">Loading</p><div id="bar"><i></i></div></div></div>
-<script src="/ragdoll-lab/index.js?v=fbf518a019"></script>
+<script src="/ragdoll-lab/index.js?v=ac6b4cb029"></script>
 <script>
 (() => {
-  const V = 'fbf518a019', wait = document.getElementById('wait'), say = document.getElementById('say'), fill = document.querySelector('#bar i'), canvas = document.getElementById('canvas');
+  const V = 'ac6b4cb029', wait = document.getElementById('wait'), say = document.getElementById('say'), fill = document.querySelector('#bar i'), canvas = document.getElementById('canvas');
   const fail = t => { wait.classList.remove('gone'); wait.classList.add('bad'); say.textContent = t; };
   // the engine is bigger than the host allows for one file, so it is stored packed and opened here
   const real = window.fetch.bind(window);
@@ -55,7 +55,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:0;tou
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) return fail('This browser can\'t run the game: ' + missing.map(x => x.split('\n')[0]).join(', '));
 
-  const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: '/ragdoll-lab/index', fileSizes: { '/ragdoll-lab/index.pck': 8787428, '/ragdoll-lab/index.wasm': 32012415 }, focusCanvas: true, gdextensionLibs: [], canvas, serviceWorker: '', ensureCrossOriginIsolationHeaders: false });
+  const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: '/ragdoll-lab/index', fileSizes: { '/ragdoll-lab/index.pck': 8788276, '/ragdoll-lab/index.wasm': 32012415 }, focusCanvas: true, gdextensionLibs: [], canvas, serviceWorker: '', ensureCrossOriginIsolationHeaders: false });
   engine.startGame({ onProgress: (now, all) => { if (all > 0) { const k = Math.min(1, now / all); fill.style.width = (k * 100).toFixed(1) + '%'; if (k > .995) say.textContent = 'Growing the grass'; } } })
     .then(() => { wait.classList.add('gone'); setTimeout(() => wait.remove(), 700); canvas.focus(); })
     .catch(e => fail('It did not start. Reload the page to try again. (' + (e && e.message || e) + ')'));

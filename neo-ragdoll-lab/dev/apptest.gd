@@ -905,3 +905,16 @@ func t_landing() -> void:
 func t_trace() -> void:
 	battle(OS.get_environment("LEVEL") if OS.get_environment("LEVEL") else "roof", 120.0)
 	for k in 110: at(9.0 + k, func(): if m.fight.phase == "on": for x in m.fight.left(): var b: Brawler = x.bot if x.bot else c.get_children().filter(func(y): return y is Brawler).front(); print("T %5.1f %s %s st %d %s d %.1f edge %.1f grab %.1f holds %d" % [m.fight.t, x.name, x.cat.com.snapped(Vector3.ONE * 0.1), x.cat.state, "foe " + str(m.fight.men.filter(func(y): return y.cat == b.foe).map(func(y): return y.name)), x.cat.com.distance_to(b.foe.com) if b.foe else 0.0, b.edge_far, b.grab_t, int(b.holds())]))
+
+# "play again" in the middle of everything, over and over
+func t_again() -> void:
+	set_process(false); await wait(0.2); var id := OS.get_environment("LEVEL") if OS.has_environment("LEVEL") else "roof"
+	app.drop_into(id, 2); await wait(8.0)
+	for k in 12:
+		m = app.main; c = app.cat; var b := Brawler.new(); b.cat = c; b.main = m; b.fight = m.fight; b.kind = "bully"; m.played = false; c.add_child(b); b.setup(); b.fresh()
+		await wait(6.0 + k % 3 * 2.0); var f: Fight = m.fight; var w := k % 4; if f.men[w].out: w = f.men.find(f.left()[0])
+		f.men[w].won = 1
+		for x in f.men: if x != f.men[w] and not x.out: f.out(x)
+		await wait(3.2); check(f.phase == "done", "%d ends" % k); await wait(0.3 if k % 2 else 4.0); print("again ", k); app.again(); await wait(0.5)
+		check(app.main.fight.men.size() == 4 and app.main.fight.men.all(func(x): return x.won == 0), "%d from the start" % k)
+	finish()
