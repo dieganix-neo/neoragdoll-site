@@ -8,6 +8,7 @@ const TEAMS := ["red", "orange", "blue", "green"]
 const P1 := Color(0.25, 0.78, 1.0)
 const P2 := Color(1.0, 0.45, 0.62)
 const LONGEST := 75.0        # seconds; then nobody wins the round
+const SUDDEN := 45.0         # seconds; from then on a knockout throws you to the edge
 var main: Node3D
 var men: Array = []           # {"cat", "name", "color", "won", "out", "bot" (a Brawler or null)}
 var phase := "wait"           # wait, ready, on, over, done
@@ -18,6 +19,7 @@ var lean_ := Vector3.ZERO     # how far the camera has edged over
 var wide := 0.0
 var bar: FightBar
 var winner := -1
+var sudden := false
 var alone := 0.0              # only bots left: how long already
 
 func add(c: RagCat, n: String, color: Color, bot: Brawler = null) -> void:
@@ -90,7 +92,7 @@ func again() -> void:
 	if boss(): next()
 	else: phase = "wait"
 func next() -> void:
-	round_ += 1; phase = "ready"; t = 0.0; alone = 0.0; winner = -1; main.room.reset(); var turn := (round_ - 1) % men.size()
+	round_ += 1; phase = "ready"; t = 0.0; alone = 0.0; sudden = false; winner = -1; main.room.reset(); var turn := (round_ - 1) % men.size()
 	for i in men.size(): if not men[i].gone: back(men[i], spot((i + turn) % men.size()))
 	if main.link and boss(): tell({"p": "ready", "r": round_, "w": score()}); main.link.now()
 	main.heading = Basis(Vector3.UP, main.cat.facing).z; if main.seat: main.seat.heading = Basis(Vector3.UP, main.seat.cat.facing).z
@@ -123,6 +125,13 @@ func _physics_process(dt: float) -> void:
 		if m.out or m.cat.far or not main.room.out(m.cat): continue
 		if phase == "over" and men.find(m) == winner: back(m, main.room.start)      # he danced over the edge
 		else: out(m)
+	# sudden death: who is knocked out now flies to the nearest edge, so that a round finds its winner
+	if phase == "on":
+		if not sudden and t > SUDDEN: sudden = true; bar.shout("Sudden death!", 1.2)
+		for m in men:
+			var down: bool = m.cat.state == RagCat.LIMP
+			if down and not m.get("down", false) and not m.cat.far and not m.out and (sudden or alone > 8.0): fling(m.cat)
+			m.down = down
 	match phase:
 		"ready": if t > 1.5: phase = "on"; t = 0.0; bar.shout("Fight!", 0.7); main.room.go()
 		"on":
@@ -134,6 +143,11 @@ func _physics_process(dt: float) -> void:
 			if t < 2.6 or not boss(): return
 			if winner >= 0 and men[winner].won >= main.wins: finish()
 			else: next()
+
+func fling(c: RagCat) -> void:
+	var way: Vector3 = main.room.way_out(c.com) if main.room is Stage else Vector3.ZERO
+	if way == Vector3.ZERO: way = c.com - main.room.middle; way.y = 0.0; way = way.normalized()
+	c.push_all_by(way * 5.5 + Vector3.UP * 4.6)
 
 func settle(i: int) -> void:
 	phase = "over"; t = 0.0; winner = i
