@@ -29,6 +29,11 @@ GitHub Actions builds and tests every change. On `main` it replaces both downloa
 - `subway_room.gd`: which train comes when follows from the clock and `luck` alone (`plan`, `nose`), so online only those two are sent. Every 8 s, warning 2 s before, from the fifth on both tracks. The near train is half see-through.
 - Tests: `ropes`, `train`, `fightroof`, `fightboxing`, `fightsubway`.
 
+17.1: after 45 s of a round comes sudden death (`SUDDEN`, `fling` in `fight.gd`): a knockout throws you to the
+nearest edge. A stage whose edges are partly blocked says so in `safe()` and `way_out()` (the roof's billboards),
+otherwise computer players carry people there for a minute. A hanging computer player lets go after 2.5 to 4.5 s.
+Measure round lengths after any change here: an unfinished round is "Nobody wins". Test `again` (LEVEL=roof) ends 12 matches and starts anew.
+
 ## Online (16.0)
 Up to four people in a room with a code, through the rooms server the site's other online games use (`../rooms-server`, unchanged). `net.gd` is the line and the room, `link.gd` one level played together, `far.gd` somebody who is played on another computer.
 - Everybody's own character runs on his own computer and never waits for the line. Twenty times a second each computer sends its bodies (88 bytes each: place, speed, 17 turns) and what happened. The others are whole ragdolls with weight, steered to where the news says they are by now.

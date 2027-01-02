@@ -1,4 +1,4 @@
-NEO RAGDOLL LAB, version 17.0
+NEO RAGDOLL LAB, version 17.1
 
 WINDOWS  Double-click "NEO Ragdoll Lab.exe". No install needed.
 MAC      Drag "NEO Ragdoll Lab" to Applications and open it. The first time, macOS
@@ -31,6 +31,7 @@ FIGHT
   and the first to the chosen number of wins takes it. The camera stands still and
   leans towards the fighters. You hit where you walk. Knock somebody out, grab
   him with both hands, hold F to lift him, walk to the edge and let go.
+  After 45 seconds: Sudden death. A knockout then throws you to the nearest edge.
   Trucks           lie down (hold V) or change trucks when a sign comes
   The Rooftop      a low wall runs around it: throw them over
   The Boxing Ring  the ropes stretch and throw you back; whoever touches the floor outside is out
