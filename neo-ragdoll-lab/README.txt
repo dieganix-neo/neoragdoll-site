@@ -34,6 +34,7 @@ FIGHT
   Trucks           lie down (hold V) or change trucks when a sign comes
   The Rooftop      a low wall runs around it: throw them over
   The Boxing Ring  the ropes stretch and throw you back; whoever touches the floor outside is out
+  After 45 seconds: Sudden death. A knockout then throws you to the nearest edge.
   The Subway       listen for the horn: the train takes away whoever is on the tracks. Jump with both
                    hands up to get back onto the platform
   Wrecking Ring    the ball's line turns slowly, so no place stays safe
