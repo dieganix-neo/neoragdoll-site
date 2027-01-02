@@ -1,5 +1,5 @@
-import { slide, stuck, STEP } from '/games/logic.js?v=20261231011420';
-import { box, gem, text, lerp, clamp, plate, CYAN, BLUE, PURPLE, PINK, ORANGE, GOLD, RED, GREEN } from '/games/kit.js?v=20261231011420';
+import { slide, stuck, STEP } from '/games/logic.js?v=20270102020456';
+import { box, gem, text, lerp, clamp, plate, CYAN, BLUE, PURPLE, PINK, ORANGE, GOLD, RED, GREEN } from '/games/kit.js?v=20270102020456';
 
 const S = 28, G = 3, SLIDE = 110;
 const COLOUR = { 2: '#7f8cb5', 4: CYAN, 8: BLUE, 16: PURPLE, 32: PINK, 64: '#ff6a4d', 128: ORANGE, 256: GOLD, 512: GREEN, 1024: '#2fd0b5', 2048: RED };

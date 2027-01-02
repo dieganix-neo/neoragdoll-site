@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://neoragdoll.co.uk/</loc></url>
-  <url><loc>https://neoragdoll.co.uk/tools</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/unit-converter</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/chess</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/seed-map</loc></url>
@@ -19,7 +18,6 @@
   <url><loc>https://neoragdoll.co.uk/tools/flight-simulator</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/marrow-lane</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/ragdoll-lab</loc></url>
-  <url><loc>https://neoragdoll.co.uk/tools/games</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/games/blocks</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/games/snake</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/games/2048</loc></url>
@@ -30,4 +28,13 @@
   <url><loc>https://neoragdoll.co.uk/tools/games/nine-lives</loc></url>
   <url><loc>https://cat.neoragdoll.co.uk/</loc></url>
   <url><loc>https://neoragdoll.co.uk/tools/rocket-league</loc></url>
+  <url><loc>https://neoragdoll.co.uk/typetest/</loc></url>
+  <url><loc>https://neoragdoll.co.uk/krillion/</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-launcher</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-clips</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-notes</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-auto-clicker</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-macro-recorder</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-timer</loc></url>
+  <url><loc>https://neoragdoll.co.uk/apps/neo-pin</loc></url>
 </urlset>

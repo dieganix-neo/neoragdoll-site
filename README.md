@@ -33,27 +33,32 @@ Tests: `node --test speed-rules.test.mjs`.
 
 ## Notes
 
-`notes.js` is Notes (`/tools/notes`, and an app in NEO OS); `notes-core.js` finds coordinates in text and joins the notes of two devices. Notes live in `localStorage['neo-notes']`. Syncing is by a code made on the first device: it gives the address the notes are stored under and the key they are locked with, so `functions/api/notes.js` only ever holds ciphertext, in the same KV namespace (`notes:<address>`, gone after a year unused). Every device keeps everything and joins what it finds, so a save lost to KV's one-minute lag comes back on the next sync. Previews share the live data.
+`notes.js` is Notes (`/tools/notes`); `notes-core.js` finds coordinates in text and joins the notes of two devices. Notes live in `localStorage['neo-notes']`. Syncing is by a code made on the first device: it gives the address the notes are stored under and the key they are locked with, so `functions/api/notes.js` only ever holds ciphertext, in the same KV namespace (`notes:<address>`, gone after a year unused). Every device keeps everything and joins what it finds, so a save lost to KV's one-minute lag comes back on the next sync. Previews share the live data.
 
 Any text can be pinned: a pin has text of its own, or follows a note or place. The Windows app in `neo-notes/` is this same code plus a window that shows the pins on top of games.
 
 Tests: `node --test notes-core.test.mjs`.
 
-## NEO OS, the homepage
+## The homepage
 
-The homepage is a desktop: the sky is its wallpaper and every tool is an app that opens in a window. It lives in `os.js` and `os.css`; add an app to the `apps` list in `os.js`.
+The homepage shows one app at a time, like a console, over the real sky (`stars.js`). `home.js` and `home.css` are the page, `home-pad.js` its controller keys, and `apps.js` is the list of every app, in the order of the row. The moving pictures come from `tools-cards.js`.
 
-- Two looks, Classic (taskbar, what everyone starts with) and Dock (just the sky, five apps on the Dock and eight in its menu, on purpose, so don't add to them), picked in Settings and kept in `localStorage['neo-os']` with each window's place.
-- A window frames the tool's own page. The frame is named `neo-os`; `tools.html` then sets the class `in-os` and leaves out its sky and top bar (end of `tool-look.css`). `/tools` and every direct link work as before. `/?app=chess` opens the desktop with an app open.
-- Visitors pick their own desktop shortcuts: the Add shortcuts window, or a right-click or long press on any app. Kept per look in `localStorage['neo-os'].desk`; until changed, a look shows its `usual` list.
-- 2FA, Passwords and the server dashboard refuse to be framed, on purpose, so they open in a new tab.
-- No `backdrop-filter` in `os.css`: blurring a moving sky makes an iPad lag. When a window fills the screen the sky stops drawing (`sky-rest`).
+- Every app is a page of its own with its own address. Opening one grows its picture until it is the whole screen, then goes to that page. Coming back, the homepage sees where somebody came from (the referrer, or `sessionStorage['neo-into']` for the browser's Back) and shrinks that app's picture into place.
+- All Apps is a sheet over the same sky, with the search. `/tools`, `/tools/games` and `/apps` lead to it (`/?apps`). `/?app=chess` goes to that app's page.
+- `/tools/<name>` is `tools.html` with only that tool left in it: `PARTS` in `functions/tools/[slug].js` says which dialog, button and scripts belong to which tool.
+- `/apps/<name>` is the page of an app to download (`apps/index.html`, `functions/apps/[id].js`). The file itself stays at `/tools/<name>`.
+- Pictures are 160 of their own pixels wide and 90 high, always in whole screen pixels, so they stay sharp.
+- No `backdrop-filter` in `home.css`: blurring a moving sky makes an iPad lag.
+
+A new app needs: a line in `apps.js`, an icon and a moving screen in `tools-cards.js`, `og/<name>.png` and `sitemap.xml`. A tool in `tools.html` also needs its button in `.openers`, a line in `tools-links.js`, and its title and `PARTS` in `functions/tools/[slug].js`.
+
+The homepage before January 2027 was NEO OS, a desktop with windows (`os.js`, `os.css`). Some pages still have its `in-os` class for being shown in a window; nothing uses it now.
 
 ## The Games folder
 
-`games/` holds the mini games behind the Games folder of NEO OS and `/tools/games/<name>`. `shell.js` is the frame around every game (size, start, pause, keys, fingers, sounds, leaderboard); each game is one file that only knows its own rules and drawing. `logic.js` has the rules that can be tested, `kit.js` the pixel and gem drawing.
+`games/` holds the mini games at `/tools/games/<name>`. `shell.js` is the frame around every game (size, start, pause, keys, fingers, sounds, leaderboard); each game is one file that only knows its own rules and drawing. `logic.js` has the rules that can be tested, `kit.js` the pixel and gem drawing.
 
-- Add a game: a file in `games/`, a line in `GAMES` and `BOARDS` (`rules.js`) and in `LOAD` (`shell.js`), a `game(...)` line in `os.js`, an icon and a small screen in `tools-cards.js` (both named `game-<name>`), and `sitemap.xml`.
+- Add a game: a file in `games/`, a line in `GAMES` and `BOARDS` (`rules.js`) and in `LOAD` (`shell.js`), a `game(...)` line in `apps.js`, an icon and a small screen in `tools-cards.js` (both named `game-<name>`), and `sitemap.xml`.
 - `functions/api/games.js` keeps the leaderboards in KV: one key per score, `games:score:<board>:<name>:<score>:<time>`. Delete a name's keys to remove its score. Previews share the live leaderboards.
 
 ### Tower of the Caped Cat
@@ -92,7 +97,6 @@ Tests: `node --test games/games.test.mjs`.
 - Menus need nothing extra if they are real buttons, links and inputs inside `root`. The first `.fill` or `.go` button is where a menu starts.
 - The mini games' buttons are in `HANDS` (`games/shell.js`); a new game needs a line there.
 - View or Create opens the controls, with a choice of button names for when the browser gets the controller wrong (Steam and DS4Windows say every controller is an Xbox one) and a switch for vibration. Kept in `localStorage['neo-pad']`.
-- Only the page in front listens, so of the windows in NEO OS it is the active one.
 
 - `pad` follows the controller used last. For two players at one screen, `hands()` gives every controller apart and `shake(index, ...)` vibrates one.
 
@@ -166,10 +170,8 @@ The sky follows the real sun, moon and weather where the visitor is. Weather com
 
 Preview any moment, place or weather: `/?at=2026-06-21T14:00Z&lat=51.51&lon=-0.13&weather=downpour`. Weather can be `clear`, `cloudy`, `overcast`, `drizzle`, `rain`, `downpour`, `storm`, `hail`, `flurries`, `snow`, `blizzard`, `mist` or `fog`.
 
-## All Apps, wrong addresses and link previews
+## Wrong addresses and link previews
 
-- `tools-find.js` is the search on `/tools` and the row of apps used last (`localStorage['neo-recent']`, shared with the homepage). A new app needs a line in `APPS` there. The cards are in the order they have in `tools.html`.
-- NEO OS keeps what is open in `sessionStorage['neo-os-open']`, so windows come back after a reload or a visit to another page. Games and big 3D pages come back on the taskbar only, and load when tapped.
 - `404.html` is shown for any address that doesn't exist, also under `/tools/`.
 - `og/<name>.png` (1200 x 630) is the picture shown when an app's link is shared: its card's moving screen, icon and name. A new app needs one.
 - Files with a `?v=` from `stamp.py` are kept by browsers for a week, so never skip the stamp. It also writes `functions/_lib/stamp.js`: a copy of the site answers `no-store` for any other version, or an old copy could be kept under a new name while a deploy spreads (that broke the flight simulator on 29 December 2026).

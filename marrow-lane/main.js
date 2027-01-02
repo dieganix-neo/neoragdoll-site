@@ -1,13 +1,13 @@
 // Marrow Lane: the menus, your body, the story as it happens, and drawing it all. The plan of the station is in map.js.
-import * as M from '/marrow-lane/map.js?v=20261231011420';
-import { Guard, LEVELS } from '/marrow-lane/guard.js?v=20261231011420';
-import { Screen, Mesh, chain, move, turnX, turnY, turnZ, size } from '/marrow-lane/gl.js?v=20261231011420';
-import { paint, index as T } from '/marrow-lane/textures.js?v=20261231011420';
-import { build, lightAt } from '/marrow-lane/build.js?v=20261231011420';
-import { Shape, WAY, goods, hand, man, person, rat, carriage, slab, nose, beams, leaf, DOORS } from '/marrow-lane/shapes.js?v=20261231011420';
-import { Sound } from '/marrow-lane/sound.js?v=20261231011420';
-import { PAGES, NOTES, PHONE, CALLS, GOALS, HINTS, ENDINGS } from '/marrow-lane/story.js?v=20261231011420';
-import { scene as padScene, pad, key } from '/gamepad.js?v=20261231011420';
+import * as M from '/marrow-lane/map.js?v=20270102020456';
+import { Guard, LEVELS } from '/marrow-lane/guard.js?v=20270102020456';
+import { Screen, Mesh, chain, move, turnX, turnY, turnZ, size } from '/marrow-lane/gl.js?v=20270102020456';
+import { paint, index as T } from '/marrow-lane/textures.js?v=20270102020456';
+import { build, lightAt } from '/marrow-lane/build.js?v=20270102020456';
+import { Shape, WAY, goods, hand, man, person, rat, carriage, slab, nose, beams, leaf, DOORS } from '/marrow-lane/shapes.js?v=20270102020456';
+import { Sound } from '/marrow-lane/sound.js?v=20270102020456';
+import { PAGES, NOTES, PHONE, CALLS, GOALS, HINTS, ENDINGS } from '/marrow-lane/story.js?v=20270102020456';
+import { scene as padScene, pad, key } from '/gamepad.js?v=20270102020456';
 
 const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k, rand = (a, b) => a + Math.random() * (b - a), far = (a, b, c, d) => Math.hypot(a - c, b - d);
 const view = $('#view'), sheet = $('#sheet'), root = document.documentElement, snd = new Sound();
@@ -54,7 +54,7 @@ const b = (go, t, small = '', more = '') => `<button data-do="${go}" ${more}>${t
 function home() {
   state = 'menu'; unlock(); fresh('normal'); setup(); snd.play(true); snd.rails(0); snd.hush(); const s = store.save;
   const where = s ? { torch: 'Platform 1', out: 'Looking for a way out', phone: 'Ticket hall', key: 'Ticket office', fuses: `${s.has.filter(i => i.startsWith('fuse')).length} of 3 fuses`, fusebox: '3 of 3 fuses', signal: 'The power is on' }[(() => { const old = f; f = { ...f, ...s }; const g = goalNow(); f = old; return g; })()] : '';
-  show(`<h1>MARROW LANE</h1>${s ? b('go', 'Continue', `${where}, ${LEVELS[s.level].name}`) : ''}${b('new', 'New game')}${b('set', 'Settings')}${b('how', 'How to play')}${b('ends', 'Endings', `${store.ends.length} of 2 found`)}<a class="go away" href="/tools">Back to All Apps</a>`, '', { go: load, new: choose, set: () => settings(home), how: () => how(home), ends: endings });
+  show(`<h1>MARROW LANE</h1>${s ? b('go', 'Continue', `${where}, ${LEVELS[s.level].name}`) : ''}${b('new', 'New game')}${b('set', 'Settings')}${b('how', 'How to play')}${b('ends', 'Endings', `${store.ends.length} of 2 found`)}<a class="go away" href="/">Back to NEO</a>`, '', { go: load, new: choose, set: () => settings(home), how: () => how(home), ends: endings });
 }
 function choose() { show(`<h2>New game</h2>${b('easy', LEVELS.easy.name, 'He is slower and hears less')}${b('normal', LEVELS.normal.name, 'The way it is meant to be')}${b('hard', LEVELS.hard.name, 'He is nearly as fast as you, and he does not give up')}${store.save ? '<p>This replaces your saved game.</p>' : ''}${b('back', 'Back')}`, '', { easy: () => start('easy'), normal: () => start('normal'), hard: () => start('hard'), back: home }); }
 function endings() { show(`<h2>Endings</h2>${Object.entries(ENDINGS).map(([k, e]) => store.ends.includes(k) ? `<p><span style="color:var(--paper)">${e.name}</span>\n${e.text}</p>` : `<p><span style="color:var(--paper)">Not found yet</span>\n${k === 'clear' ? 'Somebody has to tell him. Read everything he wrote.' : 'Get on the last train.'}</p>`).join('')}${b('back', 'Back')}`, '', { back: home }); }
@@ -317,7 +317,7 @@ padScene({ root: () => sheet.innerHTML ? sheet : null, back: () => state === 'pa
 
 // ---------- starting up
 async function boot() {
-  const bar = v => sheet.querySelector('.bar i')?.style.setProperty('--v', v); try { gfx = new Screen(view); } catch { return show('<h2>This device can\'t draw it</h2><p>The game needs WebGL 2, which this browser does not have.</p><a class="go away" href="/tools">Back to All Apps</a>', 'boot'); }
+  const bar = v => sheet.querySelector('.bar i')?.style.setProperty('--v', v); try { gfx = new Screen(view); } catch { return show('<h2>This device can\'t draw it</h2><p>The game needs WebGL 2, which this browser does not have.</p><a class="go away" href="/">Back to NEO</a>', 'boot'); }
   view.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'lost'; unlock(); show(`<h2>The picture stopped</h2><p>The device stopped the 3D view. Your game is saved.</p>${b('go', 'Load it again')}`, 'mid black', { go: () => location.reload() }); });
   await Promise.all(['16px "NEO Pixel 8"', '20px "VT323"'].map(q => document.fonts.load(q).catch(() => {}))); gfx.pictures(paint()); bar(.1); const made = await build(v => bar(.1 + v * .88)); blocks = made.map(q => ({ m: gfx.upload(q.mesh), x: q.x, z: q.z }));
   const shape = (make, ...a) => { const o = new Shape(); make(o, ...a); return gfx.upload(o); }, all = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, shape(v)]));

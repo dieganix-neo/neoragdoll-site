@@ -1,6 +1,6 @@
 // Everything that isn't a wall: benches, bunks, the train, the things you carry, and the Signalman. All of it is boxes and prisms.
-import { Mesh } from '/marrow-lane/gl.js?v=20261231011420';
-import { index as T } from '/marrow-lane/textures.js?v=20261231011420';
+import { Mesh } from '/marrow-lane/gl.js?v=20270102020456';
+import { index as T } from '/marrow-lane/textures.js?v=20270102020456';
 export const WAY = [(x, z) => [x, z], (x, z) => [-z, x], (x, z) => [-x, -z], (x, z) => [z, -x]];   // the four quarter turns
 export class Shape extends Mesh {
   constructor() { super(); this.off = [0, 0, 0]; }

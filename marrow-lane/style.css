@@ -34,4 +34,4 @@ h1{margin:0 0 8px;font:inherit;font-size:64px;line-height:64px;white-space:nowra
 .in-os .away{display:none!important}
 @media (max-width:480px){h1{font-size:40px;line-height:48px}#sheet{padding-left:24px}.rows label,.rows .pick{grid-template-columns:1fr 1.2fr}}
 @media (max-height:480px){h1{font-size:40px;line-height:40px;margin:0}.card button,.card a.go{font-size:16px;line-height:24px;padding:4px 16px;min-height:36px}#sheet{align-items:start}.touch #caption{bottom:24px;max-width:46vw}}
-@font-face{font-family:"VT323";src:url("/font/vt323.woff2?v=20261231011420") format("woff2");font-display:block}
+@font-face{font-family:"VT323";src:url("/font/vt323.woff2?v=20270102020456") format("woff2");font-display:block}

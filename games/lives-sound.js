@@ -1,5 +1,5 @@
 // The bangs of Nine Lives. The cats that sing, and most small sounds, are the tower's (tower-sound.js).
-import { sound as tower } from '/games/tower-sound.js?v=20261231011420';
+import { sound as tower } from '/games/tower-sound.js?v=20270102020456';
 
 export function sound(host) {
   const snd = tower(host);

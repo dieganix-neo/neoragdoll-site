@@ -162,14 +162,14 @@
         from = at(m.slice(0, 2)); to = at(m.slice(2)); b[to] = b[from]; b[from] = ' ';
         if (m === 'e1c1') { b[59] = 'R'; b[56] = ' '; }
       }
-      const left = Math.round(w / 2 - 40), glyph = { p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚' };
+      const left = Math.round(w / 2 - 40), up = Math.max(0, Math.round(h / 2 - 40)), glyph = { p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚' };
       for (let i = 0; i < 64; i++) {
-        const x = left + i % 8 * 10, y = Math.floor(i / 8) * 10;
+        const x = left + i % 8 * 10, y = up + Math.floor(i / 8) * 10;
         box(c, x, y, 10, 10, i === from || i === to ? '#c9a93a' : (i % 8 + (i >> 3)) % 2 ? '#3e5a8f' : '#9fb4dc');
         if (b[i] !== ' ') text(c, glyph[b[i].toLowerCase()], x + 5, y + 8, b[i] < 'a' ? '#ffffff' : '#0b0f1d', 8, 'center');
       }
       const good = clamp(.5 + n * .013);
-      box(c, left - 8, 0, 4, h, '#1a2033'); box(c, left - 8, h * (1 - good), 4, h, '#f4f6ff');
+      const tall = Math.min(h, 80); box(c, left - 8, up, 4, tall, '#1a2033'); box(c, left - 8, up + tall * (1 - good), 4, tall * good, '#f4f6ff');
     },
     rank(c, t, w, h) {
       // A rating climbs game by game, and the badge changes each time it passes the next line.
@@ -339,6 +339,15 @@
       text(c, 'Demo code', x + 28, 27, '#8b93ad');
       text(c, code, x + 28, 48, colour, 16);
       for (let i = 0; i < 6; i++) box(c, x + 28 + i * 6, 58, 4, 2, p * 6 > i + 1 ? '#4fd46b' : '#232a40');
+    },
+    // Made-up dots, never anything from the real vault: a password is typed, the key turns, and it is let in.
+    pass(c, t, w, h) {
+      const p = still.matches ? 3 : t % 5, n = Math.min(8, Math.floor(p * 4)), ok = p > 2.6, mid = Math.round(w / 2), y = Math.round(h / 2);
+      for (let Y = 0; Y < h; Y += 12) for (let X = 0; X < w; X += 12) if (hash(X, Y) > .8) box(c, X, Y, 2, 2, '#161c30');
+      box(c, mid - 52, y - 2, 104, 20, ok ? '#4fd46b' : '#8b93ad'); box(c, mid - 51, y - 1, 102, 18, '#0f1526');
+      for (let i = 0; i < n; i++) box(c, mid - 43 + i * 11, y + 6, 5, 5, ok ? '#4fd46b' : '#f4f6ff');
+      if (!ok && Math.floor(t * 2) % 2) box(c, mid - 43 + n * 11, y + 3, 1, 11, '#f4f6ff');
+      picture(c, ok ? ['..yyyy......', '.yy..yy.....', '.yy...yyyyyy', '.yy..yy..y.y', '..yyyy......'] : ['..ssss......', '.ss..ss.....', '.ss...ssssss', '.ss..ss..s.s', '..ssss......'], mid - 12, y - 30, 2);
     },
     // A note writes itself, and its coordinates turn into a button.
     notes(c, t, w, h) {
@@ -673,7 +682,7 @@
     if (online.count > 0) return { text: `${online.count} playing now`, glow: 'green' };
   }
 
-  // ---------- for NEO OS, the homepage: the same icons and moving screens on its own canvases ----------
+  // ---------- for the homepage and /apps: the same icons and moving screens on their own canvases ----------
   Object.assign(ICONS, {
     pass: `............ ....yyyy.... ...yy..yy... ...yy..yy... ...yyyyyy... .....yy..... .....yy..... .....yy..... .....yyyy... .....yy..... .....yyyy... ............`,
     find: `............ ...wwww..... ..w....w.... .w......w... .w......w... .w......w... .w......w... ..w....w.... ...wwwwww... ........ww.. .........ww. ............`,
@@ -682,7 +691,7 @@
     full: `............ .wwww..wwww. .w........w. .w........w. .w........w. ............ ............ .w........w. .w........w. .w........w. .wwww..wwww. ............`,
   });
   const drawn = {};
-  // The apps used last, newest first, by their id in os.js. The homepage and All Apps both add to it.
+  // The apps used last, newest first, by their id in apps.js.
   window.neoRecent = {
     list() { const all = read('neo-recent', []); return Array.isArray(all) ? all : []; },
     add(id) { try { localStorage.setItem('neo-recent', JSON.stringify([id, ...this.list().filter(i => i !== id)].slice(0, 8))); } catch {} },
@@ -690,16 +699,20 @@
   window.neoCards = {
     draw: (canvas, art) => picture(canvas.getContext('2d'), rows(ICONS[art]), 0, 0),
     icon: art => drawn[art] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 12; picture(c.getContext('2d'), rows(ICONS[art]), 0, 0); return c.toDataURL(); })(),
-    has: art => !!SCREENS[art] && art !== 'letters',   // that one needs the tool's own script
+    live: art => Object.values(CARDS).find(c => c.art === art)?.live?.() || {},
+    watch(fn) { watching = fn; back(); },   // called when a live line may have changed
     note: art => Object.values(CARDS).find(c => c.art === art)?.note || '',
-    paint(canvas, art, now, shift) {
+    // wide: how many of the picture's own pixels go across. Left out, they are 2 screen pixels each.
+    paint(canvas, art, now, shift, wide) {
       const dpr = Math.min(3, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
       if (!w || !SCREENS[art]) return;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-      const r = Math.max(1, Math.round((w < 260 ? 1.5 : 2) * dpr));   // whole screen pixels stay sharp
+      const r = Math.max(1, Math.round(wide ? w * dpr / wide : (w < 260 ? 1.5 : 2) * dpr));   // whole screen pixels stay sharp
       draw({ art, shift, ctx: canvas.getContext('2d'), w: Math.ceil(w * dpr / r), h: Math.ceil(h * dpr / r), r }, now);
     },
   };
+
+  let watching = null;
 
   // ---------- build the cards ----------
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -730,6 +743,7 @@
     SCREENS[card.art](c, now / 1000 + card.shift, card.w, card.h);
   }
   function tell() {
+    watching?.();
     for (const card of cards) {
       const live = card.live?.() || {};
       const says = live.text || card.note || '';
@@ -767,7 +781,7 @@
   // ---------- players on the Minecraft server, checked once a minute while the list is showing ----------
   let asked = 0;
   async function askServer() {
-    if (!cards.length || busy() || Date.now() - asked < 55e3) return;
+    if (!cards.length && !watching || busy() || Date.now() - asked < 55e3) return;
     asked = Date.now();
     try {
       const s = await (await fetch('/api/mc/status')).json();

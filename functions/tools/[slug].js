@@ -1,6 +1,6 @@
-// Each tool has its own address, e.g. /tools/cool-letters. It serves the
-// normal Tools page with that tool's own title, description and preview tags,
-// and marks which tool to open; the page's script then opens it.
+// Each tool is a page of its own, e.g. /tools/cool-letters. It is tools.html with that tool's title,
+// description and preview tags, and without the button, dialog and scripts of every other tool.
+// tools-links.js then opens the one that is left.
 export const TOOLS = {
   'cool-letters': ['Cool Letters', 'Turn any text into fancy letters you can copy and paste: cursive, old English, bubbles, glitch, upside down and more.'],
   'file-converter': ['File converter', 'Convert images, data and audio files to another format, right in your browser.'],
@@ -19,7 +19,26 @@ export const TOOLS = {
   'rocket-league': ['Rocket League Tracker', 'Track your Rocket League matches and MMR automatically while you play on PC, and see how many wins you need for the next rank.'],
 };
 
-// Apps to download. Each has a release on GitHub with a fixed tag, whose file
+// What belongs to which tool in tools.html: its dialog, its button and its scripts. Two in one script stay together.
+const PARTS = {
+  'cool-letters': ['#letters-dialog', 'letters-open', 'cool-letters'],
+  'file-converter': ['dialog[aria-labelledby="converter-title"]', 'convert', 'converter'],
+  'file-compressor': ['#compress-dialog', 'compress-open', 'extras'],
+  'share-a-video': ['#video-dialog', 'video-open', 'extras'],
+  'background-remover': ['#background-dialog', 'background-open', 'background-remover'],
+  'rocket-league': ['#rank', 'rank-open', 'mmr', 'rl-tracker'],
+  'unit-converter': ['#units-dialog', 'units-open', 'units'],
+  'nether-calculator': ['#nether-dialog', 'nether-open', 'nether'],
+  'seed-map': ['#seedmap-dialog', 'seedmap-open', 'seed-map'],
+  'world-map': ['#worldmap-dialog', 'worldmap-open', 'world-map'],
+  'xray-pack': ['#xray-dialog', 'xray-open', 'xray-pack'],
+  'notes': ['#notes-dialog', 'notes-open', 'notes'],
+  'reaction-test': ['#reaction-dialog', 'reaction-open', 'reaction-test'],
+  'cps-test': ['#cps-dialog', 'cps-open', 'cps-test'],
+  'chess': ['#chess-dialog', 'chess-open', 'chess-tool'],
+};
+
+// Apps to download. Their pages are /apps/<name>; the addresses here are the files themselves. Each has a release on GitHub with a fixed tag, whose file
 // is replaced by GitHub Actions whenever the app changes.
 // [Windows, Mac]. An app with a Mac version is also listed in MAC in tools-cards.js.
 const release = (tag, ...files) => files.map(f => `https://github.com/dieganix-neo/neoragdoll-site/releases/download/${tag}/${f}`);
@@ -52,11 +71,18 @@ export async function onRequestGet({ request, params, env }) {
   if (params.slug !== slug) return Response.redirect(new URL('/tools/' + slug + url.search, url), 301);
   const page = await env.ASSETS.fetch(new URL('/tools', url));
   const [name, description] = tool;
-  const title = `${name} · All Apps · NEO`;
+  const title = `${name} · NEO`;
   const canonical = `https://neoragdoll.co.uk/tools/${slug}`;
   const picture = `https://neoragdoll.co.uk/og/${slug}.png`;
   const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value); } });
-  return new HTMLRewriter()
+  const out = new HTMLRewriter(), mine = new Set(PARTS[slug]), gone = { element(el) { el.remove(); } };
+  if (mine.has('extras')) for (const s of ['file-compressor', 'share-a-video']) PARTS[s].forEach(part => mine.add(part));
+  for (const [dialog, button, ...scripts] of Object.values(PARTS)) {
+    if (!mine.has(dialog)) out.on(dialog, gone);
+    if (!mine.has(button)) out.on('#' + button, gone);
+    for (const name of scripts) if (!mine.has(name)) out.on(`script[src^="/${name}.js"]`, gone);
+  }
+  return out
     .on('title', { element(el) { el.setInnerContent(title); } })
     .on('meta[name="description"]', setAttr('content', description))
     .on('meta[property="og:title"]', setAttr('content', title))

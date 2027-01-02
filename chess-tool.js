@@ -2,15 +2,15 @@
 // Chess.com, Lichess or a PGN), a Trainer (play Stockfish with a coach) and
 // infinite Puzzles that get harder as you solve.
 
-import { Chess } from '/vendor/chessjs.js?v=20261231011420';
-import { Board } from '/chess-board.js?v=20261231011420';
-import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20261231011420';
-import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20261231011420';
-import { explain, acceptance } from '/chess-explain.js?v=20261231011420';
-import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20261231011420';
-import { createPuzzles } from '/chess-puzzles.js?v=20261231011420';
-import { sound } from '/chess-sound.js?v=20261231011420';
-import { scene, pad } from '/gamepad.js?v=20261231011420';
+import { Chess } from '/vendor/chessjs.js?v=20270102020456';
+import { Board } from '/chess-board.js?v=20270102020456';
+import { EnginePool, winPct, evalText } from '/chess-engine.js?v=20270102020456';
+import { parseGame, analyseGame, classify, CLASSES, CLASS_NAME, describe, pvToSan, loadOpenings } from '/chess-analysis.js?v=20270102020456';
+import { explain, acceptance } from '/chess-explain.js?v=20270102020456';
+import { createTrainer, STOCKFISH_FACE } from '/chess-trainer.js?v=20270102020456';
+import { createPuzzles } from '/chess-puzzles.js?v=20270102020456';
+import { sound } from '/chess-sound.js?v=20270102020456';
+import { scene, pad } from '/gamepad.js?v=20270102020456';
 
 const dlg = document.getElementById('chess-dialog');
 const openBtn = document.getElementById('chess-open');
@@ -562,7 +562,7 @@ function setMode(m) {
   tabs.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
   app.dataset.mode = m;
   dlg.scrollTop = 0;
-  head.querySelector('.tool-back')?.setAttribute('aria-label', m === 'home' ? 'Back to All Apps' : 'Back');
+  head.querySelector('.tool-back')?.setAttribute('aria-label', m === 'home' ? 'Back to NEO' : 'Back');
   board.setArrows([]); board.setBadge(null); board.setHighlights([]);
   if (m === 'home') renderHome();
   else if (m === 'puzzles') puzzles.enter();
