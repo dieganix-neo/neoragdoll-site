@@ -686,6 +686,7 @@ func t_play() -> void:
 		check(app.line.there(app.cat), "he walked to his place (%s)" % app.cat.com); var p: PlayPage = app.play_
 		check(p.stage() == "oak", "a puzzle first"); p.turn("Stage", 1); check(p.stage() == "wind", "the next one"); p.turn("Mode", 1); check(p.g.mode == "Fight" and p.stage() == "random", "fight"); p.turn("Wins", 1); check(p.g.wins == 4, "4 wins"); p.turn("Stage", -1); check(p.stage() == "ring", "the ring"))
 	at(5.0, "fight"); at(5.1, func(): app.show_page("home")); at(7.5, "home"); at(7.6, func(): check(app.cat.puppet, "back against the oak"); app.show_page("play")); at(11.0, func(): check(app.line.there(app.cat), "and there again"); app.play_.begin()); at(20.0, func(): check(app.mode == "play" and app.main.fight != null and app.main.level == "ring" and app.main.wins == 4, "fights in the ring"))
+# the longest match: each of the four wins once, then a fifth round, 75 s each
 func battle(id: String, secs: float, every := 0.0) -> void:
 	at(0.2, func(): app.drop_into(id, 2)); at(8.0, func(): m = app.main; c = app.cat; check(app.mode == "play" and m.fight.men.size() == 4, "a fight of four"))
 	if every > 0.0: for k in int(secs / every): at(8.2 + k * every, "%02d" % k)
@@ -701,9 +702,9 @@ func watch_fight(secs: float) -> void:
 	for x in f.men: print(x.name, " ", x.cat.moves.count)
 	check(f.phase == "done", "somebody won %d rounds (%s)" % [m.wins, was]); check(app.page == "end", "the end page"); await wait(4.0); await shot("end") if shots != "" else null
 	app.again(); await wait(2.5); check(f.phase == "on" and f.men.all(func(x): return x.won == 0), "play again starts from nothing (%s)" % f.phase); app.back_to_menu(); await wait(0.5); check(app.mode == "menu" and app.cat.puppet, "menu"); finish()
-func t_fightring() -> void: battle("ring", 300.0)
-func t_fightroof() -> void: battle("roof", 300.0)
-func t_fighttrucks() -> void: battle("trucks", 300.0)
+func t_fightring() -> void: battle("ring", 400.0)
+func t_fightroof() -> void: battle("roof", 400.0)
+func t_fighttrucks() -> void: battle("trucks", 400.0)
 func t_filmring() -> void: battle("ring", 30.0, 1.0)
 func t_filmroof() -> void: battle("roof", float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 30.0, 1.0)
 func t_filmtrucks() -> void: battle("trucks", 30.0, 1.0)
@@ -860,8 +861,8 @@ func t_netlevel() -> void:
 		for k in {"wind": 7, "moon": 6, "light": 6, "snow": 6, "echo": 6}[id]: await call(id + ("_late" if k > 3 and id in ["wind", "moon"] else ""), k); print("LOG room %d done after %.0f s" % [k + 1, r.clock])
 	else: await go(3.2, 3.6, false, 0.3, 4.0)
 	check(await until(func(): return app.page == "end", 400.0, "the star"), "the level is over"); var l := open_.keys(); l.sort(); print("RESULT doors ", l); await real(2.0); finish()
-func t_fightboxing() -> void: battle("boxing", 300.0)
-func t_fightsubway() -> void: battle("subway", 300.0)
+func t_fightboxing() -> void: battle("boxing", 400.0)
+func t_fightsubway() -> void: battle("subway", 400.0)
 func t_filmboxing() -> void: battle("boxing", float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 30.0, 1.0)
 func t_filmsubway() -> void: battle("subway", float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 30.0, 1.0)
 func t_cardboxing() -> void: cardfight("boxing")
@@ -915,6 +916,7 @@ func t_again() -> void:
 		await wait(6.0 + k % 3 * 2.0); var f: Fight = m.fight; var w := k % 4; if f.men[w].out: w = f.men.find(f.left()[0])
 		f.men[w].won = 1
 		for x in f.men: if x != f.men[w] and not x.out: f.out(x)
+		f.back(f.men[w], m.room.start)      # or he falls off in the same moment, and nobody wins
 		await wait(3.2); check(f.phase == "done", "%d ends" % k); await wait(0.3 if k % 2 else 4.0); print("again ", k); app.again(); await wait(0.5)
 		check(app.main.fight.men.size() == 4 and app.main.fight.men.all(func(x): return x.won == 0), "%d from the start" % k)
 	finish()
