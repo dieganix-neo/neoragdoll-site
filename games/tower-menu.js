@@ -1,10 +1,10 @@
 // The menus around the climb: the main menu, two players (one screen or online), the shop between floors and the
 // screens for waiting. What they do is in `act` (caped-cat.js); this file only shows and asks.
-import { camp, img, icon, catPicture } from '/games/tower-camp.js?v=20261231011420';
-import { CATS } from '/games/tower-art.js?v=20261231011420';
-import { sideOf } from '/games/tower-hands.js?v=20261231011420';
-import { cleanCode } from '/games/tower-link.js?v=20261231011420';
-import { hints } from '/gamepad.js?v=20261231011420';
+import { camp, img, icon, catPicture } from '/games/tower-camp.js?v=20270102020456';
+import { CATS } from '/games/tower-art.js?v=20270102020456';
+import { sideOf } from '/games/tower-hands.js?v=20270102020456';
+import { cleanCode } from '/games/tower-link.js?v=20270102020456';
+import { hints } from '/gamepad.js?v=20270102020456';
 
 export function menus(host, snd, saved, act) {
   const { el, button } = host, { hands, link } = act; let now = '', every = null, message = null;

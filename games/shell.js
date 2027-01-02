@@ -1,14 +1,14 @@
 // The frame around every game: size, score, start, pause and end, keys, fingers, sounds and leaderboards.
 // The page is /tools/games/<name>; without a name it is the list of games. A game (blocks.js and so on)
 // gets this file's `host` and gives back { size, reset, tick, draw, press, down, move, up, ... }.
-import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20261231011420';
-import { forget } from '/games/kit.js?v=20261231011420';
-import { pad as controller, scene, hints } from '/gamepad.js?v=20261231011420';
+import { GAMES, BOARDS, better, shown } from '/games/rules.js?v=20270102020456';
+import { forget } from '/games/kit.js?v=20270102020456';
+import { pad as controller, scene, hints } from '/gamepad.js?v=20270102020456';
 
 const LOAD = {
-  blocks: () => import('/games/blocks.js?v=20261231011420'), snake: () => import('/games/snake.js?v=20261231011420'), 2048: () => import('/games/2048.js?v=20261231011420'),
-  minesweeper: () => import('/games/minesweeper.js?v=20261231011420'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20261231011420'), 'deep-miner': () => import('/games/deep-miner.js?v=20261231011420'),
-  'caped-cat': () => import('/games/caped-cat.js?v=20261231011420'), 'nine-lives': () => import('/games/nine-lives.js?v=20261231011420'),
+  blocks: () => import('/games/blocks.js?v=20270102020456'), snake: () => import('/games/snake.js?v=20270102020456'), 2048: () => import('/games/2048.js?v=20270102020456'),
+  minesweeper: () => import('/games/minesweeper.js?v=20270102020456'), 'flappy-cat': () => import('/games/flappy-cat.js?v=20270102020456'), 'deep-miner': () => import('/games/deep-miner.js?v=20270102020456'),
+  'caped-cat': () => import('/games/caped-cat.js?v=20270102020456'), 'nine-lives': () => import('/games/nine-lives.js?v=20270102020456'),
 };
 // Controllers: which button is which key of the game, and what the help says. The arrows and the left stick are always the arrows.
 const HANDS = {
@@ -31,7 +31,7 @@ if (LOAD[id]) play(); else list();
 
 // ---------- all games ----------
 function list() {
-  document.getElementById('back').href = '/tools'; document.getElementById('back').setAttribute('aria-label', 'Back to All Apps');
+  document.getElementById('back').href = '/'; document.getElementById('back').setAttribute('aria-label', 'Back to NEO');
   const grid = el('div', 'grid'), arts = [], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const slug of Object.keys(LOAD).sort((a, b) => (a === '2048') - (b === '2048'))) {   // number keys always come first in an object
     const g = GAMES[slug];
@@ -41,7 +41,7 @@ function list() {
     grid.append(a);
   }
   app.className = 'list'; app.append(grid);
-  scene({ root: () => [app, document.querySelector('.top')], back() { location.href = '/tools'; }, controls: () => [['arrows', 'Choose'], ['a', 'Play'], ['b', 'Back to All Apps']] });
+  scene({ root: () => [app, document.querySelector('.top')], back() { location.href = '/'; }, controls: () => [['arrows', 'Choose'], ['a', 'Play'], ['b', 'Back to NEO']] });
   const paint = now => { arts.forEach((c, i) => window.neoCards.paint(c, c.dataset.art, now, i * 1.7)); if (!still) requestAnimationFrame(paint); };
   document.fonts.load('8px "NEO Pixel 8"').finally(() => requestAnimationFrame(paint));
 }
@@ -93,7 +93,7 @@ async function play() {
   const bar = el('div', 'bar'), stats = el('div', 'stats'), tools = el('div', 'tools'), stage = el('div', 'stage'), canvas = el('canvas'), over = el('div', 'over'), pad = el('div', 'pad'), toast = el('div', 'toast');
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', info.name); toast.setAttribute('role', 'status');
   stage.append(canvas, toast, over); bar.append(stats, tools); app.append(bar, stage, pad);
-  if (own) document.getElementById('back').href = 'https://neoragdoll.co.uk/tools/games';
+  if (own) document.getElementById('back').href = 'https://neoragdoll.co.uk/';
   const c = canvas.getContext('2d', { alpha: false });
   let game, mode, state = 'load', board, token = null, asked = 0, last = 0, frame = 0, size = [1, 1], ended = 0, dirty = true;
 

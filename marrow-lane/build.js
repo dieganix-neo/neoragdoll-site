@@ -1,8 +1,8 @@
 // Turns the plan in map.js into walls, floors and vaults, works out how the lamps fall on them, and hangs the signs.
-import { zones, cells, W, H, X0, Z0, cellOf, zoneAt, thin, doors, things, lamps, sees, floorAt } from '/marrow-lane/map.js?v=20261231011420';
-import { index as T } from '/marrow-lane/textures.js?v=20261231011420';
-import { Mesh } from '/marrow-lane/gl.js?v=20261231011420';
-import { Shape, WAY, make } from '/marrow-lane/shapes.js?v=20261231011420';
+import { zones, cells, W, H, X0, Z0, cellOf, zoneAt, thin, doors, things, lamps, sees, floorAt } from '/marrow-lane/map.js?v=20270102020456';
+import { index as T } from '/marrow-lane/textures.js?v=20270102020456';
+import { Mesh } from '/marrow-lane/gl.js?v=20270102020456';
+import { Shape, WAY, make } from '/marrow-lane/shapes.js?v=20270102020456';
 const CHUNK = 12;
 // ---------- light, worked out once for every corner
 const bins = new Map(), bin = (x, z) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;

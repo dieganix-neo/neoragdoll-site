@@ -8,12 +8,12 @@ export async function onRequest({ request, env, next }) {
   if (url.hostname.startsWith('tag.')) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
   // Cloudflare can keep serving a deleted page from its cache, so the old game path is refused here.
   if (/^\/meltdown(\/|$)/.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
-  // The same for the removed city game, which goes to the Tools page.
-  if (/^\/game-city(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
+  // The same for the removed city game, which goes to the homepage.
+  if (/^\/game-city(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/', 'cache-control': 'no-store' } });
   // And for NEO Racing, removed in December 2026. Its invite links (/race/CODE) go there too.
-  if (/^\/(racing|race|tools\/racing)(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
+  if (/^\/(racing|race|tools\/racing)(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/', 'cache-control': 'no-store' } });
   // And for Ragdoll Playground, removed on 30 December 2026.
-  if (/^\/(tools\/)?playground(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/tools', 'cache-control': 'no-store' } });
+  if (/^\/(tools\/)?playground(\/|$)/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: 'https://neoragdoll.co.uk/', 'cache-control': 'no-store' } });
   if (url.hostname.startsWith('server.')) return serverSite(url, request, env, next);
   if (url.hostname.startsWith('2fa.')) return codesSite(url, request, env, next);
   if (/^\/2fa\/?$/.test(url.pathname)) return codesPage(url, request, env);   // preview deployments have no 2fa. address
@@ -26,6 +26,8 @@ export async function onRequest({ request, env, next }) {
   if (/^\/krillion\/?$/.test(url.pathname)) return divingPage(url, request, env);   // the Tools page links here, and previews have no krillion. address
   if (url.hostname.startsWith('cat.')) return catSite(url, request, env, next);
   if (!url.hostname.startsWith('passwords.')) {
+    // There is no page with the list any more: the homepage has it. The old addresses open it there.
+    if (/^\/(tools(\.html|\/games)?|apps)\/?$/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: url.origin + '/?apps', 'cache-control': 'no-store' } });
     const res = await next();
     // While a new version spreads over Cloudflare, an old one can still answer for a new name. Kept for a week, that mixes old and new files, so nobody may keep it.
     const v = url.searchParams.get('v') || ''; if (request.method === 'GET' && /^\d{14}$/.test(v) && v !== STAMP) { const other = new Response(res.body, res); other.headers.set('cache-control', 'no-store'); return other; }

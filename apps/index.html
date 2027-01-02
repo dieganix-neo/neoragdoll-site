@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>NEO</title>
+<meta name="description" content="">
+<link rel="canonical" href="https://neoragdoll.co.uk/apps">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NEO">
+<meta property="og:title" content="NEO">
+<meta property="og:description" content="">
+<meta property="og:url" content="https://neoragdoll.co.uk/apps">
+<meta property="og:image" content="https://neoragdoll.co.uk/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/font/neo-pixel.css?v=20270102020456">
+<style>
+@view-transition{navigation:auto}
+*{box-sizing:border-box}html{background:#000}
+body{margin:0;min-height:100svh;color:#fff;font:16px/24px var(--font);color-scheme:dark}
+#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 84% 0%,#1e2645 0%,#0b0f1d 45%,transparent 75%),radial-gradient(ellipse 60% 45% at 8% 100%,#141a33 0%,transparent 70%),#000}
+#motes,#beam{position:absolute;inset:0;width:100%;height:100%}
+.back{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));width:48px;height:48px;display:grid;place-items:center;background:#0c1226;box-shadow:inset 0 0 0 1px #ffffff2e;border-radius:12px}.back:hover{box-shadow:inset 0 0 0 1px #fff}
+main{position:relative;width:min(100%,1200px);margin:auto;padding:88px 24px 48px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px;align-items:center;min-height:100svh}
+canvas.view{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#0a0d18;box-shadow:0 0 0 2px var(--c,#fff)}
+h1{font-size:48px;line-height:56px;font-weight:400;margin:0 0 12px}h2{font-size:16px;line-height:24px;font-weight:400;margin:0 0 8px;color:#ffd84d}
+p{margin:0 0 28px;font-size:24px;line-height:32px;color:#d5dbee}p.about{font-size:16px;line-height:24px;color:#aab3cf;margin:20px 0 0}
+.ways{display:flex;flex-wrap:wrap;gap:12px}.ways a{display:flex;align-items:center;height:56px;padding:0 24px;border-radius:12px;color:#fff;text-decoration:none;box-shadow:inset 0 0 0 1px #ffffff60}.ways a:first-child{background:#fff;color:#05070f}
+.ways a:not(:first-child):hover{background:#ffffff1c}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.mac{margin-top:28px;padding-top:24px;border-top:1px solid #ffffff2e}ol{margin:0;padding-left:28px;color:#d5dbee;display:grid;gap:6px}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:28px;align-content:start}h1{font-size:32px;line-height:40px}p{font-size:16px;line-height:24px;margin-bottom:24px}.ways a{flex:1 1 100%;justify-content:center}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="motes"></canvas></div>
+<script src="/motes.js?v=20270102020456"></script>
+<a class="back" href="/" aria-label="Back to NEO"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#fff" stroke-width="2" d="M10 2 4 8l6 6"/></svg></a>
+<main><canvas class="view" aria-hidden="true"></canvas><div><h1></h1><p class="does"></p><div class="ways"></div><p class="about"></p><section class="mac" hidden><h2>First time on a Mac</h2><ol></ol></section></div></main>
+<script src="/tools-cards.js?v=20270102020456"></script><script src="/apps.js?v=20270102020456"></script>
+<script>
+const app = neoList.find(a => a.page === location.pathname), $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)');
+$('h1').textContent = app.name; $('.does').textContent = app.does; $('.about').innerHTML = neoApps.about(app.id); document.body.style.setProperty('--c', app.c);
+$('.ways').innerHTML = neoApps.ways(app.id).map(([to, words]) => `<a href="${to}">${words}</a>`).join('');
+const steps = neoApps.steps(app.id); if (steps.length && !neoApps.onWindows) { $('.mac').hidden = false; $('ol').innerHTML = steps.map(s => `<li>${s}</li>`).join(''); }
+const view = $('.view'); (function draw(now) { neoCards.paint(view, app.icon, now, 0, 160); if (!still.matches) requestAnimationFrame(draw); })(performance.now());
+</script>
+<script type="module">
+import { scene } from '/gamepad.js?v=20270102020456';
+scene({ root: () => document.body, back() { location.href = '/'; }, controls: () => [['arrows', 'Choose'], ['a', 'Open'], ['b', 'Back']] });
+</script>
+</body>
+</html>
